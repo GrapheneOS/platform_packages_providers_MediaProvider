@@ -83,7 +83,7 @@
             ]
         },
         {
-            "name": "CtsMediaProviderTestCases",
+            "name": "CtsModernMediaProviderTests",
             "options": [
                 {
                     "exclude-annotation": "androidx.test.filters.FlakyTest"
@@ -172,7 +172,7 @@
             ]
         },
         {
-            "name": "CtsMediaProviderTestCases",
+            "name": "CtsModernMediaProviderTests",
             "options": [
                 {
                     "exclude-annotation": "androidx.test.filters.FlakyTest"
