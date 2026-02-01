@@ -30,6 +30,7 @@ import com.android.photopicker.features.categorygrid.CategoryGridFeature
 import com.android.photopicker.features.cloudmedia.CloudMediaFeature
 import com.android.photopicker.features.datescrubber.DateScrubberFeature
 import com.android.photopicker.features.highlightmediaresults.HighlightMediaResultsFeature
+import com.android.photopicker.features.locationmetadata.LocationMetadataFeature
 import com.android.photopicker.features.navigationbar.NavigationBarFeature
 import com.android.photopicker.features.overflowmenu.OverflowMenuFeature
 import com.android.photopicker.features.photogrid.PhotoGridFeature
@@ -103,6 +104,7 @@ class FeatureManager(
                 CategoryGridFeature.Registration,
                 HighlightMediaResultsFeature.Registration,
                 DateScrubberFeature.Registration,
+                LocationMetadataFeature.Registration,
             )
 
         /* The list of events that the core library consumes. */

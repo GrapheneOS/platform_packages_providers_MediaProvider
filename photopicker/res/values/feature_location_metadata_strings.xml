@@ -1,0 +1,29 @@
+<!--
+  ~ Copyright (C) 2026 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- Text displayed on location button in expanded state when location metadata sharing is enabled -->
+    <string name="photopicker_location_included" translation_description="Text displayed on location button in expanded state when location metadata sharing is enabled. [CHAR LIMIT=40]">Location included</string>
+
+    <!-- Text displayed on location button in expanded state when location metadata sharing is disabled -->
+    <string name="photopicker_location_not_included" translation_description="Text displayed on location button in expanded state when location metadata sharing is disabled. [CHAR LIMIT=40]">Location not included</string>
+
+    <!-- Content description for the location button when location metadata sharing is enabled -->
+    <string name="photopicker_location_enabled_description" translation_description="Content description for the location button when location metadata sharing is enabled. [CHAR_LIMIT=NONE]">Location sharing enabled</string>
+
+    <!-- Content description for the location button when location metadata sharing is disabled -->
+    <string name="photopicker_location_disabled_description" translation_description="Content description for the location button when location metadata sharing is disabled. [CHAR_LIMIT=NONE]">Location sharing disabled</string>
+</resources>

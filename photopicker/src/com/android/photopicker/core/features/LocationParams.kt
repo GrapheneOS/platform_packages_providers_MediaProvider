@@ -52,6 +52,16 @@ sealed interface LocationParams {
     }
 
     /**
+     * Parameter used to pass the location button expansion state from the
+     * [SelectionBarAndLocationButtonWrapper] container down to the SelectionBar, so it can animate
+     * its width accordingly.
+     */
+    interface WithLocationButtonExpansionState : LocationParams {
+        val isLocationButtonExpanded: Boolean
+            get() = false
+    }
+
+    /**
      * Parameter passed to Location.NAVIGATION_BAR_NAV_BUTTON to indicate if icon should to be shown
      * in the navigation bar button.
      */
@@ -90,5 +100,12 @@ sealed interface LocationParams {
         fun onSearchBarClicked()
 
         fun onCloseButtonClicked()
+    }
+
+    /** Parameters for the Location Metadata feature in the Selection Bar. */
+    fun interface WithLocationMetadata : LocationParams {
+
+        /** Invoked when the location button changes its expansion state. */
+        fun onLocationButtonExpansionStateChange(isExpanded: Boolean)
     }
 }
