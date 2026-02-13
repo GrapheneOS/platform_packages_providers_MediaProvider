@@ -24,10 +24,7 @@ import androidx.annotation.Nullable;
 import androidx.work.Configuration;
 import androidx.work.WorkManager;
 
-import com.android.providers.media.flags.Flags;
-
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -38,7 +35,6 @@ public class WorkManagerInitializer {
     // {@link PickerSyncManager} to ensure that any request type is not blocked on other request
     // types. It is advisable to use unique work requests because in case the number of queued
     // requests grows, they should not block other work requests.
-    private static final int WORK_MANAGER_THREAD_POOL_SIZE = 15;
 
     private static final int POOL_SIZE = 30;
     private static final int QUEUE_SIZE = 50;
@@ -73,13 +69,8 @@ public class WorkManagerInitializer {
         if (sWorkManagerExecutor == null) {
             synchronized (WorkManagerInitializer.class) {
                 if (sWorkManagerExecutor == null) {
-                    if (Flags.enableCustomWorkManagerThreadPool()) {
-                        Log.i(TAG, "Using custom thread executor for WorkManager.");
-                        sWorkManagerExecutor = getCustomThreadPoolExecutor();
-                    } else {
-                        sWorkManagerExecutor = Executors
-                                .newFixedThreadPool(WORK_MANAGER_THREAD_POOL_SIZE);
-                    }
+                    Log.i(TAG, "Using custom thread executor for WorkManager.");
+                    sWorkManagerExecutor = getCustomThreadPoolExecutor();
                 }
             }
         }
