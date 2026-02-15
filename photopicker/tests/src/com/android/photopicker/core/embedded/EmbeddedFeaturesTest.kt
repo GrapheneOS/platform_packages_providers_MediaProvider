@@ -238,6 +238,7 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
             mediaId = "1",
             pickerId = 1L,
             authority = "a",
+            userId = 1,
             mediaSource = MediaSource.LOCAL,
             mediaUri =
                 Uri.EMPTY.buildUpon()

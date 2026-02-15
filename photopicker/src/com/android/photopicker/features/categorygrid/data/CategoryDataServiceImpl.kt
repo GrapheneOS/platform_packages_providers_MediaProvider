@@ -24,6 +24,7 @@ import android.util.Log
 import androidx.paging.PagingSource
 import com.android.photopicker.core.configuration.PhotopickerConfiguration
 import com.android.photopicker.core.events.Events
+import com.android.photopicker.core.user.UserStatus
 import com.android.photopicker.data.DataService
 import com.android.photopicker.data.MEDIA_SETS_UPDATE_URI
 import com.android.photopicker.data.MEDIA_SET_CONTENT_UPDATE_URI
@@ -71,6 +72,7 @@ import kotlinx.coroutines.sync.withLock
  */
 class CategoryDataServiceImpl(
     private val dataService: DataService,
+    private val userStatus: StateFlow<UserStatus>,
     private val config: StateFlow<PhotopickerConfiguration>,
     private val scope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher,
@@ -417,6 +419,7 @@ class CategoryDataServiceImpl(
             } else {
                 val availableProviders: List<Provider> = dataService.availableProviders.value
                 val contentResolver: ContentResolver = dataService.activeContentResolver.value
+                val userId = userStatus.value.activeUserProfile.identifier
                 val pagingSource =
                     MediaSetContentsPagingSource(
                         contentResolver = contentResolver,
@@ -427,6 +430,7 @@ class CategoryDataServiceImpl(
                         events = events,
                         nextPageSize = regularPageSize,
                         cancellationSignal = cancellationSignal,
+                        userId = userId,
                     )
                 // Ensure that cancellation get propagated to the data source when the paging source
                 // is invalidated.

@@ -699,6 +699,7 @@ class DataServiceImpl(
             if (!albumMap.containsKey(album.id) || albumMap.getValue(album.id).invalid) {
                 val availableProviders: List<Provider> = availableProviders.value
                 val contentResolver: ContentResolver = activeContentResolver.value
+                val userId = userStatus.value.activeUserProfile.identifier
                 val albumMediaPagingSource =
                     AlbumMediaPagingSource(
                         album.id,
@@ -710,6 +711,7 @@ class DataServiceImpl(
                         config.value,
                         events,
                         regularPageSize,
+                        userId = userId,
                     )
 
                 Log.v(
@@ -761,6 +763,7 @@ class DataServiceImpl(
             mediaPagingSourceMutex.withLock {
                 val availableProviders: List<Provider> = availableProviders.value
                 val contentResolver: ContentResolver = activeContentResolver.value
+                val userId = userStatus.value.activeUserProfile.identifier
                 val mediaPagingSource =
                     MediaPagingSource(
                         contentResolver,
@@ -773,6 +776,7 @@ class DataServiceImpl(
                         regularPageSize,
                         mediaPageKeyCache = mediaPageKeyCache.value,
                         mediaPageKeyCacheInterval = mediaPageKeyCacheInterval,
+                        userId = userId,
                     )
 
                 Log.v(
@@ -794,6 +798,7 @@ class DataServiceImpl(
         mediaPagingSourceMutex.withLock {
             val availableProviders: List<Provider> = availableProviders.value
             val contentResolver: ContentResolver = activeContentResolver.value
+            val userId = userStatus.value.activeUserProfile.identifier
             val mediaPagingSource =
                 MediaPagingSource(
                     contentResolver,
@@ -807,6 +812,7 @@ class DataServiceImpl(
                     /* is_preview_request */ true,
                     currentSelection.mapNotNull { it.mediaId }.toCollection(ArrayList()),
                     currentDeselection.mapNotNull { it.mediaId }.toCollection(ArrayList()),
+                    userId = userId,
                 )
 
             Log.v(
@@ -991,6 +997,7 @@ class DataServiceImpl(
                 userStatus.value.activeUserProfile.handle.identifier ==
                     processOwnerHandle.getIdentifier()
             ) {
+                val userId = userStatus.value.activeUserProfile.identifier
                 _preSelectionMediaData.update {
                     mediaProviderClient.fetchFilteredMedia(
                         MediaPageKey(),
@@ -999,6 +1006,7 @@ class DataServiceImpl(
                         _availableProviders.value,
                         config.value,
                         uris,
+                        userId = userId,
                     )
                 }
             }

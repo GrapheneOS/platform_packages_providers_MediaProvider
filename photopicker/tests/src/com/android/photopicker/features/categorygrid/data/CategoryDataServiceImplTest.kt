@@ -548,6 +548,7 @@ class CategoryDataServiceImplTest {
     ): CategoryDataService {
         return CategoryDataServiceImpl(
             dataService = dataService,
+            userStatus = userStatusFlow,
             config = provideTestConfigurationFlow(scope.backgroundScope),
             scope = scope.backgroundScope,
             notificationService = notificationService,

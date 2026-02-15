@@ -169,6 +169,7 @@ class MainActivityTest {
             mediaId = id,
             pickerId = id.toLongOrNull() ?: 1L,
             authority = StubProvider.AUTHORITY,
+            userId = 1,
             mediaSource = MediaSource.LOCAL,
             mediaUri = Uri.parse(uriString),
             glideLoadableUri = Uri.parse(uriString),

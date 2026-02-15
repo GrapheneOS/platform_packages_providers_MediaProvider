@@ -172,6 +172,7 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
             mediaId = "0",
             pickerId = 0L,
             authority = "a",
+            userId = 1,
             mediaSource = MediaSource.LOCAL,
             mediaUri = Uri.EMPTY,
             glideLoadableUri = Uri.EMPTY,
@@ -199,6 +200,7 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
                         mediaId = "$i",
                         pickerId = i.toLong(),
                         authority = "a",
+                        userId = 1,
                         // 50% of items should be remote items
                         mediaSource =
                             when (i % 2 == 0) {
@@ -233,6 +235,7 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
                         mediaId = "$i",
                         pickerId = i.toLong(),
                         authority = "a",
+                        userId = 1,
                         mediaSource = MediaSource.LOCAL,
                         mediaUri = uri,
                         glideLoadableUri = uri,
@@ -266,6 +269,7 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
                         mediaId = "$i",
                         pickerId = i.toLong(),
                         authority = "a",
+                        userId = 1,
                         // 50% of items should be remote items
                         mediaSource =
                             when (i % 2 == 0) {
@@ -316,6 +320,7 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
                         mediaId = "$i",
                         pickerId = i.toLong(),
                         authority = "a",
+                        userId = 1,
                         mediaSource = MediaSource.LOCAL,
                         mediaUri = uri,
                         glideLoadableUri = uri,

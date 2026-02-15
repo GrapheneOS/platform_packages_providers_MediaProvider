@@ -68,6 +68,7 @@ class SelectionDisabledReasonTest {
                 mediaId = "image_id",
                 pickerId = 123456789L,
                 authority = "authority",
+                userId = 1,
                 mediaSource = MediaSource.LOCAL,
                 mediaUri = Uri.EMPTY,
                 glideLoadableUri = Uri.EMPTY,

@@ -51,6 +51,7 @@ class StubProvider : ContentProvider() {
                             mediaId = "$i",
                             pickerId = i.toLong(),
                             authority = AUTHORITY,
+                            userId = 1,
                             mediaSource = MediaSource.LOCAL,
                             mediaUri =
                                 Uri.EMPTY.buildUpon()

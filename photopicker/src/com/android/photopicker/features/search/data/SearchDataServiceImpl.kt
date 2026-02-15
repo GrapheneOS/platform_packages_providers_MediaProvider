@@ -303,6 +303,7 @@ class SearchDataServiceImpl(
                 } else {
                     val cancellationSignal = inputCancellationSignal ?: CancellationSignal()
 
+                    val userId = userStatus.value.activeUserProfile.identifier
                     val searchResultsPagingSource =
                         SearchResultsPagingSource(
                             searchRequestId = searchRequestId,
@@ -314,6 +315,7 @@ class SearchDataServiceImpl(
                             cancellationSignal = cancellationSignal,
                             events = events,
                             nextPageSize = regularPageSize,
+                            userId = userId,
                         )
 
                     // Ensure that sync is cancelled when the paging source gets invalidated.
@@ -337,6 +339,7 @@ class SearchDataServiceImpl(
             // Create a [SearchResultsPagingSource] object so that the load method can handle the
             // error in loading media items for null searchRequestId elegantly without crashing
             // the app.
+            val userId = userStatus.value.activeUserProfile.identifier
             SearchResultsPagingSource(
                 searchRequestId = null,
                 contentResolver = contentResolver,
@@ -347,6 +350,7 @@ class SearchDataServiceImpl(
                 cancellationSignal = null,
                 events = events,
                 nextPageSize = regularPageSize,
+                userId = userId,
             )
         }
     }

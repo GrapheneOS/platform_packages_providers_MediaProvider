@@ -52,6 +52,7 @@ class MediaPagingSource(
     private val currentDeSelection: List<String> = emptyList(),
     private val mediaPageKeyCache: List<MediaPageKey> = emptyList(),
     private val mediaPageKeyCacheInterval: Int = 0,
+    private val userId: Int,
 ) : PagingSource<MediaPageKey, Media>() {
     companion object {
         val TAG: String = "PickerMediaPagingSource"
@@ -79,6 +80,7 @@ class MediaPagingSource(
                             currentDeSelection,
                             // only true for first page or refreshes.
                             /* isFirstPage */ (params.key == null),
+                            userId = userId,
                         )
                     } else {
                         mediaProviderClient.fetchMedia(
@@ -90,6 +92,7 @@ class MediaPagingSource(
                             configuration,
                             shouldEnableItemsBeforeCount = true,
                             shouldEnableItemsAfterCount = shouldEnableJumping,
+                            userId = userId,
                         )
                     }
                 } catch (e: Exception) {

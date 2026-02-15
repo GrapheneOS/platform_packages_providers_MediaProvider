@@ -1313,6 +1313,7 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
                         mediaId = "Test",
                         pickerId = 1000L,
                         authority = "a",
+                        userId = 1,
                         mediaSource = MediaSource.LOCAL,
                         mediaUri =
                             Uri.EMPTY.buildUpon()
@@ -1463,6 +1464,7 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
                         mediaId = "Test",
                         pickerId = 1000L,
                         authority = "a",
+                        userId = 1,
                         mediaSource = MediaSource.LOCAL,
                         mediaUri =
                             Uri.EMPTY.buildUpon()
@@ -1673,6 +1675,7 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
                         mediaId = "Test",
                         pickerId = 1000L,
                         authority = "a",
+                        userId = 1,
                         mediaSource = MediaSource.LOCAL,
                         mediaUri =
                             Uri.EMPTY.buildUpon()

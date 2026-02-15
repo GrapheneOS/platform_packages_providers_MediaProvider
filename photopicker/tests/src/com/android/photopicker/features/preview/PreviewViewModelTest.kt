@@ -141,6 +141,7 @@ class PreviewViewModelTest {
             mediaId = "id",
             pickerId = 1000L,
             authority = "a",
+            userId = 1,
             mediaSource = MediaSource.LOCAL,
             mediaUri =
                 Uri.EMPTY.buildUpon()
@@ -173,6 +174,7 @@ class PreviewViewModelTest {
             mediaId = "id2",
             pickerId = 1000L,
             authority = "a",
+            userId = 1,
             mediaSource = MediaSource.LOCAL,
             mediaUri =
                 Uri.EMPTY.buildUpon()
@@ -206,6 +208,7 @@ class PreviewViewModelTest {
             mediaId = "video_id",
             pickerId = 987654321L,
             authority = MockContentProviderWrapper.AUTHORITY,
+            userId = 1,
             mediaSource = MediaSource.LOCAL,
             mediaUri =
                 Uri.EMPTY.buildUpon()
