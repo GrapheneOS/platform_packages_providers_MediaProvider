@@ -112,6 +112,13 @@
                 android:textSize="16sp"
                 android:visibility="gone"/>
             <CheckBox
+                android:id="@+id/cbx_embedded_photopicker_expanded"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="SET EMBEDDED PHOTOPICKER EXPANDED"
+                android:textSize="16sp"
+                android:visibility="gone"/>
+            <CheckBox
                 android:id="@+id/cbx_embedded_photopicker_scroll"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -194,6 +201,103 @@
                     android:enabled="false"
                     android:hint="Color long value(for ex: 0xFFFF0000)"
                     android:textSize="16sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <CheckBox
+                    android:id="@+id/cbx_set_hsr_params"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="SET HIGHLIGHT RESULTS PARAMS"
+                    android:textSize="16sp" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <CheckBox
+                            android:id="@+id/cbx_search_highlight"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Search highlight"
+                            android:textSize="16sp"
+                            android:layout_marginLeft="30dp"
+                            android:enabled="false"/>
+                        <EditText
+                            android:id="@+id/edittext_hsr_query"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:enabled="false"
+                            android:hint="Enter highlight search query"
+                            android:textSize="16sp"
+                            android:layout_marginLeft="10dp"/>
+                    </LinearLayout>
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+                        <CheckBox
+                            android:id="@+id/cbx_album_highlight"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Album highlight"
+                            android:textSize="16sp"
+                            android:layout_marginLeft="30dp"
+                            android:enabled="false"/>
+                        <RadioGroup
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
+                            <RadioButton android:id="@+id/rb_album_favorites"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Favorites"
+                                android:enabled="false"/>
+                            <RadioButton android:id="@+id/rb_album_camera"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Camera"
+                                android:enabled="false"/>
+                            <RadioButton android:id="@+id/rb_album_downloads"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Downloads"
+                                android:enabled="false"/>
+                            <RadioButton android:id="@+id/rb_album_screenshots"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Screenshots"
+                                android:enabled="false"/>
+                            <RadioButton android:id="@+id/rb_album_videos"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Videos"
+                                android:enabled="false"/>
+                        </RadioGroup>
+                    </LinearLayout>
+                    <RadioGroup
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginLeft="20dp">
+                        <RadioButton android:id="@+id/rb_hsr_collapsed_type"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="HighlightType: Collapsed"
+                            android:enabled="false"/>
+                        <RadioButton android:id="@+id/rb_hsr_expanded_type"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="HighlightType: Expanded"
+                            android:enabled="false"/>
+                    </RadioGroup>
+                </LinearLayout>
             </LinearLayout>
 
             <TextView
