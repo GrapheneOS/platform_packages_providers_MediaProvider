@@ -60,6 +60,7 @@ package android.graphics.pdf {
     method public int getRenderFlags();
     method @FlaggedApi("android.graphics.pdf.flags.enable_render_params_form_options") public int getRenderFormContentMode();
     method public int getRenderMode();
+    method @FlaggedApi("android.graphics.pdf.flags.enable_render_page_object_flags") public int getRenderPageObjectFlags();
     field @FlaggedApi("android.graphics.pdf.flags.enable_edit_pdf_text_annotations") public static final int FLAG_RENDER_FREETEXT_ANNOTATIONS = 16; // 0x10
     field public static final int FLAG_RENDER_HIGHLIGHT_ANNOTATIONS = 4; // 0x4
     field @FlaggedApi("android.graphics.pdf.flags.enable_edit_pdf_stamp_annotations") public static final int FLAG_RENDER_STAMP_ANNOTATIONS = 8; // 0x8
@@ -69,6 +70,10 @@ package android.graphics.pdf {
     field @FlaggedApi("android.graphics.pdf.flags.enable_render_params_form_options") public static final int RENDER_FORM_CONTENT_ENABLED = 1; // 0x1
     field public static final int RENDER_MODE_FOR_DISPLAY = 1; // 0x1
     field public static final int RENDER_MODE_FOR_PRINT = 2; // 0x2
+    field @FlaggedApi("android.graphics.pdf.flags.enable_render_page_object_flags") public static final int RENDER_PAGE_OBJECT_EXCLUDE_IMAGE = 4; // 0x4
+    field @FlaggedApi("android.graphics.pdf.flags.enable_render_page_object_flags") public static final int RENDER_PAGE_OBJECT_EXCLUDE_NONE = 0; // 0x0
+    field @FlaggedApi("android.graphics.pdf.flags.enable_render_page_object_flags") public static final int RENDER_PAGE_OBJECT_EXCLUDE_PATH = 2; // 0x2
+    field @FlaggedApi("android.graphics.pdf.flags.enable_render_page_object_flags") public static final int RENDER_PAGE_OBJECT_EXCLUDE_TEXT = 8; // 0x8
   }
 
   public static final class RenderParams.Builder {
@@ -77,6 +82,7 @@ package android.graphics.pdf {
     method @NonNull public android.graphics.pdf.RenderParams.Builder setRenderFlags(int);
     method @NonNull public android.graphics.pdf.RenderParams.Builder setRenderFlags(int, int);
     method @FlaggedApi("android.graphics.pdf.flags.enable_render_params_form_options") @NonNull public android.graphics.pdf.RenderParams.Builder setRenderFormContentMode(int);
+    method @FlaggedApi("android.graphics.pdf.flags.enable_render_page_object_flags") @NonNull public android.graphics.pdf.RenderParams.Builder setRenderPageObjectFlags(int);
   }
 
 }

@@ -19,6 +19,9 @@ package android.graphics.pdf;
 import android.annotation.FlaggedApi;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
+import android.graphics.pdf.component.PdfPageImageObject;
+import android.graphics.pdf.component.PdfPagePathObject;
+import android.graphics.pdf.component.PdfPageTextObject;
 import android.graphics.pdf.flags.Flags;
 
 import java.lang.annotation.Retention;
@@ -95,16 +98,35 @@ public final class RenderParams {
     @FlaggedApi(Flags.FLAG_ENABLE_RENDER_PARAMS_FORM_OPTIONS)
     public static final int RENDER_FORM_CONTENT_DEFAULT = 3;
 
+    /** Flag to exclude {@link PdfPagePathObject} in the rendered page bitmaps */
+    @FlaggedApi(Flags.FLAG_ENABLE_RENDER_PAGE_OBJECT_FLAGS)
+    public static final int RENDER_PAGE_OBJECT_EXCLUDE_PATH = 1 << 1;
+
+    /** Flag to exclude {@link PdfPageImageObject} in the rendered page bitmaps */
+    @FlaggedApi(Flags.FLAG_ENABLE_RENDER_PAGE_OBJECT_FLAGS)
+    public static final int RENDER_PAGE_OBJECT_EXCLUDE_IMAGE = 1 << 2;
+
+    /** Flag to exclude {@link PdfPageTextObject} in the rendered page bitmaps */
+    @FlaggedApi(Flags.FLAG_ENABLE_RENDER_PAGE_OBJECT_FLAGS)
+    public static final int RENDER_PAGE_OBJECT_EXCLUDE_TEXT = 1 << 3;
+
+    /** Flag to include all the page objects in the rendered page bitmaps */
+    @FlaggedApi(Flags.FLAG_ENABLE_RENDER_PAGE_OBJECT_FLAGS)
+    public static final int RENDER_PAGE_OBJECT_EXCLUDE_NONE = 0;
+
     private final int mRenderMode;
     private final int mRenderFlags;
 
     private final int mRenderFormContentMode;
+    private final int mRenderPageObjectFlags;
 
     private RenderParams(int renderMode, int renderFlags,
-            @RenderFormContentMode int renderFormContentMode) {
+            @RenderFormContentMode int renderFormContentMode,
+            @RenderPageObjectFlags int renderPageObjectFlags) {
         this.mRenderMode = renderMode;
         this.mRenderFlags = renderFlags;
         this.mRenderFormContentMode = renderFormContentMode;
+        this.mRenderPageObjectFlags = renderPageObjectFlags;
     }
 
     private static int getRenderMask() {
@@ -145,6 +167,16 @@ public final class RenderParams {
         return mRenderFormContentMode;
     }
 
+    /**
+     * Returns the bitmask of the render page object flags.
+     *
+     * @see RenderPageObjectFlags
+     */
+    @FlaggedApi(Flags.FLAG_ENABLE_RENDER_PAGE_OBJECT_FLAGS)
+    public int getRenderPageObjectFlags() {
+        return mRenderPageObjectFlags;
+    }
+
     /** @hide */
     public int getRenderAnnotations() {
         return mRenderFlags & getRenderMask();
@@ -171,6 +203,18 @@ public final class RenderParams {
     }
 
     /** @hide */
+    @IntDef(flag = true, prefix = {"RENDER_PAGE_OBJECT_"}, value = {
+            RENDER_PAGE_OBJECT_EXCLUDE_PATH,
+            RENDER_PAGE_OBJECT_EXCLUDE_IMAGE,
+            RENDER_PAGE_OBJECT_EXCLUDE_TEXT,
+            RENDER_PAGE_OBJECT_EXCLUDE_NONE
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface RenderPageObjectFlags {
+
+    }
+
+    /** @hide */
     @IntDef({
             RENDER_FORM_CONTENT_ENABLED,
             RENDER_FORM_CONTENT_DISABLED,
@@ -193,6 +237,9 @@ public final class RenderParams {
         @RenderFormContentMode
         private int mRenderFormContentMode = RENDER_FORM_CONTENT_DEFAULT;
 
+        @RenderPageObjectFlags
+        private int mRenderPageObjectFlags = RENDER_PAGE_OBJECT_EXCLUDE_NONE;
+
         /**
          * Create a builder for constructing a {@link RenderParams} object with the render mode.
          *
@@ -214,6 +261,25 @@ public final class RenderParams {
         @NonNull
         public Builder setRenderFlags(@RenderFlags int renderFlags) {
             setRenderFlags(renderFlags, getRenderMask());
+            return this;
+        }
+
+        /**
+         * Sets the state of the render flag for page objects.
+         * Can be one of or Bitwise OR of
+         * {@link #RENDER_PAGE_OBJECT_EXCLUDE_PATH} ,
+         * {@link #RENDER_PAGE_OBJECT_EXCLUDE_IMAGE},
+         * {@link #RENDER_PAGE_OBJECT_EXCLUDE_TEXT}
+         *
+         * @param flags The bitmask of the flags which
+         *              denote which type of page objects to exclude from the
+         *              page bitmap or {@link #RENDER_PAGE_OBJECT_EXCLUDE_NONE} to include all types
+         *              of page objects.
+         */
+        @NonNull
+        @FlaggedApi(Flags.FLAG_ENABLE_RENDER_PAGE_OBJECT_FLAGS)
+        public Builder setRenderPageObjectFlags(@RenderPageObjectFlags int flags) {
+            this.mRenderPageObjectFlags = flags;
             return this;
         }
 
@@ -283,7 +349,8 @@ public final class RenderParams {
          */
         @NonNull
         public RenderParams build() {
-            return new RenderParams(this.mRenderMode, this.mRenderFlags, mRenderFormContentMode);
+            return new RenderParams(this.mRenderMode, this.mRenderFlags, mRenderFormContentMode,
+                    mRenderPageObjectFlags);
         }
     }
 }
