@@ -52,6 +52,10 @@ static const int FLAG_RENDER_TEXT_ANNOTATIONS = 1 << 1;
 static const int FLAG_RENDER_HIGHLIGHT_ANNOTATIONS = 1 << 2;
 static const int FLAG_RENDER_STAMP_ANNOTATIONS = 1 << 3;
 static const int FLAG_RENDER_FREETEXT_ANNOTATIONS = 1 << 4;
+
+static const int RENDER_PAGE_OBJECT_EXCLUDE_PATH = 1 << 1;
+static const int RENDER_PAGE_OBJECT_EXCLUDE_IMAGE = 1 << 2;
+static const int RENDER_PAGE_OBJECT_EXCLUDE_TEXT = 1 << 3;
 // LINT.ThenChange(packages/providers/MediaProvider/pdf/framework/java/android/graphics/pdf/RenderParams.java)
 
 static const std::unordered_map<int, std::vector<int>> renderFlagsAnnotsMap = {
@@ -62,6 +66,11 @@ static const std::unordered_map<int, std::vector<int>> renderFlagsAnnotsMap = {
         {FLAG_RENDER_HIGHLIGHT_ANNOTATIONS, std::vector<int>{FPDF_ANNOT_HIGHLIGHT}},
         {FLAG_RENDER_STAMP_ANNOTATIONS, std::vector<int>{FPDF_ANNOT_STAMP}},
         {FLAG_RENDER_FREETEXT_ANNOTATIONS, std::vector<int>{FPDF_ANNOT_FREETEXT}}};
+
+static const std::unordered_map<int, int> renderFlagsPageObjectsMap = {
+        {RENDER_PAGE_OBJECT_EXCLUDE_PATH, FPDF_PAGEOBJ_PATH},
+        {RENDER_PAGE_OBJECT_EXCLUDE_IMAGE, FPDF_PAGEOBJ_IMAGE},
+        {RENDER_PAGE_OBJECT_EXCLUDE_TEXT, FPDF_PAGEOBJ_TEXT}};
 // A start index (inclusive) and a stop index (exclusive) into the string of
 // codepoints that make up a range of text.
 typedef std::pair<int, int> TextRange;
@@ -129,8 +138,8 @@ class Page : public ICoordinateConverter {
     // Render the page to the output bitmap, applying the appropriate transform, clip, and
     // render mode as specified.
     void Render(FPDF_BITMAP bitmap, FS_MATRIX transform, int clip_left, int clip_top,
-         int clip_right, int clip_bottom, int render_mode, int show_annot_types,
-         bool render_form_fields);
+                int clip_right, int clip_bottom, int render_mode, int show_annot_types,
+                bool render_form_fields, int hidePageObjectTypes);
 
     // The page has a transform that must be applied to all characters and objects
     // on the page. This transforms from the page's internal co-ordinate system

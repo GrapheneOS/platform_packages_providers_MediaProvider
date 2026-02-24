@@ -289,7 +289,8 @@ public class PdfProcessor {
                     transformArr,
                     renderMode,
                     params.getRenderAnnotations(),
-                    renderFormFields);
+                    renderFormFields,
+                    params.getRenderPageObjectFlags());
         }
     }
 
