@@ -26,4 +26,19 @@
 
     <!-- Content description for the location button when location metadata sharing is disabled -->
     <string name="photopicker_location_disabled_description" translation_description="Content description for the location button when location metadata sharing is disabled. [CHAR_LIMIT=NONE]">Location sharing disabled</string>
+
+    <!-- Heading for the location metadata consent dialog -->
+    <string name="photopicker_location_consent_dialog_heading" translation_description="Heading for the location metadata consent dialog. [CHAR_LIMIT=38]">Include location info?</string>
+
+    <!-- Description for the location metadata consent dialog, explaining that the app is requesting location info -->
+    <string name="photopicker_location_consent_request_desc" translation_description="Description for the location metadata consent dialog, explaining that the app is requesting location info. [CHAR_LIMIT=NONE]"><xliff:g id="app_name" example="Messages">%1$s</xliff:g> is requesting location info with the photos and videos you select</string>
+
+    <!-- Button text to decline sharing location metadata -->
+    <string name="photopicker_location_dont_include" translation_description="Button text to decline sharing location metadata. [CHAR_LIMIT=24]">Don\'t include</string>
+
+    <!-- Button text to approve sharing location metadata -->
+    <string name="photopicker_location_include" translation_description="Button text to approve sharing location metadata. [CHAR_LIMIT=24]">Include location</string>
+
+    <!-- Fallback text for the location metadata consent dialog when the requesting app's name cannot be determined -->
+    <string name="photopicker_this_app" translation_description="Fallback text for the location metadata consent dialog when the requesting app's name cannot be determined. [CHAR_LIMIT=NONE]">This app</string>
 </resources>

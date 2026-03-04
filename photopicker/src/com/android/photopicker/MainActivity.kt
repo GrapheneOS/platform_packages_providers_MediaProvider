@@ -32,6 +32,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -73,6 +74,9 @@ import com.android.photopicker.core.user.UserMonitor
 import com.android.photopicker.data.DataService
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.extensions.canHandleGetContentIntentMimeTypes
+import com.android.photopicker.features.locationmetadata.LocationConsentDialogOverlay
+import com.android.photopicker.features.locationmetadata.LocationMetadataFeature
+import com.android.photopicker.features.locationmetadata.LocationMetadataViewModel
 import com.android.photopicker.features.preparemedia.PrepareMediaFeature
 import com.android.photopicker.features.preparemedia.PrepareMediaResult
 import com.android.photopicker.features.preparemedia.PrepareMediaResult.PrepareMediaFailed
@@ -149,6 +153,11 @@ class MainActivity : Hilt_MainActivity() {
      * activity.
      */
     private var _prepareDeferred: CompletableDeferred<PrepareMediaResult> = CompletableDeferred()
+
+    private val isLocationMetadataFeatureEnabled: Boolean
+        get() = featureManager.get().isFeatureEnabled(LocationMetadataFeature::class.java)
+
+    private val locationMetadataViewModel: LocationMetadataViewModel by viewModels()
 
     /**
      * Public access to the deferred, behind a getter. (To ensure any access to this property always
@@ -257,6 +266,23 @@ class MainActivity : Hilt_MainActivity() {
                             obtainPreparerDeferred = { prepareDeferred },
                             disruptiveDataNotification,
                         )
+                    }
+
+                    /**
+                     * Shows a user consent dialog when the calling app requests location metadata
+                     * for the first time.
+                     *
+                     * This dialog is shown only once per app upon its first request for location
+                     * metadata, asking the user for their location sharing preference. While this
+                     * dialog is visible, and until the user makes a choice, all interactions with
+                     * the underlying PhotoPicker surface are blocked.
+                     *
+                     * After the user makes their choice, the location button status is updated
+                     * accordingly. The user can subsequently change their choice at any time using
+                     * the location button on the PhotoPicker.
+                     */
+                    if (isLocationMetadataFeatureEnabled) {
+                        LocationConsentDialogOverlay(locationMetadataViewModel)
                     }
                 }
             }
