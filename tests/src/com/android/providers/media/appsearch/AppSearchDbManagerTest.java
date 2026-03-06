@@ -16,6 +16,11 @@
 
 package com.android.providers.media.appsearch;
 
+import static android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO;
+import static android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE;
+import static android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO;
+import static android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY;
+
 import static androidx.appsearch.app.AppSearchSchema.StringPropertyConfig.INDEXING_TYPE_EXACT_TERMS;
 import static androidx.appsearch.app.SearchSpec.RANKING_STRATEGY_RELEVANCE_SCORE;
 
@@ -137,7 +142,8 @@ public class AppSearchDbManagerTest {
         assertEquals(1, results.size());
         GenericDocument initialDocument = results.get(0);
         assertEquals(100, initialDocument.getPropertyLong(MediaItem.PROPERTY_FILE_ID));
-        assertEquals(1, initialDocument.getPropertyLong(MediaItem.PROPERTY_MEDIA_TYPE));
+        assertEquals(MEDIA_TYPE_IMAGE,
+                initialDocument.getPropertyLong(MediaItem.PROPERTY_MEDIA_TYPE));
     }
 
     @Test
@@ -553,7 +559,7 @@ public class AppSearchDbManagerTest {
 
     @NonNull
     private MediaItem getImageDocument() {
-        MediaItem img = new MediaItem(100, 1, 10000, "external_primary");
+        MediaItem img = new MediaItem(100, MEDIA_TYPE_IMAGE, 10000, VOLUME_EXTERNAL_PRIMARY);
         img.setLabelsExtracted("cat basket kitten");
         img.setLocationExtracted("london");
         img.setMetadataExtracted("dog");
@@ -563,7 +569,7 @@ public class AppSearchDbManagerTest {
 
     @NonNull
     private MediaItem createDocumentWithDifferentLabels(String label, int repeat, long fileId) {
-        MediaItem img = new MediaItem(fileId, 1, 10000, "external_primary");
+        MediaItem img = new MediaItem(fileId, MEDIA_TYPE_IMAGE, 10000, VOLUME_EXTERNAL_PRIMARY);
         img.setMetadataExtracted("foo ".repeat(repeat) + label);
         img.setEmbeddings(Collections.singletonList(getEmbeddingForText("bar")));
         img.setLabelsExtracted("foo");
@@ -573,7 +579,7 @@ public class AppSearchDbManagerTest {
 
     @NonNull
     private MediaItem getVideoDocument() {
-        MediaItem video = new MediaItem(101, 2, 20000, "external_primary");
+        MediaItem video = new MediaItem(101, MEDIA_TYPE_VIDEO, 20000, VOLUME_EXTERNAL_PRIMARY);
         video.setLabelsExtracted("house");
         video.setLocationExtracted("bengaluru");
         video.setMetadataExtracted("dog bark puppy");
@@ -593,6 +599,36 @@ public class AppSearchDbManagerTest {
             vector[0] = -1.0f; vector[1] = -1.0f;
         }
         return new EmbeddingVector(vector, MODEL_SIG);
+    }
+
+    @Test
+    public void testGetModelSignatureForEmbeddings() throws Exception {
+        MediaItem image = getImageDocument();
+        MediaItem video = getVideoDocument();
+        indexDocuments(image, video);
+
+        // Test with matching media type
+        assertEquals(MODEL_SIG, mAppSearchDbManager.getModelSignatureForEmbeddings(
+                List.of(MEDIA_TYPE_IMAGE)).get());
+        assertEquals(MODEL_SIG, mAppSearchDbManager.getModelSignatureForEmbeddings(
+                List.of(MEDIA_TYPE_VIDEO)).get());
+        assertEquals(MODEL_SIG, mAppSearchDbManager.getModelSignatureForEmbeddings(
+                List.of(MEDIA_TYPE_IMAGE, MEDIA_TYPE_VIDEO)).get());
+
+        // Test with media type that has no documents
+        assertTrue(mAppSearchDbManager.getModelSignatureForEmbeddings(
+                List.of(MEDIA_TYPE_AUDIO)).isEmpty());
+
+        // Test with empty target list
+        assertTrue(mAppSearchDbManager.getModelSignatureForEmbeddings(
+                Collections.emptyList()).isEmpty());
+
+        // Test with document having no embeddings
+        MediaItem audioNoEmbedding = new MediaItem(103, MEDIA_TYPE_AUDIO, 30000,
+                VOLUME_EXTERNAL_PRIMARY);
+        mAppSearchDbManager.insertDocuments(List.of(audioNoEmbedding));
+        assertTrue(mAppSearchDbManager.getModelSignatureForEmbeddings(
+                List.of(MEDIA_TYPE_AUDIO)).isEmpty());
     }
 
     private void deleteAllDocuments() throws Exception {

@@ -16,6 +16,8 @@
 
 package com.android.providers.media.photopicker;
 
+import static com.android.providers.media.appsearch.AppSearchDbManager.MAX_BULK_OPERATIONS_SIZE;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assume.assumeFalse;
@@ -194,7 +196,7 @@ public class PhotoPickerProviderTest {
 
             mediaItems.add(item);
 
-            if (mediaItems.size() >= 1000) {
+            if (mediaItems.size() >= MAX_BULK_OPERATIONS_SIZE) {
                 mAppSearchDbManager.insertDocuments(mediaItems);
                 mediaItems.clear();
             }

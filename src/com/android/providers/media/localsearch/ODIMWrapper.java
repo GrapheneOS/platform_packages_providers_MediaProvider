@@ -16,11 +16,14 @@
 
 package com.android.providers.media.localsearch;
 
+import static com.android.providers.media.MediaProvider.MEDIAPROVIDER_PREFS;
+import static com.android.providers.media.localsearch.DefaultMediaLabelResolver.getProcessingRequestedPerMediaType;
 import static com.android.providers.media.localsearch.ODIUtils.createAppSearchEmbeddingVectorFromResponse;
 import static com.android.providers.media.localsearch.ODIUtils.createEmbeddingRequestForText;
 import static com.android.providers.media.localsearch.ODIUtils.createEmbeddingVectorListFromResponse;
 import static com.android.providers.media.localsearch.ODIUtils.createImageDescriptionFromResponse;
 import static com.android.providers.media.localsearch.ODIUtils.createImageDescriptionRequestForMedia;
+import static com.android.providers.media.localsearch.ProcessingUtils.getMediaTypesWithEmbeddingsRequested;
 
 import android.annotation.NonNull;
 import android.app.ondeviceintelligence.ModelDownloadCallback;
@@ -34,6 +37,7 @@ import android.app.ondeviceintelligence.imagedescription.ImageDescriptionModel;
 import android.app.ondeviceintelligence.imagedescription.ImageDescriptionRequest;
 import android.app.ondeviceintelligence.imagedescription.ImageDescriptionResponse;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.CancellationSignal;
@@ -45,10 +49,13 @@ import android.util.Log;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
+import com.android.providers.media.appsearch.AppSearchDbManager;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
@@ -73,6 +80,16 @@ public final class ODIMWrapper {
     private static final int FETCH_IMAGE_DESCRIPTION_MODEL_TIMEOUT_SECONDS = 60;
     private static final int GENERATE_DESCRIPTION_FOR_MEDIA_TIMEOUT_SECONDS = 300;
     private static final int GENERATE_DESCRIPTION_REQUEST_LIMIT = 100;
+    public static final String EMBEDDING_MODEL_SIGNATURE_SHARED_PREF = "embedding_model_signature";
+
+    private static volatile Optional<EmbeddingModel> sEmbeddingModel = Optional.empty();
+    private static volatile int sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_UNAVAILABLE;
+
+    private static volatile Optional<ImageDescriptionModel> sImageDescriptionModel =
+            Optional.empty();
+    private static volatile int sImageDescriptionModelStatus =
+            ImageDescriptionModel.MODEL_STATUS_UNAVAILABLE;
+
     private final OnDeviceIntelligenceManager mIntelligenceManager;
     private final Executor mExecutor;
     private final Context mContext;
@@ -255,7 +272,6 @@ public final class ODIMWrapper {
     /**
      * Synchronously generates embeddings for a list of media files identified by their Uris.
      *
-     * @param model               the embedding model to use.
      * @param uriToDescriptionMap a map of media URIs to their corresponding text descriptions.
      * @param signal              a cancellation signal to stop the generation.
      * @return a map of media URIs to their generated list of {@link EmbeddingVector}s.
@@ -263,10 +279,11 @@ public final class ODIMWrapper {
      * @throws IllegalStateException    if there is an error generating the embeddings.
      */
     @NonNull
-    public Map<Uri, List<EmbeddingVector>> generateEmbeddingsForMedia(EmbeddingModel model,
+    public Map<Uri, List<EmbeddingVector>> generateEmbeddingsForMedia(
             Map<Uri, List<String>> uriToDescriptionMap, CancellationSignal signal) {
-        if (model == null) {
-            throw new IllegalArgumentException("Embedding Model is null");
+        Optional<EmbeddingModel> model = getEmbeddingModel(signal);
+        if (model.isEmpty()) {
+            return new HashMap<>();
         }
 
         if (uriToDescriptionMap == null || uriToDescriptionMap.isEmpty()) {
@@ -310,7 +327,7 @@ public final class ODIMWrapper {
                 }
 
                 try {
-                    model.generateEmbeddings(request, signal, mExecutor,
+                    model.get().generateEmbeddings(request, signal, mExecutor,
                             new OutcomeReceiver<EmbeddingResponse,
                                     OnDeviceIntelligenceException>() {
                                 @Override
@@ -348,7 +365,7 @@ public final class ODIMWrapper {
                     uriToEmbeddingResponseMap.entrySet()) {
                 uriToEmbeddingsMap.put(response.getKey(),
                         createEmbeddingVectorListFromResponse(response.getValue(),
-                                model.getModelSignature()));
+                                model.get().getModelSignature()));
             }
 
 
@@ -362,7 +379,6 @@ public final class ODIMWrapper {
     /**
      * Synchronously generates embeddings for the provided text string.
      *
-     * @param model  the embedding model to use.
      * @param text   the text to generate embeddings for.
      * @param signal a cancellation signal to stop the generation.
      * @return a list of generated {@link EmbeddingVector}s, or an empty list if input is empty.
@@ -372,9 +388,10 @@ public final class ODIMWrapper {
      */
     @NonNull
     public List<androidx.appsearch.app.EmbeddingVector> generateEmbeddingForSearchText(
-            EmbeddingModel model, String text, CancellationSignal signal) {
-        if (model == null) {
-            throw new IllegalArgumentException("Embedding Model is null");
+            String text, CancellationSignal signal) {
+        Optional<EmbeddingModel> model = getEmbeddingModel(signal);
+        if (model.isEmpty()) {
+            return new ArrayList<>();
         }
 
         if (text == null || text.isEmpty()) {
@@ -386,7 +403,7 @@ public final class ODIMWrapper {
             EmbeddingRequest request = createEmbeddingRequestForText(List.of(text));
             CompletableFuture<EmbeddingResponse> future = new CompletableFuture<>();
 
-            model.generateEmbeddings(request, signal, mExecutor,
+            model.get().generateEmbeddings(request, signal, mExecutor,
                     new OutcomeReceiver<EmbeddingResponse, OnDeviceIntelligenceException>() {
                         @Override
                         public void onResult(EmbeddingResponse result) {
@@ -402,7 +419,8 @@ public final class ODIMWrapper {
             EmbeddingResponse response = future.get(GENERATE_EMBEDDING_FOR_TEXT_TIMEOUT_SECONDS,
                     TimeUnit.SECONDS);
 
-            return createAppSearchEmbeddingVectorFromResponse(response, model.getModelSignature());
+            return createAppSearchEmbeddingVectorFromResponse(response,
+                    model.get().getModelSignature());
         } catch (Exception e) {
             Log.e(TAG, "generateEmbeddingForSearchText: "
                     + "Error generating embeddings for search text", e);
@@ -552,16 +570,16 @@ public final class ODIMWrapper {
      * Synchronously generates image descriptions for a list of media files identified by their
      * URIs.
      *
-     * @param model  the image description model to use for generation.
      * @param uris   a list of URIs to generate image descriptions for.
      * @param signal a cancellation signal to stop the generation.
      * @return a map of URIs to their generated list of image descriptions.
      */
     @NonNull
-    public Map<Uri, List<String>> generateImageDescriptionForMedia(ImageDescriptionModel model,
+    public Map<Uri, List<String>> generateImageDescriptionForMedia(
             List<Uri> uris, CancellationSignal signal) {
-        if (model == null) {
-            throw new IllegalArgumentException("Image Description Model is null");
+        Optional<ImageDescriptionModel> model = getImageDescriptionModel(signal);
+        if (model.isEmpty()) {
+            return new HashMap<>();
         }
 
         if (uris == null || uris.isEmpty()) {
@@ -601,7 +619,7 @@ public final class ODIMWrapper {
                 }
 
                 try {
-                    model.generateImageDescription(request, signal, mExecutor,
+                    model.get().generateImageDescription(request, signal, mExecutor,
                             new ImageDescriptionCallback() {
                                 @Override
                                 public void onNewText(@NonNull String text) {
@@ -657,5 +675,224 @@ public final class ODIMWrapper {
             Log.e(TAG, "generateImageDescriptionForMedia: Error generating image descriptions", e);
             throw new IllegalStateException(e);
         }
+    }
+
+    /**
+     * Synchronously retrieves the embedding model using a lazy-initialization pattern.
+     *
+     * <p> Checks if the model is already available in the static cache.
+     *
+     * <p> If not available, Attempts to fetch the model using an existing signature or by listing
+     * all available models. Defaults to the first available model if multiple are found.
+     * <li> Checks the current status of the model. If it is already available, updates the cache
+     * and returns it.</li>
+     * <li>If the model is downloadable, initiates an asynchronous download using
+     * {@link #downloadEmbeddingModel(EmbeddingModel, CancellationSignal)}.
+     * The cache and status are updated asynchronously upon completion.</li>
+     *
+     * @param signal a cancellation signal to stop the download if it's initiated.
+     * @return the {@link EmbeddingModel} if it's currently available.
+     * @throws IllegalStateException if SDK version is not supported, download is in progress,
+     *                               failed to download or if model is not available.
+     */
+    @NonNull
+    public Optional<EmbeddingModel> getEmbeddingModel(CancellationSignal signal) {
+        if (sEmbeddingModel.isPresent()
+                && sEmbeddingModelStatus == EmbeddingModel.MODEL_STATUS_AVAILABLE) {
+            return sEmbeddingModel;
+        }
+
+        if (sEmbeddingModelStatus == EmbeddingModel.MODEL_STATUS_DOWNLOADING) {
+            Log.d(TAG, "Embedding Model download is in progress");
+            return Optional.empty();
+        }
+
+        return loadEmbeddingModel(signal);
+    }
+
+    private synchronized Optional<EmbeddingModel> loadEmbeddingModel(CancellationSignal signal) {
+        signal.throwIfCanceled();
+
+        if (sEmbeddingModel.isEmpty()) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                throw new IllegalStateException(
+                        "SDK version " + Build.VERSION.SDK_INT + " is not supported");
+            }
+
+            Optional<String> modelSignature = fetchExistingEmbeddingModelSig();
+            EmbeddingModel model = null;
+
+            if (modelSignature.isPresent()) {
+                model = fetchEmbeddingModel(modelSignature.get());
+            }
+
+            if (model == null) {
+                signal.throwIfCanceled();
+                List<EmbeddingModel> embeddingModels = listEmbeddingModels();
+                if (embeddingModels.isEmpty()) {
+                    throw new UnsupportedOperationException("No embedding models found.");
+                }
+
+                // Default to the first available model
+                model = embeddingModels.get(0);
+            }
+
+            sEmbeddingModelStatus = getEmbeddingModelStatus(model);
+
+            if (sEmbeddingModelStatus == EmbeddingModel.MODEL_STATUS_AVAILABLE) {
+                sEmbeddingModel = Optional.of(model);
+                storeModelSignatureInSharedPref(model.getModelSignature());
+                return sEmbeddingModel;
+            } else if (sEmbeddingModelStatus == EmbeddingModel.MODEL_STATUS_DOWNLOADABLE
+                    || sEmbeddingModelStatus == EmbeddingModel.MODEL_STATUS_DOWNLOADING) {
+                signal.throwIfCanceled();
+
+                sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_DOWNLOADING;
+                final EmbeddingModel finalModel = model;
+                downloadEmbeddingModel(model, signal).thenAccept(success -> {
+                    if (success) {
+                        sEmbeddingModel = Optional.of(finalModel);
+                        sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_AVAILABLE;
+                        storeModelSignatureInSharedPref(finalModel.getModelSignature());
+                        Log.i(TAG, "Successfully downloaded embedding model.");
+                    } else {
+                        Log.e(TAG, "Failed to download embedding model.");
+                        sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_UNAVAILABLE;
+                    }
+                }).exceptionally(error -> {
+                    sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_UNAVAILABLE;
+                    Log.e(TAG, "Failed to download embedding model.", error);
+                    return null;
+                });
+            }
+        }
+
+        Log.w(TAG, "Embedding Model is not available");
+        return Optional.empty();
+    }
+
+    /**
+     * Fetch signature of the existing Embedding model from SharedPreferences.
+     * If the model signature is not present, check AppSearch for the model signature for existing
+     * embeddings and update the SharedPreferences to store the correct model signature string.
+     */
+    @NonNull
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private Optional<String> fetchExistingEmbeddingModelSig() {
+        // SharedPrefs is the first source of truth for embedding model signature
+        SharedPreferences prefs = mContext.getSharedPreferences(MEDIAPROVIDER_PREFS,
+                Context.MODE_PRIVATE);
+        Optional<String> modelSignature = Optional.ofNullable(
+                prefs.getString(EMBEDDING_MODEL_SIGNATURE_SHARED_PREF, null));
+
+        if (modelSignature.isEmpty()) {
+            // Check AppSearchDb for any Document with model signature specified.
+            AppSearchDbManager appSearchDb = null;
+            try {
+                List<Integer> supportedMediaTypes = getMediaTypesWithEmbeddingsRequested(
+                        getProcessingRequestedPerMediaType());
+                appSearchDb = new AppSearchDbManager(mContext);
+                modelSignature = appSearchDb.getModelSignatureForEmbeddings(supportedMediaTypes);
+                if (modelSignature.isPresent()) {
+                    storeModelSignatureInSharedPref(modelSignature.get());
+                }
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            } finally {
+                if (appSearchDb != null) {
+                    appSearchDb.disconnect();
+                }
+            }
+        }
+
+        return modelSignature;
+    }
+
+    private void storeModelSignatureInSharedPref(String modelSignature) {
+        if (modelSignature == null || modelSignature.isEmpty()) {
+            return;
+        }
+
+        SharedPreferences prefs = mContext.getSharedPreferences(MEDIAPROVIDER_PREFS,
+                Context.MODE_PRIVATE);
+        prefs.edit().putString(EMBEDDING_MODEL_SIGNATURE_SHARED_PREF, modelSignature).apply();
+    }
+
+    /**
+     * Synchronously retrieves the image description model using a lazy-initialization pattern.
+     *
+     * <p> Checks if the model is already available in the static cache.
+     *
+     * <p> If not available, attempts to fetch the first available image description model.
+     * <li> Checks the current status of the model. If it is already available, updates the cache
+     * and returns it.</li>
+     * <li>If the model is downloadable, initiates an asynchronous download using
+     * {@link #downloadImageDescriptionModel(ImageDescriptionModel, CancellationSignal)}.
+     * The cache and status are updated asynchronously upon completion.</li>
+     *
+     * @param signal a cancellation signal to stop the download if it's initiated.
+     * @return the {@link ImageDescriptionModel} if it's currently available.
+     * @throws IllegalStateException if SDK version is not supported, download is in progress,
+     *                               failed to download or if model is not available.
+     */
+    @NonNull
+    public Optional<ImageDescriptionModel> getImageDescriptionModel(CancellationSignal signal) {
+        if (sImageDescriptionModel.isPresent()
+                && sImageDescriptionModelStatus == ImageDescriptionModel.MODEL_STATUS_AVAILABLE) {
+            return sImageDescriptionModel;
+        }
+
+        if (sImageDescriptionModelStatus == ImageDescriptionModel.MODEL_STATUS_DOWNLOADING) {
+            Log.d(TAG, "Image Description Model download is in progress");
+            return Optional.empty();
+        }
+
+        return loadImageDescriptionModel(signal);
+    }
+
+    private synchronized Optional<ImageDescriptionModel> loadImageDescriptionModel(
+            CancellationSignal signal) {
+        signal.throwIfCanceled();
+        if (sImageDescriptionModel.isEmpty()) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                throw new IllegalStateException(
+                        "SDK version " + Build.VERSION.SDK_INT + " is not supported");
+            }
+
+            ImageDescriptionModel model = fetchImageDescriptionModel();
+
+            sImageDescriptionModelStatus = getImageDescriptionModelStatus(model);
+
+            if (sImageDescriptionModelStatus == ImageDescriptionModel.MODEL_STATUS_AVAILABLE) {
+                sImageDescriptionModel = Optional.of(model);
+                return sImageDescriptionModel;
+            } else if (
+                    sImageDescriptionModelStatus
+                            == ImageDescriptionModel.MODEL_STATUS_DOWNLOADABLE
+                            || sImageDescriptionModelStatus
+                            == ImageDescriptionModel.MODEL_STATUS_DOWNLOADING) {
+                signal.throwIfCanceled();
+
+                sImageDescriptionModelStatus = ImageDescriptionModel.MODEL_STATUS_DOWNLOADING;
+                downloadImageDescriptionModel(model, signal).thenAccept(success -> {
+                    if (success) {
+                        sImageDescriptionModel = Optional.of(model);
+                        sImageDescriptionModelStatus = ImageDescriptionModel.MODEL_STATUS_AVAILABLE;
+                        Log.i(TAG, "Successfully downloaded image description model.");
+                    } else {
+                        sImageDescriptionModelStatus =
+                                ImageDescriptionModel.MODEL_STATUS_UNAVAILABLE;
+                        Log.e(TAG, "Failed to download image description model.");
+                    }
+                }).exceptionally(error -> {
+                    sImageDescriptionModelStatus = ImageDescriptionModel.MODEL_STATUS_UNAVAILABLE;
+                    Log.e(TAG, "Failed to download image description model.", error);
+                    return null;
+                });
+            }
+        }
+
+        Log.d(TAG, "Image Description Model is not available");
+        return Optional.empty();
     }
 }

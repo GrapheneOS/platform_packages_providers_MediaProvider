@@ -52,6 +52,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.stream.Collectors;
@@ -75,7 +76,7 @@ public final class AppSearchDbManager {
     static final int LATEST_SCHEMA_VERSION = 1;
     static final String SHARED_PREFERENCE_NAME = "media_appsearch_schema_version";
     static final String CURRENT_SCHEMA_VERSION = "media_appsearch_current_schema_version";
-    public static final int MAX_BULK_OPERATIONS_SIZE = 1000;
+    public static final int MAX_BULK_OPERATIONS_SIZE = 500;
 
     /** The maximum number of documents allowed in the AppSearch index. */
     public static final int MAX_DOCUMENT_COUNT = 50000;
@@ -544,6 +545,76 @@ public final class AppSearchDbManager {
         }
 
         return allFileIds;
+    }
+
+    /**
+     * Queries the database for the model signature currently in use for embeddings,
+     * restricted to the provided media types.
+     * <p>
+     * It returns the unique model signatures from the first document it encounters that contains
+     * embedding data.
+     *
+     * @param targetMediaTypes A list of media types (e.g., MEDIA_TYPE_IMAGE) known to
+     *                         potentially contain embeddings.
+     * @return Unique model signature found in the first available AppSearch document,
+     *         or an empty string if targetMediaTypes is null, empty or no embeddings exist
+     *         in any document of the specified types.
+     */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    @NonNull
+    public Optional<String> getModelSignatureForEmbeddings(@NonNull List<Integer> targetMediaTypes)
+            throws Exception {
+        if (targetMediaTypes == null || targetMediaTypes.isEmpty()) {
+            return Optional.empty();
+        }
+
+        final long startTimeMillis = SystemClock.elapsedRealtime();
+        ensureAppSearchDbConnected();
+
+        // Build a query string to filter by the provided media types
+        // Example: "mediaType == 1 OR mediaType == 3"
+        String query = targetMediaTypes.stream()
+                .map(type -> MediaItem.PROPERTY_MEDIA_TYPE + " == " + type)
+                .collect(Collectors.joining(" OR "));
+
+        // Use a projection to only load the 'embeddings' property to save memory/IO
+        SearchSpec searchSpec = new SearchSpec.Builder()
+                .addFilterNamespaces(NAMESPACE)
+                .addFilterSchemas(MediaItem.SCHEMA_TYPE)
+                .addProjection(MediaItem.SCHEMA_TYPE, List.of(MediaItem.PROPERTY_EMBEDDINGS))
+                .setNumericSearchEnabled(true)
+                .setListFilterQueryLanguageEnabled(true)
+                .setResultCountPerPage(10)
+                .build();
+
+        sReadWriteLock.readLock().lock();
+        try (SearchResults searchResults = mAppSearchSession.search(query, searchSpec)) {
+            List<SearchResult> page = searchResults.getNextPageAsync().get();
+            while (page != null && !page.isEmpty()) {
+                for (SearchResult result : page) {
+                    GenericDocument doc = result.getGenericDocument();
+                    EmbeddingVector[] vectors = doc.getPropertyEmbeddingArray(
+                            MediaItem.PROPERTY_EMBEDDINGS);
+
+                    if (vectors != null) {
+                        for (EmbeddingVector vector : vectors) {
+                            String signature = vector.getModelSignature();
+                            if (signature != null && !signature.isEmpty()) {
+                                return Optional.of(signature);
+                            }
+                        }
+                    }
+                }
+
+                page = searchResults.getNextPageAsync().get();
+            }
+        } finally {
+            sReadWriteLock.readLock().unlock();
+            Log.d(TAG, "getModelSignatureForEmbeddings() took "
+                    + (SystemClock.elapsedRealtime() - startTimeMillis) + " ms");
+        }
+
+        return Optional.empty();
     }
 
     private void ensureAppSearchDbConnected() {
