@@ -20,6 +20,7 @@ import static android.provider.BaseColumns._ID;
 import static android.provider.MediaStore.Images.ImageColumns.LATITUDE;
 import static android.provider.MediaStore.Images.ImageColumns.LONGITUDE;
 import static android.provider.MediaStore.MediaColumns.GENERATION_MODIFIED;
+import static android.provider.mediaprocessingservice.MediaProcessingService.ProcessingType;
 
 import static com.android.providers.media.MediaProvider.MEDIAPROVIDER_PREFS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.FILE_ID_COLUMN;
@@ -31,6 +32,8 @@ import static com.android.providers.media.localsearch.MediaProcessingStatus.RETR
 import static com.android.providers.media.localsearch.MediaProcessingStatus.bulkUpdateLabelStatusAsSuccess;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.insertMetadataProcessedRowInStatusTable;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.updateLocationLabelStatus;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.updateMediaLabelStatus;
+import static com.android.providers.media.localsearch.ProcessingUtils.createAppSearchEmbeddingFromResponse;
 
 import android.content.ComponentName;
 import android.content.Context;
@@ -46,6 +49,7 @@ import android.database.sqlite.SQLiteDatabase;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.Uri;
 import android.os.Build;
 import android.os.CancellationSignal;
 import android.os.IBinder;
@@ -54,6 +58,8 @@ import android.os.Trace;
 import android.provider.MediaStore;
 import android.provider.MediaStore.Files.FileColumns;
 import android.provider.mediaprocessingservice.IMediaProcessingService;
+import android.provider.mediaprocessingservice.MediaProcessingRequest;
+import android.provider.mediaprocessingservice.MediaProcessingResponse;
 import android.provider.mediaprocessingservice.MediaProcessingService;
 import android.provider.mediaprocessingservice.MediaProcessingServiceWrapper;
 import android.text.TextUtils;
@@ -81,6 +87,7 @@ import com.android.providers.media.localsearch.MetadataLabelResolver.MetadataInf
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -89,6 +96,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 /**
  * Helper class that manages media processing for local search.
@@ -142,6 +150,7 @@ public class ProcessingHelper implements AutoCloseable {
     final AppSearchDbManager mAppSearchDbManager;
     SharedPreferences mPrefs;
     private final Context mContext;
+    private DefaultMediaLabelResolver mMediaLabelResolver;
     private MediaProcessingServiceWrapper mMediaProcessingService;
 
     /**
@@ -161,12 +170,13 @@ public class ProcessingHelper implements AutoCloseable {
     }
 
     @SuppressWarnings("NewApi")
+    @VisibleForTesting
     ProcessingHelper(Context context, DatabaseHelper helper, Executor executor) throws Exception {
         if (!Flags.enableMediaProcessing()) {
             throw new IllegalStateException("Media processing feature flag is disabled");
         }
 
-        this.mContext = context;
+        mContext = context;
         mMediaProcessingServicePackage = getMediaProcessingServicePackage(context);
         mProcessingRequestedPerMediaType = getProcessingRequestedPerMediaType();
         mExternalDatabase = helper;
@@ -198,6 +208,24 @@ public class ProcessingHelper implements AutoCloseable {
 
         return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
+
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    private DefaultMediaLabelResolver getMediaLabelResolver() {
+        if (mMediaLabelResolver != null) {
+            return mMediaLabelResolver;
+        }
+
+        if (mMediaProcessingServicePackage.isEmpty()) {
+            mMediaLabelResolver = new DefaultMediaLabelResolver(mContext, mCancellationSignal);
+        }
+
+        return mMediaLabelResolver;
+    }
+
+    @VisibleForTesting
+    void setMediaLabelResolver(DefaultMediaLabelResolver resolver) {
+        mMediaLabelResolver = resolver;
     }
 
     private Optional<String> getMediaProcessingServicePackage(Context context) {
@@ -412,19 +440,27 @@ public class ProcessingHelper implements AutoCloseable {
     }
 
     /**
-     * Filters the configuration to find which media types require location processing.
+     * Filters the configuration to find which media types require the given processing type.
      *
-     * @return A list of media types that have the DEFAULT_LOCATION_PROCESSING flag set.
+     * @param processingType The processing type to filter for.
+     * @return A list of media types that have the processingType flag set.
      */
-    private List<String> getMediaTypesWithLocationRequested() {
+    private String[] getMediaTypesForRequestedProcessing(@ProcessingType int processingType) {
         List<String> requestedMediaTypes = new ArrayList<>();
         for (int mediaType : mProcessingRequestedPerMediaType.keySet()) {
-            if ((mProcessingRequestedPerMediaType.get(mediaType)
-                    & MediaProcessingService.ProcessingType.DEFAULT_LOCATION_PROCESSING) != 0) {
+            if ((mProcessingRequestedPerMediaType.get(mediaType) & processingType) != 0) {
                 requestedMediaTypes.add(String.valueOf(mediaType));
             }
         }
-        return requestedMediaTypes;
+        return requestedMediaTypes.toArray(new String[0]);
+    }
+
+    private String[] getMediaTypesWithLocationRequested() {
+        return getMediaTypesForRequestedProcessing(ProcessingType.DEFAULT_LOCATION_PROCESSING);
+    }
+
+    private String[] getMediaTypeWithEmbeddingsRequested() {
+        return getMediaTypesForRequestedProcessing(ProcessingType.DEFAULT_MEDIA_LABELS_PROCESSING);
     }
 
     /**
@@ -656,8 +692,7 @@ public class ProcessingHelper implements AutoCloseable {
         }
 
         int limit = getProcessingLimitForLocationLabels();
-        String[] requestedMediaTypesForLocation =
-                getMediaTypesWithLocationRequested().toArray(new String[0]);
+        String[] requestedMediaTypesForLocation = getMediaTypesWithLocationRequested();
 
         if (requestedMediaTypesForLocation.length == 0) {
             Log.v(TAG, "No media types require location processing");
@@ -809,6 +844,153 @@ public class ProcessingHelper implements AutoCloseable {
             }
         }
     };
+
+    /**
+     * Executes the {@link #processMediaEmbeddings()} method within and measures its execution
+     * time using system trace markers.
+     */
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    public void runProcessMediaEmbeddings() {
+        Trace.beginSection("MediaProcessing.processMediaEmbeddings");
+        try {
+            processMediaEmbeddings();
+        } catch (OperationCanceledException e) {
+            Log.e(TAG, "Media label processing cancelled", e);
+        } finally {
+            Trace.endSection();
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    private void processMediaEmbeddings() throws OperationCanceledException {
+        mCancellationSignal.throwIfCanceled();
+
+        int limit = getProcessingLimitForMediaLabels();
+        String[] requestedMediaTypesForEmbeddings = getMediaTypeWithEmbeddingsRequested();
+
+        if (requestedMediaTypesForEmbeddings.length == 0) {
+            Log.v(TAG, "No media types require media label processing");
+            return;
+        }
+
+        long lastProcessedGenModifiedForEmbeddings =
+                mPrefs.getLong(LAST_GEN_MODIFIED_WITH_MEDIA_LABEL, /* defaultValue */ 0);
+
+        final List<MediaProcessingRequest> mediaProcessingRequests =
+                mExternalDatabase.runWithTransaction((db) -> {
+                    long maxGenToProcess = findMaxGenModifiedToProcessForEmbeddings(db,
+                            lastProcessedGenModifiedForEmbeddings, limit,
+                            requestedMediaTypesForEmbeddings);
+
+                    if (maxGenToProcess == lastProcessedGenModifiedForEmbeddings) {
+                        return new ArrayList<>();
+                    }
+
+                    List<MediaProcessingRequest> requests =
+                            getRequestsToProcessEmbeddings(db,
+                                    lastProcessedGenModifiedForEmbeddings,
+                                    maxGenToProcess, requestedMediaTypesForEmbeddings);
+
+                    if (requests.isEmpty()) {
+                        Log.d(TAG, "No media files require embeddings processing in this job run");
+                        updateRowTrackerInSharedPreferences(LAST_GEN_MODIFIED_WITH_MEDIA_LABEL,
+                                maxGenToProcess);
+                    }
+
+                    return requests;
+                });
+
+        mCancellationSignal.throwIfCanceled();
+
+        if (mediaProcessingRequests.isEmpty()) {
+            Log.d(TAG, "No media processing requests found");
+            return;
+        }
+
+        Set<Long> processedIds = new HashSet<>();
+
+        int startIndex = 0;
+        while (mediaProcessingRequests.size() > startIndex) {
+            int toIndex = Math.min(startIndex + limit, mediaProcessingRequests.size());
+
+            final List<MediaProcessingResponse> responses = getResponsesFromMediaProcessingService(
+                    mediaProcessingRequests.subList(startIndex, toIndex));
+
+            mCancellationSignal.throwIfCanceled();
+
+            mExternalDatabase.runWithTransaction((db) -> {
+                long updatedGenModified = lastProcessedGenModifiedForEmbeddings;
+
+                Map<Long, Long> fileIdToGenModifiedMap =
+                        fetchCurrentGenModifiedForBatch(db, mediaProcessingRequests);
+                Map<Long, UpdateSpec> fileIdToUpdateSpecMap = new HashMap<>();
+
+                for (MediaProcessingResponse response : responses) {
+                    mCancellationSignal.throwIfCanceled();
+
+                    long fileId = Long.parseLong(response.getUri().getLastPathSegment());
+                    processedIds.add(fileId);
+
+                    if (!fileIdToGenModifiedMap.containsKey(fileId)
+                            || fileIdToGenModifiedMap.get(fileId)
+                            != response.getProcessingGenerationNumber()) {
+                        Log.d(TAG, "File state was updated. Skip writing to AppSearch for "
+                                + response.getUri());
+                        continue;
+                    }
+
+                    List<androidx.appsearch.app.EmbeddingVector> appSearchEmbeddings =
+                            createAppSearchEmbeddingFromResponse(response);
+
+                    if (appSearchEmbeddings.isEmpty()) {
+                        updateMediaLabelStatus(db, fileId, /* isSuccess */ false);
+                        updatedGenModified = Math.max(updatedGenModified,
+                                response.getProcessingGenerationNumber());
+                        continue;
+                    }
+
+                    Map<String, Object> propertyNameToValueMap = new HashMap<>();
+                    propertyNameToValueMap.put(MediaItem.PROPERTY_EMBEDDINGS, appSearchEmbeddings);
+                    fileIdToUpdateSpecMap.put(fileId, new UpdateSpec(propertyNameToValueMap));
+
+                    updateMediaLabelStatus(db, fileId, /* isSuccess */ true);
+
+                    updatedGenModified = Math.max(updatedGenModified,
+                            response.getProcessingGenerationNumber());
+                }
+
+                try {
+                    mAppSearchDbManager.updateDocuments(fileIdToUpdateSpecMap);
+                } catch (Exception e) {
+                    Log.e(TAG, "Failed to update AppSearch", e);
+                    throw new OperationCanceledException(e.getMessage());
+                }
+
+                if (updatedGenModified > lastProcessedGenModifiedForEmbeddings) {
+                    updateRowTrackerInSharedPreferences(LAST_GEN_MODIFIED_WITH_MEDIA_LABEL,
+                            updatedGenModified);
+                }
+
+                return null;
+            });
+
+            startIndex += limit;
+        }
+
+        mCancellationSignal.throwIfCanceled();
+
+        // Handle failures for mediaProcessingRequests that didn't get a response
+        mExternalDatabase.runWithTransaction((db) -> {
+            for (MediaProcessingRequest request : mediaProcessingRequests) {
+                long id = Long.parseLong(request.getUri().getLastPathSegment());
+                if (!processedIds.contains(id)) {
+                    updateMediaLabelStatus(db, id, /* isSuccess */ false);
+                }
+            }
+
+            return null;
+        });
+    }
 
     /**
      * Determines the maximum generation_modified to process in the current batch.
@@ -1003,6 +1185,128 @@ public class ProcessingHelper implements AutoCloseable {
     }
 
     /**
+     * Finds the maximum generation modified for the embeddings processing batch.
+     */
+    private long findMaxGenModifiedToProcessForEmbeddings(SQLiteDatabase db,
+            long lastGenModified, int limit, String[] requestedMediaTypes) {
+        String selectMediaTypes = TextUtils.join(",", requestedMediaTypes);
+        String selection = GEN_MODIFIED + " > ?"
+                + " AND " + MediaProcessingStatus.MEDIA_LABEL_STATUS + " < " + RETRY_LIMIT
+                + " AND " + MEDIA_TYPE + " IN (" + selectMediaTypes + ")";
+
+        String[] selectionArgs = new String[]{String.valueOf(lastGenModified)};
+
+        long maxGenModifiedToProcess = lastGenModified;
+        try (Cursor c = db.query(/*distinct*/ true, MEDIA_PROCESSING_STATUS_TABLE,
+                new String[]{GEN_MODIFIED}, selection, selectionArgs, /*groupBy*/ null,
+                /*having*/ null, /*orderBy*/ GEN_MODIFIED, /*limit*/ String.valueOf(limit),
+                mCancellationSignal)) {
+            if (c.moveToLast()) {
+                maxGenModifiedToProcess = c.getLong(0);
+            }
+        }
+
+        return maxGenModifiedToProcess;
+    }
+
+    /**
+     * Retrieves the list of {@code MediaProcessingRequest} for files that require embeddings
+     * processing in this batch.
+     */
+    @NonNull
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private List<MediaProcessingRequest> getRequestsToProcessEmbeddings(SQLiteDatabase db,
+            long lastGenModified,
+            long maxGenModifiedToProcess, String[] requestedMediaTypes) {
+        String[] projection = new String[]{FILE_ID_COLUMN, MEDIA_TYPE, GEN_MODIFIED};
+
+        String selectMediaTypes = TextUtils.join(",", requestedMediaTypes);
+        String selection = GEN_MODIFIED + " > ? AND " + GEN_MODIFIED + " <= ? "
+                + " AND " + MediaProcessingStatus.MEDIA_LABEL_STATUS + " < " + RETRY_LIMIT
+                + " AND " + MEDIA_TYPE + " IN (" + selectMediaTypes + ")";
+
+        String[] selectionArgs = new String[]{String.valueOf(lastGenModified), String.valueOf(
+                maxGenModifiedToProcess)};
+
+        List<MediaProcessingRequest> requests = new ArrayList<>();
+        try (Cursor c = db.query(/*distinct*/ true, MEDIA_PROCESSING_STATUS_TABLE,
+                projection, selection, selectionArgs, /*groupBy*/ null, /*having*/ null,
+                /*orderBy*/ GEN_MODIFIED, /*limit*/ null, mCancellationSignal)) {
+            while (c.moveToNext()) {
+                long fileId = c.getLong(c.getColumnIndexOrThrow(FILE_ID_COLUMN));
+                int mediaType = c.getInt(c.getColumnIndexOrThrow(MEDIA_TYPE));
+                long genModified = c.getLong(c.getColumnIndexOrThrow(GEN_MODIFIED));
+                Uri uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY,
+                        fileId);
+
+                requests.add(new MediaProcessingRequest(uri, mediaType, genModified));
+            }
+        }
+
+        return requests;
+    }
+
+    @NonNull
+    private List<MediaProcessingResponse> getResponsesFromMediaProcessingService(
+            List<MediaProcessingRequest> requests) {
+        try {
+            if (mMediaProcessingServicePackage.isEmpty()) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                    DefaultMediaLabelResolver resolver = getMediaLabelResolver();
+                    if (resolver != null) {
+                        return resolver.generateEmbeddingsForMedia(requests);
+                    }
+                    Log.w(TAG, "Failed to initialise default MediaLabelResolver");
+                } else {
+                    Log.w(TAG, "Unsupported Android SDK version for media embeddings generations");
+                }
+
+                return new ArrayList<>();
+            } else {
+                if (mMediaProcessingService == null) {
+                    connectMediaProcessingService();
+                }
+
+                if (mMediaProcessingService == null) {
+                    Log.w(TAG, "Unable to connect to MediaProcessingService");
+                    return new ArrayList<>();
+                }
+
+                return mMediaProcessingService.processMedia(requests,
+                        ProcessingConstants.PROCESS_MEDIA_LABELS_TIMEOUT_SECONDS);
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to generate embeddings for media files", e);
+            return new ArrayList<>();
+        }
+    }
+
+    @NonNull
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private Map<Long, Long> fetchCurrentGenModifiedForBatch(SQLiteDatabase db,
+            List<MediaProcessingRequest> requests) {
+        String listOfIds = requests.stream().map(
+                request -> request.getUri().getLastPathSegment()).collect(
+                Collectors.joining(",", "(", ")"));
+
+        String whereClause = FileColumns._ID + " IN " + listOfIds;
+
+        Map<Long, Long> fileIdToGenModifiedMap = new HashMap<>();
+        try (Cursor c = db.query(/*distinct*/ true, MediaStore.Files.TABLE,
+                new String[]{_ID, GENERATION_MODIFIED}, whereClause, /*selectionArgs*/ null,
+                /* groupBy */ null, /* having */ null, /* orderBy */ null, /* limit */ null,
+                mCancellationSignal)) {
+            while (c.moveToNext()) {
+                fileIdToGenModifiedMap.put(c.getLong(c.getColumnIndexOrThrow(_ID)),
+                        c.getLong(c.getColumnIndexOrThrow(GENERATION_MODIFIED)));
+            }
+        }
+
+        return fileIdToGenModifiedMap;
+    }
+
+
+    /**
      * Executes the {@link #retryLocationLabels()} method within and measures its execution
      * time using system trace markers.
      */
@@ -1038,7 +1342,7 @@ public class ProcessingHelper implements AutoCloseable {
 
         // Allow processing up to 2 batches at a time
         int limit = getProcessingLimitForLocationLabels() * RETRY_LOCATION_BATCH_MULTIPLIER;
-        String[] requestedMediaTypes = getMediaTypesWithLocationRequested().toArray(new String[0]);
+        String[] requestedMediaTypes = getMediaTypesWithLocationRequested();
 
         if (requestedMediaTypes.length == 0) {
             Log.v(TAG, "No media types require location processing");
@@ -1222,7 +1526,13 @@ public class ProcessingHelper implements AutoCloseable {
             } catch (IllegalArgumentException e) {
                 Log.w(TAG, "Failed to unbind MediaProcessingService", e);
             }
+            mMediaProcessingService.shutdown();
             mMediaProcessingService = null;
+        }
+
+        if (mMediaLabelResolver != null) {
+            mMediaLabelResolver.shutdown();
+            mMediaLabelResolver = null;
         }
 
         if (mAppSearchDbManager != null) {

@@ -152,7 +152,7 @@ public class MediaProcessingWorkScheduler extends Worker {
                     Log.v(TAG, "No network connection. Skip location label processing");
                 }
 
-                // TODO(b/428140364) : Add default media label processing
+                processingHelper.runProcessMediaEmbeddings();
 
                 return Result.success();
             } catch (IllegalStateException e) {

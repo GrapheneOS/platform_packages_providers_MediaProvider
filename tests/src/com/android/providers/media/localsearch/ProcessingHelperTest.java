@@ -16,11 +16,17 @@
 
 package com.android.providers.media.localsearch;
 
+import static com.android.providers.media.localsearch.MediaProcessingStatus.FILE_ID_COLUMN;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.LOCATION_LABEL_STATUS;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_LABEL_STATUS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_PROCESSING_STATUS_TABLE;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_COMPLETED;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_LOCATION_LABEL;
+import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_MEDIA_LABEL;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_METADATA_LABEL;
+import static com.android.providers.media.localsearch.ProcessingHelper.isNetworkAvailable;
 import static com.android.providers.media.localsearch.ProcessingUtils.isDefaultSearchMediaServiceSupported;
+import static com.android.providers.media.localsearch.TestDefaultMediaLabelResolver.MODEL_SIG;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -28,14 +34,17 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assume.assumeNoException;
 import static org.junit.Assume.assumeNotNull;
 import static org.junit.Assume.assumeTrue;
+import static org.mockito.Mockito.mock;
 
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.location.Geocoder;
+import android.net.Uri;
 import android.os.Build;
 import android.provider.MediaStore;
 import android.provider.MediaStore.Files.FileColumns;
+import android.provider.mediaprocessingservice.EmbeddingVector;
 
 import androidx.appsearch.app.GenericDocument;
 import androidx.appsearch.app.SearchSpec;
@@ -70,6 +79,7 @@ public class ProcessingHelperTest {
     private DatabaseHelper mDatabaseHelper;
     private ProcessingHelper mProcessingHelper;
     private AppSearchDbManager mAppSearchDbManager;
+    private TestDefaultMediaLabelResolver mMediaLabelResolver;
 
     // Executor that runs immediately on the current thread
     private final Executor mDirectExecutor = Runnable::run;
@@ -89,6 +99,9 @@ public class ProcessingHelperTest {
         try {
             mProcessingHelper = new ProcessingHelper(mIsolatedContext, mDatabaseHelper,
                     mDirectExecutor);
+            mMediaLabelResolver = new TestDefaultMediaLabelResolver(mIsolatedContext,
+                    mock(ODIMWrapper.class));
+            mProcessingHelper.setMediaLabelResolver(mMediaLabelResolver);
             mAppSearchDbManager = mProcessingHelper.mAppSearchDbManager;
             assumeNotNull(mAppSearchDbManager);
         } catch (UnsupportedOperationException e) {
@@ -151,7 +164,7 @@ public class ProcessingHelperTest {
     public void testProcessLocationLabels() throws Exception {
         // This test requires a working Geocoder.
         assumeTrue(Geocoder.isPresent());
-
+        assumeTrue(isNetworkAvailable(mIsolatedContext));
 
         // 1. Insert file with valid Lat/Long (Mountain View)
         long genModified = 200L;
@@ -160,15 +173,7 @@ public class ProcessingHelperTest {
 
         // 2. Pre-populate MediaProcessingStatus table (Metadata processing does this)
         // This is necessary because processLocationLabels() queries this table to find candidates.
-        mDatabaseHelper.runWithTransaction((db) -> {
-            ContentValues statusRow = new ContentValues();
-            statusRow.put(MediaProcessingStatus.FILE_ID_COLUMN, fileId);
-            statusRow.put(MediaProcessingStatus.MEDIA_TYPE, FileColumns.MEDIA_TYPE_IMAGE);
-            statusRow.put(MediaProcessingStatus.GEN_MODIFIED, genModified);
-            statusRow.put(MediaProcessingStatus.METADATA_LABEL_STATUS, 1); // 1 = Completed
-            statusRow.put(MediaProcessingStatus.LOCATION_LABEL_STATUS, 0); // 0 = Pending
-            return db.insert(MEDIA_PROCESSING_STATUS_TABLE, null, statusRow);
-        });
+        mProcessingHelper.runProcessMetadataLabels();
 
         assumeNotNull(mProcessingHelper.mLocationResolver);
         mProcessingHelper.runProcessLocationLabels();
@@ -189,12 +194,12 @@ public class ProcessingHelperTest {
                 // If Geocoder worked, we expect "United States" or "Mountain View"
                 // If it failed/timed out silently, this might be null.
                 if (location != null) {
-                    assertThat(location).contains("United States");
+                    assertThat(location).contains("united states");
                 }
 
                 // Verify Status Table is marked as processed (status > 0)
                 try (Cursor c = db.query("media_processing_status",
-                        new String[]{"location_label_status"}, "file_id=?",
+                        new String[]{LOCATION_LABEL_STATUS}, FILE_ID_COLUMN + "=?",
                         new String[]{String.valueOf(fileId)}, null, null, null)) {
                     assertThat(c.moveToFirst()).isTrue();
                     assertThat(c.getInt(0)).isNotEqualTo(0); // Should not be pending
@@ -207,6 +212,7 @@ public class ProcessingHelperTest {
     @Test
     public void testRetryLocationLabels() throws Exception {
         assumeTrue(Geocoder.isPresent());
+        assumeTrue(isNetworkAvailable(mIsolatedContext));
 
         // 1. Insert a file with valid Lat/Long
         long fileGenModified = 100L;
@@ -214,15 +220,14 @@ public class ProcessingHelperTest {
                 "/DCIM/retry_geo_pic.jpg", fileGenModified, TEST_LAT, TEST_LONG);
 
         // 2. Set up a PREVIOUS FAILURE for this file in the status table.
+        mProcessingHelper.runProcessMetadataLabels();
+
         mDatabaseHelper.runWithTransaction((db) -> {
             ContentValues statusRow = new ContentValues();
-            statusRow.put(MediaProcessingStatus.FILE_ID_COLUMN, fileId);
-            statusRow.put(MediaProcessingStatus.MEDIA_TYPE, FileColumns.MEDIA_TYPE_IMAGE);
-            statusRow.put(MediaProcessingStatus.GEN_MODIFIED, fileGenModified);
-            statusRow.put(MediaProcessingStatus.METADATA_LABEL_STATUS, STATUS_COMPLETED);
             // Status is 1 (Failed once), NOT 0 (Pending) and NOT 999 (Completed)
             statusRow.put(MediaProcessingStatus.LOCATION_LABEL_STATUS, 1);
-            return db.insert(MEDIA_PROCESSING_STATUS_TABLE, null, statusRow);
+            return db.update(MediaProcessingStatus.MEDIA_PROCESSING_STATUS_TABLE, statusRow,
+                    FILE_ID_COLUMN + "=?", new String[]{String.valueOf(fileId)});
         });
 
         // 3. Set the last processed generation to be HIGHER than the file.
@@ -240,7 +245,7 @@ public class ProcessingHelperTest {
         mDatabaseHelper.runWithoutTransaction((db) -> {
             try (Cursor c = db.query(MEDIA_PROCESSING_STATUS_TABLE,
                     new String[]{MediaProcessingStatus.LOCATION_LABEL_STATUS},
-                    MediaProcessingStatus.FILE_ID_COLUMN + "=?",
+                    FILE_ID_COLUMN + "=?",
                     new String[]{String.valueOf(fileId)}, /*groupBy*/ null,
                     /*having*/ null, /*orderBy*/ null)) {
 
@@ -266,7 +271,7 @@ public class ProcessingHelperTest {
         // Insert new unprocessed file
         mDatabaseHelper.runWithTransaction((db) -> {
             ContentValues statusRow = new ContentValues();
-            statusRow.put(MediaProcessingStatus.FILE_ID_COLUMN, fileId);
+            statusRow.put(FILE_ID_COLUMN, fileId);
             statusRow.put(MediaProcessingStatus.MEDIA_TYPE, FileColumns.MEDIA_TYPE_IMAGE);
             statusRow.put(MediaProcessingStatus.GEN_MODIFIED, fileGen);
             statusRow.put(MediaProcessingStatus.METADATA_LABEL_STATUS, STATUS_COMPLETED);
@@ -285,13 +290,69 @@ public class ProcessingHelperTest {
         mDatabaseHelper.runWithoutTransaction((db) -> {
             try (Cursor c = db.query(MEDIA_PROCESSING_STATUS_TABLE,
                     new String[]{MediaProcessingStatus.LOCATION_LABEL_STATUS},
-                    MediaProcessingStatus.FILE_ID_COLUMN + "=?",
+                    FILE_ID_COLUMN + "=?",
                     new String[]{String.valueOf(fileId)}, null, null, null)) {
                 assertThat(c.moveToFirst()).isTrue();
                 assertThat(c.getInt(0)).isEqualTo(0); // Unchanged
             }
             return null;
         });
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    public void testProcessMediaLabels() throws Exception {
+        // 1. Insert test image file
+        long genModified = 300L;
+        String fileName = "media_label_test" + System.currentTimeMillis() + ".jpg";
+        long fileId = insertFile(FileColumns.MEDIA_TYPE_IMAGE, fileName,
+                "/storage/emulated/0/DCIM/" + fileName, genModified, null, null);
+        Uri uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY, fileId);
+
+        // 2. Insert status row
+        mProcessingHelper.runProcessMetadataLabels();
+
+        // 3. Mock resolver response
+        String testDescription = "A test image description";
+        mMediaLabelResolver.mockGenerateImageDescriptionForMedia(uri, List.of(testDescription));
+
+        float[] vectorValues = {0.1f, 0.2f, 0.3f};
+        EmbeddingVector testEmbedding = new EmbeddingVector(vectorValues, MODEL_SIG);
+        mMediaLabelResolver.mockGenerateEmbeddingsForMedia(uri, List.of(testEmbedding));
+
+        // 5. Run processing
+        mProcessingHelper.runProcessMediaEmbeddings();
+
+        // 6. Verify status updated in DB
+        mDatabaseHelper.runWithoutTransaction((db) -> {
+            try (Cursor c = db.query(MEDIA_PROCESSING_STATUS_TABLE,
+                    new String[]{MEDIA_LABEL_STATUS}, FILE_ID_COLUMN + "=?",
+                    new String[]{String.valueOf(fileId)}, null, null, null)) {
+                assertThat(c.moveToFirst()).isTrue();
+                assertThat(c.getInt(0)).isEqualTo(STATUS_COMPLETED);
+            }
+            return null;
+        });
+
+        // 7. Verify AppSearch update
+        List<GenericDocument> results = mAppSearchDbManager.getDocumentsByFileIds(List.of(fileId));
+        assertThat(results).hasSize(1);
+        GenericDocument doc = results.get(0);
+        androidx.appsearch.app.EmbeddingVector[] embeddings = doc.getPropertyEmbeddingArray(
+                MediaItem.PROPERTY_EMBEDDINGS);
+        assertThat(embeddings).isNotNull();
+        assertThat(embeddings).hasLength(1);
+
+        float[] actualValues = embeddings[0].getValues();
+        assertThat(actualValues.length).isEqualTo(vectorValues.length);
+        for (int i = 0; i < vectorValues.length; i++) {
+            assertEquals(vectorValues[i], actualValues[i], 0.001f);
+        }
+        assertThat(embeddings[0].getModelSignature()).isEqualTo(MODEL_SIG);
+
+        // 8. Verify SharedPreferences updated
+        long lastGen = mProcessingHelper.mPrefs.getLong(LAST_GEN_MODIFIED_WITH_MEDIA_LABEL, -1);
+        assertEquals(genModified, lastGen);
     }
 
     @Test
@@ -368,7 +429,7 @@ public class ProcessingHelperTest {
         List<Long> allRemainingIdsInProcessingTable = new ArrayList<>();
         mDatabaseHelper.runWithoutTransaction((db) -> {
             try (Cursor c = db.query(MEDIA_PROCESSING_STATUS_TABLE,
-                    new String[]{MediaProcessingStatus.FILE_ID_COLUMN},
+                    new String[]{FILE_ID_COLUMN},
                     /* selection */ null, /* selectionArg */ null,
                     /* groupBy */ null, /* having */ null, /* orderBy */ null)) {
                 while (c.moveToNext()) {
