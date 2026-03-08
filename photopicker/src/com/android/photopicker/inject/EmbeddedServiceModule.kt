@@ -50,6 +50,8 @@ import com.android.photopicker.data.PrefetchDataServiceImpl
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.features.categorygrid.data.CategoryDataService
 import com.android.photopicker.features.datescrubber.data.DateScrubberDataService
+import com.android.photopicker.features.locationmetadata.LocationSharingManager
+import com.android.photopicker.features.locationmetadata.LocationSharingManagerImpl
 import com.android.photopicker.features.search.data.SearchDataService
 import dagger.Lazy
 import dagger.Module
@@ -82,6 +84,7 @@ class EmbeddedServiceModule {
     // Avoid initialization until it's actually needed.
     private lateinit var backgroundScope: CoroutineScope
     private lateinit var bannerManager: BannerManager
+    private lateinit var locationSharingManager: LocationSharingManager
     private lateinit var configurationManager: ConfigurationManager
     private lateinit var databaseManager: DatabaseManager
     private lateinit var dataService: DataService
@@ -120,6 +123,7 @@ class EmbeddedServiceModule {
         featureManager: Lazy<FeatureManager>,
         configurationManager: Lazy<ConfigurationManager>,
         bannerManager: Lazy<BannerManager>,
+        locationSharingManager: Lazy<LocationSharingManager>,
         selection: Lazy<Selection<Media>>,
         userMonitor: Lazy<UserMonitor>,
         @ApplicationOwned networkMonitor: Lazy<NetworkMonitor>,
@@ -139,6 +143,7 @@ class EmbeddedServiceModule {
                     backgroundDispatcher,
                     configurationManager,
                     bannerManager,
+                    locationSharingManager,
                     dataService,
                     searchDataService,
                     categoryDataService,
@@ -220,6 +225,23 @@ class EmbeddedServiceModule {
                     processOwnerHandle,
                 )
             return bannerManager
+        }
+    }
+
+    /** Provider for an implementation of [LocationSharingManager]. */
+    @Provides
+    @SessionScoped
+    fun provideLocationSharingManager(
+        databaseManager: DatabaseManager,
+        @Background backgroundDispatcher: CoroutineDispatcher,
+    ): LocationSharingManager {
+        if (::locationSharingManager.isInitialized) {
+            return locationSharingManager
+        } else {
+            Log.d(TAG, "LocationSharingManager requested and initializing.")
+            locationSharingManager =
+                LocationSharingManagerImpl(databaseManager, backgroundDispatcher)
+            return locationSharingManager
         }
     }
 

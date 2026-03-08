@@ -35,6 +35,7 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.RequiresApi
+import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.CompositionLocalProvider
@@ -198,7 +199,8 @@ open class Session(
     private val _main: CoroutineDispatcher = _dependencies.mainDispatcher()
     private val _backgroundScope: CoroutineScope = _dependencies.backgroundScope()
 
-    private lateinit var _locationMetadataViewModel: LocationMetadataViewModel
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+    lateinit var _locationMetadataViewModel: LocationMetadataViewModel
 
     private val isLocationMetadataFeatureEnabled: Boolean
         get() =
@@ -372,6 +374,16 @@ open class Session(
         // Mark the [EmbeddedLifecycle] associated with the session as destroyed when this class is
         // closed. Block until the call is complete to ensure the lifecycle is marked as destroyed.
         runBlocking(_main) {
+            // Safely persist the user's location sharing choice before the underlying
+            // SurfaceControlViewHost and lifecycle are completely destroyed.
+            if (isLocationMetadataFeatureEnabled) {
+                try {
+                    _locationMetadataViewModel.persistLocationSharingChoice()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to persist location choice during session close", e)
+                }
+            }
+
             _view
                 .findOnBackInvokedDispatcher()
                 ?.unregisterOnBackInvokedCallback(_onBackInvokedCallback)
@@ -688,7 +700,13 @@ open class Session(
         }
     }
 
-    private fun onMediaSelectionConfirmed() {
+    private suspend fun onMediaSelectionConfirmed() {
+        // Safely wait for the user's location preference to save to the database before
+        // notifying the host app that the session is complete.
+        if (isLocationMetadataFeatureEnabled) {
+            _locationMetadataViewModel.persistLocationSharingChoice()
+        }
+
         try {
             clientCallback.onSelectionComplete()
         } catch (e: RemoteException) {
@@ -705,6 +723,8 @@ open class Session(
         }
     }
 
+    // TODO(b/500261778): Ensure user's choice of location sharing is persisted
+    //  to the DB on back key press in embedded mode
     private fun setupBackInvokedCallback(): OnBackInvokedCallback {
         val callback = OnBackInvokedCallback {
             try {

@@ -21,6 +21,7 @@ import com.android.photopicker.PhotopickerApplication
 import com.android.photopicker.core.banners.BannerInteractionStateDao
 import com.android.photopicker.core.banners.BannerStateDao
 import com.android.photopicker.features.cloudmedia.UserCloudMediaProviderSelectionDao
+import com.android.photopicker.features.locationmetadata.LocationButtonDefaultStateDao
 
 /**
  * This is a prod implementation that relies on an actual backing database.
@@ -54,6 +55,8 @@ class DatabaseManagerImpl(appContext: Context) : DatabaseManager {
                     database.bannerInteractionStateDao() as T
                 isAssignableFrom(UserCloudMediaProviderSelectionDao::class.java) ->
                     database.userCloudMediaProviderSelectionDao() as T
+                isAssignableFrom(LocationButtonDefaultStateDao::class.java) ->
+                    database.locationButtonDefaultStateDao() as T
                 else ->
                     throw IllegalArgumentException(
                         "Cannot acquire ${daoClass.simpleName} from DatabaseManagerImpl"

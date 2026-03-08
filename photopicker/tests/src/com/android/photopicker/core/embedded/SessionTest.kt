@@ -83,6 +83,9 @@ import com.android.photopicker.data.model.MediaSource
 import com.android.photopicker.data.model.Provider
 import com.android.photopicker.extensions.requireSystemService
 import com.android.photopicker.features.highlightmediaresults.model.HighlightQuery
+import com.android.photopicker.features.locationmetadata.LocationSharingManager
+import com.android.photopicker.features.locationmetadata.LocationSharingState
+import com.android.photopicker.features.locationmetadata.TestLocationSharingManagerImpl
 import com.android.photopicker.inject.PhotopickerTestModule
 import com.android.photopicker.inject.TestOptions
 import com.android.photopicker.tests.HiltTestActivity
@@ -189,6 +192,7 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
     @Inject override lateinit var configurationManager: Lazy<ConfigurationManager>
     @Inject lateinit var dataService: Lazy<DataService>
     @Inject lateinit var embeddedLifecycle: EmbeddedLifecycle
+    @Inject lateinit var locationSharingManager: LocationSharingManager
 
     @Captor lateinit var uriCaptor: ArgumentCaptor<Uri>
 
@@ -1093,6 +1097,79 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
             assertThat(capturedException.cause).isInstanceOf(IllegalStateException::class.java)
             assertThat(capturedException.cause?.message)
                 .isEqualTo("Attempted to use a session that has already been closed.")
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    fun testSessionClose_persistsLocationChoice() =
+        testScope.runTest {
+            val component = embeddedServiceComponentBuilder.build()
+            val session = getSessionUnderTest(component)
+
+            // Set up the state as if the user made a choice
+            session._locationMetadataViewModel.updateLocationSharingState(
+                LocationSharingState.Loaded(true)
+            )
+
+            // Trigger session.close()
+            session.close()
+            advanceTimeBy(100)
+
+            // Verify persistence
+            val testManager = locationSharingManager as TestLocationSharingManagerImpl
+            assertWithMessage("Expected location sharing choice to be persisted on session close")
+                .that(testManager.invokeCount)
+                .isEqualTo(1)
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    fun testSessionClose_buttonNotVisible_stateIsUninitialized_doesNotPersist() =
+        testScope.runTest {
+            val component = embeddedServiceComponentBuilder.build()
+            val session = getSessionUnderTest(component)
+
+            // Set up the state: Button is NOT visible (Uninitialized)
+            session._locationMetadataViewModel.updateLocationSharingState(
+                LocationSharingState.Uninitialized
+            )
+
+            // Trigger session.close()
+            session.close()
+            advanceTimeBy(100)
+
+            // Verify no persistence occurred because the state was not Loaded
+            val testManager = locationSharingManager as TestLocationSharingManagerImpl
+            assertWithMessage(
+                    "Expected no persistence on session close when button is not visible (Uninitialized)"
+                )
+                .that(testManager.invokeCount)
+                .isEqualTo(0)
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    fun testSessionClose_buttonNotVisible_stateIsLoading_doesNotPersist() =
+        testScope.runTest {
+            val component = embeddedServiceComponentBuilder.build()
+            val session = getSessionUnderTest(component)
+
+            // Set up the state: Button is NOT visible (Loading)
+            session._locationMetadataViewModel.updateLocationSharingState(
+                LocationSharingState.Loading
+            )
+
+            // Trigger session.close()
+            session.close()
+            advanceTimeBy(100)
+
+            // Verify no persistence occurred because the state was not Loaded
+            val testManager = locationSharingManager as TestLocationSharingManagerImpl
+            assertWithMessage(
+                    "Expected no persistence on session close when button is not visible (Loading)"
+                )
+                .that(testManager.invokeCount)
+                .isEqualTo(0)
         }
 
     /** Gets the correct nodes of media item for given indices and performs click. */

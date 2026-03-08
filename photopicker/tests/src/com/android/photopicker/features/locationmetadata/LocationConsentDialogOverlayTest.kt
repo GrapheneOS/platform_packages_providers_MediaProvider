@@ -110,6 +110,7 @@ class LocationConsentDialogOverlayTest {
     @BindValue @ApplicationOwned val contentResolver: ContentResolver = MockContentResolver()
     @Mock lateinit var mockUserManager: UserManager
     @Mock lateinit var mockPackageManager: PackageManager
+    @Mock lateinit var mockLocationSharingManager: LocationSharingManager
 
     @Inject lateinit var configurationManager: Lazy<ConfigurationManager>
 
@@ -145,6 +146,7 @@ class LocationConsentDialogOverlayTest {
                 scopeOverride = viewModelScopeOverride,
                 backgroundDispatcher = backgroundDispatcher,
                 configurationManager = configurationManager.get(),
+                locationSharingManager = mockLocationSharingManager,
             )
     }
 

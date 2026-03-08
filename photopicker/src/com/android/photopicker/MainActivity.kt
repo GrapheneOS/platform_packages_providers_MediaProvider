@@ -157,7 +157,8 @@ class MainActivity : Hilt_MainActivity() {
     private val isLocationMetadataFeatureEnabled: Boolean
         get() = featureManager.get().isFeatureEnabled(LocationMetadataFeature::class.java)
 
-    private val locationMetadataViewModel: LocationMetadataViewModel by viewModels()
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+    val locationMetadataViewModel: LocationMetadataViewModel by viewModels()
 
     /**
      * Public access to the deferred, behind a getter. (To ensure any access to this property always
@@ -242,7 +243,17 @@ class MainActivity : Hilt_MainActivity() {
                 PhotopickerTheme(config = photopickerConfiguration) {
                     if (photopickerConfiguration.runtimeEnv == PhotopickerRuntimeEnv.DESKTOP) {
                         PhotopickerDesktop(
-                            onDismissRequest = ::finish,
+                            onDismissRequest = {
+                                // User dismisses the Desktop window (e.g., Back button).
+                                // Intercept the exit to save the location preference before closing
+                                // the Activity.
+                                lifecycleScope.launch {
+                                    if (isLocationMetadataFeatureEnabled) {
+                                        locationMetadataViewModel.persistLocationSharingChoice()
+                                    }
+                                    finish()
+                                }
+                            },
                             onMediaSelectionConfirmed = {
                                 lifecycleScope.launch {
                                     // Move the work off the UI dispatcher.
@@ -255,7 +266,17 @@ class MainActivity : Hilt_MainActivity() {
                         )
                     } else {
                         PhotopickerAppWithBottomSheet(
-                            onDismissRequest = ::finish,
+                            onDismissRequest = {
+                                // User dismisses the Bottom Sheet (Swipe down or Back button).
+                                // Intercept the exit to safely wait to save the location preference
+                                // before finishing the Activity.
+                                lifecycleScope.launch {
+                                    if (isLocationMetadataFeatureEnabled) {
+                                        locationMetadataViewModel.persistLocationSharingChoice()
+                                    }
+                                    finish()
+                                }
+                            },
                             onMediaSelectionConfirmed = {
                                 lifecycleScope.launch {
                                     // Move the work off the UI dispatcher.
@@ -477,6 +498,12 @@ class MainActivity : Hilt_MainActivity() {
      */
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     suspend fun onMediaSelectionConfirmed() {
+
+        // When the user confirms their selection, safely save their
+        // location sharing preference to the database before closing the activity.
+        if (isLocationMetadataFeatureEnabled) {
+            locationMetadataViewModel.persistLocationSharingChoice()
+        }
 
         val snapshot = selection.get().snapshot()
         var selection = snapshot

@@ -15,6 +15,7 @@
  */
 package com.android.photopicker.features.locationmetadata
 
+import android.util.Log
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -24,11 +25,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 
 /**
  * ViewModel for managing the Location Metadata feature logic.
@@ -44,6 +48,7 @@ constructor(
     scopeOverride: CoroutineScope?,
     @Background val backgroundDispatcher: CoroutineDispatcher,
     private val configurationManager: ConfigurationManager,
+    private val locationSharingManager: LocationSharingManager,
 ) : ViewModel() {
     companion object {
         val TAG: String = "LocationMetadataViewModel"
@@ -53,12 +58,19 @@ constructor(
         const val ANIMATION_DURATION_MS = 300
         /** The duration the location button remains expanded before shrinking. */
         const val EXPANDED_STATE_DWELL_MS = 2000
-
         /**
          * The duration the button remains in the collapsed state after a click (allowing
          * color/shape transitions to start) before the expansion begins.
          */
         const val COLLAPSED_STATE_POST_TOGGLE_DURATION_MS = 150
+
+        // --- Database Constants ---
+        /**
+         * The maximum duration (in milliseconds) to wait for the user's location sharing choice to
+         * be saved to the database. This strict timeout ensures the UI closing sequence is never
+         * frozen indefinitely by a slow disk or locked database.
+         */
+        const val DB_WRITE_TIMEOUT_MS = 200L
     }
 
     /** Check if a scope override was injected before using the default [viewModelScope] */
@@ -79,18 +91,50 @@ constructor(
     private fun initializeLocationButtonState() {
         scope.launch(backgroundDispatcher) {
             if (shouldShowLocationButton()) {
-                // Just before the database call, set state to Loading
-                _locationSharingState.update { LocationSharingState.Loading }
+                val fetchedState =
+                    try {
+                        val uid =
+                            checkNotNull(
+                                configurationManager.configuration.value.callingPackageUid
+                            ) {
+                                "No callingPackageUid"
+                            }
+                        val packageName =
+                            checkNotNull(configurationManager.configuration.value.callingPackage) {
+                                "No callingPackage"
+                            }
 
-                // TODO(b/481130091): Implement logic to query the user's choice table for their
-                // saved preference.
+                        // Just before the database call, set state to Loading
+                        _locationSharingState.update { LocationSharingState.Loading }
+
+                        // Query the user's choice table for their saved preference
+                        val state = locationSharingManager.getLocationSharingState(uid, packageName)
+
+                        Log.d(
+                            TAG,
+                            "Retrieved location sharing state from database: $state for package: $packageName (UID: $uid)",
+                        )
+
+                        state
+                    } catch (ex: IllegalStateException) {
+                        Log.w(
+                            TAG,
+                            "Attempted to retrieve location sharing choice but caller identity is missing from configuration.",
+                            ex,
+                        )
+                        LocationSharingState.Crash // Fallback to Crash if the caller is unknown
+                    }
+
+                // Update the UI state with the loaded preference.
+                // Note: For [LocationSharingState.NoState] and [LocationSharingState.Crash], the
+                // user consent dialog is triggered.
                 // Resolving the state from [LocationSharingState.Loading] to
                 // [LocationSharingState.NoState]
                 // (or [LocationSharingState.Loaded] / [LocationSharingState.Crash]) makes the
                 // location button
                 // immediately visible on the UI. Ensure this is only done after the database query
                 // is complete.
-                _locationSharingState.update { LocationSharingState.NoState }
+                _locationSharingState.update { fetchedState }
             }
         }
     }
@@ -106,12 +150,83 @@ constructor(
      * Updates the location button status when the user interacts with the button.
      *
      * @param isEnabled The new state for location sharing (true = shared, false = redacted).
-     *
-     * TODO(b/481130091): Implement logic to save user's preference in the user's choice table
      */
     fun updateLocationButtonStatus(isEnabled: Boolean) {
         // Optimistically update the UI
         _locationSharingState.update { LocationSharingState.Loaded(isEnabled) }
+    }
+
+    /**
+     * Persists the user's final location sharing choice to the database.
+     *
+     * This should be called just before the PhotoPicker session is closed (e.g., from MainActivity
+     * or Session) to save the final interaction state.
+     *
+     * This is a suspend function that waits for the database write to complete. It enforces a
+     * strict timeout defined by [DB_WRITE_TIMEOUT_MS] to ensure the UI closing sequence is never
+     * frozen by a slow disk or locked database.
+     */
+    suspend fun persistLocationSharingChoice() {
+        val currentState = _locationSharingState.value
+
+        // If the state is Uninitialized or Loading, the button isn't visible, so do nothing.
+        if (
+            currentState is LocationSharingState.Uninitialized ||
+                currentState is LocationSharingState.Loading
+        ) {
+            return
+        }
+
+        if (currentState !is LocationSharingState.Loaded) {
+            Log.w(
+                TAG,
+                "Failed to persist location sharing choice because there is no user preference available.",
+            )
+            return
+        }
+
+        val isEnabled = currentState.isLocationEnabled
+
+        try {
+            val uid =
+                checkNotNull(configurationManager.configuration.value.callingPackageUid) {
+                    "No callingPackageUid"
+                }
+            val packageName =
+                checkNotNull(configurationManager.configuration.value.callingPackage) {
+                    "No callingPackage"
+                }
+
+            // Switch to the background thread for the database operation
+            withContext(backgroundDispatcher) {
+                try {
+                    // Attempt to save the user's choice to the database.
+                    withTimeout(DB_WRITE_TIMEOUT_MS) {
+                        locationSharingManager.setLocationSharingChoice(uid, packageName, isEnabled)
+                    }
+
+                    Log.d(
+                        TAG,
+                        "Successfully saved User's location sharing preference as ($isEnabled) for package: $packageName (UID: $uid)",
+                    )
+                } catch (_: TimeoutCancellationException) {
+                    // If the database takes longer than the timeout, this block catches the
+                    // exception.
+                    // The save operation is abandoned, preventing the UI from freezing,
+                    // and execution naturally continues so the app can finish closing.
+                    Log.w(
+                        TAG,
+                        "Database write timed out after ${DB_WRITE_TIMEOUT_MS}ms. Abandoning location preference save to avoid UI freeze.",
+                    )
+                }
+            }
+        } catch (ex: IllegalStateException) {
+            Log.w(
+                TAG,
+                "Failed to persist location sharing choice because caller identity is missing from configuration.",
+                ex,
+            )
+        }
     }
 
     /** Helper method for testing to manually set the location sharing state. */

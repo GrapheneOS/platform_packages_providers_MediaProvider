@@ -140,6 +140,7 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
     private lateinit var locationNotIncludedText: String
     private lateinit var locationEnabledDesc: String
     private lateinit var locationDisabledDesc: String
+    private lateinit var testLocationSharingManager: TestLocationSharingManagerImpl
 
     @Before
     fun setup() {
@@ -162,6 +163,7 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
         locationEnabledDesc = resources.getString(R.string.photopicker_location_enabled_description)
         locationDisabledDesc =
             resources.getString(R.string.photopicker_location_disabled_description)
+        testLocationSharingManager = TestLocationSharingManagerImpl()
     }
 
     @Test
@@ -236,6 +238,7 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
                     scopeOverride = testBackgroundScope,
                     backgroundDispatcher = backgroundDispatcher,
                     configurationManager = configurationManager.get(),
+                    locationSharingManager = testLocationSharingManager,
                 )
 
             // Button is visible when state is NoState (or Loaded, or Crash)
@@ -274,6 +277,7 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
                     scopeOverride = testBackgroundScope,
                     backgroundDispatcher = backgroundDispatcher,
                     configurationManager = configurationManager.get(),
+                    locationSharingManager = testLocationSharingManager,
                 )
             // Set state to Uninitialized to hide the button
             viewModel.updateLocationSharingState(LocationSharingState.Uninitialized)
@@ -311,6 +315,7 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
                     scopeOverride = testBackgroundScope,
                     backgroundDispatcher = backgroundDispatcher,
                     configurationManager = configurationManager.get(),
+                    locationSharingManager = testLocationSharingManager,
                 )
             // Set state to Loading to hide the button
             viewModel.updateLocationSharingState(LocationSharingState.Loading)
@@ -349,6 +354,7 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
                     scopeOverride = testBackgroundScope,
                     backgroundDispatcher = backgroundDispatcher,
                     configurationManager = configurationManager.get(),
+                    locationSharingManager = testLocationSharingManager,
                 )
             collapsedViewModel.updateLocationSharingState(LocationSharingState.NoState)
 
@@ -386,6 +392,7 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
                     scopeOverride = testBackgroundScope,
                     backgroundDispatcher = backgroundDispatcher,
                     configurationManager = configurationManager.get(),
+                    locationSharingManager = testLocationSharingManager,
                 )
             expandedViewModel.updateLocationSharingState(LocationSharingState.NoState)
 
@@ -419,6 +426,7 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
                     scopeOverride = testBackgroundScope,
                     backgroundDispatcher = backgroundDispatcher,
                     configurationManager = configurationManager.get(),
+                    locationSharingManager = testLocationSharingManager,
                 )
             // Make visible and enabled
             viewModel.updateLocationSharingState(LocationSharingState.Loaded(true))
@@ -447,6 +455,7 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
                     scopeOverride = testBackgroundScope,
                     backgroundDispatcher = backgroundDispatcher,
                     configurationManager = configurationManager.get(),
+                    locationSharingManager = testLocationSharingManager,
                 )
             // Make visible and disabled
             viewModel.updateLocationSharingState(LocationSharingState.Loaded(false))
@@ -475,6 +484,7 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
                     scopeOverride = testBackgroundScope,
                     backgroundDispatcher = backgroundDispatcher,
                     configurationManager = configurationManager.get(),
+                    locationSharingManager = testLocationSharingManager,
                 )
             // State is NoState (user hasn't made a choice, dialog will be blocking but button shows
             // enabled)
@@ -504,6 +514,7 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
                     scopeOverride = testBackgroundScope,
                     backgroundDispatcher = backgroundDispatcher,
                     configurationManager = configurationManager.get(),
+                    locationSharingManager = testLocationSharingManager,
                 )
             // State is Crash (database failed, dialog will be blocking but button shows enabled)
             viewModel.updateLocationSharingState(LocationSharingState.Crash)
@@ -535,6 +546,7 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
                     scopeOverride = testBackgroundScope,
                     backgroundDispatcher = backgroundDispatcher,
                     configurationManager = configurationManager.get(),
+                    locationSharingManager = testLocationSharingManager,
                 )
             // Starts enabled
             viewModel.updateLocationSharingState(LocationSharingState.Loaded(true))
@@ -605,6 +617,7 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
                     scopeOverride = testBackgroundScope,
                     backgroundDispatcher = backgroundDispatcher,
                     configurationManager = configurationManager.get(),
+                    locationSharingManager = testLocationSharingManager,
                 )
             // Starts disabled
             viewModel.updateLocationSharingState(LocationSharingState.Loaded(false))
@@ -670,6 +683,7 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
                     scopeOverride = testBackgroundScope,
                     backgroundDispatcher = backgroundDispatcher,
                     configurationManager = configurationManager.get(),
+                    locationSharingManager = testLocationSharingManager,
                 )
             // Starts enabled
             viewModel.updateLocationSharingState(LocationSharingState.Loaded(true))
@@ -729,6 +743,7 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
                     scopeOverride = testBackgroundScope,
                     backgroundDispatcher = backgroundDispatcher,
                     configurationManager = configurationManager.get(),
+                    locationSharingManager = testLocationSharingManager,
                 )
             // Initialize button to visible and enabled
             viewModel.updateLocationSharingState(LocationSharingState.Loaded(true))

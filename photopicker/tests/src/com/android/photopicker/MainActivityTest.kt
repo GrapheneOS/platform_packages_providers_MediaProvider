@@ -29,6 +29,8 @@ import android.net.Uri
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
+import android.platform.test.annotations.EnableFlags
+import android.platform.test.flag.junit.SetFlagsRule
 import android.provider.MediaStore
 import android.test.mock.MockContentResolver
 import androidx.test.core.app.ActivityScenario
@@ -50,10 +52,14 @@ import com.android.photopicker.core.events.Events
 import com.android.photopicker.core.features.FeatureToken
 import com.android.photopicker.core.selection.Selection
 import com.android.photopicker.data.model.Media
+import com.android.photopicker.features.locationmetadata.LocationSharingManager
+import com.android.photopicker.features.locationmetadata.LocationSharingState
+import com.android.photopicker.features.locationmetadata.TestLocationSharingManagerImpl
 import com.android.photopicker.inject.PhotopickerTestModule
 import com.android.photopicker.util.test.StubProvider
 import com.android.photopicker.util.test.mockSystemService
 import com.android.photopicker.util.test.whenever
+import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertWithMessage
 import dagger.Lazy
 import dagger.Module
@@ -101,6 +107,7 @@ class MainActivityTest {
 
     /** Hilt's rule needs to come first to ensure the DI container is setup for the test. */
     @get:Rule(order = 0) var hiltRule = HiltAndroidRule(this)
+    @get:Rule(order = 1) var setFlagsRule = SetFlagsRule()
 
     val testDispatcher = StandardTestDispatcher()
     /** Overrides for ActivityModule */
@@ -118,6 +125,7 @@ class MainActivityTest {
     @Mock lateinit var mockUserManager: UserManager
     @Mock lateinit var mockPackageManager: PackageManager
     @Mock lateinit var mockConnectivityManager: ConnectivityManager
+    @Inject lateinit var locationSharingManager: LocationSharingManager
 
     @BindValue @ApplicationOwned val contentResolver: ContentResolver = MockContentResolver()
 
@@ -447,6 +455,64 @@ class MainActivityTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    fun testMainActivityClose_onMediaSelectionConfirmed_persistsLocationChoice() {
+        val intent = getMainActivityIntent()
+
+        with(launchActivityForResult<MainActivity>(intent)) {
+            testScope.runTest {
+                onActivity { activity ->
+                    // Simulate the user making a choice so sharingState is
+                    // LocationSharingState.Loaded
+                    val viewModel = activity.locationMetadataViewModel
+                    viewModel.updateLocationSharingState(LocationSharingState.Loaded(true))
+
+                    // Trigger the selection confirmed gate using the test's mainScope
+                    mainScope.launch { activity.onMediaSelectionConfirmed() }
+                }
+
+                // Advance time to allow the coroutines and the database save to complete
+                advanceTimeBy(100)
+            }
+
+            // Verify the persistence method was called
+            val testManager = locationSharingManager as TestLocationSharingManagerImpl
+            assertWithMessage(
+                    "Expected location sharing choice to be persisted on selection confirm"
+                )
+                .that(testManager.invokeCount)
+                .isEqualTo(1)
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    fun testMainActivityClose_onBottomSheetDismiss_persistsLocationChoice() {
+        val intent = getMainActivityIntent()
+
+        with(launchActivityForResult<MainActivity>(intent)) {
+            testScope.runTest {
+                onActivity { activity ->
+                    // Simulate user choice
+                    val viewModel = activity.locationMetadataViewModel
+                    viewModel.updateLocationSharingState(LocationSharingState.Loaded(false))
+
+                    activity.onBackPressedDispatcher.onBackPressed()
+                }
+
+                advanceTimeBy(100)
+            }
+
+            val testManager = locationSharingManager as TestLocationSharingManagerImpl
+            assertWithMessage(
+                    "Expected location sharing choice to be persisted on back press / sheet dismiss"
+                )
+                .that(testManager.invokeCount)
+                .isEqualTo(1)
+        }
+    }
+
+    @Test
     fun testMainActivityGetContentWithInvalidMimetypesRedirects() {
 
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
@@ -506,4 +572,16 @@ private fun Intent.getClipDataUris(): List<Uri> {
         }
     }
     return ArrayList(resultSet)
+}
+
+/** Helper function to construct the intent used to launch MainActivity for the tests. */
+private fun getMainActivityIntent(): Intent {
+    return Intent()
+        .setAction(MediaStore.ACTION_PICK_IMAGES)
+        .setComponent(
+            ComponentName(
+                InstrumentationRegistry.getInstrumentation().targetContext,
+                MainActivity::class.java,
+            )
+        )
 }

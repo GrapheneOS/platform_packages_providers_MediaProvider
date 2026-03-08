@@ -47,6 +47,8 @@ import com.android.photopicker.data.TestPrefetchDataService
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.features.categorygrid.data.CategoryDataService
 import com.android.photopicker.features.datescrubber.data.DateScrubberDataService
+import com.android.photopicker.features.locationmetadata.LocationSharingManager
+import com.android.photopicker.features.locationmetadata.TestLocationSharingManagerImpl
 import com.android.photopicker.features.search.data.SearchDataService
 import dagger.Lazy
 import dagger.Module
@@ -106,6 +108,7 @@ abstract class PhotopickerTestModule(val options: TestOptions = TestOptions.Buil
         featureManager: Lazy<FeatureManager>,
         configurationManager: Lazy<ConfigurationManager>,
         bannerManager: Lazy<BannerManager>,
+        locationSharingManager: Lazy<LocationSharingManager>,
         selection: Lazy<Selection<Media>>,
         userMonitor: Lazy<UserMonitor>,
         networkMonitor: Lazy<NetworkMonitor>,
@@ -121,6 +124,7 @@ abstract class PhotopickerTestModule(val options: TestOptions = TestOptions.Buil
                 backgroundDispatcher,
                 configurationManager,
                 bannerManager,
+                locationSharingManager,
                 dataService,
                 searchDataService,
                 categoryDataService,
@@ -158,6 +162,12 @@ abstract class PhotopickerTestModule(val options: TestOptions = TestOptions.Buil
             networkMonitor,
             processOwnerHandle,
         )
+    }
+
+    @Singleton
+    @Provides
+    fun provideLocationSharingManager(): LocationSharingManager {
+        return TestLocationSharingManagerImpl()
     }
 
     @Singleton

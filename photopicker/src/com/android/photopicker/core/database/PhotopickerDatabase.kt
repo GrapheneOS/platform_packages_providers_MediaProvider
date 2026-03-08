@@ -17,6 +17,7 @@
 package com.android.photopicker.core.database
 
 import android.util.Log
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
@@ -36,6 +37,8 @@ import com.android.photopicker.core.banners.BannerStateDao
 import com.android.photopicker.core.configuration.PhotopickerConfiguration
 import com.android.photopicker.features.cloudmedia.UserCloudMediaProviderSelection
 import com.android.photopicker.features.cloudmedia.UserCloudMediaProviderSelectionDao
+import com.android.photopicker.features.locationmetadata.LocationButtonDefaultState
+import com.android.photopicker.features.locationmetadata.LocationButtonDefaultStateDao
 
 /**
  * A [Room] database for persisting data.
@@ -50,8 +53,14 @@ import com.android.photopicker.features.cloudmedia.UserCloudMediaProviderSelecti
  */
 @Database(
     entities =
-        [BannerState::class, BannerInteractionState::class, UserCloudMediaProviderSelection::class],
-    version = 4,
+        [
+            BannerState::class,
+            BannerInteractionState::class,
+            UserCloudMediaProviderSelection::class,
+            LocationButtonDefaultState::class,
+        ],
+    version = 5,
+    autoMigrations = [AutoMigration(from = 4, to = 5)],
 )
 @TypeConverters(Converters::class)
 abstract class PhotopickerDatabase : RoomDatabase() {
@@ -61,8 +70,11 @@ abstract class PhotopickerDatabase : RoomDatabase() {
 
     abstract fun userCloudMediaProviderSelectionDao(): UserCloudMediaProviderSelectionDao
 
+    abstract fun locationButtonDefaultStateDao(): LocationButtonDefaultStateDao
+
     companion object {
         private const val TAG = "PhotopickerDatabase"
+
         /**
          * Database migration from version 1 to version 2 adds new table banner_interaction_states
          */
@@ -220,6 +232,19 @@ abstract class PhotopickerDatabase : RoomDatabase() {
             object : Migration(4, 3) {
                 override fun migrate(db: SupportSQLiteDatabase) {
                     db.execSQL("DROP TABLE IF EXISTS `user_cloud_media_provider_selection`")
+                }
+            }
+
+        /**
+         * Safely downgrades the database from v5 to v4 by dropping only the newly added location
+         * table.
+         */
+        val MIGRATION_5_4 =
+            object : Migration(5, 4) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    // Drop the newly added table
+                    db.execSQL("DROP TABLE IF EXISTS ${LocationButtonDefaultState.TABLE_NAME}")
+                    Log.i(TAG, "Migrated from database schema v5 to v4.")
                 }
             }
     }
