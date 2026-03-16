@@ -16,6 +16,7 @@
 
 package com.android.photopicker.data.model
 
+import android.net.Uri
 import android.widget.photopicker.PhotoPickerSelectionParams
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.photopicker.R
@@ -48,6 +49,36 @@ class SelectionDisabledReasonTest {
     private val appName = "Test App"
     private val testableContext = InstrumentationRegistry.getInstrumentation().context
     private val resources = testableContext.resources
+
+    @Test
+    fun testPriorityOfMimeTypeNotAllowed() {
+        val allowedMimeType = "image/png"
+        val selectionParams =
+            PhotoPickerSelectionParams.Builder()
+                .setMaxMediaItemSizeInBytes(SIZE_512KB) // item size is 1MB
+                .setMimeTypes(listOf(allowedMimeType)) // only png is allowed
+                .build()
+
+        // item size 1MB (exceeds 512KB) AND mimeType image/jpeg (not allowed)
+        val image =
+            Media.Image(
+                mediaId = "image_id",
+                pickerId = 123456789L,
+                authority = "authority",
+                mediaSource = MediaSource.LOCAL,
+                mediaUri = Uri.EMPTY,
+                glideLoadableUri = Uri.EMPTY,
+                dateTakenMillisLong = 987654321L,
+                sizeInBytes = SIZE_512KB * 2,
+                mimeType = "image/jpeg",
+                standardMimeTypeExtension = 1,
+                width = 100,
+                height = 100,
+                selectionParams = selectionParams,
+            )
+
+        assertThat(image.disabledReason).isEqualTo(SelectionDisabledReason.MIME_TYPE_NOT_ALLOWED)
+    }
 
     @Test
     fun testExceedsMaxDuration() {
