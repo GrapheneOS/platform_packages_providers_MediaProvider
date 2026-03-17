@@ -71,7 +71,7 @@ class LazyInjectionDetectorTest : LintDetectorTest() {
     private val dataService: TestFile =
         kotlin(
                 """
-            package com.android.photopicker.data.DataService
+            package com.android.photopicker.data
 
             class DataService {}
             """
