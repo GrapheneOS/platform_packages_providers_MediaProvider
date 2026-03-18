@@ -108,6 +108,20 @@ interface Event {
         val isLocalSearchEnabled: Boolean,
         val isTranscodingRequested: Boolean,
         val highlightQuery: Telemetry.HighlightQuery,
+        val thumbnailAspectRatio: Telemetry.ThumbnailAspectRatio,
+    ) : Event
+
+    /** Logs details about the selection params set by the app */
+    data class ReportPhotopickerSelectionParams(
+        override val dispatcherToken: String,
+        val sessionId: Int,
+        val maxMediaItemSizeInBytes: Long,
+        val maxVideoDurationNanos: Long,
+        val minVideoDurationNanos: Long,
+        val maxMediaItemResolutionInPixels: Long,
+        val minMediaItemResolutionInPixels: Long,
+        val mimeTypes: Telemetry.MediaType,
+        val maxSelectionBatchSizeInBytes: Long,
     ) : Event
 
     /**
@@ -520,6 +534,28 @@ interface Telemetry {
         QUERY_ALBUM(
             MediaProviderStatsLog
                 .PHOTOPICKER_API_INFO_REPORTED__QUERY_HIGHLIGHT_TYPE__HIGHLIGHT_QUERY_ALBUM
+        ),
+    }
+
+    /*
+    Different aspect ratios for photopicker thumbnails
+    */
+    enum class ThumbnailAspectRatio(val ratio: Int) {
+        UNKNOWN(
+            MediaProviderStatsLog
+                .PHOTOPICKER_API_INFO_REPORTED__THUMBNAIL_ASPECT_RATIO__THUMBNAIL_ASPECT_RATIO_UNKNOWN
+        ),
+        UNSET(
+            MediaProviderStatsLog
+                .PHOTOPICKER_API_INFO_REPORTED__THUMBNAIL_ASPECT_RATIO__THUMBNAIL_ASPECT_RATIO_UNSET
+        ),
+        SQUARE_1_1(
+            MediaProviderStatsLog
+                .PHOTOPICKER_API_INFO_REPORTED__THUMBNAIL_ASPECT_RATIO__THUMBNAIL_ASPECT_RATIO_SQUARE_1_1
+        ),
+        PORTRAIT_9_16(
+            MediaProviderStatsLog
+                .PHOTOPICKER_API_INFO_REPORTED__THUMBNAIL_ASPECT_RATIO__THUMBNAIL_ASPECT_RATIO_PORTRAIT_9_16
         ),
     }
 
