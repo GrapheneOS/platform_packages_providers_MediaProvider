@@ -143,10 +143,15 @@ public final class LevelDBInstance {
             nativeDeleteLevelDb(mNativePtr);
             mNativePtr = 0;
             File levelDbDir = new File(getLevelDBPath());
-            for (File file: levelDbDir.listFiles()) {
-                file.delete();
+            if (levelDbDir.exists() && levelDbDir.isDirectory()) {
+                File[] files = levelDbDir.listFiles();
+                if (files != null) {
+                    for (File file : files) {
+                        file.delete();
+                    }
+                }
+                levelDbDir.delete();
             }
-            levelDbDir.delete();
         }
     }
 
