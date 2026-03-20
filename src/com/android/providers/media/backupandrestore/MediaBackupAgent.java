@@ -87,7 +87,7 @@ public final class MediaBackupAgent extends BackupAgent {
             try (ContentProviderClient cpc = context.getContentResolver()
                     .acquireContentProviderClient(MediaStore.AUTHORITY)) {
                 final MediaProvider provider = ((MediaProvider) cpc.getLocalContentProvider());
-                provider.triggerBackup();
+                provider.triggerFullBackup();
             } catch (Exception e) {
                 Log.e(TAG, "Failed to trigger backup", e);
                 Logging.logPersistent("Backup failed. " + e.getMessage());

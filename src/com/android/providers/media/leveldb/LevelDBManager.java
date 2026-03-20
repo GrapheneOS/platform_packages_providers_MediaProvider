@@ -16,15 +16,21 @@
 
 package com.android.providers.media.leveldb;
 
+import android.util.Log;
+
 import com.google.common.base.Ascii;
 
+import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Creates and manages connections to LevelDB.
  */
 public final class LevelDBManager {
+    private static final String TAG = "LevelDBManager";
+
     private static final Map<String, LevelDBInstance> INSTANCES = new HashMap<>();
 
     private static final Object sLockObject = new Object();
@@ -36,16 +42,25 @@ public final class LevelDBManager {
      *
      * @param path on which instance needs to be created
      */
-    public static LevelDBInstance getInstance(String path) {
+    public static Optional<LevelDBInstance> getInstance(String path) {
         synchronized (sLockObject) {
             path = Ascii.toLowerCase(path.trim());
             if (INSTANCES.containsKey(path)) {
-                return INSTANCES.get(path);
+                return Optional.of(INSTANCES.get(path));
             }
 
-            LevelDBInstance instance = LevelDBInstance.createLevelDBInstance(path);
-            INSTANCES.put(path, instance);
-            return instance;
+            try {
+                boolean levelDbDirectoryExists = ensureLevelDbDirectoryExists(path);
+                if (!levelDbDirectoryExists) {
+                    return Optional.empty();
+                }
+                LevelDBInstance instance = LevelDBInstance.createLevelDBInstance(path);
+                INSTANCES.put(path, instance);
+                return Optional.of(instance);
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to create/open LevelDB instance", e);
+                return Optional.empty();
+            }
         }
     }
 
@@ -68,13 +83,41 @@ public final class LevelDBManager {
      *
      * @param path on which instance needs to be re-created
      */
-    public static LevelDBInstance recreate(String path) {
+    public static Optional<LevelDBInstance> recreate(String path) {
         delete(path);
         synchronized (sLockObject) {
-            LevelDBInstance instance = LevelDBInstance.createLevelDBInstance(path);
-            INSTANCES.put(path, instance);
-            return instance;
+            try {
+                boolean levelDbDirectoryExists = ensureLevelDbDirectoryExists(path);
+                if (!levelDbDirectoryExists) {
+                    return Optional.empty();
+                }
+                LevelDBInstance instance = LevelDBInstance.createLevelDBInstance(path);
+                INSTANCES.put(path, instance);
+                return Optional.of(instance);
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to recreate LevelDB instance", e);
+                delete(path);
+                return Optional.empty();
+            }
         }
+    }
+
+    private static boolean ensureLevelDbDirectoryExists(String path) {
+        File levelDbDir = new File(path);
+
+        // if this path is a file, level db cannot be created here
+        if (levelDbDir.exists() && levelDbDir.isFile()) {
+            Log.e(TAG, "A file already exists at path: " + path
+                    + ". Leveldb cannot be created on this path");
+            return false;
+        }
+
+        boolean dirExists = levelDbDir.exists();
+        if (!dirExists) {
+            dirExists = levelDbDir.mkdirs();
+        }
+
+        return dirExists;
     }
 
     /**
@@ -86,10 +129,13 @@ public final class LevelDBManager {
         synchronized (sLockObject) {
             path = Ascii.toLowerCase(path.trim());
             if (INSTANCES.containsKey(path)) {
-                INSTANCES.get(path).deleteInstance();
+                try {
+                    INSTANCES.get(path).deleteInstance();
+                } catch (Exception e) {
+                    Log.w(TAG, "Failed to delete instance", e);
+                }
                 INSTANCES.remove(path);
             }
         }
     }
-
 }
