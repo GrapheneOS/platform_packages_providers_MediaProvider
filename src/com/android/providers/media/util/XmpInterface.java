@@ -22,6 +22,9 @@ import android.text.TextUtils;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * Parser for Extensible Metadata Platform (XMP) metadata. Designed to mirror
  * ergonomics of {@link ExifInterface}.
@@ -37,14 +40,17 @@ public class XmpInterface {
     private final String mOriginalDocumentId;
 
     private final @NonNull byte[] mRedactedXmp;
+    private final Map<String, String> mAttributes;
 
     private XmpInterface(String format, String documentId,
-            String instanceId, String originalDocumentId, @NonNull byte[] redactedXmp) {
+            String instanceId, String originalDocumentId, @NonNull byte[] redactedXmp,
+            Map<String, String> attributes) {
         mFormat = format;
         mDocumentId = documentId;
         mInstanceId = instanceId;
         mOriginalDocumentId = originalDocumentId;
         mRedactedXmp = redactedXmp;
+        mAttributes = attributes;
     }
 
     static class Builder {
@@ -53,6 +59,8 @@ public class XmpInterface {
         String mInstanceId;
         String mOriginalDocumentId;
         byte[] mRedactedXmp;
+
+        Map<String, String> mAttributes = new HashMap<>();
 
         Builder format(String format) {
             mFormat = maybeOverride(mFormat, format);
@@ -74,13 +82,20 @@ public class XmpInterface {
             return this;
         }
 
+        Builder putAttributeIfAbsent(String namespace, String name, String value) {
+            if (!TextUtils.isEmpty(value)) {
+                mAttributes.putIfAbsent(namespace + ":" + name, value);
+            }
+            return this;
+        }
+
         Builder(byte[] redactedXmp) {
             mRedactedXmp = redactedXmp;
         }
 
         XmpInterface build() {
             return new XmpInterface(mFormat, mDocumentId, mInstanceId, mOriginalDocumentId,
-                    mRedactedXmp);
+                    mRedactedXmp, mAttributes);
         }
 
         private static @Nullable String maybeOverride(@Nullable String existing,
@@ -116,5 +131,12 @@ public class XmpInterface {
 
     public @NonNull byte[] getRedactedXmp() {
         return mRedactedXmp;
+    }
+
+    /**
+     * Returns the value of the specified attribute, or null if it doesn't exist.
+     */
+    public @Nullable String getAttribute(@NonNull String namespace, @NonNull String name) {
+        return mAttributes.get(namespace + ":" + name);
     }
 }
