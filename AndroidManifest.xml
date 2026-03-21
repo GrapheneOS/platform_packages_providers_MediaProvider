@@ -111,7 +111,7 @@
             android:icon="@mipmap/picker_app_icon"
             android:supportsRtl="true"
             android:forceQueryable="true"
-            android:usesCleartextTraffic="true"
+            android:networkSecurityConfig="@xml/network_security_config"
             android:crossProfile="true"
             android:allowBackup="@bool/platformIsAtLeastBaklava"
             android:fullBackupOnly="true"
