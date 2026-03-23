@@ -1293,10 +1293,12 @@ public class PickerSyncController {
                 Log.wtf(TAG, "CLOUD_PROVIDER_LOCK is already held by this thread.");
             }
 
+            // Send a notification to trigger necessary changes when a new CMP is persisted due to
+            // change by the user.
+            PickerNotificationSender.notifySelectedCloudProviderChange(mContext);
+
             sendPickerUiRefreshNotification(/* isInitPending */ true);
 
-            // We need this to trigger a sync from the UI
-            PickerNotificationSender.notifyAvailableProvidersChange(mContext);
             updateLatestKnownCollectionInfoLocked(false, null);
         }
     }

@@ -47,6 +47,7 @@ import com.android.photopicker.data.paging.MediaPagingSource
 import com.android.photopicker.extensions.throttleTakeLatest
 import com.android.photopicker.features.cloudmedia.CloudMediaFeature
 import com.android.photopicker.features.datescrubber.DateScrubberFeature
+import com.android.providers.media.flags.Flags
 import java.util.Collections.emptyList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -101,6 +102,7 @@ class DataServiceImpl(
     private val events: Events,
     private val processOwnerHandle: UserHandle,
 ) : DataService {
+
     // Here default value being null signifies that the look up for the grants has not happened yet.
     // Use [refreshPreGrantedItemsCount] to populate this with the latest value.
     private var _preGrantedMediaCount: MutableStateFlow<Int?> = MutableStateFlow(null)
@@ -138,7 +140,7 @@ class DataServiceImpl(
      * Callback flow that listens to changes in the available providers and emits updated list of
      * available providers.
      */
-    private var availableProviderCallbackFlow: Flow<List<Provider>>? = null
+    private var availableProviderCallbackFlow: Flow<Uri?>? = null
 
     /**
      * Callback flow that listens to changes in media and emits a [Unit] when change is observed.
@@ -181,6 +183,32 @@ class DataServiceImpl(
     private val _availableProviders: MutableStateFlow<List<Provider>> by lazy {
         MutableStateFlow(fetchAvailableProviders())
     }
+
+    /**
+     * Internal [StateFlow] to hold the authority of the cloud provider currently selected by the
+     * user for the active user profile. This value is fetched from the MediaProvider backend. It's
+     * null if no provider is selected or before the first fetch completes. It is initialised with
+     * [DataService.UNKNOWN_PROVIDER_AUTHORITY] to avoid triggering actions like unrequired banner
+     * resets in case of race conditions.
+     */
+    private val _userSelectedCloudProviderAuthority =
+        MutableStateFlow<String?>(DataService.UNKNOWN_PROVIDER_AUTHORITY)
+
+    /** Tracks the current job fetching the user selected cloud media provider */
+    private var userSelectedCloudMediaProviderFetchJob: Job? = null
+
+    /**
+     * Create an immutable [StateFlow] from the callback flow [_userSelectedCloudProviderAuthority]
+     * emitting the authority of the cloud provider currently selected by the user for the active
+     * user profile.
+     *
+     * Consumers can collect this flow to react to changes in the user's selected CloudMediaProvider
+     * as persisted in the MediaProvider's cache. The flow is updated when a change in the selected
+     * provider is notified from the backend for that user profile provided that they are different.
+     * A null value indicates that no cloud provider is currently selected.
+     */
+    override val userSelectedCloudProviderAuthority: StateFlow<String?> =
+        _userSelectedCloudProviderAuthority
 
     override val activeContentResolver =
         MutableStateFlow<ContentResolver>(userStatus.value.activeContentResolver)
@@ -358,13 +386,47 @@ class DataServiceImpl(
 
                 availableProviderCollectJob =
                     scope.launch(dispatcher) {
-                        availableProviderCallbackFlow?.collect { providers: List<Provider> ->
+                        availableProviderCallbackFlow?.collect { uri ->
+                            // Fetch available providers for all cases: initial trigger, base URI
+                            // change and selected cloud provider change.
                             Log.d(
                                 DataService.TAG,
-                                "Available providers update notification received $providers",
+                                "Fetching available providers for received URI:" + uri,
                             )
-
+                            val providers = fetchAvailableProviders()
                             updateAvailableProviders(providers)
+
+                            if (Flags.enablePhotopickerBannerRedesign()) {
+                                // Fetch the selected CMP only on initial trigger and on its Uri
+                                // notification
+                                if (
+                                    uri == null ||
+                                        uri == SELECTED_CLOUD_PROVIDER_CHANGE_NOTIFICATION_URI
+                                ) {
+                                    // Cancel any ongoing fetch to prevent any race conditions
+                                    // from quick subsequent notifications.
+                                    userSelectedCloudMediaProviderFetchJob?.cancel()
+
+                                    // Trigger the CMP fetch separately to prevent blocking
+                                    // available providers update on this call.
+                                    userSelectedCloudMediaProviderFetchJob =
+                                        scope.launch(dispatcher) {
+                                            Log.d(
+                                                DataService.TAG,
+                                                "Fetching selected provider " +
+                                                    "authority for received Uri:" +
+                                                    uri,
+                                            )
+                                            val newlySelectedAuthority =
+                                                mediaProviderClient
+                                                    .fetchCloudProviderSelectedByUser(
+                                                        activeContentResolver
+                                                    )
+                                            _userSelectedCloudProviderAuthority.value =
+                                                newlySelectedAuthority
+                                        }
+                                }
+                            }
                         }
                     }
 
@@ -457,39 +519,35 @@ class DataServiceImpl(
     }
 
     /**
-     * Creates a callback flow that listens to changes in the available providers using
-     * [ContentObserver] and emits updated list of available providers.
+     * Creates a callback flow that listens to changes in the availableProvidersUpdate Uri and its
+     * descendants using a [ContentObserver] and emits the Uri received to trigger an
+     * availableProviders or userSelectedCloudProvider refresh.
      */
-    private fun initAvailableProvidersFlow(resolver: ContentResolver): Flow<List<Provider>> =
-        callbackFlow<Unit> {
-                // Define a callback that tries sending a [Unit] in the [Channel].
-                val observer =
-                    object : ContentObserver(/* handler */ null) {
-                        override fun onChange(selfChange: Boolean, uri: Uri?) {
-                            trySend(Unit)
-                        }
+    private fun initAvailableProvidersFlow(resolver: ContentResolver): Flow<Uri?> =
+        callbackFlow<Uri?> {
+            // Define a callback that tries sending the received Uri in the [Channel].
+            val observer =
+                object : ContentObserver(/* handler */ null) {
+                    override fun onChange(selfChange: Boolean, uri: Uri?) {
+                        trySend(uri)
                     }
-
-                // Register the content observer callback.
-                notificationService.registerContentObserverCallback(
-                    resolver,
-                    AVAILABLE_PROVIDERS_CHANGE_NOTIFICATION_URI,
-                    /* notifyForDescendants */ true,
-                    observer,
-                )
-
-                // Trigger the first fetch of available providers.
-                trySend(Unit)
-
-                // Unregister when the flow is closed.
-                awaitClose {
-                    notificationService.unregisterContentObserverCallback(resolver, observer)
                 }
-            }
-            .map {
-                // Fetch the available providers again when a change is detected.
-                fetchAvailableProviders()
-            }
+
+            // Register the content observer callback.
+            notificationService.registerContentObserverCallback(
+                resolver,
+                AVAILABLE_PROVIDERS_CHANGE_NOTIFICATION_URI,
+                /* notifyForDescendants */ true,
+                observer,
+            )
+
+            // Trigger the first uri emission to initialise availableProviders and
+            // userSelectedCloudProvider
+            trySend(null)
+
+            // Unregister when the flow is closed.
+            awaitClose { notificationService.unregisterContentObserverCallback(resolver, observer) }
+        }
 
     /**
      * Creates a callback flow that emits a [Unit] when an update in media is observed using

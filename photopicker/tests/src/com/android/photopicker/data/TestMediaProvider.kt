@@ -59,6 +59,8 @@ val DEFAULT_PROVIDERS: List<Provider> =
         )
     )
 
+val USER_SELECTED_PROVIDER_AUTHORITY = "second_test_authority"
+
 val DEFAULT_COLLECTION_INFO: List<CollectionInfo> =
     listOf(
         CollectionInfo(
@@ -223,6 +225,7 @@ fun createMediaSet(mediaSetId: String): Group.MediaSet {
 
 class TestMediaProvider(
     var providers: List<Provider> = DEFAULT_PROVIDERS,
+    var providerSelectedByUser: String = USER_SELECTED_PROVIDER_AUTHORITY,
     var collectionInfos: List<CollectionInfo> = DEFAULT_COLLECTION_INFO,
     var media: List<Media> = DEFAULT_MEDIA,
     var itemsBeforeCount: Int = DEFAULT_ITEMS_BEFORE_COUNT,
@@ -304,6 +307,15 @@ class TestMediaProvider(
                                 searchProviders?.map { it.authority }?.toCollection(this)
                             }
                 )
+
+            MediaProviderClient.GET_CLOUD_PROVIDER_METHOD -> {
+                val bundle = Bundle()
+                bundle.putString(
+                    MediaProviderClient.GET_CLOUD_PROVIDER_RESULT,
+                    providerSelectedByUser,
+                )
+                bundle
+            }
             else -> throw UnsupportedOperationException("Could not recognize method $method")
         }
     }

@@ -74,6 +74,9 @@ open class MediaProviderClient {
         const val GET_SEARCH_PROVIDERS_CALL_METHOD = "picker_internal_get_search_providers"
         const val SEARCH_PROVIDER_AUTHORITIES = "search_provider_authorities"
         const val SEARCH_REQUEST_ID = "search_request_id"
+        const val GET_CLOUD_PROVIDER_METHOD = "get_cloud_provider"
+        const val GET_CLOUD_PROVIDER_RESULT = "get_cloud_provider_result"
+        const val UNKNOWN_CLOUD_PROVIDER_VALUE = "-"
     }
 
     /** Contains all optional and mandatory keys required to make a Media query */
@@ -273,6 +276,34 @@ open class MediaProviderClient {
             // not work. In order to catch this earlier in testing, throw an error instead of
             // silencing it.
             throw RuntimeException("Could not fetch available providers", e)
+        }
+    }
+
+    /**
+     * Fetches the cloud provider currently selected by the user using the available
+     * [ContentResolver]. This provider may or may not be present in the providers list available to
+     * the picker UI. The value returned here is the cached value stored in the picker backend and
+     * always reflects the actual user choice. This value could be null in case no cloud provider is
+     * selected by the user.
+     *
+     * @param contentResolver The [ContentResolver] that resolves to the desired instance of
+     *   MediaProvider. (This may resolve in a cross profile instance of MediaProvider).
+     */
+    fun fetchCloudProviderSelectedByUser(contentResolver: ContentResolver): String? {
+        try {
+            val bundle =
+                contentResolver.call(
+                    MEDIA_PROVIDER_AUTHORITY,
+                    GET_CLOUD_PROVIDER_METHOD,
+                    null,
+                    null,
+                )
+            return bundle?.getString(GET_CLOUD_PROVIDER_RESULT)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to fetch user selected cloud provider authority", e)
+            // Null is a 'valid' provider value that will be identified by the UI. Returning a
+            // pre-defined invalid value instead.
+            return UNKNOWN_CLOUD_PROVIDER_VALUE
         }
     }
 
