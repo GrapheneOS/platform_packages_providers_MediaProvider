@@ -83,6 +83,7 @@ class CategoryGridFeature : PhotopickerUiFeature {
     override val eventsProduced =
         setOf(
             Event.ShowSnackbarMessage::class.java,
+            Event.DismissSnackbar::class.java,
             Event.LogPhotopickerUIEvent::class.java,
             Event.LogPhotopickerAlbumOpenedUIEvent::class.java,
             Event.LogPhotopickerPageInfo::class.java,

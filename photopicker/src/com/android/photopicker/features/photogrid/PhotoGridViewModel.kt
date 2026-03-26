@@ -38,6 +38,7 @@ import com.android.photopicker.core.features.FeatureToken.PHOTO_GRID
 import com.android.photopicker.core.selection.Selection
 import com.android.photopicker.core.selection.SelectionModifiedResult.FAILURE_SELECTION_BATCH_SIZE_LIMIT_EXCEEDED
 import com.android.photopicker.core.selection.SelectionModifiedResult.FAILURE_SELECTION_LIMIT_EXCEEDED
+import com.android.photopicker.core.selection.SelectionModifiedResult.SUCCESS
 import com.android.photopicker.data.DataService
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.extensions.insertMonthSeparators
@@ -225,6 +226,9 @@ constructor(
         scope.launch {
             val result = selection.toggle(updatedMediaItem)
             when (result) {
+                SUCCESS -> {
+                    events.dispatch(Event.DismissSnackbar(PHOTO_GRID.token))
+                }
                 FAILURE_SELECTION_LIMIT_EXCEEDED -> {
                     events.dispatch(
                         Event.ShowSnackbarMessage(PHOTO_GRID.token, selectionLimitExceededMessage)
@@ -235,7 +239,6 @@ constructor(
                         events.dispatch(Event.ShowSnackbarMessage(PHOTO_GRID.token, it))
                     }
                 }
-                else -> {}
             }
         }
     }

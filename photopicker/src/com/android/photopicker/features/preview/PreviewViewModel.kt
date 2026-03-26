@@ -45,7 +45,9 @@ import com.android.photopicker.core.events.Telemetry
 import com.android.photopicker.core.features.FeatureToken
 import com.android.photopicker.core.selection.GrantsAwareSelectionImpl
 import com.android.photopicker.core.selection.Selection
+import com.android.photopicker.core.selection.SelectionModifiedResult.FAILURE_SELECTION_BATCH_SIZE_LIMIT_EXCEEDED
 import com.android.photopicker.core.selection.SelectionModifiedResult.FAILURE_SELECTION_LIMIT_EXCEEDED
+import com.android.photopicker.core.selection.SelectionModifiedResult.SUCCESS
 import com.android.photopicker.core.selection.SelectionStrategy
 import com.android.photopicker.core.user.UserMonitor
 import com.android.photopicker.data.DataService
@@ -137,8 +139,17 @@ constructor(
     fun toggleInSelection(media: Media, onSelectionLimitExceeded: () -> Unit) {
         scope.launch {
             val result = selection.toggle(item = media)
-            if (result == FAILURE_SELECTION_LIMIT_EXCEEDED) {
-                onSelectionLimitExceeded()
+            when (result) {
+                SUCCESS -> {
+                    events.dispatch(Event.DismissSnackbar(FeatureToken.PREVIEW.token))
+                }
+                FAILURE_SELECTION_LIMIT_EXCEEDED -> {
+                    events.dispatch(Event.DismissSnackbar(FeatureToken.PREVIEW.token))
+                    onSelectionLimitExceeded()
+                }
+                FAILURE_SELECTION_BATCH_SIZE_LIMIT_EXCEEDED -> {
+                    events.dispatch(Event.DismissSnackbar(FeatureToken.PREVIEW.token))
+                }
             }
         }
     }
@@ -146,8 +157,17 @@ constructor(
     fun toggleInSelection(media: Collection<Media>, onSelectionLimitExceeded: () -> Unit) {
         scope.launch {
             val result = selection.toggleAll(media)
-            if (result == FAILURE_SELECTION_LIMIT_EXCEEDED) {
-                onSelectionLimitExceeded()
+            when (result) {
+                SUCCESS -> {
+                    events.dispatch(Event.DismissSnackbar(FeatureToken.PREVIEW.token))
+                }
+                FAILURE_SELECTION_LIMIT_EXCEEDED -> {
+                    events.dispatch(Event.DismissSnackbar(FeatureToken.PREVIEW.token))
+                    onSelectionLimitExceeded()
+                }
+                FAILURE_SELECTION_BATCH_SIZE_LIMIT_EXCEEDED -> {
+                    events.dispatch(Event.DismissSnackbar(FeatureToken.PREVIEW.token))
+                }
             }
         }
     }

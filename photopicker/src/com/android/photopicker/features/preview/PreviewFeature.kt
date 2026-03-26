@@ -70,6 +70,7 @@ class PreviewFeature : PhotopickerUiFeature {
             Event.LogPhotopickerUIEvent::class.java,
             Event.LogPhotopickerPreviewInfo::class.java,
             Event.MediaSelectionConfirmed::class.java,
+            Event.DismissSnackbar::class.java,
         )
 
     override fun registerLocations(): List<Pair<Location, Int>> {

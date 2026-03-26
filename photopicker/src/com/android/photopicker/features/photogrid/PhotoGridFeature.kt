@@ -66,7 +66,11 @@ class PhotoGridFeature : PhotopickerUiFeature {
 
     /** Events produced by the Photo grid */
     override val eventsProduced =
-        setOf(Event.ShowSnackbarMessage::class.java, Event.LogPhotopickerUIEvent::class.java)
+        setOf(
+            Event.ShowSnackbarMessage::class.java,
+            Event.DismissSnackbar::class.java,
+            Event.LogPhotopickerUIEvent::class.java,
+        )
 
     override fun registerLocations(): List<Pair<Location, Int>> {
         return listOf(Pair(Location.NAVIGATION_BAR_NAV_BUTTON, Priority.HIGHEST.priority))

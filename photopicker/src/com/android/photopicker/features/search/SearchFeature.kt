@@ -104,6 +104,7 @@ class SearchFeature : PhotopickerUiFeature {
     override val eventsProduced =
         setOf(
             Event.ShowSnackbarMessage::class.java,
+            Event.DismissSnackbar::class.java,
             Event.LogPhotopickerUIEvent::class.java,
             Event.ReportPhotopickerSearchInfo::class.java,
             Event.LogPhotopickerPageInfo::class.java,

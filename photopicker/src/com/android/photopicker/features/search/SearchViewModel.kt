@@ -37,6 +37,7 @@ import com.android.photopicker.core.features.FeatureToken
 import com.android.photopicker.core.selection.Selection
 import com.android.photopicker.core.selection.SelectionModifiedResult.FAILURE_SELECTION_BATCH_SIZE_LIMIT_EXCEEDED
 import com.android.photopicker.core.selection.SelectionModifiedResult.FAILURE_SELECTION_LIMIT_EXCEEDED
+import com.android.photopicker.core.selection.SelectionModifiedResult.SUCCESS
 import com.android.photopicker.data.DataService
 import com.android.photopicker.data.model.Icon
 import com.android.photopicker.data.model.Media
@@ -414,6 +415,9 @@ constructor(
         scope.launch {
             val result = selection.toggle(updatedMediaItem)
             when (result) {
+                SUCCESS -> {
+                    events.dispatch(Event.DismissSnackbar(FeatureToken.SEARCH.token))
+                }
                 FAILURE_SELECTION_LIMIT_EXCEEDED -> {
                     events.dispatch(
                         Event.ShowSnackbarMessage(
@@ -427,7 +431,6 @@ constructor(
                         events.dispatch(Event.ShowSnackbarMessage(FeatureToken.SEARCH.token, it))
                     }
                 }
-                else -> {}
             }
         }
     }

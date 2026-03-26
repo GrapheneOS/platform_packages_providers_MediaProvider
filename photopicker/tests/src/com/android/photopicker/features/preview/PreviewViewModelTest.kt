@@ -67,7 +67,6 @@ import com.android.photopicker.core.configuration.provideTestConfigurationFlow
 import com.android.photopicker.core.events.Events
 import com.android.photopicker.core.events.generatePickerSessionId
 import com.android.photopicker.core.features.FeatureManager
-import com.android.photopicker.core.features.FeatureRegistration
 import com.android.photopicker.core.selection.GrantsAwareSelectionImpl
 import com.android.photopicker.core.selection.SelectionImpl
 import com.android.photopicker.core.user.UserMonitor
@@ -300,7 +299,7 @@ class PreviewViewModelTest {
                     configurationManager.configuration,
                     this.backgroundScope,
                     TestPrefetchDataService(),
-                    emptySet<FeatureRegistration>(),
+                    registeredFeatures = setOf(PreviewFeature.Registration),
                 )
             val events =
                 Events(
@@ -373,7 +372,7 @@ class PreviewViewModelTest {
                     configurationManager.configuration,
                     this.backgroundScope,
                     TestPrefetchDataService(),
-                    emptySet<FeatureRegistration>(),
+                    registeredFeatures = setOf(PreviewFeature.Registration),
                 )
             val events =
                 Events(
@@ -462,7 +461,7 @@ class PreviewViewModelTest {
                     configurationManager.configuration,
                     this.backgroundScope,
                     TestPrefetchDataService(),
-                    emptySet<FeatureRegistration>(),
+                    registeredFeatures = setOf(PreviewFeature.Registration),
                 )
             val events =
                 Events(
@@ -522,7 +521,7 @@ class PreviewViewModelTest {
                     configurationManager.configuration,
                     this.backgroundScope,
                     TestPrefetchDataService(),
-                    emptySet<FeatureRegistration>(),
+                    registeredFeatures = setOf(PreviewFeature.Registration),
                 )
             val events =
                 Events(
@@ -592,7 +591,7 @@ class PreviewViewModelTest {
                     configurationManager.configuration,
                     this.backgroundScope,
                     TestPrefetchDataService(),
-                    emptySet<FeatureRegistration>(),
+                    registeredFeatures = setOf(PreviewFeature.Registration),
                 )
             val events =
                 Events(
@@ -667,7 +666,7 @@ class PreviewViewModelTest {
                     configurationManager.configuration,
                     this.backgroundScope,
                     TestPrefetchDataService(),
-                    emptySet<FeatureRegistration>(),
+                    registeredFeatures = setOf(PreviewFeature.Registration),
                 )
             val events =
                 Events(
@@ -795,7 +794,7 @@ class PreviewViewModelTest {
                     configurationManager.configuration,
                     this.backgroundScope,
                     TestPrefetchDataService(),
-                    emptySet<FeatureRegistration>(),
+                    registeredFeatures = setOf(PreviewFeature.Registration),
                 )
             val events =
                 Events(
@@ -918,7 +917,7 @@ class PreviewViewModelTest {
                     configurationManager.configuration,
                     this.backgroundScope,
                     TestPrefetchDataService(),
-                    emptySet<FeatureRegistration>(),
+                    registeredFeatures = setOf(PreviewFeature.Registration),
                 )
             val events =
                 Events(

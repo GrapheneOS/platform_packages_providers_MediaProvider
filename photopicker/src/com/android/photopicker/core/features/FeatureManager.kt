@@ -111,6 +111,7 @@ class FeatureManager(
         /* The list of events that the core library produces. */
         val CORE_EVENTS_PRODUCED: Set<RegisteredEventClass> =
             setOf(
+                Event.DismissSnackbar::class.java,
                 Event.ShowSnackbarMessage::class.java,
                 Event.ReportPhotopickerSessionInfo::class.java,
                 Event.ReportPhotopickerApiInfo::class.java,

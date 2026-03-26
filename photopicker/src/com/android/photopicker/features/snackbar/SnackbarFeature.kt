@@ -57,7 +57,11 @@ class SnackbarFeature : PhotopickerUiFeature {
     override val token = FeatureToken.SNACK_BAR.token
 
     /** Events consumed by the selection bar */
-    override val eventsConsumed = setOf<RegisteredEventClass>(Event.ShowSnackbarMessage::class.java)
+    override val eventsConsumed =
+        setOf<RegisteredEventClass>(
+            Event.ShowSnackbarMessage::class.java,
+            Event.DismissSnackbar::class.java,
+        )
 
     /** Events produced by the selection bar */
     override val eventsProduced = setOf<RegisteredEventClass>()

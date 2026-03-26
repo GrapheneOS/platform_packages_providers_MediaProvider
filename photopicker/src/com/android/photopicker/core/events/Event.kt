@@ -66,6 +66,9 @@ interface Event {
     data class ShowSnackbarMessage(override val dispatcherToken: String, val message: String) :
         Event
 
+    /** For dismissing any snackbar that is currently visible to the user. */
+    data class DismissSnackbar(override val dispatcherToken: String) : Event
+
     // Each of the following data classes is an Event representation of their corresponding
     // atom proto
 
