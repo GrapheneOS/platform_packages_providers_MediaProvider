@@ -90,7 +90,7 @@ Rectangle_i Page::Dimensions() const {
 
 void Page::Render(FPDF_BITMAP bitmap, FS_MATRIX transform, int clip_left, int clip_top,
                   int clip_right, int clip_bottom, int render_mode, int show_annot_types,
-                  bool render_form_fields, int hidePageObjectTypes) {
+                  bool render_form_fields, int hidePageObjectTypes, bool is_grayscale) {
     std::unordered_set<int> types;
     for (auto renderFlag_annot : renderFlagsAnnotsMap) {
         if ((renderFlag_annot.first & show_annot_types) != 0) {
@@ -113,6 +113,9 @@ void Page::Render(FPDF_BITMAP bitmap, FS_MATRIX transform, int clip_left, int cl
         renderFlags |= FPDF_LCD_TEXT | FPDF_ANNOT;
     } else if (render_mode == RENDER_MODE_FOR_PRINT) {
         renderFlags |= FPDF_PRINTING;
+    }
+    if (is_grayscale) {
+        renderFlags |= FPDF_GRAYSCALE;
     }
 
     FS_RECTF clip = {(float)clip_left, (float)clip_top, (float)clip_right, (float)clip_bottom};

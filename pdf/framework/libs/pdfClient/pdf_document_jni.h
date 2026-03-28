@@ -50,7 +50,8 @@ JNIEXPORT jint JNICALL Java_android_graphics_pdf_PdfDocumentProxy_getPageHeight(
 JNIEXPORT jboolean JNICALL Java_android_graphics_pdf_PdfDocumentProxy_render(
         JNIEnv* env, jobject jPdfDocument, jint pageNum, jobject jbitmap, jint clipLeft,
         jint clipTop, jint clipRight, int clipBottom, jfloatArray jTransform, jint renderMode,
-        jint showAnnotTypes, jboolean renderFormFields, jint hide_page_object_types);
+        jint showAnnotTypes, jboolean renderFormFields, jint hide_page_object_types,
+        jboolean isGrayscale);
 
 JNIEXPORT jboolean JNICALL Java_android_graphics_pdf_PdfDocumentProxy_cloneWithoutSecurity(
         JNIEnv* env, jobject jPdfDocument, jint destination);

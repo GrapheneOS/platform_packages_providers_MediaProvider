@@ -24,6 +24,7 @@ import android.annotation.IntRange;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SuppressLint;
+import android.annotation.SystemApi;
 import android.app.compat.CompatChanges;
 import android.compat.annotation.ChangeId;
 import android.compat.annotation.EnabledAfter;
@@ -552,7 +553,51 @@ public final class PdfRenderer implements AutoCloseable {
                 @Nullable Matrix transform, @RenderMode int renderMode) {
             boolean renderFormFields = CompatChanges.isChangeEnabled(RENDER_PDF_FORM_FIELDS);
             mPdfProcessor.renderPage(mIndex, destination, destClip, transform,
-                    new RenderParams.Builder(renderMode).build(), renderFormFields);
+                    new RenderParams.Builder(renderMode).build(), renderFormFields, false);
+        }
+
+        /**
+         * Renders a page to a bitmap.
+         * <p>
+         * You may optionally specify a rectangular clip in the bitmap bounds. No rendering
+         * outside the clip will be performed, hence it is your responsibility to initialize
+         * the bitmap outside the clip.
+         * <p>
+         * You may optionally specify a matrix to transform the content from page coordinates
+         * which are in points (1/72") to bitmap coordinates which are in pixels. If this
+         * matrix is not provided this method will apply a transformation that will fit the
+         * whole page to the destination clip if provided or the destination bitmap if no
+         * clip is provided.
+         * <p>
+         * The clip and transformation are useful for implementing tile rendering where the
+         * destination bitmap contains a portion of the image, for example when zooming.
+         * Another useful application is for printing where the size of the bitmap holding
+         * the page is too large and a client can render the page in stripes.
+         * <p>
+         * <strong>Note: </strong> The destination bitmap format must be
+         * {@link Config#ARGB_8888 ARGB}.
+         * <p>
+         * <strong>Note: </strong> The optional transformation matrix must be affine as per
+         * {@link android.graphics.Matrix#isAffine() Matrix.isAffine()}. Hence, you can specify
+         * rotation, scaling, translation but not a perspective transformation.
+         *
+         * @param destination Destination bitmap to which to render.
+         * @param destClip    Optional clip in the bitmap bounds.
+         * @param transform   Optional transformation to apply when rendering.
+         * @param renderMode  The render mode.
+         * @param isGrayscale Whether to render the page in grayscale.
+         * @see #RENDER_MODE_FOR_DISPLAY
+         * @see #RENDER_MODE_FOR_PRINT
+         *
+         * @hide
+         */
+        @SystemApi
+        @SuppressLint({"UnflaggedApi", "HiddenShowAnnotation"})
+        public void render(@NonNull Bitmap destination, @Nullable Rect destClip,
+                @Nullable Matrix transform, @RenderMode int renderMode, boolean isGrayscale) {
+            boolean renderFormFields = CompatChanges.isChangeEnabled(RENDER_PDF_FORM_FIELDS);
+            mPdfProcessor.renderPage(mIndex, destination, destClip, transform,
+                    new RenderParams.Builder(renderMode).build(), renderFormFields, isGrayscale);
         }
 
         /**
@@ -591,7 +636,7 @@ public final class PdfRenderer implements AutoCloseable {
                 renderFormFields = true;
             }
             mPdfProcessor.renderPage(mIndex, destination, destClip, transform, params,
-                    renderFormFields);
+                    renderFormFields, false);
         }
 
         /**
