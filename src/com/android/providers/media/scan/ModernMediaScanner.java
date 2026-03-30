@@ -52,6 +52,7 @@ import static android.text.format.DateUtils.HOUR_IN_MILLIS;
 import static android.text.format.DateUtils.MINUTE_IN_MILLIS;
 
 import static com.android.providers.media.backupandrestore.BackupAndRestoreUtils.BACKUP_COLUMNS;
+import static com.android.providers.media.flags.Flags.enableGainmapDetection;
 import static com.android.providers.media.flags.Flags.enableOemMetadata;
 import static com.android.providers.media.flags.Flags.enableOemMetadataUsingMimetype;
 import static com.android.providers.media.flags.Flags.indexMediaLatitudeLongitude;
@@ -127,6 +128,7 @@ import com.android.providers.media.flags.Flags;
 import com.android.providers.media.util.DatabaseUtils;
 import com.android.providers.media.util.ExifUtils;
 import com.android.providers.media.util.FileUtils;
+import com.android.providers.media.util.GainmapUtils;
 import com.android.providers.media.util.IsoInterface;
 import com.android.providers.media.util.LongArray;
 import com.android.providers.media.util.Metrics;
@@ -1760,48 +1762,63 @@ public class ModernMediaScanner implements MediaScanner {
     private @NonNull ContentProviderOperation.Builder scanItemImage(long existingId,
             File file, BasicFileAttributes attrs, String mimeType, int mediaType,
             String volumeName) {
-        final ContentProviderOperation.Builder op = newUpsert(volumeName, existingId);
-        withGenericValues(op, file, attrs, mimeType, mediaType);
+        android.os.Trace.beginSection("Scanner.scanItemImage");
+        try {
+            final ContentProviderOperation.Builder op = newUpsert(volumeName, existingId);
+            withGenericValues(op, file, attrs, mimeType, mediaType);
 
-        op.withValue(ImageColumns.DESCRIPTION, null);
+            op.withValue(ImageColumns.DESCRIPTION, null);
 
-        try (FileInputStream is = new FileInputStream(file)) {
-            final ExifInterface exif = new ExifInterface(is);
+            try (FileInputStream is = new FileInputStream(file)) {
+                final ExifInterface exif = new ExifInterface(is);
 
-            withResolutionValues(op, exif, file);
+                withResolutionValues(op, exif, file);
 
-            withOptionalValue(op, MediaColumns.DATE_TAKEN,
-                    parseOptionalDateTaken(exif, lastModifiedTime(file, attrs) * 1000));
-            withOptionalValue(op, MediaColumns.ORIENTATION,
-                    parseOptionalOrientation(exif.getAttributeInt(ExifInterface.TAG_ORIENTATION,
-                            ExifInterface.ORIENTATION_UNDEFINED)));
+                withOptionalValue(op, MediaColumns.DATE_TAKEN,
+                        parseOptionalDateTaken(exif, lastModifiedTime(file, attrs) * 1000));
+                withOptionalValue(op, MediaColumns.ORIENTATION,
+                        parseOptionalOrientation(exif.getAttributeInt(ExifInterface.TAG_ORIENTATION,
+                                ExifInterface.ORIENTATION_UNDEFINED)));
 
-            withOptionalValue(op, ImageColumns.DESCRIPTION,
-                    parseOptional(exif.getAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION)));
-            withOptionalValue(op, ImageColumns.EXPOSURE_TIME,
-                    parseOptional(exif.getAttribute(ExifInterface.TAG_EXPOSURE_TIME)));
-            withOptionalValue(op, ImageColumns.F_NUMBER,
-                    parseOptional(exif.getAttribute(ExifInterface.TAG_F_NUMBER)));
-            withOptionalValue(op, ImageColumns.ISO,
-                    parseOptional(exif.getAttribute(ExifInterface.TAG_ISO_SPEED_RATINGS)));
-            withOptionalValue(op, ImageColumns.SCENE_CAPTURE_TYPE,
-                    parseOptional(exif.getAttribute(ExifInterface.TAG_SCENE_CAPTURE_TYPE)));
+                withOptionalValue(op, ImageColumns.DESCRIPTION,
+                        parseOptional(exif.getAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION)));
+                withOptionalValue(op, ImageColumns.EXPOSURE_TIME,
+                        parseOptional(exif.getAttribute(ExifInterface.TAG_EXPOSURE_TIME)));
+                withOptionalValue(op, ImageColumns.F_NUMBER,
+                        parseOptional(exif.getAttribute(ExifInterface.TAG_F_NUMBER)));
+                withOptionalValue(op, ImageColumns.ISO,
+                        parseOptional(exif.getAttribute(ExifInterface.TAG_ISO_SPEED_RATINGS)));
+                withOptionalValue(op, ImageColumns.SCENE_CAPTURE_TYPE,
+                        parseOptional(exif.getAttribute(ExifInterface.TAG_SCENE_CAPTURE_TYPE)));
 
-            // TODO b/373352459 Latitude and Longitude for backup and restore
-            // Fill up the latitude and longitude columns
-            if (indexMediaLatitudeLongitude()) {
-                populateImageGeolocationCoordinates(op, exif);
+                // TODO b/373352459 Latitude and Longitude for backup and restore
+                // Fill up the latitude and longitude columns
+                if (indexMediaLatitudeLongitude()) {
+                    populateImageGeolocationCoordinates(op, exif);
+                }
+
+                // Also hunt around for XMP metadata
+                final XmpInterface xmp = XmpDataParser.createXmpInterface(exif);
+                withXmpValues(op, xmp, mimeType);
+
+                if (enableGainmapDetection()) {
+                    android.os.Trace.beginSection("Scanner.hasGainmap");
+                    try {
+                        boolean hasGainmap = GainmapUtils.hasGainmap(file, mimeType, xmp);
+                        op.withValue(ImageColumns.HAS_GAIN_MAP, hasGainmap ? 1 : 0);
+                    } finally {
+                        android.os.Trace.endSection();
+                    }
+                }
+
+                op.withValue(FileColumns._SPECIAL_FORMAT, SpecialFormatDetector.detect(exif, file));
+            } catch (Exception e) {
+                logTroubleScanning(file, e);
             }
-
-            // Also hunt around for XMP metadata
-            final XmpInterface xmp = XmpDataParser.createXmpInterface(exif);
-            withXmpValues(op, xmp, mimeType);
-
-            op.withValue(FileColumns._SPECIAL_FORMAT, SpecialFormatDetector.detect(exif, file));
-        } catch (Exception e) {
-            logTroubleScanning(file, e);
+            return op;
+        } finally {
+            android.os.Trace.endSection();
         }
-        return op;
     }
 
     private void populateImageGeolocationCoordinates(
