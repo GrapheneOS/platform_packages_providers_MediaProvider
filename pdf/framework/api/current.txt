@@ -289,6 +289,7 @@ package android.graphics.pdf.models {
     method @IntRange(from=0xffffffff) public int getMaxLength();
     method @Nullable public String getTextValue();
     method @IntRange(from=0) public int getWidgetIndex();
+    method @FlaggedApi("android.graphics.pdf.flags.enable_form_widget_name") @Nullable public String getWidgetName();
     method @NonNull public android.graphics.Rect getWidgetRect();
     method public int getWidgetType();
     method public boolean isEditableText();
