@@ -694,7 +694,12 @@ public class PickerUriResolver {
     }
 
     /**
-     * Checks if the caller has the required permission to require original for the picker URI.
+     * Checks if the caller has the required permission to use the {@code requireOriginal}
+     * query parameter for the given Photo Picker URI.
+     *
+     * @param uri The URI to check the permission.
+     * @param localCallingIdentity The identity of the caller to verify SDK and permissions.
+     * @throws UnsupportedOperationException if the caller lacks the required permissions.
      */
     public void checkPermissionForRequireOriginalQueryParam(Uri uri,
             LocalCallingIdentity localCallingIdentity) {
@@ -705,17 +710,91 @@ public class PickerUriResolver {
 
         // Check if requireOriginal is set
         if (Integer.parseInt(value) == 1) {
-            if (mLocalUriMatcher.matchUri(uri, /* allowHidden */ false) == PICKER_ID) {
-                throw new UnsupportedOperationException(
-                        "Require Original is not supported for Picker URI " + uri);
-            }
+            if (Flags.enablePhotopickerLocationMetadata()) {
+                checkRequireOriginalPermissionForLocationAwareUri(uri, localCallingIdentity);
+            } else {
+                if (mLocalUriMatcher.matchUri(uri, /* allowHidden */ false) == PICKER_ID) {
+                    throw new UnsupportedOperationException(
+                            "Require Original is not supported for Picker URI " + uri);
+                }
 
-            if (mLocalUriMatcher.matchUri(uri, /* allowHidden */ false) == PICKER_GET_CONTENT_ID
-                    && isRedactionNeededForPickerUri(localCallingIdentity)) {
-                throw new UnsupportedOperationException("Calling uid ( " + Binder.getCallingUid()
-                        + " ) does not have ACCESS_MEDIA_LOCATION permission for requesting "
-                        + "original file");
+                if (mLocalUriMatcher.matchUri(uri, /* allowHidden */ false) == PICKER_GET_CONTENT_ID
+                        && isRedactionNeededForPickerUri(localCallingIdentity)) {
+                    throw new UnsupportedOperationException(
+                            "Calling uid ( " + Binder.getCallingUid()
+                                    + " ) does not have ACCESS_MEDIA_LOCATION permission for"
+                                    + "requesting original file");
+                }
             }
+        }
+    }
+
+    /**
+     * Helper method to evaluate {@code requireOriginal} permissions when the location
+     * metadata feature is enabled.
+     */
+    private void checkRequireOriginalPermissionForLocationAwareUri(Uri uri,
+            LocalCallingIdentity localCallingIdentity) {
+        // Extract the raw segment which may contain dynamic attributes
+        String rawPickerSegment = getPickerSegment(uri);
+
+        // If not a recognized picker URI, return
+        if (rawPickerSegment == null) {
+            return;
+        }
+        // Clean the segment for routing,
+        String pickerSegmentWithoutAttributes =
+                getPickerSegmentWithoutAttributes(rawPickerSegment);
+
+        // A true/false value indicates the location sharing segment is present in the URI.
+        // An empty Optional indicates no location sharing segment is present in the URI.
+        final Optional<Boolean> isLocationGranted =
+                isLocationSharingEnabledInPickerSegment(rawPickerSegment);
+
+        // Delegate to the appropriate handler based on the base action type
+        if (PICKER_SEGMENT.equals(pickerSegmentWithoutAttributes)) {
+            checkPermissionForRequireOriginalQueryParamInPicker(uri, isLocationGranted);
+        }
+
+        if (PICKER_GET_CONTENT_SEGMENT.equals(pickerSegmentWithoutAttributes)) {
+            checkPermissionForRequireOriginalQueryParamInPickerGetContent(
+                    uri, isLocationGranted, localCallingIdentity);
+        }
+
+        if (PICKER_TRANSCODED_SEGMENT.equals(pickerSegmentWithoutAttributes)) {
+            // Original files are strictly blocked unless explicitly granted.
+            // To maintain backward compatibility, base transcoded URIs without
+            // attributes silently ignore the requireOriginal flag rather than
+            // throwing an exception.
+        }
+    }
+
+    /**
+     * Evaluates {@code requireOriginal} for {@code ACTION_PICK_IMAGES} URIs.
+     * <p>Original files are strictly blocked unless the user explicitly granted location
+     * sharing in the Picker UI.
+     */
+    private void checkPermissionForRequireOriginalQueryParamInPicker(Uri uri,
+            Optional<Boolean> isLocationGranted) {
+        // Block if the location attribute is not explicitly granted (i.e. empty or false)
+        if (!Optional.of(true).equals(isLocationGranted)) {
+            throw new UnsupportedOperationException(
+                    "Require original is only supported for Picker URIs when location sharing "
+                            + "is explicitly granted by the user. URI: " + uri);
+        }
+    }
+
+    /**
+     * Evaluates {@code requireOriginal} for {@code ACTION_GET_CONTENT} URIs.
+     * Access to the original file relies on the {@code ACCESS_MEDIA_LOCATION} permission.
+     */
+    private void checkPermissionForRequireOriginalQueryParamInPickerGetContent(Uri uri,
+            Optional<Boolean> isLocationGranted, LocalCallingIdentity localCallingIdentity) {
+        if (isLocationGranted.isEmpty() && isRedactionNeededForPickerUri(localCallingIdentity)) {
+            throw new UnsupportedOperationException(
+                    "Calling uid ( " + Binder.getCallingUid()
+                            + " ) does not have ACCESS_MEDIA_LOCATION permission for requesting "
+                            + "original file");
         }
     }
 

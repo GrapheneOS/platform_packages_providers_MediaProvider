@@ -127,8 +127,8 @@ public class PickerUriResolverTest {
             }
 
             final String[] p = new String[] {
-                CloudMediaProviderContract.MediaColumns.ID,
-                CloudMediaProviderContract.MediaColumns.MIME_TYPE
+                    CloudMediaProviderContract.MediaColumns.ID,
+                    CloudMediaProviderContract.MediaColumns.MIME_TYPE
             };
 
             final MatrixCursor c = new MatrixCursor(p);
@@ -300,11 +300,11 @@ public class PickerUriResolverTest {
     @Test
     public void testOpenPickerTranscodedFile() throws Exception {
         final Uri transcodedUri = Uri.parse(
-                  String.format(
-                    Locale.ROOT,
-                    "content://media/picker_transcoded/%d/com.android.providers.media"
-                        + ".photopicker/media/",
-                    UserHandle.myUserId()) + TEST_ID);
+                String.format(
+                        Locale.ROOT,
+                        "content://media/picker_transcoded/%d/com.android.providers.media"
+                                + ".photopicker/media/",
+                        UserHandle.myUserId()) + TEST_ID);
         updateReadUriPermission(transcodedUri, /* grant */ true);
 
         // Act & Assert.
@@ -1032,6 +1032,116 @@ public class PickerUriResolverTest {
         // URI with a segment that contains "picker" but does not start with it
         assertFalse(PickerUriResolver.hasPickerSegmentPrefix(
                 Uri.parse("content://media/not_a_picker/0/com.example/media/123")));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    public void testCheckPermissionForRequireOriginal_pickerUri() {
+        LocalCallingIdentity defaultIdentity =
+                LocalCallingIdentity.forTest(sCurrentContext, -1, 0);
+
+        // 1. Explicitly granted (.location-true): Allowed
+        Uri grantedUri = Uri.parse(
+                "content://media/picker.location-true"
+                        + "/0/com.example/media/123?requireOriginal=1");
+        sTestPickerUriResolver.checkPermissionForRequireOriginalQueryParam(
+                grantedUri, defaultIdentity);
+
+        // 2. No attribute (legacy base URI): Blocked
+        Uri legacyUri = Uri.parse(
+                "content://media/picker/0/com.example/media/123?requireOriginal=1");
+        assertThrows(UnsupportedOperationException.class, () -> {
+            sTestPickerUriResolver.checkPermissionForRequireOriginalQueryParam(
+                    legacyUri, defaultIdentity);
+        });
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    public void testCheckPermissionForRequireOriginal_getContentUri() {
+        // Identity WITH ACCESS_MEDIA_LOCATION (redaction NOT needed)
+        LocalCallingIdentity identityWithAml = LocalCallingIdentity.forTest(sCurrentContext, -1,
+                ~LocalCallingIdentity.PERMISSION_IS_REDACTION_NEEDED);
+
+        // Identity WITHOUT ACCESS_MEDIA_LOCATION (redaction needed)
+        LocalCallingIdentity identityWithoutAml =
+                LocalCallingIdentity.forTest(sCurrentContext, -1,
+                        LocalCallingIdentity.PERMISSION_IS_REDACTION_NEEDED);
+
+        // (legacy base URI) + HAS AML permission: Allowed
+        Uri legacyUri = Uri.parse(
+                "content://media/picker_get_content"
+                        + "/0/com.example/media/123?requireOriginal=1");
+        sTestPickerUriResolver.checkPermissionForRequireOriginalQueryParam(
+                legacyUri, identityWithAml);
+
+        // (legacy base URI) + NO AML permission: Blocked
+        assertThrows(UnsupportedOperationException.class, () -> {
+            sTestPickerUriResolver.checkPermissionForRequireOriginalQueryParam(
+                    legacyUri, identityWithoutAml);
+        });
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    public void testCheckPermissionForRequireOriginal_transcodedUri() {
+        LocalCallingIdentity defaultIdentity =
+                LocalCallingIdentity.forTest(sCurrentContext, -1, 0);
+
+        // 1. Explicitly granted (.location-true): Allowed
+        Uri grantedUri = Uri.parse(
+                "content://media/picker_transcoded.location-true"
+                        + "/0/com.example/media/123?requireOriginal=1");
+        sTestPickerUriResolver.checkPermissionForRequireOriginalQueryParam(
+                grantedUri, defaultIdentity);
+
+        // 2. No attribute (legacy base URI): Allowed
+        Uri legacyUri = Uri.parse(
+                "content://media/picker_transcoded/0/"
+                        + "com.example/media/123?requireOriginal=1");
+        sTestPickerUriResolver.checkPermissionForRequireOriginalQueryParam(
+                legacyUri, defaultIdentity);
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    public void testCheckPermissionForRequireOriginal_flagDisabled() {
+        LocalCallingIdentity identityWithAml = LocalCallingIdentity.forTest(sCurrentContext, -1,
+                ~LocalCallingIdentity.PERMISSION_IS_REDACTION_NEEDED);
+        LocalCallingIdentity identityWithoutAml = LocalCallingIdentity.forTest(sCurrentContext, -1,
+                LocalCallingIdentity.PERMISSION_IS_REDACTION_NEEDED);
+
+        // 1. picker URI: Blocked
+        Uri pickerUri = Uri.parse(
+                "content://media/picker/0/com.example/media/123?requireOriginal=1");
+        assertThrows(UnsupportedOperationException.class, () -> {
+            sTestPickerUriResolver.checkPermissionForRequireOriginalQueryParam(
+                    pickerUri, identityWithAml);
+        });
+        assertThrows(UnsupportedOperationException.class, () -> {
+            sTestPickerUriResolver.checkPermissionForRequireOriginalQueryParam(
+                    pickerUri, identityWithoutAml);
+        });
+
+        // 2. picker_get_content URI + HAS AML permission: Allowed
+        Uri getContentUri = Uri.parse(
+                "content://media/picker_get_content/0/com.example/media/123?requireOriginal=1");
+        sTestPickerUriResolver.checkPermissionForRequireOriginalQueryParam(
+                getContentUri, identityWithAml);
+
+        // 3. picker_get_content URI + NO AML permission: Blocked
+        assertThrows(UnsupportedOperationException.class, () -> {
+            sTestPickerUriResolver.checkPermissionForRequireOriginalQueryParam(
+                    getContentUri, identityWithoutAml);
+        });
+
+        // 4. picker_transcoded URI: Allowed (legacy behavior has no blocks here)
+        Uri transcodedUri = Uri.parse(
+                "content://media/picker_transcoded/0/com.example/media/123?requireOriginal=1");
+        sTestPickerUriResolver.checkPermissionForRequireOriginalQueryParam(
+                transcodedUri, identityWithAml);
+        sTestPickerUriResolver.checkPermissionForRequireOriginalQueryParam(
+                transcodedUri, identityWithoutAml);
     }
 
     @Test
