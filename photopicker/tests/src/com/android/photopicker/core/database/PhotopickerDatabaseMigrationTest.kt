@@ -21,6 +21,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.android.photopicker.core.banners.BannerDefinition
+import com.android.photopicker.core.banners.BannerDefinitions
 import com.google.common.truth.Truth.assertThat
 import java.io.IOException
 import org.junit.Rule
@@ -48,9 +50,13 @@ class PhotopickerDatabaseMigrationTest {
         database =
             helper.createDatabase(TEST_DB, version = 1).apply {
                 // Insert a row that SHOULD be migrated (uid = 0)
-                execSQL("INSERT INTO banner_state (bannerId, uid, dismissed) VALUES ('1', 0, 1)")
+                execSQL(
+                    "INSERT INTO banner_state (bannerId, uid, dismissed) VALUES ('${BannerDefinitions.PRIVACY_EXPLAINER.id}', 0, 1)"
+                )
                 // Insert a row that SHOULD NOT be migrated (uid != 0)
-                execSQL("INSERT INTO banner_state (bannerId, uid, dismissed) VALUES ('2', 100, 1)")
+                execSQL(
+                    "INSERT INTO banner_state (bannerId, uid, dismissed) VALUES ('${BannerDefinitions.SWITCH_PROFILE.id}', 100, 1)"
+                )
                 close()
             }
 
@@ -81,7 +87,8 @@ class PhotopickerDatabaseMigrationTest {
         val isDismissedIndex = cursor.getColumnIndex("isDismissed")
         val shownCountIndex = cursor.getColumnIndex("shownCount")
 
-        assertThat(cursor.getString(bannerIdIndex)).isEqualTo("1")
+        assertThat(cursor.getString(bannerIdIndex))
+            .isEqualTo(BannerDefinition.PRIVACY_EXPLAINER.name)
         assertThat(cursor.getInt(appIdIndex)).isEqualTo(0)
         assertThat(cursor.getString(packageNameIndex)).isEqualTo("system")
         assertThat(cursor.getInt(isDismissedIndex)).isEqualTo(1)
@@ -98,13 +105,19 @@ class PhotopickerDatabaseMigrationTest {
                 execSQL(
                     "INSERT INTO `banner_interaction_states` " +
                         "(`bannerId`, `appUid`, `packageName`, `isDismissed`, `shownCount`) " +
-                        "VALUES ('banner_privacy', 1001, 'com.example.app', 1, 5)"
+                        "VALUES ('${BannerDefinition.CLOUD_CHOOSE_ACCOUNT}', 0, 'system', 1, 5)"
                 )
 
                 execSQL(
                     "INSERT INTO `banner_interaction_states` " +
                         "(`bannerId`, `appUid`, `packageName`, `isDismissed`, `shownCount`) " +
-                        "VALUES ('banner_cloud', 1002, 'com.example.photos', 0, 1)"
+                        "VALUES ('${BannerDefinition.PRIVACY_EXPLAINER}', 0, 'system', 0, 1)"
+                )
+
+                execSQL(
+                    "INSERT INTO `banner_interaction_states` " +
+                        "(`bannerId`, `appUid`, `packageName`, `isDismissed`, `shownCount`) " +
+                        "VALUES ('${BannerDefinition.SWITCH_PROFILE}', 12345, 'app', 1, 1)"
                 )
                 close()
             }
@@ -115,7 +128,7 @@ class PhotopickerDatabaseMigrationTest {
         // Verify data was copied back to the old table (banner_state)
         val cursor = db.query("SELECT * FROM `banner_state`")
 
-        assertThat(cursor.count).isEqualTo(2)
+        assertThat(cursor.count).isEqualTo(3)
 
         while (cursor.moveToNext()) {
             val bannerId = cursor.getString(cursor.getColumnIndex("bannerId"))
@@ -123,13 +136,18 @@ class PhotopickerDatabaseMigrationTest {
             val dismissed = cursor.getInt(cursor.getColumnIndex("dismissed"))
 
             when (bannerId) {
-                "banner_privacy" -> {
-                    assertThat(uid).isEqualTo(1001)
+                BannerDefinitions.CLOUD_CHOOSE_ACCOUNT.id -> {
+                    assertThat(uid).isEqualTo(0)
                     assertThat(dismissed).isEqualTo(1)
                 }
-                "banner_cloud" -> {
-                    assertThat(uid).isEqualTo(1002)
+                BannerDefinitions.PRIVACY_EXPLAINER.id -> {
+                    assertThat(uid).isEqualTo(0)
                     assertThat(dismissed).isEqualTo(0)
+                }
+
+                BannerDefinitions.SWITCH_PROFILE.id -> {
+                    assertThat(uid).isEqualTo(12345)
+                    assertThat(dismissed).isEqualTo(1)
                 }
             }
         }
@@ -142,5 +160,149 @@ class PhotopickerDatabaseMigrationTest {
             )
         assertThat(tableCheckCursor.count).isEqualTo(0)
         tableCheckCursor.close()
+    }
+
+    @Test
+    fun testMigrate2To3() {
+        var database =
+            helper.createDatabase(TEST_DB, 2).apply {
+                execSQL(
+                    "INSERT INTO `banner_interaction_states` " +
+                        "(`bannerId`, `appUid`, `packageName`, `isDismissed`, `shownCount`) " +
+                        "VALUES ('${BannerDefinitions.CLOUD_CHOOSE_ACCOUNT.id}', 0, 'system', 1, 5)"
+                )
+
+                execSQL(
+                    "INSERT INTO `banner_interaction_states` " +
+                        "(`bannerId`, `appUid`, `packageName`, `isDismissed`, `shownCount`) " +
+                        "VALUES ('${BannerDefinitions.PRIVACY_EXPLAINER.id}', 0, 'system', 1, 1)"
+                )
+
+                execSQL(
+                    "INSERT INTO `banner_interaction_states` " +
+                        "(`bannerId`, `appUid`, `packageName`, `isDismissed`, `shownCount`) " +
+                        "VALUES ('${BannerDefinition.SWITCH_PROFILE}', 12345, 'app', 1, 1)"
+                )
+                close()
+            }
+
+        // Run the migration
+        database =
+            helper.runMigrationsAndValidate(TEST_DB, 3, true, PhotopickerDatabase.MIGRATION_2_3)
+
+        // Verify that the new table 'banner_interaction_states' exists and has the correct columns
+        val cursor = database.query("SELECT * FROM banner_interaction_states")
+        val columns = cursor.columnNames.toList()
+
+        assertThat(columns.contains("bannerId")).isTrue()
+        assertThat(columns.contains("appUid")).isTrue()
+        assertThat(columns.contains("packageName")).isTrue()
+        assertThat(columns.contains("isDismissed")).isTrue()
+        assertThat(columns.contains("shownCount")).isTrue()
+
+        assertThat(cursor.count).isEqualTo(3)
+
+        cursor.moveToFirst()
+        val bannerIdIndex = cursor.getColumnIndex("bannerId")
+        val appIdIndex = cursor.getColumnIndex("appUid")
+        val packageNameIndex = cursor.getColumnIndex("packageName")
+        val isDismissedIndex = cursor.getColumnIndex("isDismissed")
+        val shownCountIndex = cursor.getColumnIndex("shownCount")
+
+        assertThat(cursor.getString(bannerIdIndex))
+            .isEqualTo(BannerDefinition.CLOUD_CHOOSE_ACCOUNT.name)
+        assertThat(cursor.getInt(appIdIndex)).isEqualTo(0)
+        assertThat(cursor.getString(packageNameIndex)).isEqualTo("system")
+        assertThat(cursor.getInt(isDismissedIndex)).isEqualTo(1)
+        assertThat(cursor.getInt(shownCountIndex)).isEqualTo(5)
+
+        assertThat(cursor.moveToNext()).isTrue()
+        assertThat(cursor.getString(bannerIdIndex))
+            .isEqualTo(BannerDefinition.PRIVACY_EXPLAINER.name)
+        assertThat(cursor.getInt(appIdIndex)).isEqualTo(0)
+        assertThat(cursor.getString(packageNameIndex)).isEqualTo("system")
+        assertThat(cursor.getInt(isDismissedIndex)).isEqualTo(1)
+        assertThat(cursor.getInt(shownCountIndex)).isEqualTo(1)
+
+        assertThat(cursor.moveToNext()).isTrue()
+        assertThat(cursor.getString(bannerIdIndex)).isEqualTo(BannerDefinition.SWITCH_PROFILE.name)
+        assertThat(cursor.getInt(appIdIndex)).isEqualTo(12345)
+        assertThat(cursor.getString(packageNameIndex)).isEqualTo("app")
+        assertThat(cursor.getInt(isDismissedIndex)).isEqualTo(1)
+        assertThat(cursor.getInt(shownCountIndex)).isEqualTo(1)
+
+        cursor.close()
+    }
+
+    @Test
+    fun testMigrateDowngrade3To2() {
+        var database =
+            helper.createDatabase(TEST_DB, 3).apply {
+                execSQL(
+                    "INSERT INTO `banner_interaction_states` " +
+                        "(`bannerId`, `appUid`, `packageName`, `isDismissed`, `shownCount`) " +
+                        "VALUES ('${BannerDefinition.CLOUD_CHOOSE_ACCOUNT}', 0, 'system', 1, 5)"
+                )
+
+                execSQL(
+                    "INSERT INTO `banner_interaction_states` " +
+                        "(`bannerId`, `appUid`, `packageName`, `isDismissed`, `shownCount`) " +
+                        "VALUES ('${BannerDefinition.PRIVACY_EXPLAINER}', 0, 'system', 1, 1)"
+                )
+
+                execSQL(
+                    "INSERT INTO `banner_interaction_states` " +
+                        "(`bannerId`, `appUid`, `packageName`, `isDismissed`, `shownCount`) " +
+                        "VALUES ('${BannerDefinition.SWITCH_PROFILE}', 12345, 'app', 1, 1)"
+                )
+                close()
+            }
+
+        // Run the migration
+        database =
+            helper.runMigrationsAndValidate(TEST_DB, 2, true, PhotopickerDatabase.MIGRATION_3_2)
+
+        // Verify that table 'banner_interaction_states' exists and has the correct columns
+        val cursor = database.query("SELECT * FROM banner_interaction_states")
+        val columns = cursor.columnNames.toList()
+
+        assertThat(columns.contains("bannerId")).isTrue()
+        assertThat(columns.contains("appUid")).isTrue()
+        assertThat(columns.contains("packageName")).isTrue()
+        assertThat(columns.contains("isDismissed")).isTrue()
+        assertThat(columns.contains("shownCount")).isTrue()
+
+        assertThat(cursor.count).isEqualTo(3)
+
+        cursor.moveToFirst()
+        val bannerIdIndex = cursor.getColumnIndex("bannerId")
+        val appIdIndex = cursor.getColumnIndex("appUid")
+        val packageNameIndex = cursor.getColumnIndex("packageName")
+        val isDismissedIndex = cursor.getColumnIndex("isDismissed")
+        val shownCountIndex = cursor.getColumnIndex("shownCount")
+
+        assertThat(cursor.getString(bannerIdIndex))
+            .isEqualTo(BannerDefinition.CLOUD_CHOOSE_ACCOUNT.name)
+        assertThat(cursor.getInt(appIdIndex)).isEqualTo(0)
+        assertThat(cursor.getString(packageNameIndex)).isEqualTo("system")
+        assertThat(cursor.getInt(isDismissedIndex)).isEqualTo(1)
+        assertThat(cursor.getInt(shownCountIndex)).isEqualTo(5)
+
+        assertThat(cursor.moveToNext()).isTrue()
+        assertThat(cursor.getString(bannerIdIndex))
+            .isEqualTo(BannerDefinition.PRIVACY_EXPLAINER.name)
+        assertThat(cursor.getInt(appIdIndex)).isEqualTo(0)
+        assertThat(cursor.getString(packageNameIndex)).isEqualTo("system")
+        assertThat(cursor.getInt(isDismissedIndex)).isEqualTo(1)
+        assertThat(cursor.getInt(shownCountIndex)).isEqualTo(1)
+
+        assertThat(cursor.moveToNext()).isTrue()
+        assertThat(cursor.getString(bannerIdIndex)).isEqualTo(BannerDefinition.SWITCH_PROFILE.name)
+        assertThat(cursor.getInt(appIdIndex)).isEqualTo(12345)
+        assertThat(cursor.getString(packageNameIndex)).isEqualTo("app")
+        assertThat(cursor.getInt(isDismissedIndex)).isEqualTo(1)
+        assertThat(cursor.getInt(shownCountIndex)).isEqualTo(1)
+
+        cursor.close()
     }
 }
