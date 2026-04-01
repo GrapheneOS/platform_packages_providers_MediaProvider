@@ -19,6 +19,7 @@ package com.android.providers.media;
 import android.content.UriMatcher;
 import android.net.Uri;
 
+import com.android.providers.media.flags.Flags;
 import com.android.providers.media.photopicker.v2.PickerUriResolverV2;
 
 class LocalUriMatcher {
@@ -103,19 +104,30 @@ class LocalUriMatcher {
     }
 
     int matchUri(Uri uri, boolean allowHidden, boolean isCallerPhotoPicker) {
-        final int publicMatch = mPublic.match(uri);
+        Uri uriToMatch = uri;
+
+        // If the location metadata feature is enabled, it strips any picker segment attributes
+        // from the URI before matching so the standard UriMatcher can identify the base action.
+        // For example, a picker URI may contain attributes like:
+        // content://media/picker.attribute1-value1.attribute2-value2/0/com.example/media/123
+        // This will be stripped to its base action (e.g., "picker") for matching purposes.
+        if (Flags.enablePhotopickerLocationMetadata()) {
+            uriToMatch = PickerUriResolver.getUriWithoutPickerSegmentAttributes(uri);
+        }
+
+        final int publicMatch = mPublic.match(uriToMatch);
         if (publicMatch != UriMatcher.NO_MATCH) {
             return publicMatch;
         }
 
         if (isCallerPhotoPicker) {
-            final int pickerInternalMatch = mPickerInternalV2.match(uri);
+            final int pickerInternalMatch = mPickerInternalV2.match(uriToMatch);
             if (pickerInternalMatch != UriMatcher.NO_MATCH) {
                 return pickerInternalMatch;
             }
         }
 
-        final int hiddenMatch = mHidden.match(uri);
+        final int hiddenMatch = mHidden.match(uriToMatch);
         if (hiddenMatch != UriMatcher.NO_MATCH) {
             // Detect callers asking about hidden behavior by looking closer when
             // the matchers diverge; we only care about apps that are explicitly

@@ -58,6 +58,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.android.modules.utils.build.SdkLevel;
+import com.android.providers.media.flags.Flags;
 import com.android.providers.media.photopicker.PickerDataLayer;
 import com.android.providers.media.photopicker.data.PickerDbFacade;
 import com.android.providers.media.photopicker.data.model.UserId;
@@ -69,6 +70,7 @@ import java.io.FileNotFoundException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -111,6 +113,13 @@ public class PickerUriResolver {
             PICKER_INTERNAL_ALBUMS_LOCAL);
     // use this uid for when the uid is eventually going to be ignored or a test for invalid uid.
     public static final Integer DEFAULT_UID = -1;
+
+    public static final String ATTRIBUTE_SEPARATOR = ".";
+    public static final String ATTRIBUTE_KEY_VALUE_SEPARATOR = "-";
+
+    // Define the prefix and known attribute keys
+    public static final String PICKER_SEGMENT_PREFIX = "picker";
+    public static final String ATTRIBUTE_LOCATION = "location";
 
     private final Context mContext;
     private final PickerDbFacade mDbFacade;
@@ -312,23 +321,155 @@ public class PickerUriResolver {
 
     @VisibleForTesting
     Cursor queryPickerUri(Uri uri, String[] projection) {
-        String pickerSegmentType = getPickerSegmentType(uri);
+        String pickerSegment = getPickerSegment(uri);
         uri = unwrapProviderUri(uri);
-        return mDbFacade.queryMediaIdForApps(pickerSegmentType, uri.getHost(),
+        return mDbFacade.queryMediaIdForApps(pickerSegment, uri.getHost(),
                 uri.getLastPathSegment(), projection);
     }
 
-    private String getPickerSegmentType(Uri uri) {
-        switch (mLocalUriMatcher.matchUri(uri, /* allowHidden */ false)) {
-            case PICKER_ID:
-                return PICKER_SEGMENT;
-            case PICKER_GET_CONTENT_ID:
-                return PICKER_GET_CONTENT_SEGMENT;
-            case PICKER_TRANSCODED_ID:
-                return PICKER_TRANSCODED_SEGMENT;
+    /**
+     * Extracts the picker segment type from the given URI.
+     *
+     * <p>Picker URIs may have attributes in their picker segment (e.g., "picker.location-true"
+     * or "picker_transcoded.location-false"). This method returns the exact first segment of the
+     * URI to ensure these attributes are preserved and passed down to the Database Facade and
+     * FUSE layers.
+     *
+     * @param uri The URI to extract the segment type from.
+     * @return The picker segment type (potentially containing attributes),
+     * or {@code null} if it is not a picker URI.
+     */
+    private String getPickerSegment(Uri uri) {
+        final int match = mLocalUriMatcher.matchUri(uri, /* allowHidden */ false);
+        if (Flags.enablePhotopickerLocationMetadata()) {
+            if (match == PICKER_ID || match == PICKER_GET_CONTENT_ID
+                    || match == PICKER_TRANSCODED_ID) {
+                return uri.getPathSegments().get(getPickerSegmentIndexInPickerUri());
+            }
+        } else {
+            switch (match) {
+                case PICKER_ID:
+                    return PICKER_SEGMENT;
+                case PICKER_GET_CONTENT_ID:
+                    return PICKER_GET_CONTENT_SEGMENT;
+                case PICKER_TRANSCODED_ID:
+                    return PICKER_TRANSCODED_SEGMENT;
+            }
         }
 
         return null;
+    }
+
+    /**
+     * Returns the index of the picker segment in the URI path segments.
+     *
+     * @return The index of the picker segment
+     */
+    public static int getPickerSegmentIndexInPickerUri() {
+        return 0;
+    }
+
+    /**
+     * Checks if the URI has the Picker segment prefix.
+     *
+     * <p>A URI has the Picker segment prefix if the path segment at the picker segment index
+     * starts with {@code PICKER_SEGMENT_PREFIX}.
+     *
+     * @param uri The URI to check.
+     * @return {@code true} if the URI has the Picker segment prefix, {@code false} otherwise.
+     */
+    public static boolean hasPickerSegmentPrefix(@NonNull Uri uri) {
+        List<String> segments = uri.getPathSegments();
+        return segments != null
+                && !segments.isEmpty()
+                && segments.get(getPickerSegmentIndexInPickerUri()).startsWith(
+                        PICKER_SEGMENT_PREFIX);
+    }
+
+    /**
+     * Checks if the URI is a potential picker URI and strips any picker segment attributes
+     * appended to the base picker segment.
+     *
+     * <p>For example, if the incoming URI contains multiple picker segment attributes:
+     * {@code content://media/picker.attribute1-xxxx.attribute2-yyyy/0/com.example/media/123}
+     *
+     * <p>This method will strip the attributes and return the clean base URI:
+     * {@code content://media/picker/0/com.example/media/123}
+     *
+     * @param uri The incoming URI to parse.
+     * @return A clean URI stripped of its attributes, or the original URI if no attributes exist.
+     */
+    public static Uri getUriWithoutPickerSegmentAttributes(@NonNull Uri uri) {
+        // if it's not a potential picker uri , return original URI
+        if (!hasPickerSegmentPrefix(uri)) {
+            return uri;
+        }
+
+        List<String> segments = uri.getPathSegments();
+        String firstSegment = segments.get(getPickerSegmentIndexInPickerUri());
+        String basePickerSegment = getPickerSegmentWithoutAttributes(firstSegment);
+
+        // If an attribute block exists, strip it out to rebuild a clean URI
+        if (!firstSegment.equals(basePickerSegment)) {
+            Uri.Builder builder = uri.buildUpon().path(null);
+            builder.appendPath(basePickerSegment);
+            for (int i = 1; i < segments.size(); i++) {
+                builder.appendPath(segments.get(i));
+            }
+
+            return builder.build();
+        }
+
+        return uri;
+    }
+
+    /**
+     * Extracts the base picker segment by removing any picker segment attributes.
+     * <p>For example, "picker_get_content.location-true" becomes "picker_get_content".
+     *
+     * @param rawPickerSegment The picker segment of a picker URI,
+     *                                    potentially containing attributes.
+     * @return The base picker segment without attributes.
+     */
+    @Nullable
+    public static String getPickerSegmentWithoutAttributes(
+            @Nullable String rawPickerSegment) {
+        if (rawPickerSegment == null) return null;
+
+        int attributeStartIndex = rawPickerSegment.indexOf(ATTRIBUTE_SEPARATOR);
+        if (attributeStartIndex > 0) {
+            return rawPickerSegment.substring(0, attributeStartIndex);
+        }
+
+        return rawPickerSegment;
+    }
+
+    /**
+     * Checks the picker segment for an explicit location sharing attribute.
+     * <p>It looks for ".location-true" or ".location-false" anywhere in the segment
+     * to support multiple dot-separated components.
+     *
+     * @param rawPickerSegment The picker segment of the picker URI,
+     *                                    potentially containing attributes.
+     * @return An Optional containing {@code true} if ".location-true" is present,
+     *         {@code false} if ".location-false" is present,
+     *         and an empty Optional if neither is present
+     */
+    public static Optional<Boolean> isLocationSharingEnabledInPickerSegment(
+            @Nullable String rawPickerSegment) {
+        if (rawPickerSegment == null) {
+            return Optional.empty();
+        }
+
+        if (rawPickerSegment.contains(ATTRIBUTE_SEPARATOR + ATTRIBUTE_LOCATION
+                + ATTRIBUTE_KEY_VALUE_SEPARATOR + "true")) {
+            return Optional.of(true);
+        } else if (rawPickerSegment.contains(ATTRIBUTE_SEPARATOR + ATTRIBUTE_LOCATION
+                + ATTRIBUTE_KEY_VALUE_SEPARATOR + "false")) {
+            return Optional.of(false);
+        }
+
+        return Optional.empty();
     }
 
     /**
@@ -436,7 +577,6 @@ public class PickerUriResolver {
         }
         return accessibleUris;
     }
-
     private SelectionIdsSegregationResult populateLocalAndCloudIdListsForSelection(
             Set<Uri> inputUris, String localProvider,
             String cloudProvider, boolean isLocalOnly) {
@@ -499,7 +639,7 @@ public class PickerUriResolver {
             throw new IllegalArgumentException("Unexpected picker provider URI: " + uri);
         }
 
-        // segments.get(0) == 'picker'
+        // segments.get(0) == 'picker', 'picker.location-true', etc.
         final String userId = segments.get(1);
         final String host = segments.get(2);
         segments = segments.subList(3, segments.size());

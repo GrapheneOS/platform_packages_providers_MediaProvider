@@ -30,11 +30,16 @@ import static com.android.providers.media.photopicker.PickerDataLayer.QUERY_SHOU
 
 import static com.google.common.truth.Truth.assertThat;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.Manifest;
@@ -53,6 +58,9 @@ import android.os.Environment;
 import android.os.ParcelFileDescriptor;
 import android.os.Process;
 import android.os.UserHandle;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.provider.CloudMediaProviderContract;
 import android.provider.Column;
 import android.provider.ExportedSince;
@@ -60,9 +68,10 @@ import android.provider.MediaStore;
 
 import androidx.annotation.NonNull;
 import androidx.test.InstrumentationRegistry;
-import androidx.test.runner.AndroidJUnit4;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.android.modules.utils.build.SdkLevel;
+import com.android.providers.media.flags.Flags;
 import com.android.providers.media.photopicker.PhotoPickerProvider;
 import com.android.providers.media.photopicker.PickerDataLayer;
 import com.android.providers.media.photopicker.PickerSyncController;
@@ -72,6 +81,7 @@ import com.android.providers.media.photopicker.sync.PickerSyncLockManager;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -81,10 +91,14 @@ import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 @RunWith(AndroidJUnit4.class)
 public class PickerUriResolverTest {
     private static final String TAG = PickerUriResolverTest.class.getSimpleName();
+
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     private static final File TEST_FILE = new File(Environment.getExternalStorageDirectory(),
             Environment.DIRECTORY_DOWNLOADS + "/" + TAG + System.currentTimeMillis() + ".jpeg");
     // UserId for which context and content resolver are set up such that TEST_FILE
@@ -704,6 +718,325 @@ public class PickerUriResolverTest {
         } finally {
             updateReadUriPermissionForSelf(sTestPickerUri, /* grant */ false);
         }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    public void testQueryPickerUri_locationMetadataFlagEnabled_preservesAttributes() {
+        PickerDbFacade mockFacade = mock(PickerDbFacade.class);
+        PickerUriResolver resolver = new PickerUriResolver(sCurrentContext, mockFacade,
+                new ProjectionHelper(Column.class, ExportedSince.class),
+                new LocalUriMatcher(MediaStore.AUTHORITY));
+
+        String[] projection = new String[] { MediaStore.MediaColumns._ID };
+
+        // 1. Test "picker" with location attribute
+        Uri pickerUri = Uri.parse(
+                "content://media/picker.location-true/0/com.example/media/123");
+        resolver.queryPickerUri(pickerUri, projection);
+
+        // Verify that the RAW segment (including ".location-true") was evaluated
+        // by getPickerSegmentType and passed down successfully
+        verify(mockFacade).queryMediaIdForApps(
+                eq("picker.location-true"), eq("com.example"),
+                eq("123"), eq(projection));
+
+        // 2. Test "picker_get_content" with location attribute
+        Uri getContentUri = Uri.parse(
+                "content://media/picker_get_content.location-false/0/com.example/media/456");
+        resolver.queryPickerUri(getContentUri, projection);
+
+        verify(mockFacade).queryMediaIdForApps(
+                eq("picker_get_content.location-false"), eq("com.example"),
+                eq("456"), eq(projection));
+
+        // 3. Test "picker_transcoded" with chained future attributes
+        Uri transcodedUri = Uri.parse(
+                "content://media/picker_transcoded.location-true.attribute1-xxxx"
+                        + "/0/com.example/media/789");
+        resolver.queryPickerUri(transcodedUri, projection);
+
+        verify(mockFacade).queryMediaIdForApps(
+                eq("picker_transcoded.location-true.attribute1-xxxx"),
+                eq("com.example"), eq("789"), eq(projection));
+
+        // 4. Test legacy base URIs (without attributes) when the flag is enabled.
+        // These should work perfectly, as getPathSegments().get(0) will simply return "picker".
+        Uri legacyPickerUri = Uri.parse("content://media/picker/0/com.example/media/111");
+        resolver.queryPickerUri(legacyPickerUri, projection);
+
+        verify(mockFacade).queryMediaIdForApps(
+                eq("picker"), eq("com.example"), eq("111"), eq(projection));
+
+        Uri legacyGetContentUri = Uri.parse("content://media/picker_get_content"
+                + "/0/com.example/media/222");
+        resolver.queryPickerUri(legacyGetContentUri, projection);
+
+        verify(mockFacade).queryMediaIdForApps(
+                eq("picker_get_content"), eq("com.example"), eq("222"),
+                eq(projection));
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    public void testQueryPickerUri_locationMetadataFlagDisabled_returnsLegacySegments() {
+        PickerDbFacade mockFacade = mock(PickerDbFacade.class);
+        PickerUriResolver resolver = new PickerUriResolver(sCurrentContext, mockFacade,
+                new ProjectionHelper(Column.class, ExportedSince.class),
+                new LocalUriMatcher(MediaStore.AUTHORITY));
+
+        String[] projection = new String[] { MediaStore.MediaColumns._ID };
+
+        // Note: When the flag is disabled, dynamically attributed URIs won't match in
+        // LocalUriMatcher, so we strictly test the legacy base URIs here to ensure
+        // getPickerSegmentType() correctly drops down into its `else { switch(match) { ... } }`
+        // block and returns the hardcoded constants.
+
+        // 1. Test standard picker URI
+        Uri pickerUri = Uri.parse("content://media/picker/0/com.example/media/123");
+        resolver.queryPickerUri(pickerUri, projection);
+
+        verify(mockFacade).queryMediaIdForApps(
+                eq("picker"), eq("com.example"), eq("123"), eq(projection));
+
+        // 2. Test standard picker_get_content URI
+        Uri getContentUri = Uri.parse(
+                "content://media/picker_get_content/0/com.example/media/456");
+        resolver.queryPickerUri(getContentUri, projection);
+
+        verify(mockFacade).queryMediaIdForApps(
+                eq("picker_get_content"), eq("com.example"),
+                eq("456"), eq(projection));
+
+        // 3. Test standard picker_transcoded URI
+        Uri transcodedUri = Uri.parse(
+                "content://media/picker_transcoded/0/com.example/media/789");
+        resolver.queryPickerUri(transcodedUri, projection);
+
+        verify(mockFacade).queryMediaIdForApps(
+                eq("picker_transcoded"), eq("com.example"),
+                eq("789"), eq(projection));
+
+        // 4. Test an attributed URI when the flag is disabled.
+        // It should fail to match in LocalUriMatcher, returning null as the segment type.
+        Uri attributedUri = Uri.parse(
+                "content://media/picker.location-true/0/com.example/media/999");
+        resolver.queryPickerUri(attributedUri, projection);
+
+        verify(mockFacade).queryMediaIdForApps(
+                eq((String) null), eq("com.example"), eq("999"), eq(projection));
+    }
+
+
+    @Test
+    public void testUnwrapProviderUri_withAttributes() {
+        final String providerSuffix = "com.example.authority/media/12345";
+
+        // The expected internal URI after unwrapping
+        final Uri expectedProviderUriUser0 = Uri.parse("content://0@" + providerSuffix);
+
+        // 1. Test unwrapping a picker URI with a single attribute
+        final Uri pickerUriWithLocation = Uri.parse(
+                "content://media/picker.location-true/0/" + providerSuffix);
+        assertThat(PickerUriResolver.unwrapProviderUri(pickerUriWithLocation))
+                .isEqualTo(expectedProviderUriUser0);
+
+        // 2. Test unwrapping a picker_get_content URI with multiple attributes
+        final Uri getContentUriWithAttributes = Uri.parse(
+                "content://media/picker_get_content.location-false.attribute1-xxxx/0/"
+                        + providerSuffix);
+        assertThat(PickerUriResolver.unwrapProviderUri(getContentUriWithAttributes))
+                .isEqualTo(expectedProviderUriUser0);
+
+        // 3. Test unwrapping a picker_transcoded URI with an attribute
+        final Uri transcodedUriWithAttribute = Uri.parse(
+                "content://media/picker_transcoded.location-true/0/" + providerSuffix);
+        assertThat(PickerUriResolver.unwrapProviderUri(transcodedUriWithAttribute))
+                .isEqualTo(expectedProviderUriUser0);
+    }
+
+    @Test
+    public void testGetUriWithoutPickerSegmentAttributes_noAttributes_returnsOriginalSegment() {
+        Uri pickerUri = Uri.parse("content://media/picker/0/com.example/media/123");
+        assertEquals(pickerUri, PickerUriResolver.getUriWithoutPickerSegmentAttributes(pickerUri));
+
+        Uri getContentUri = Uri.parse(
+                "content://media/picker_get_content/0/com.example/media/123");
+        assertEquals(getContentUri,
+                PickerUriResolver.getUriWithoutPickerSegmentAttributes(getContentUri));
+
+        Uri transcodedUri = Uri.parse(
+                "content://media/picker_transcoded/0/com.example/media/123");
+        assertEquals(transcodedUri,
+                PickerUriResolver.getUriWithoutPickerSegmentAttributes(transcodedUri));
+    }
+
+    @Test
+    public void testGetUriWithoutPickerSegmentAttributes_withSingleAttribute_stripsAttribute() {
+        Uri originalPickerUri = Uri.parse(
+                "content://media/picker.location-true/0/com.example/media/123");
+        Uri expectedPickerUri = Uri.parse(
+                "content://media/picker/0/com.example/media/123");
+        assertEquals(expectedPickerUri,
+                PickerUriResolver.getUriWithoutPickerSegmentAttributes(originalPickerUri));
+
+        Uri originalGetContentUri = Uri.parse(
+                "content://media/picker_get_content.location-false"
+                        + "/0/com.example/media/123");
+        Uri expectedGetContentUri = Uri.parse(
+                "content://media/picker_get_content/0/com.example/media/123");
+        assertEquals(expectedGetContentUri,
+                PickerUriResolver.getUriWithoutPickerSegmentAttributes(originalGetContentUri));
+
+        Uri originalTranscodedUri = Uri.parse(
+                "content://media/picker_transcoded.attribute1-xxxx"
+                        + "/0/com.example/media/123");
+        Uri expectedTranscodedUri = Uri.parse(
+                "content://media/picker_transcoded/0/com.example/media/123");
+        assertEquals(expectedTranscodedUri,
+                PickerUriResolver.getUriWithoutPickerSegmentAttributes(originalTranscodedUri));
+    }
+
+    @Test
+    public void testGetUriWithoutPickerSegmentAttributes_withMultipleAttributes_stripsAll() {
+        Uri originalUri = Uri.parse(
+                "content://media/picker.attribute1-xxxx.attribute2-yyyy/"
+                        + "0/com.example/media/123");
+        Uri expectedUri = Uri.parse("content://media/picker/0/com.example/media/123");
+        assertEquals(expectedUri,
+                PickerUriResolver.getUriWithoutPickerSegmentAttributes(originalUri));
+
+        Uri originalGetContentUri = Uri.parse(
+                "content://media/picker_get_content.location-true.attribute1-xxxx"
+                        + "/0/com.example/media/123");
+        Uri expectedGetContentUri = Uri.parse(
+                "content://media/picker_get_content/0/com.example/media/123");
+        assertEquals(expectedGetContentUri,
+                PickerUriResolver.getUriWithoutPickerSegmentAttributes(originalGetContentUri));
+    }
+
+    @Test
+    public void testGetUriWithoutPickerSegmentAttributes_notPickerUri_returnsOriginalSegment() {
+        Uri originalUri = Uri.parse("content://media/external/images/media/123");
+        assertEquals(originalUri,
+                PickerUriResolver.getUriWithoutPickerSegmentAttributes(originalUri));
+    }
+
+    @Test
+    public void testGetPickerSegmentWithoutAttributes_noAttributes() {
+        assertEquals("picker",
+                PickerUriResolver.getPickerSegmentWithoutAttributes("picker"));
+        assertEquals("picker_get_content",
+                PickerUriResolver.getPickerSegmentWithoutAttributes(
+                        "picker_get_content"));
+        assertEquals("picker_transcoded",
+                PickerUriResolver.getPickerSegmentWithoutAttributes(
+                        "picker_transcoded"));
+
+        assertNull(PickerUriResolver.getPickerSegmentWithoutAttributes(null));
+    }
+
+    @Test
+    public void testGetPickerSegmentWithoutAttributes_withAttributes() {
+        assertEquals("picker",
+                PickerUriResolver.getPickerSegmentWithoutAttributes(
+                        "picker.location-true"));
+        assertEquals("picker_get_content",
+                PickerUriResolver.getPickerSegmentWithoutAttributes(
+                        "picker_get_content.location-false"));
+
+        // Test multiple chained attributes
+        assertEquals("picker_transcoded",
+                PickerUriResolver.getPickerSegmentWithoutAttributes(
+                        "picker_transcoded.attribute1-xxxx.attribute2-yyyy"));
+    }
+
+    @Test
+    public void testIsLocationSharingEnabledInPickerSegment_noLocationAttribute() {
+        assertEquals(Optional.empty(), PickerUriResolver.isLocationSharingEnabledInPickerSegment(
+                null));
+        assertEquals(Optional.empty(), PickerUriResolver.isLocationSharingEnabledInPickerSegment(
+                "picker"));
+        assertEquals(Optional.empty(), PickerUriResolver.isLocationSharingEnabledInPickerSegment(
+                "picker_get_content"));
+
+        // Test with other attributes but no location attribute
+        assertEquals(Optional.empty(), PickerUriResolver.isLocationSharingEnabledInPickerSegment(
+                "picker.attribute1-xxxx.attribute2-yyyy"));
+        assertEquals(Optional.empty(), PickerUriResolver.isLocationSharingEnabledInPickerSegment(
+                "picker_get_content.attribute1-xxxx"));
+    }
+
+    @Test
+    public void testIsLocationSharingEnabledInPickerSegment_locationTrue() {
+        assertEquals(Optional.of(true), PickerUriResolver.isLocationSharingEnabledInPickerSegment(
+                "picker.location-true"));
+        assertEquals(Optional.of(true), PickerUriResolver.isLocationSharingEnabledInPickerSegment(
+                "picker_get_content.location-true"));
+
+        // Test location true with other attributes chained
+        assertEquals(Optional.of(true), PickerUriResolver.isLocationSharingEnabledInPickerSegment(
+                "picker_transcoded.attribute1-xxxx.location-true"));
+        assertEquals(Optional.of(true), PickerUriResolver.isLocationSharingEnabledInPickerSegment(
+                "picker.location-true.attribute2-yyyy"));
+    }
+
+    @Test
+    public void testIsLocationSharingEnabledInPickerSegment_locationFalse() {
+        assertEquals(Optional.of(false), PickerUriResolver.isLocationSharingEnabledInPickerSegment(
+                "picker.location-false"));
+        assertEquals(Optional.of(false), PickerUriResolver.isLocationSharingEnabledInPickerSegment(
+                "picker_get_content.location-false"));
+
+        // Test location false with other attributes chained
+        assertEquals(Optional.of(false), PickerUriResolver.isLocationSharingEnabledInPickerSegment(
+                "picker_transcoded.attribute1-xxxx."
+                        + "location-false.attribute2-yyyy"));
+        assertEquals(Optional.of(false), PickerUriResolver.isLocationSharingEnabledInPickerSegment(
+                "picker_get_content.location-false.attribute1-xxxx"));
+    }
+
+    @Test
+    public void testHasPickerSegmentPrefix_true() {
+        // Standard legacy base URIs
+        assertTrue(PickerUriResolver.hasPickerSegmentPrefix(
+                Uri.parse("content://media/picker/0/com.example/media/123")));
+        assertTrue(PickerUriResolver.hasPickerSegmentPrefix(
+                Uri.parse("content://media/picker_get_content/0/com.example/media/123")));
+        assertTrue(PickerUriResolver.hasPickerSegmentPrefix(
+                Uri.parse("content://media/picker_transcoded/0/com.example/media/123")));
+
+        // URIs with dynamic attributes
+        assertTrue(PickerUriResolver.hasPickerSegmentPrefix(
+                Uri.parse("content://media/picker.location-true/0/com.example/media/123")));
+        assertTrue(PickerUriResolver.hasPickerSegmentPrefix(
+                Uri.parse("content://media/picker_get_content.location-false.attribute1-xxxx"
+                        + "/0/com.example/media/123")));
+        assertTrue(PickerUriResolver.hasPickerSegmentPrefix(
+                Uri.parse("content://media/picker_transcoded.attribute1-xxxx"
+                        + "/0/com.example/media/123")));
+    }
+
+    @Test
+    public void testHasPickerSegmentPrefix_false() {
+        // Standard non-picker URIs
+        assertFalse(PickerUriResolver.hasPickerSegmentPrefix(
+                Uri.parse("content://media/external/images/media/123")));
+        assertFalse(PickerUriResolver.hasPickerSegmentPrefix(
+                Uri.parse("content://media/video/media/123")));
+
+        // URI with empty path segments
+        assertFalse(PickerUriResolver.hasPickerSegmentPrefix(
+                Uri.parse("content://media/")));
+
+        // URI with a segment that contains "picker" but does not start with it
+        assertFalse(PickerUriResolver.hasPickerSegmentPrefix(
+                Uri.parse("content://media/not_a_picker/0/com.example/media/123")));
+    }
+
+    @Test
+    public void testGetPickerSegmentIndexInPickerUri() {
+        assertEquals(0, PickerUriResolver.getPickerSegmentIndexInPickerUri());
     }
 
     private static IsolatedContext createOtherUserContext(int user) throws Exception {
