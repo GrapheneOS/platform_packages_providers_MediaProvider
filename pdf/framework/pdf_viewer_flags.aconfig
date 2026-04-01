@@ -75,6 +75,13 @@ flag {
     bug: "410009817"
 }
 
+flag {
+    name: "enable_render_page_object_flags"
+    is_exported: true
+    namespace: "pdf_viewer"
+    description: "This flag guards the addition of new options in RenderParams to enable or disable the rendering of different types of page objects."
+    bug: "485757762"
+}
 
 flag {
     name: "enable_get_top_pdf_page_object_at_position"
