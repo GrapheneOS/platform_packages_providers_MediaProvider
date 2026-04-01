@@ -603,3 +603,12 @@ flag {
     description: "This flag enables selection params follow ups."
     bug: "498827724"
 }
+
+flag {
+    name: "enable_location_processing_for_search"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables location processing of media files' location metadata."
+    bug: "498145438"
+}
+

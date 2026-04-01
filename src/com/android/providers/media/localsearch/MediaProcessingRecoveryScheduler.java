@@ -38,6 +38,7 @@ import com.android.providers.media.DatabaseHelper;
 import com.android.providers.media.MediaProvider;
 import com.android.providers.media.WorkManagerInitializer;
 import com.android.providers.media.appsearch.AppSearchDbManager;
+import com.android.providers.media.flags.Flags;
 
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
@@ -131,10 +132,11 @@ public class MediaProcessingRecoveryScheduler extends Worker {
                 processingHelper.enforceAppSearchDocumentLimit(
                         AppSearchDbManager.MAX_DOCUMENT_COUNT);
 
-                if (isNetworkAvailable(mContext)) {
+                if (Flags.enableLocationProcessingForSearch() && isNetworkAvailable(mContext)) {
                     processingHelper.runRetryLocationLabels();
                 } else {
-                    Log.v(TAG, "No network connection. Skip location label processing");
+                    Log.v(TAG, "Location processing disabled or no network connection. "
+                            + "Skip location label processing");
                 }
 
                 // TODO(b/428140364) : Add retry for default media label processing
