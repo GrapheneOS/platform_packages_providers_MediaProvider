@@ -827,7 +827,6 @@ public class PickerUriResolverTest {
                 eq((String) null), eq("com.example"), eq("999"), eq(projection));
     }
 
-
     @Test
     public void testUnwrapProviderUri_withAttributes() {
         final String providerSuffix = "com.example.authority/media/12345";
@@ -856,7 +855,7 @@ public class PickerUriResolverTest {
     }
 
     @Test
-    public void testGetUriWithoutPickerSegmentAttributes_noAttributes_returnsOriginalSegment() {
+    public void testGetUriWithoutPickerSegmentAttributes_noAttributes() {
         Uri pickerUri = Uri.parse("content://media/picker/0/com.example/media/123");
         assertEquals(pickerUri, PickerUriResolver.getUriWithoutPickerSegmentAttributes(pickerUri));
 
@@ -872,7 +871,7 @@ public class PickerUriResolverTest {
     }
 
     @Test
-    public void testGetUriWithoutPickerSegmentAttributes_withSingleAttribute_stripsAttribute() {
+    public void testGetUriWithoutPickerSegmentAttributes_withSingleAttribute() {
         Uri originalPickerUri = Uri.parse(
                 "content://media/picker.location-true/0/com.example/media/123");
         Uri expectedPickerUri = Uri.parse(
@@ -881,7 +880,7 @@ public class PickerUriResolverTest {
                 PickerUriResolver.getUriWithoutPickerSegmentAttributes(originalPickerUri));
 
         Uri originalGetContentUri = Uri.parse(
-                "content://media/picker_get_content.location-false"
+                "content://media/picker_get_content.attribute1-xxxx"
                         + "/0/com.example/media/123");
         Uri expectedGetContentUri = Uri.parse(
                 "content://media/picker_get_content/0/com.example/media/123");
@@ -898,7 +897,7 @@ public class PickerUriResolverTest {
     }
 
     @Test
-    public void testGetUriWithoutPickerSegmentAttributes_withMultipleAttributes_stripsAll() {
+    public void testGetUriWithoutPickerSegmentAttributes_withMultipleAttributes() {
         Uri originalUri = Uri.parse(
                 "content://media/picker.attribute1-xxxx.attribute2-yyyy/"
                         + "0/com.example/media/123");
@@ -907,7 +906,7 @@ public class PickerUriResolverTest {
                 PickerUriResolver.getUriWithoutPickerSegmentAttributes(originalUri));
 
         Uri originalGetContentUri = Uri.parse(
-                "content://media/picker_get_content.location-true.attribute1-xxxx"
+                "content://media/picker_get_content.attribute1-xxxx.attribute2-yyyy"
                         + "/0/com.example/media/123");
         Uri expectedGetContentUri = Uri.parse(
                 "content://media/picker_get_content/0/com.example/media/123");
@@ -943,7 +942,7 @@ public class PickerUriResolverTest {
                         "picker.location-true"));
         assertEquals("picker_get_content",
                 PickerUriResolver.getPickerSegmentWithoutAttributes(
-                        "picker_get_content.location-false"));
+                        "picker_get_content.attribute1-xxxx"));
 
         // Test multiple chained attributes
         assertEquals("picker_transcoded",
@@ -982,55 +981,40 @@ public class PickerUriResolverTest {
     }
 
     @Test
-    public void testIsLocationSharingEnabledInPickerSegment_locationFalse() {
-        assertEquals(Optional.of(false), PickerUriResolver.isLocationSharingEnabledInPickerSegment(
-                "picker.location-false"));
-        assertEquals(Optional.of(false), PickerUriResolver.isLocationSharingEnabledInPickerSegment(
-                "picker_get_content.location-false"));
-
-        // Test location false with other attributes chained
-        assertEquals(Optional.of(false), PickerUriResolver.isLocationSharingEnabledInPickerSegment(
-                "picker_transcoded.attribute1-xxxx."
-                        + "location-false.attribute2-yyyy"));
-        assertEquals(Optional.of(false), PickerUriResolver.isLocationSharingEnabledInPickerSegment(
-                "picker_get_content.location-false.attribute1-xxxx"));
-    }
-
-    @Test
-    public void testHasPickerSegmentPrefix_true() {
+    public void testHasValidPickerSegment_validSegments() {
         // Standard legacy base URIs
-        assertTrue(PickerUriResolver.hasPickerSegmentPrefix(
+        assertTrue(PickerUriResolver.hasValidPickerSegment(
                 Uri.parse("content://media/picker/0/com.example/media/123")));
-        assertTrue(PickerUriResolver.hasPickerSegmentPrefix(
+        assertTrue(PickerUriResolver.hasValidPickerSegment(
                 Uri.parse("content://media/picker_get_content/0/com.example/media/123")));
-        assertTrue(PickerUriResolver.hasPickerSegmentPrefix(
+        assertTrue(PickerUriResolver.hasValidPickerSegment(
                 Uri.parse("content://media/picker_transcoded/0/com.example/media/123")));
 
         // URIs with dynamic attributes
-        assertTrue(PickerUriResolver.hasPickerSegmentPrefix(
+        assertTrue(PickerUriResolver.hasValidPickerSegment(
                 Uri.parse("content://media/picker.location-true/0/com.example/media/123")));
-        assertTrue(PickerUriResolver.hasPickerSegmentPrefix(
-                Uri.parse("content://media/picker_get_content.location-false.attribute1-xxxx"
+        assertTrue(PickerUriResolver.hasValidPickerSegment(
+                Uri.parse("content://media/picker_get_content.attribute1-xxxx"
                         + "/0/com.example/media/123")));
-        assertTrue(PickerUriResolver.hasPickerSegmentPrefix(
-                Uri.parse("content://media/picker_transcoded.attribute1-xxxx"
+        assertTrue(PickerUriResolver.hasValidPickerSegment(
+                Uri.parse("content://media/picker_transcoded.attribute1-xxxx.attribute2-yyy"
                         + "/0/com.example/media/123")));
     }
 
     @Test
-    public void testHasPickerSegmentPrefix_false() {
+    public void testHasValidPickerSegment_invalidSegments() {
         // Standard non-picker URIs
-        assertFalse(PickerUriResolver.hasPickerSegmentPrefix(
+        assertFalse(PickerUriResolver.hasValidPickerSegment(
                 Uri.parse("content://media/external/images/media/123")));
-        assertFalse(PickerUriResolver.hasPickerSegmentPrefix(
+        assertFalse(PickerUriResolver.hasValidPickerSegment(
                 Uri.parse("content://media/video/media/123")));
 
         // URI with empty path segments
-        assertFalse(PickerUriResolver.hasPickerSegmentPrefix(
+        assertFalse(PickerUriResolver.hasValidPickerSegment(
                 Uri.parse("content://media/")));
 
         // URI with a segment that contains "picker" but does not start with it
-        assertFalse(PickerUriResolver.hasPickerSegmentPrefix(
+        assertFalse(PickerUriResolver.hasValidPickerSegment(
                 Uri.parse("content://media/not_a_picker/0/com.example/media/123")));
     }
 
@@ -1147,6 +1131,175 @@ public class PickerUriResolverTest {
     @Test
     public void testGetPickerSegmentIndexInPickerUri() {
         assertEquals(0, PickerUriResolver.getPickerSegmentIndexInPickerUri());
+    }
+
+    @Test
+    public void testIsValidPickerUriSegment() {
+        // 1. Valid base segments
+        assertTrue(PickerUriResolver.isValidPickerUriSegment("picker"));
+        assertTrue(PickerUriResolver.isValidPickerUriSegment("picker_get_content"));
+        assertTrue(PickerUriResolver.isValidPickerUriSegment("picker_transcoded"));
+
+        // 2. Invalid segments (unrelated or hidden APIs)
+        assertFalse(PickerUriResolver.isValidPickerUriSegment("picker_internal"));
+        assertFalse(PickerUriResolver.isValidPickerUriSegment("media"));
+        assertFalse(PickerUriResolver.isValidPickerUriSegment("external"));
+
+        // 3. Segments that contain attributes should PASS because isValidPickerUriSegment
+        // internally strips them before checking.
+        assertTrue(PickerUriResolver.isValidPickerUriSegment("picker.location-true"));
+        assertTrue(PickerUriResolver.isValidPickerUriSegment(
+                "picker_get_content.attribute1-xxxx"));
+
+        // 4. Null and empty edge cases
+        assertFalse(PickerUriResolver.isValidPickerUriSegment(null));
+        assertFalse(PickerUriResolver.isValidPickerUriSegment(""));
+    }
+
+    @Test
+    public void testIsBasePickerSegment() {
+        // 1. Valid base segments (stripped of attributes)
+        assertTrue(PickerUriResolver.isBasePickerSegment("picker"));
+        assertTrue(PickerUriResolver.isBasePickerSegment("picker_get_content"));
+        assertTrue(PickerUriResolver.isBasePickerSegment("picker_transcoded"));
+
+        // 2. Invalid segments (unrelated or hidden APIs)
+        assertFalse(PickerUriResolver.isBasePickerSegment("picker_internal"));
+        assertFalse(PickerUriResolver.isBasePickerSegment("media"));
+        assertFalse(PickerUriResolver.isBasePickerSegment("external"));
+
+        // 3. Segments with attributes should FAIL because isBasePickerSegment
+        // expects the segment to already be stripped of its attributes.
+        assertFalse(PickerUriResolver.isBasePickerSegment("picker.location-true"));
+        assertFalse(PickerUriResolver.isBasePickerSegment(
+                "picker_get_content.attribute1-xxxx"));
+
+        // 4. Null and empty edge cases
+        assertFalse(PickerUriResolver.isBasePickerSegment(null));
+        assertFalse(PickerUriResolver.isBasePickerSegment(""));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    public void testIsPickerFileRedactionNeeded_picker_flagEnabled() {
+        LocalCallingIdentity identityWithAml = LocalCallingIdentity.forTest(
+                sCurrentContext, -1, ~LocalCallingIdentity.PERMISSION_IS_REDACTION_NEEDED);
+        LocalCallingIdentity identityWithoutAml = LocalCallingIdentity.forTest(
+                sCurrentContext, -1, LocalCallingIdentity.PERMISSION_IS_REDACTION_NEEDED);
+
+        // Explicit Location Attributes bypass legacy rules.
+        // AML is completely irrelevant when the location attribute is explicitly provided.
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker.location-true", identityWithAml)).isFalse();
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker.location-true", identityWithoutAml)).isFalse();
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker.location-true", null)).isFalse();
+
+        // Legacy Fallback (attribute missing).
+        // For "picker", it ALWAYS redacts regardless of AML.
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker", identityWithAml)).isTrue();
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker", identityWithoutAml)).isTrue();
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker", null)).isTrue();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    public void testIsPickerFileRedactionNeeded_picker_flagDisabled() {
+        LocalCallingIdentity identityWithAml = LocalCallingIdentity.forTest(
+                sCurrentContext, -1, ~LocalCallingIdentity.PERMISSION_IS_REDACTION_NEEDED);
+        LocalCallingIdentity identityWithoutAml = LocalCallingIdentity.forTest(
+                sCurrentContext, -1, LocalCallingIdentity.PERMISSION_IS_REDACTION_NEEDED);
+
+        // Flag Disabled: isLocationGranted will always be null.
+        // "picker" ALWAYS redacts regardless of AML.
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker", identityWithAml)).isTrue();
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker", identityWithoutAml)).isTrue();
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker", null)).isTrue();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    public void testIsPickerFileRedactionNeeded_pickerGetContent_flagEnabled() {
+        LocalCallingIdentity identityWithAml = LocalCallingIdentity.forTest(
+                sCurrentContext, -1, ~LocalCallingIdentity.PERMISSION_IS_REDACTION_NEEDED);
+        LocalCallingIdentity identityWithoutAml = LocalCallingIdentity.forTest(
+                sCurrentContext, -1, LocalCallingIdentity.PERMISSION_IS_REDACTION_NEEDED);
+
+        // For "picker_get_content", redaction depends entirely on AML!
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker_get_content", identityWithAml)).isFalse();
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker_get_content", identityWithoutAml)).isTrue();
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker_get_content", null)).isTrue();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    public void testIsPickerFileRedactionNeeded_pickerGetContent_flagDisabled() {
+        LocalCallingIdentity identityWithAml = LocalCallingIdentity.forTest(
+                sCurrentContext, -1, ~LocalCallingIdentity.PERMISSION_IS_REDACTION_NEEDED);
+        LocalCallingIdentity identityWithoutAml = LocalCallingIdentity.forTest(
+                sCurrentContext, -1, LocalCallingIdentity.PERMISSION_IS_REDACTION_NEEDED);
+
+        // Flag Disabled: "picker_get_content" string relies on the AML fallback
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker_get_content", identityWithAml)).isFalse();
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker_get_content", identityWithoutAml)).isTrue();
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker_get_content", null)).isTrue();
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    public void testIsPickerFileRedactionNeeded_pickerTranscoded_flagEnabled() {
+        LocalCallingIdentity identityWithAml = LocalCallingIdentity.forTest(
+                sCurrentContext, -1, ~LocalCallingIdentity.PERMISSION_IS_REDACTION_NEEDED);
+        LocalCallingIdentity identityWithoutAml = LocalCallingIdentity.forTest(
+                sCurrentContext, -1, LocalCallingIdentity.PERMISSION_IS_REDACTION_NEEDED);
+
+        // Explicit Location Attributes bypass legacy rules
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker_transcoded.location-true", identityWithAml)).isFalse();
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker_transcoded.location-true", identityWithoutAml)).isFalse();
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker_transcoded.location-true", null)).isFalse();
+
+        // Legacy Fallback (attribute missing). For "picker_transcoded",
+        // it ALWAYS redacts regardless of AML.
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker_transcoded", identityWithAml)).isTrue();
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker_transcoded", identityWithoutAml)).isTrue();
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker_transcoded", null)).isTrue();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    public void testIsPickerFileRedactionNeeded_pickerTranscoded_flagDisabled() {
+        LocalCallingIdentity identityWithAml = LocalCallingIdentity.forTest(
+                sCurrentContext, -1, ~LocalCallingIdentity.PERMISSION_IS_REDACTION_NEEDED);
+        LocalCallingIdentity identityWithoutAml = LocalCallingIdentity.forTest(
+                sCurrentContext, -1, LocalCallingIdentity.PERMISSION_IS_REDACTION_NEEDED);
+
+        // Flag Disabled: isLocationGranted will always be null.
+        // "picker_transcoded" ALWAYS redacts regardless of AML.
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker_transcoded", identityWithAml)).isTrue();
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker_transcoded", identityWithoutAml)).isTrue();
+        assertThat(PickerUriResolver.isPickerFileRedactionNeeded(
+                "picker_transcoded", null)).isTrue();
     }
 
     private static IsolatedContext createOtherUserContext(int user) throws Exception {

@@ -116,9 +116,6 @@ public class PickerUriResolver {
 
     public static final String ATTRIBUTE_SEPARATOR = ".";
     public static final String ATTRIBUTE_KEY_VALUE_SEPARATOR = "-";
-
-    // Define the prefix and known attribute keys
-    public static final String PICKER_SEGMENT_PREFIX = "picker";
     public static final String ATTRIBUTE_LOCATION = "location";
 
     private final Context mContext;
@@ -370,21 +367,94 @@ public class PickerUriResolver {
     }
 
     /**
-     * Checks if the URI has the Picker segment prefix.
-     *
-     * <p>A URI has the Picker segment prefix if the path segment at the picker segment index
-     * starts with {@code PICKER_SEGMENT_PREFIX}.
+     * Checks if the URI has the Valid Picker segment.
      *
      * @param uri The URI to check.
-     * @return {@code true} if the URI has the Picker segment prefix, {@code false} otherwise.
+     * @return {@code true} if the URI has the Valid Picker segment, {@code false} otherwise.
      */
-    public static boolean hasPickerSegmentPrefix(@NonNull Uri uri) {
+    public static boolean hasValidPickerSegment(@NonNull Uri uri) {
         List<String> segments = uri.getPathSegments();
         return segments != null
                 && !segments.isEmpty()
-                && segments.get(getPickerSegmentIndexInPickerUri()).startsWith(
-                        PICKER_SEGMENT_PREFIX);
+                && isValidPickerUriSegment(
+                segments.get(getPickerSegmentIndexInPickerUri()));
     }
+
+    /**
+     * Checks if the provided segment is a valid picker uri segment.
+     *
+     * @param rawPickerSegment The segment to check, potentially containing attributes.
+     * @return {@code true} if it matches a known picker segment, {@code false} otherwise.
+     */
+    public static boolean isValidPickerUriSegment(@Nullable String rawPickerSegment) {
+        final String pickerSegmentWithoutAttributes =
+                getPickerSegmentWithoutAttributes(rawPickerSegment);
+        return isBasePickerSegment(pickerSegmentWithoutAttributes);
+    }
+
+    /**
+     * Checks if the provided segment matches one of the valid base picker segments.
+     * This method expects the segment to be stripped of any attributes.
+     *
+     * @param pickerSegmentWithoutAttributes The clean picker segment (e.g., "picker",
+     *                                       "picker_get_content", or "picker_transcoded").
+     * @return {@code true} if it matches a base picker segment, {@code false} otherwise.
+     */
+    public static boolean isBasePickerSegment(@Nullable String pickerSegmentWithoutAttributes) {
+        return PICKER_SEGMENT.equals(pickerSegmentWithoutAttributes)
+                || PICKER_GET_CONTENT_SEGMENT.equals(pickerSegmentWithoutAttributes)
+                || PICKER_TRANSCODED_SEGMENT.equals(pickerSegmentWithoutAttributes);
+    }
+
+    /**
+     * Checks if the provided segment is a transcoded picker segment.
+     *
+     * <p>If the location metadata feature is enabled, the segment may contain dynamic attributes
+     * (e.g., "picker_transcoded.location-true"). This method strips any attributes before matching.
+     *
+     * @param rawPickerSegment The segment to check, potentially containing attributes.
+     * @return {@code true} if it matches the transcoded picker segment, {@code false} otherwise.
+     */
+    public static boolean isPickerTranscodedSegment(
+            @Nullable String rawPickerSegment) {
+        final String pickerSegmentWithoutAttributes =
+                getPickerSegmentWithoutAttributes(rawPickerSegment);
+        return PICKER_TRANSCODED_SEGMENT.equalsIgnoreCase(pickerSegmentWithoutAttributes);
+    }
+
+    /**
+     * Checks if the provided segment is a get content picker segment.
+     *
+     * <p>If the location metadata feature is enabled, the segment may contain dynamic attributes
+     * (e.g., "picker_get_content.location-true"). This method strips attributes before matching.
+     *
+     * @param rawPickerSegment The segment to check, potentially containing attributes.
+     * @return {@code true} if it matches the get content picker segment, {@code false} otherwise.
+     */
+    public static boolean isPickerGetContentSegment(
+            @Nullable String rawPickerSegment) {
+        final String pickerSegmentWithoutAttributes =
+                getPickerSegmentWithoutAttributes(rawPickerSegment);
+        return PICKER_GET_CONTENT_SEGMENT.equalsIgnoreCase(pickerSegmentWithoutAttributes);
+    }
+
+    /**
+     * Checks if the provided segment is an ACTION_PICK_IMAGES picker segment.
+     *
+     * <p>If the location metadata feature is enabled, the segment may contain dynamic attributes
+     * (e.g., "picker.location-true"). This method strips any attributes before matching.
+     *
+     * @param rawPickerSegment The segment to check, potentially containing attributes.
+     * @return {@code true} if it matches the ACTION_PICK_IMAGES picker segment,
+     * {@code false} otherwise.
+     */
+    public static boolean isActionPickImagesSegment(
+            @Nullable String rawPickerSegment) {
+        final String pickerSegmentWithoutAttributes =
+                getPickerSegmentWithoutAttributes(rawPickerSegment);
+        return PICKER_SEGMENT.equalsIgnoreCase(pickerSegmentWithoutAttributes);
+    }
+
 
     /**
      * Checks if the URI is a potential picker URI and strips any picker segment attributes
@@ -401,7 +471,7 @@ public class PickerUriResolver {
      */
     public static Uri getUriWithoutPickerSegmentAttributes(@NonNull Uri uri) {
         // if it's not a potential picker uri , return original URI
-        if (!hasPickerSegmentPrefix(uri)) {
+        if (!hasValidPickerSegment(uri)) {
             return uri;
         }
 
@@ -425,11 +495,12 @@ public class PickerUriResolver {
 
     /**
      * Extracts the base picker segment by removing any picker segment attributes.
-     * <p>For example, "picker_get_content.location-true" becomes "picker_get_content".
+     * <p>For example, "picker.location-true" becomes "picker".
      *
      * @param rawPickerSegment The picker segment of a picker URI,
      *                                    potentially containing attributes.
-     * @return The base picker segment without attributes.
+     * @return The base picker segment without attributes, or the original segment if
+     *         no attributes exist.
      */
     @Nullable
     public static String getPickerSegmentWithoutAttributes(
@@ -457,6 +528,7 @@ public class PickerUriResolver {
      */
     public static Optional<Boolean> isLocationSharingEnabledInPickerSegment(
             @Nullable String rawPickerSegment) {
+
         if (rawPickerSegment == null) {
             return Optional.empty();
         }
@@ -470,6 +542,54 @@ public class PickerUriResolver {
         }
 
         return Optional.empty();
+    }
+
+    /**
+     * Determines whether location metadata (EXIF) should be redacted from the requested media file.
+     *
+     * <p>If the location metadata feature is enabled and the URI explicitly specifies the location
+     * sharing preference in its picker segment, the redaction decision strictly follows the
+     * user's explicit choice.
+     *
+     * <p>If the URI does not contain an explicit location attribute (e.g., legacy URIs) or the
+     * feature flag is disabled, it falls back to the default legacy behavior:
+     * <ul>
+     *   <li>{@code ACTION_PICK_IMAGES} and transcoded URIs are always redacted.</li>
+     *   <li>{@code ACTION_GET_CONTENT} URIs are redacted unless the calling app holds the
+     *       {@code ACCESS_MEDIA_LOCATION} permission.</li>
+     * </ul>
+     *
+     * @param rawPickerSegment The raw picker segment extracted from the URI, potentially
+     *                         containing attributes (e.g., "picker.location-true" or
+     *                         "picker_get_content").
+     * @param callingIdentity The identity of the original caller used to verify legacy permissions.
+     * @return {@code true} if the location metadata must be redacted, {@code false} otherwise.
+     */
+
+    public static boolean isPickerFileRedactionNeeded(
+            @NonNull String rawPickerSegment,
+            @Nullable LocalCallingIdentity callingIdentity) {
+
+        if (Flags.enablePhotopickerLocationMetadata()) {
+            // A true/false value indicates the location sharing segment is present in the URI.
+            // An empty Optional indicates no location sharing segment is present in the URI.
+            final Optional<Boolean> isLocationGranted =
+                    isLocationSharingEnabledInPickerSegment(rawPickerSegment);
+
+            if (isLocationGranted.isPresent()) {
+                // If explicitly set via the URI
+                return !isLocationGranted.get();
+            }
+            // Legacy fallback: If the attribute is missing (empty)
+            return !isPickerGetContentSegment(rawPickerSegment)
+                    || callingIdentity == null
+                    || isRedactionNeededForPickerUri(callingIdentity);
+        } else {
+            return rawPickerSegment.equalsIgnoreCase(PICKER_SEGMENT)
+                    || rawPickerSegment.equalsIgnoreCase(PICKER_TRANSCODED_SEGMENT)
+                    || callingIdentity == null
+                    || isRedactionNeededForPickerUri(callingIdentity);
+        }
     }
 
     /**
