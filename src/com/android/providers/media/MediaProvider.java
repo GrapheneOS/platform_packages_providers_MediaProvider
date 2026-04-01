@@ -350,6 +350,7 @@ import com.android.providers.media.util.FileRestoreManager;
 import com.android.providers.media.util.FileTrashManager;
 import com.android.providers.media.util.FileUtils;
 import com.android.providers.media.util.ForegroundThread;
+import com.android.providers.media.util.GainmapBackfill;
 import com.android.providers.media.util.LocationMetadataUtils;
 import com.android.providers.media.util.Logging;
 import com.android.providers.media.util.LongArray;
@@ -1978,6 +1979,10 @@ public class MediaProvider extends ContentProvider {
         // Update location metadata for image and video files which have LATITUDE, LONGITUDE columns
         // as null. Repopulates these columns only once for each device.
         LocationMetadataUtils.updateLocationMetadata(getContext(), mExternalDatabase, signal);
+
+        // Update gainmap metadata for image files. Uses _id to track progress
+        // across idle maintenance windows.
+        GainmapBackfill.backfillGainmap(getContext(), mExternalDatabase, signal);
 
         mExternalPrimaryBackupExecutor.doBackup(signal, /* doFullBackup */ false);
 
