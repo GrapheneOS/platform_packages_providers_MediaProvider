@@ -193,7 +193,10 @@ android_test {
         "main_res",
         "res",
         "photopicker_res",
-    ],
+    ] + select(release_flag("RELEASE_MEDIA3_MIGRATION_FOR_MEDIAPROVIDER"), {
+        true: ["main_res_media3"],
+        default: ["main_res_exoplayer2"],
+    }),
 
     srcs: [
         ":framework-mediaprovider-sources",
@@ -244,7 +247,6 @@ android_test {
         "androidx.exifinterface_exifinterface",
         "androidx.work_work-runtime",
         "androidx.work_work-testing",
-        "exoplayer-mediaprovider-ui",
         "SettingsLibProfileSelector",
         "SettingsLibSelectorWithWidgetPreference",
         "SettingsLibTopIntroPreference",
@@ -259,7 +261,13 @@ android_test {
         "android-support-test",
         "mockito-target-minus-junit4",
         "platform-compat-test-rules",
-    ],
+    ] + select(release_flag("RELEASE_MEDIA3_MIGRATION_FOR_MEDIAPROVIDER"), {
+        true: [
+            "androidx.media3.media3-ui",
+            "androidx.media3.media3-exoplayer",
+        ],
+        default: ["exoplayer-mediaprovider-ui"],
+    }),
 
     plugins: [
         "androidx.appsearch_appsearch-compiler-plugin",
