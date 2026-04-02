@@ -26,6 +26,7 @@ apex {
     apps: [
         "MediaProvider",
         "Photopicker",
+        "Signature",
     ],
     compat_configs: [
         "media-provider-platform-compat-config",
