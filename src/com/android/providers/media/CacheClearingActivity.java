@@ -24,6 +24,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.os.AsyncTask;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.text.BidiFormatter;
@@ -52,7 +53,12 @@ public class CacheClearingActivity extends Activity implements DialogInterface.O
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        final String packageName = getCallingPackage();
+        final String packageName;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            packageName = getLaunchedFromPackage();
+        } else {
+            packageName = getCallingPackage();
+        }
         setResult(RESULT_CANCELED);
 
         if (packageName == null) {
