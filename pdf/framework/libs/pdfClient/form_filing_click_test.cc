@@ -92,6 +92,7 @@ TEST(Test, ReadOnlyCheckBoxGetFormWidgetInfo) {
     EXPECT_EQ(-1, result.max_length());
     EXPECT_EQ(0.0, result.font_size());
     EXPECT_EQ("readOnlyCheckbox", result.accessibility_label());
+    EXPECT_EQ("readOnlyCheckbox", result.widget_name());
 
     // Not relevant to checkbox.
     EXPECT_FALSE(result.HasOptions());
@@ -147,6 +148,7 @@ TEST(Test, CheckBoxGetFormWidgetInfo) {
     EXPECT_EQ(-1, result.max_length());
     EXPECT_EQ(0.0, result.font_size());
     EXPECT_EQ("checkbox", result.accessibility_label());
+    EXPECT_EQ("checkbox", result.widget_name());
 
     // Not relevant to checkbox.
     EXPECT_FALSE(result.HasOptions());
@@ -208,6 +210,7 @@ TEST(Test, ResetButtonGetFormWidgetInfo) {
     EXPECT_EQ(-1, result.max_length());
     EXPECT_EQ(0.0, result.font_size());
     EXPECT_EQ("ResetButton", result.accessibility_label());
+    EXPECT_EQ("ResetButton", result.widget_name());
 
     // Not relevant to push button.
     EXPECT_FALSE(result.HasOptions());
@@ -332,6 +335,7 @@ TEST(Test, RadioButtonGetFormWidgetInfo) {
     EXPECT_EQ(-1, result.max_length());
     EXPECT_EQ(0.0, result.font_size());
     EXPECT_TRUE(result.accessibility_label().empty());
+    EXPECT_EQ("radioButton", result.widget_name());
 
     // Not relevant to radio button.
     EXPECT_FALSE(result.HasOptions());

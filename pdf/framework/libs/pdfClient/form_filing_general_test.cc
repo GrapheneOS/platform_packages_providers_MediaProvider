@@ -75,6 +75,7 @@ TEST(Test, GetFormWidgetInfoEmptyPoint) {
     EXPECT_EQ(-1, result.max_length());
     EXPECT_EQ(0.0, result.font_size());
     EXPECT_TRUE(result.accessibility_label().empty());
+    EXPECT_TRUE(result.widget_name().empty());
 
     EXPECT_FALSE(result.HasOptions());
     EXPECT_EQ(0, result.OptionCount());

@@ -28,6 +28,7 @@
 namespace pdfClient_utils {
 std::string FPDF_StructElement_GetAltText(FPDF_STRUCTELEMENT elem);
 std::string FPDFAnnot_GetStringValue(FPDF_ANNOTATION annot, FPDF_BYTESTRING key);
+std::string FPDFAnnot_GetFormFieldName(FPDF_FORMHANDLE hHandle, FPDF_ANNOTATION annot);
 std::string FPDFAnnot_GetOptionLabel(FPDF_FORMHANDLE hHandle, FPDF_ANNOTATION annot, int index);
 std::string FORM_GetFocusedText(FPDF_FORMHANDLE hHandle, FPDF_PAGE page);
 

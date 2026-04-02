@@ -147,6 +147,7 @@ FormWidgetInfo FormFiller::GetFormWidgetInfo(FPDF_PAGE page, FPDF_ANNOTATION ann
     result.set_annot_index(GetAnnotationIndex(page, annotation));
     result.set_widget_rect(GetAnnotationRect(annotation));
     result.set_accessibility_label(GetAccessibilityLabel(annotation));
+    result.set_widget_name(GetFieldName(annotation));
 
     // No form filling operation permitted, valid widget info to return.
     if (IsReadOnly(formfield_flags)) {
@@ -411,6 +412,10 @@ std::string FormFiller::GetAccessibilityLabel(FPDF_ANNOTATION annotation) {
     }
 
     return value;
+}
+
+std::string FormFiller::GetFieldName(FPDF_ANNOTATION annotation) {
+    return pdfClient_utils::FPDFAnnot_GetFormFieldName(form_handle_.get(), annotation);
 }
 
 std::string FormFiller::GetReadOnlyTextValue(int type, FPDF_ANNOTATION annotation) {

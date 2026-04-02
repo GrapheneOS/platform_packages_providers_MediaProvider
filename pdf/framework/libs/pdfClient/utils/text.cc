@@ -44,6 +44,11 @@ std::string FPDFAnnot_GetStringValue(FPDF_ANNOTATION annot, FPDF_BYTESTRING key)
                                                std::placeholders::_1, std::placeholders::_2));
 }
 
+std::string FPDFAnnot_GetFormFieldName(FPDF_FORMHANDLE hHandle, FPDF_ANNOTATION annot) {
+    return GetUtf8Result<FPDF_WCHAR>(std::bind(::FPDFAnnot_GetFormFieldName, hHandle, annot,
+                                               std::placeholders::_1, std::placeholders::_2));
+}
+
 std::string FPDFAnnot_GetOptionLabel(FPDF_FORMHANDLE hHandle, FPDF_ANNOTATION annot, int index) {
     return GetUtf8Result<FPDF_WCHAR>(std::bind(::FPDFAnnot_GetOptionLabel, hHandle, annot, index,
                                                std::placeholders::_1, std::placeholders::_2));

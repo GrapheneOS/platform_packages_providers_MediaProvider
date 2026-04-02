@@ -110,7 +110,8 @@ TEST(Test, TextFieldReadOnlyGetFormWidgetInfo) {
     EXPECT_FALSE(result.multiselect());
     EXPECT_FALSE(result.multi_line_text());
     EXPECT_EQ(-1, result.max_length());
-    EXPECT_EQ("ReadOnly", result.accessibility_label());
+    EXPECT_EQ("ReadOnlyTextField", result.accessibility_label());
+    EXPECT_EQ("read_only_text_field", result.widget_name());
 
     // Not relevant to text field.
     EXPECT_FALSE(result.HasOptions());
@@ -179,6 +180,7 @@ TEST(Test, TextFieldGetFormWidgetInfo) {
     EXPECT_EQ(-1, result.max_length());
     EXPECT_TRUE(std::abs(12.0 - result.font_size()) < kFontSizeComparisonDelta);
     EXPECT_EQ("Text Box", result.accessibility_label());
+    EXPECT_EQ("Text Box", result.widget_name());
 
     // Not relevant to text field.
     EXPECT_FALSE(result.HasOptions());
@@ -231,6 +233,7 @@ TEST(Test, TextFieldCharLimitGetFormWidgetInfo) {
     EXPECT_EQ(10, result.max_length());
     EXPECT_TRUE(std::abs(12.0 - result.font_size()) < kFontSizeComparisonDelta);
     EXPECT_EQ("CharLimit", result.accessibility_label());
+    EXPECT_EQ("CharLimit", result.widget_name());
 
     // Not relevant to text field
     EXPECT_FALSE(result.HasOptions());
@@ -262,6 +265,7 @@ TEST(Test, TextFieldMultiLineGetFormWidgetInfo) {
     EXPECT_EQ(-1, result.max_length());
     EXPECT_TRUE(std::abs(12.0 - result.font_size()) < kFontSizeComparisonDelta);
     EXPECT_EQ("ReadOnly", result.accessibility_label());
+    EXPECT_EQ("ReadOnly", result.widget_name());
 
     // Not relevant to text field
     EXPECT_FALSE(result.HasOptions());
