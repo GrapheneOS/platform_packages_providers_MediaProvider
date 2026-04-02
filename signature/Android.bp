@@ -133,6 +133,12 @@ android_app {
         "SignatureLib",
         "signature_flags_java_lib",
     ],
+    optimize: {
+        // Optimize bytecode
+        optimize: true,
+        // Needed for removing unused icons from material-icons-extended
+        shrink_resources: true,
+    },
     plugins: [],
     kotlincflags: [
         "-Werror",
