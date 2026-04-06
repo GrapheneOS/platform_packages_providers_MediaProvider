@@ -83,6 +83,18 @@ sealed interface Media : GlideLoadable, Grantable, Parcelable, Selectable {
         ): SelectionDisabledReason? {
             if (params == null) return null
 
+            // MIME Types
+            val allowedMimeTypes = params.mimeTypes
+            if (allowedMimeTypes.isNotEmpty()) {
+                val isAllowed =
+                    allowedMimeTypes.any { allowed ->
+                        ClipDescription.compareMimeTypes(mimeType, allowed)
+                    }
+                if (!isAllowed) {
+                    return SelectionDisabledReason.MIME_TYPE_NOT_ALLOWED
+                }
+            }
+
             // Max Size
             if (
                 params.maxMediaItemSizeInBytes != -1L &&
@@ -119,18 +131,6 @@ sealed interface Media : GlideLoadable, Grantable, Parcelable, Selectable {
                         resolution < params.minMediaItemResolutionInPixels
                 ) {
                     return SelectionDisabledReason.FALLS_BELOW_MIN_RESOLUTION
-                }
-            }
-
-            // MIME Types
-            val allowedMimeTypes = params.mimeTypes
-            if (allowedMimeTypes.isNotEmpty()) {
-                val isAllowed =
-                    allowedMimeTypes.any { allowed ->
-                        ClipDescription.compareMimeTypes(mimeType, allowed)
-                    }
-                if (!isAllowed) {
-                    return SelectionDisabledReason.MIME_TYPE_NOT_ALLOWED
                 }
             }
 

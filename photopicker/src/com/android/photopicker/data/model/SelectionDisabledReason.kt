@@ -73,6 +73,12 @@ enum class SelectionDisabledReason {
                 ?: resources.getString(R.string.photopicker_selection_param_generic_app_label)
 
         return when (this) {
+            MIME_TYPE_NOT_ALLOWED -> {
+                resources.getString(
+                    R.string.photopicker_selection_unsupported_mime_type_error,
+                    appName,
+                )
+            }
             EXCEEDS_MAX_SIZE -> {
                 val maxSizeInBytes = selectionParams.maxMediaItemSizeInBytes
                 val (sizeUnit, formattedValue) = localizationHelper.getFormattedSize(maxSizeInBytes)
@@ -110,12 +116,6 @@ enum class SelectionDisabledReason {
             FALLS_BELOW_MIN_RESOLUTION -> {
                 resources.getString(
                     R.string.photopicker_selection_min_media_item_resolution_error,
-                    appName,
-                )
-            }
-            MIME_TYPE_NOT_ALLOWED -> {
-                resources.getString(
-                    R.string.photopicker_selection_unsupported_mime_type_error,
                     appName,
                 )
             }
