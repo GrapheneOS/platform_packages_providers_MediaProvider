@@ -2,21 +2,21 @@
 # Android Signature README
 ######################################
 
-Note: This signature app is currently under development, and is not
-(currently) being shipped with mediaprovider.
+Note: The Signature app is bundled in the MediaProvider apex.
 
 ######################################
 # To install for development / testing:
 ######################################
 
-Add Signature field in apex -> apps apex/Android.bp file and cherry-pick this cl ag/36581140
+Signature is bundled in the MediaProvider apex, so building that module will
+include the Signature APK.
 
 ######################################
 # Troubleshooting
 ######################################
 
 Launching intent with com.android.signature.ACTION_PICK_SIGNATURE should bring you into the new
-SignatureActivity. If not, try the installation steps above again. (Be sure to reboot)
+SignatureActivity. If not, ensure the MediaProvider apex is properly installed and updated. (Be sure to reboot)
 
 
 ######################################
