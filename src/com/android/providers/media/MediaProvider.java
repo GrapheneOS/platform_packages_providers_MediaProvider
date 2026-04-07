@@ -9374,7 +9374,7 @@ public class MediaProvider extends ContentProvider {
                 // Cache miss
             }
 
-            if (Flags.enableAsyncThumbnailGeneration()) {
+            if (Flags.enableAsyncThumbnails()) {
                 return executeAsyncThumbnail(uri, signal);
             }
 
