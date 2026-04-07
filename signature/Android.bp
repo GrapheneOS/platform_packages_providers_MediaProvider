@@ -148,6 +148,7 @@ android_app {
     libs: [],
     certificate: "media",
     privileged: true,
+    preinstall_allowlist: ":preinstalled-packages-com.android.signature.xml",
     sdk_version: "module_current",
     min_sdk_version: "31",
     apex_available: [
@@ -155,4 +156,9 @@ android_app {
         "com.android.mediaprovider",
     ],
     updatable: true,
+}
+
+filegroup {
+    name: "preinstalled-packages-com.android.signature.xml",
+    srcs: ["sysconfig/preinstalled-packages-com.android.signature.xml"],
 }
