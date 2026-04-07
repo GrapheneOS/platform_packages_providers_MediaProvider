@@ -44,12 +44,14 @@ public final class XmpDataParser implements Closeable {
     private static final String NS_XMPMM = "http://ns.adobe.com/xap/1.0/mm/";
     private static final String NS_DC = "http://purl.org/dc/elements/1.1/";
     private static final String NS_EXIF = "http://ns.adobe.com/exif/1.0/";
+    private static final String NS_ADOBE_HDR = "http://ns.adobe.com/hdr-gain-map/1.0/";
 
     private static final String NAME_DESCRIPTION = "Description";
     private static final String NAME_FORMAT = "format";
     private static final String NAME_DOCUMENT_ID = "DocumentID";
     private static final String NAME_ORIGINAL_DOCUMENT_ID = "OriginalDocumentID";
     private static final String NAME_INSTANCE_ID = "InstanceID";
+    private static final String NAME_VERSION = "Version";
     private final byte[] mRawXmp;
     private final long[] mXmpOffsets;
     private final ByteCountingInputStream mInput;
@@ -126,7 +128,11 @@ public final class XmpDataParser implements Closeable {
                                 NS_XMPMM, NAME_INSTANCE_ID))
                         .originalDocumentId(
                                 mParser.getAttributeValue(
-                                        NS_XMPMM, NAME_ORIGINAL_DOCUMENT_ID));
+                                        NS_XMPMM, NAME_ORIGINAL_DOCUMENT_ID))
+                        .putAttributeIfAbsent(NS_ADOBE_HDR, NAME_VERSION,
+                                mParser.getAttributeValue(NS_ADOBE_HDR, NAME_VERSION));
+            } else if (NS_ADOBE_HDR.equals(ns) && NAME_VERSION.equals(name)) {
+                builder.putAttributeIfAbsent(NS_ADOBE_HDR, NAME_VERSION, mParser.nextText());
             } else if (NS_DC.equals(ns) && NAME_FORMAT.equals(name)) {
                 builder.format(mParser.nextText());
             } else if (NS_XMPMM.equals(ns) && NAME_DOCUMENT_ID.equals(name)) {
