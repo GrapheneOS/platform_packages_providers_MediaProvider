@@ -9363,6 +9363,11 @@ public class MediaProvider extends ContentProvider {
 
         public ParcelFileDescriptor ensureThumbnail(Uri uri, CancellationSignal signal)
                 throws IOException {
+            final File file = queryForDataFile(uri, signal);
+            if (file == null || !file.exists()) {
+                throw new FileNotFoundException("File not found: " + file);
+            }
+
             // First attempt to fast-path by opening the thumbnail; if it
             // doesn't exist we fall through to create it below
             final File thumbFile = getThumbnailFile(uri);
