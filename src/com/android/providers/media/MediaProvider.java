@@ -2735,8 +2735,6 @@ public class MediaProvider extends ContentProvider {
         }
     }
 
-    /** TODO(b/242153950) :Add negative tests for permission check of file lookup of synthetic
-     * paths. */
     private FileLookupResult handlePickerFileLookup(int userId, int uid, @NonNull String path) {
         final File file = new File(path);
         final List<String> syntheticRelativePathSegments =
