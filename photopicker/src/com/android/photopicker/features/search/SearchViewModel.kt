@@ -406,7 +406,13 @@ constructor(
     ) {
         disabledReasonMessage?.let {
             scope.launch {
-                events.dispatch(Event.ShowSnackbarMessage(FeatureToken.SEARCH.token, it))
+                events.dispatch(
+                    Event.ShowSnackbarMessage(
+                        FeatureToken.SEARCH.token,
+                        it,
+                        isSelectionParams = true,
+                    )
+                )
             }
             return
         }
@@ -428,7 +434,13 @@ constructor(
                 }
                 FAILURE_SELECTION_BATCH_SIZE_LIMIT_EXCEEDED -> {
                     selectionBatchSizeLimitExceededMessage?.let {
-                        events.dispatch(Event.ShowSnackbarMessage(FeatureToken.SEARCH.token, it))
+                        events.dispatch(
+                            Event.ShowSnackbarMessage(
+                                FeatureToken.SEARCH.token,
+                                it,
+                                isSelectionParams = true,
+                            )
+                        )
                     }
                 }
             }

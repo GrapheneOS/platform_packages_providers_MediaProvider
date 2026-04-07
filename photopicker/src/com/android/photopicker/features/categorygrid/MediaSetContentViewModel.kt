@@ -124,7 +124,11 @@ constructor(
         selectionBatchSizeLimitExceededMessage: String? = null,
     ) {
         disabledReasonMessage?.let {
-            scope.launch { events.dispatch(Event.ShowSnackbarMessage(CATEGORY_GRID.token, it)) }
+            scope.launch {
+                events.dispatch(
+                    Event.ShowSnackbarMessage(CATEGORY_GRID.token, it, isSelectionParams = true)
+                )
+            }
             return
         }
         val updatedMediaItem =
@@ -149,7 +153,13 @@ constructor(
                 }
                 SelectionModifiedResult.FAILURE_SELECTION_BATCH_SIZE_LIMIT_EXCEEDED -> {
                     selectionBatchSizeLimitExceededMessage?.let {
-                        events.dispatch(Event.ShowSnackbarMessage(CATEGORY_GRID.token, it))
+                        events.dispatch(
+                            Event.ShowSnackbarMessage(
+                                CATEGORY_GRID.token,
+                                it,
+                                isSelectionParams = true,
+                            )
+                        )
                     }
                 }
             }

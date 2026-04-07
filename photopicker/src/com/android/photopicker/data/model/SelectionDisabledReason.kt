@@ -72,27 +72,43 @@ enum class SelectionDisabledReason {
             configuration.callingPackageLabel
                 ?: resources.getString(R.string.photopicker_selection_param_generic_app_label)
 
+        val useAppIconStrings = configuration.flags.ENABLE_SELECTION_PARAMS_FOLLOW_UPS
+
         return when (this) {
             MIME_TYPE_NOT_ALLOWED -> {
-                resources.getString(
-                    R.string.photopicker_selection_unsupported_mime_type_error,
+                resolveMessage(
+                    resources,
                     appName,
+                    useAppIconStrings,
+                    R.string.photopicker_selection_unsupported_mime_type_error,
+                    R.string.photopicker_selection_unsupported_mime_type_error_with_app_icon,
                 )
             }
             EXCEEDS_MAX_SIZE -> {
                 val maxSizeInBytes = selectionParams.maxMediaItemSizeInBytes
                 val (sizeUnit, formattedValue) = localizationHelper.getFormattedSize(maxSizeInBytes)
-                val stringResourceId = fileSizeToResourceIdMap.getValue(sizeUnit)
-                resources.getString(stringResourceId, appName, formattedValue)
+                val standardResId = fileSizeToResourceIdMap.getValue(sizeUnit)
+                val appIconResId = fileSizeToResourceIdWithAppIconMap.getValue(sizeUnit)
+                resolveMessage(
+                    resources,
+                    appName,
+                    useAppIconStrings,
+                    standardResId,
+                    appIconResId,
+                    formattedValue,
+                )
             }
             EXCEEDS_MAX_DURATION -> {
                 checkNotNull(selectionParams.maxVideoDuration) {
                     "Max video duration param cannot be null when disabled reason is EXCEEDS_MAX_DURATION."
                 }
                 val maxDuration = selectionParams.maxVideoDuration!!.toSeconds()
-                resources.getString(
-                    R.string.photopicker_selection_max_video_duration_error,
+                resolveMessage(
+                    resources,
                     appName,
+                    useAppIconStrings,
+                    R.string.photopicker_selection_max_video_duration_error,
+                    R.string.photopicker_selection_max_video_duration_error_with_app_icon,
                     localizationHelper.getLocalizedCount(maxDuration),
                 )
             }
@@ -104,24 +120,48 @@ enum class SelectionDisabledReason {
                 val minDurationSeconds = selectionParams.minVideoDuration!!.toSeconds()
                 val minDurationRoundedUpSeconds =
                     if (minDurationNanosPart > 0) minDurationSeconds + 1 else minDurationSeconds
-                resources.getString(
-                    R.string.photopicker_selection_min_video_duration_error,
+                resolveMessage(
+                    resources,
                     appName,
+                    useAppIconStrings,
+                    R.string.photopicker_selection_min_video_duration_error,
+                    R.string.photopicker_selection_min_video_duration_error_with_app_icon,
                     localizationHelper.getLocalizedCount(minDurationRoundedUpSeconds),
                 )
             }
             EXCEEDS_MAX_RESOLUTION -> {
-                resources.getString(
-                    R.string.photopicker_selection_max_media_item_resolution_error,
+                resolveMessage(
+                    resources,
                     appName,
+                    useAppIconStrings,
+                    R.string.photopicker_selection_max_media_item_resolution_error,
+                    R.string.photopicker_selection_max_media_item_resolution_error_with_app_icon,
                 )
             }
             FALLS_BELOW_MIN_RESOLUTION -> {
-                resources.getString(
-                    R.string.photopicker_selection_min_media_item_resolution_error,
+                resolveMessage(
+                    resources,
                     appName,
+                    useAppIconStrings,
+                    R.string.photopicker_selection_min_media_item_resolution_error,
+                    R.string.photopicker_selection_min_media_item_resolution_error_with_app_icon,
                 )
             }
+        }
+    }
+
+    private fun resolveMessage(
+        resources: Resources,
+        appName: String,
+        useAppIconStrings: Boolean,
+        standardResId: Int,
+        appIconResId: Int,
+        vararg formatArgs: Any,
+    ): String {
+        return if (useAppIconStrings) {
+            resources.getString(appIconResId, *formatArgs)
+        } else {
+            resources.getString(standardResId, appName, *formatArgs)
         }
     }
 
@@ -148,9 +188,16 @@ enum class SelectionDisabledReason {
                 configuration.callingPackageLabel
                     ?: resources.getString(R.string.photopicker_selection_param_generic_app_label)
 
+            val useAppIconStrings = configuration.flags.ENABLE_SELECTION_PARAMS_FOLLOW_UPS
             val (sizeUnit, formattedValue) = localizationHelper.getFormattedSize(maxBatchSize)
-            val stringResourceId = batchSizeToResourceIdMap.getValue(sizeUnit)
-            return resources.getString(stringResourceId, appName, formattedValue)
+
+            return if (useAppIconStrings) {
+                val stringResourceId = batchSizeToResourceIdWithAppIconMap.getValue(sizeUnit)
+                resources.getString(stringResourceId, formattedValue)
+            } else {
+                val stringResourceId = batchSizeToResourceIdMap.getValue(sizeUnit)
+                resources.getString(stringResourceId, appName, formattedValue)
+            }
         }
 
         /**
@@ -173,6 +220,20 @@ enum class SelectionDisabledReason {
             )
 
         /**
+         * A mapping of [SizeUnit] to string resources specifically for individual media item size
+         * errors (with app icon).
+         */
+        private val fileSizeToResourceIdWithAppIconMap =
+            mapOf<SizeUnit, Int>(
+                SizeUnit.KB to
+                    R.string.photopicker_selection_max_media_item_size_error_kb_with_app_icon,
+                SizeUnit.MB to
+                    R.string.photopicker_selection_max_media_item_size_error_mb_with_app_icon,
+                SizeUnit.GB to
+                    R.string.photopicker_selection_max_media_item_size_error_gb_with_app_icon,
+            )
+
+        /**
          * A mapping of [SizeUnit] to string resources specifically for selection batch size errors.
          */
         private val batchSizeToResourceIdMap =
@@ -180,6 +241,20 @@ enum class SelectionDisabledReason {
                 SizeUnit.KB to R.string.photopicker_selection_max_selection_batch_size_error_kb,
                 SizeUnit.MB to R.string.photopicker_selection_max_selection_batch_size_error_mb,
                 SizeUnit.GB to R.string.photopicker_selection_max_selection_batch_size_error_gb,
+            )
+
+        /**
+         * A mapping of [SizeUnit] to string resources specifically for selection batch size errors
+         * (with app icon).
+         */
+        private val batchSizeToResourceIdWithAppIconMap =
+            mapOf<SizeUnit, Int>(
+                SizeUnit.KB to
+                    R.string.photopicker_selection_max_selection_batch_size_error_kb_with_app_icon,
+                SizeUnit.MB to
+                    R.string.photopicker_selection_max_selection_batch_size_error_mb_with_app_icon,
+                SizeUnit.GB to
+                    R.string.photopicker_selection_max_selection_batch_size_error_gb_with_app_icon,
             )
     }
 }

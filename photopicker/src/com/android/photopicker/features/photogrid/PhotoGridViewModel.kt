@@ -212,7 +212,13 @@ constructor(
     ) {
         disabledReasonMessage?.let {
             scope.launch {
-                events.dispatch(Event.ShowSnackbarMessage(PHOTO_GRID.token, disabledReasonMessage))
+                events.dispatch(
+                    Event.ShowSnackbarMessage(
+                        PHOTO_GRID.token,
+                        disabledReasonMessage,
+                        isSelectionParams = true,
+                    )
+                )
             }
             return
         }
@@ -236,7 +242,13 @@ constructor(
                 }
                 FAILURE_SELECTION_BATCH_SIZE_LIMIT_EXCEEDED -> {
                     selectionBatchSizeLimitExceededMessage?.let {
-                        events.dispatch(Event.ShowSnackbarMessage(PHOTO_GRID.token, it))
+                        events.dispatch(
+                            Event.ShowSnackbarMessage(
+                                PHOTO_GRID.token,
+                                it,
+                                isSelectionParams = true,
+                            )
+                        )
                     }
                 }
             }

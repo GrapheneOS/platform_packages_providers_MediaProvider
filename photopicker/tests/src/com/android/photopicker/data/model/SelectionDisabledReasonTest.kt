@@ -21,6 +21,7 @@ import android.widget.photopicker.PhotoPickerSelectionParams
 import androidx.test.platform.app.InstrumentationRegistry
 import com.android.photopicker.R
 import com.android.photopicker.core.configuration.PhotopickerConfiguration
+import com.android.photopicker.core.configuration.PhotopickerFlags
 import com.android.photopicker.util.LocalizationHelper
 import com.google.common.truth.Truth.assertThat
 import java.time.Duration
@@ -440,15 +441,73 @@ class SelectionDisabledReasonTest {
         assertThat(message).isNull()
     }
 
+    @Test
+    fun testMimeTypeNotAllowed_withAppIcon() {
+        val selectionParams = PhotoPickerSelectionParams.Builder().build()
+        val config = createConfig(selectionParams, appName, enableFollowUps = true)
+        val reason = SelectionDisabledReason.MIME_TYPE_NOT_ALLOWED
+
+        val expectedMessage =
+            resources.getString(
+                R.string.photopicker_selection_unsupported_mime_type_error_with_app_icon
+            )
+
+        val message = reason.getDisabledMessage(config, localizationHelper, resources)
+
+        assertThat(message).isEqualTo(expectedMessage)
+    }
+
+    @Test
+    fun testExceedsMaxSizeMb_withAppIcon() {
+        val selectionParams =
+            PhotoPickerSelectionParams.Builder().setMaxMediaItemSizeInBytes(SIZE_5MB).build()
+        val config = createConfig(selectionParams, appName, enableFollowUps = true)
+        val reason = SelectionDisabledReason.EXCEEDS_MAX_SIZE
+
+        val expectedMessage =
+            resources.getString(
+                R.string.photopicker_selection_max_media_item_size_error_mb_with_app_icon,
+                localizationHelper.getLocalizedCount(5.0),
+            )
+
+        val message = reason.getDisabledMessage(config, localizationHelper, resources)
+
+        assertThat(message).isEqualTo(expectedMessage)
+    }
+
+    @Test
+    fun testSelectionBatchSizeLimitExceededMb_withAppIcon() {
+        val selectionParams =
+            PhotoPickerSelectionParams.Builder().setMaxSelectionBatchSizeInBytes(SIZE_5MB).build()
+        val config = createConfig(selectionParams, appName, enableFollowUps = true)
+
+        val expectedMessage =
+            resources.getString(
+                R.string.photopicker_selection_max_selection_batch_size_error_mb_with_app_icon,
+                localizationHelper.getLocalizedCount(5.0),
+            )
+
+        val message =
+            SelectionDisabledReason.getSelectionBatchSizeLimitExceededMessage(
+                config,
+                localizationHelper,
+                resources,
+            )
+
+        assertThat(message).isEqualTo(expectedMessage)
+    }
+
     private fun createConfig(
         selectionParams: PhotoPickerSelectionParams?,
         label: String?,
+        enableFollowUps: Boolean = false,
     ): PhotopickerConfiguration {
         return PhotopickerConfiguration(
             action = "",
             sessionId = 0,
             selectionParams = selectionParams,
             callingPackageLabel = label,
+            flags = PhotopickerFlags(ENABLE_SELECTION_PARAMS_FOLLOW_UPS = enableFollowUps),
         )
     }
 }

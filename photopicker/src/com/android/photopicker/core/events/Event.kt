@@ -63,8 +63,11 @@ interface Event {
      *
      * @see [SnackbarFeature] for snackbar implementation details.
      */
-    data class ShowSnackbarMessage(override val dispatcherToken: String, val message: String) :
-        Event
+    data class ShowSnackbarMessage(
+        override val dispatcherToken: String,
+        val message: String,
+        val isSelectionParams: Boolean = false,
+    ) : Event
 
     /** For dismissing any snackbar that is currently visible to the user. */
     data class DismissSnackbar(override val dispatcherToken: String) : Event

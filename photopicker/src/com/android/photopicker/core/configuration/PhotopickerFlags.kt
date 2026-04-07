@@ -72,6 +72,7 @@ data class PhotopickerFlags(
         Flags.enableEmbeddedPickerV2Apis() && Flags.enableEmbeddedPickerV2(),
     val ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP: Boolean =
         Flags.enableCmpImprovementsBannersResetFollowup(),
+    val ENABLE_SELECTION_PARAMS_FOLLOW_UPS: Boolean = Flags.enableSelectionParamsFollowUps(),
 ) {
     /**
      * Implement a custom equals method to correctly check the equality of the Array member
@@ -107,6 +108,8 @@ data class PhotopickerFlags(
                 other.ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP
         )
             return false
+        if (ENABLE_SELECTION_PARAMS_FOLLOW_UPS != other.ENABLE_SELECTION_PARAMS_FOLLOW_UPS)
+            return false
         return true
     }
 
@@ -138,5 +141,6 @@ data class PhotopickerFlags(
             PICKER_SELECTION_PARAMS_ENABLED,
             EMBEDDED_PICKER_V2_ENABLED,
             ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP,
+            ENABLE_SELECTION_PARAMS_FOLLOW_UPS,
         )
 }

@@ -21,14 +21,24 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.UserManager
+import android.platform.test.annotations.DisableFlags
+import android.platform.test.annotations.EnableFlags
+import android.platform.test.flag.junit.SetFlagsRule
 import android.provider.MediaStore
 import android.test.mock.MockContentResolver
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.android.photopicker.R
 import com.android.photopicker.core.ActivityModule
 import com.android.photopicker.core.ApplicationModule
 import com.android.photopicker.core.ApplicationOwned
@@ -37,6 +47,7 @@ import com.android.photopicker.core.ConcurrencyModule
 import com.android.photopicker.core.EmbeddedServiceModule
 import com.android.photopicker.core.Main
 import com.android.photopicker.core.configuration.ConfigurationManager
+import com.android.photopicker.core.configuration.LocalPhotopickerConfiguration
 import com.android.photopicker.core.configuration.TestPhotopickerConfiguration
 import com.android.photopicker.core.events.Event
 import com.android.photopicker.core.events.Events
@@ -44,7 +55,6 @@ import com.android.photopicker.core.events.LocalEvents
 import com.android.photopicker.core.features.FeatureManager
 import com.android.photopicker.core.features.FeatureToken.CORE
 import com.android.photopicker.core.features.LocalFeatureManager
-import com.android.photopicker.core.features.Location
 import com.android.photopicker.core.glide.GlideTestRule
 import com.android.photopicker.core.navigation.LocalNavController
 import com.android.photopicker.core.selection.LocalSelection
@@ -54,6 +64,7 @@ import com.android.photopicker.features.PhotopickerFeatureBaseTest
 import com.android.photopicker.inject.PhotopickerTestModule
 import com.android.photopicker.tests.HiltTestActivity
 import com.android.photopicker.util.test.whenever
+import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertWithMessage
 import dagger.Lazy
 import dagger.Module
@@ -70,11 +81,13 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.Mock
+import org.mockito.Mockito.anyString
 import org.mockito.MockitoAnnotations
 
 @UninstallModules(
@@ -89,9 +102,12 @@ class SnackbarFeatureTest : PhotopickerFeatureBaseTest() {
 
     /* Hilt's rule needs to come first to ensure the DI container is setup for the test. */
     @get:Rule(order = 0) val hiltRule = HiltAndroidRule(this)
+
     @get:Rule(order = 1)
     val composeTestRule = createAndroidComposeRule(activityClass = HiltTestActivity::class.java)
+
     @get:Rule(order = 2) val glideRule = GlideTestRule()
+    @get:Rule(order = 3) val setFlagsRule = SetFlagsRule()
 
     /* Setup dependencies for the UninstallModules for the test class. */
     @Module @InstallIn(SingletonComponent::class) class TestModule : PhotopickerTestModule()
@@ -118,14 +134,28 @@ class SnackbarFeatureTest : PhotopickerFeatureBaseTest() {
     @Inject override lateinit var configurationManager: Lazy<ConfigurationManager>
     @Inject lateinit var events: Events
 
+    private val TEST_MESSAGE = "This is a test message"
+    private val TEST_MESSAGE_1 = "This is test message 1"
+    private val TEST_MESSAGE_2 = "This is test message 2"
+    private val APP_LABEL = "Test App"
+    private val CALLING_PACKAGE = "com.example.test"
+
     @Before
     fun setup() {
         MockitoAnnotations.openMocks(this)
         hiltRule.inject()
 
+        whenever(mockContext.resources) { getTestableContext().resources }
+
         // Stub for MockContentResolver constructor
         whenever(mockContext.getApplicationInfo()) { getTestableContext().getApplicationInfo() }
+        whenever(mockContext.packageManager) { mockPackageManager }
         mockContentResolver = MockContentResolver(mockContext)
+
+        val resources = getTestableContext().resources
+        whenever(mockPackageManager.getApplicationIcon(anyString())) {
+            resources.getDrawable(R.drawable.android, null)
+        }
 
         setupTestForUserMonitor(
             mockContext,
@@ -166,9 +196,9 @@ class SnackbarFeatureTest : PhotopickerFeatureBaseTest() {
                     TestPhotopickerConfiguration.build {
                         action(MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP)
                         intent(Intent(MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP))
-                        callingPackage("com.example.test")
+                        callingPackage(CALLING_PACKAGE)
                         callingPackageUid(1234)
-                        callingPackageLabel("test_app")
+                        callingPackageLabel(APP_LABEL)
                     }
                 )
             )
@@ -178,21 +208,11 @@ class SnackbarFeatureTest : PhotopickerFeatureBaseTest() {
     @Test
     fun testSnackbarDisplaysOnEvent() =
         testScope.runTest {
-            composeTestRule.setContent {
-                CompositionLocalProvider(
-                    LocalFeatureManager provides featureManager,
-                    LocalSelection provides selection,
-                    LocalEvents provides events,
-                    LocalNavController provides createNavController(),
-                ) {
-                    LocalFeatureManager.current.composeLocation(Location.SNACK_BAR, maxSlots = 1)
-                }
-            }
+            composeTestRule.setContent { SnackbarTestContent() }
 
             // Advance the UI clock manually to control for the fade animations on the snackbar.
             composeTestRule.mainClock.autoAdvance = false
 
-            val TEST_MESSAGE = "This is a test message"
             events.dispatch(Event.ShowSnackbarMessage(CORE.token, TEST_MESSAGE))
             advanceTimeBy(500)
 
@@ -208,21 +228,11 @@ class SnackbarFeatureTest : PhotopickerFeatureBaseTest() {
     @Test
     fun testSnackbarDismissesOnDismissEvent() =
         testScope.runTest {
-            composeTestRule.setContent {
-                CompositionLocalProvider(
-                    LocalFeatureManager provides featureManager,
-                    LocalSelection provides selection,
-                    LocalEvents provides events,
-                    LocalNavController provides createNavController(),
-                ) {
-                    LocalFeatureManager.current.composeLocation(Location.SNACK_BAR, maxSlots = 1)
-                }
-            }
+            composeTestRule.setContent { SnackbarTestContent() }
 
             // Advance the UI clock manually to control for the fade animations on the snackbar.
             composeTestRule.mainClock.autoAdvance = false
 
-            val TEST_MESSAGE = "This is a test message"
             events.dispatch(Event.ShowSnackbarMessage(CORE.token, TEST_MESSAGE))
             advanceTimeBy(500)
 
@@ -244,22 +254,10 @@ class SnackbarFeatureTest : PhotopickerFeatureBaseTest() {
     @Test
     fun testSnackbarReplacedOnNewMessage() =
         testScope.runTest {
-            composeTestRule.setContent {
-                CompositionLocalProvider(
-                    LocalFeatureManager provides featureManager,
-                    LocalSelection provides selection,
-                    LocalEvents provides events,
-                    LocalNavController provides createNavController(),
-                ) {
-                    LocalFeatureManager.current.composeLocation(Location.SNACK_BAR, maxSlots = 1)
-                }
-            }
+            composeTestRule.setContent { SnackbarTestContent() }
 
             // Advance the UI clock manually to control for the fade animations on the snackbar.
             composeTestRule.mainClock.autoAdvance = false
-
-            val TEST_MESSAGE_1 = "This is test message 1"
-            val TEST_MESSAGE_2 = "This is test message 2"
 
             events.dispatch(Event.ShowSnackbarMessage(CORE.token, TEST_MESSAGE_1))
             advanceTimeBy(500)
@@ -277,4 +275,155 @@ class SnackbarFeatureTest : PhotopickerFeatureBaseTest() {
             composeTestRule.onNode(hasText(TEST_MESSAGE_1)).assertIsNotDisplayed()
             composeTestRule.onNode(hasText(TEST_MESSAGE_2)).assertIsDisplayed()
         }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_SELECTION_PARAMS_FOLLOW_UPS)
+    fun testSnackbarDismissesOnDismissEvent_withAppIcon() =
+        testScope.runTest {
+            setupAppIconConfig()
+
+            composeTestRule.setContent { SnackbarTestContent() }
+
+            // Advance the UI clock manually to control for the fade animations on the snackbar.
+            composeTestRule.mainClock.autoAdvance = false
+
+            events.dispatch(
+                Event.ShowSnackbarMessage(CORE.token, TEST_MESSAGE, isSelectionParams = true)
+            )
+            advanceTimeBy(500)
+
+            assertSnackbarWithAppIcon(TEST_MESSAGE)
+
+            events.dispatch(Event.DismissSnackbar(CORE.token))
+            advanceTimeBy(100)
+
+            // Advance ui clock to allow fade out
+            composeTestRule.mainClock.advanceTimeBy(500L)
+            composeTestRule.onNode(hasText(TEST_MESSAGE)).assertIsNotDisplayed()
+            composeTestRule
+                .onNode(hasContentDescription(APP_LABEL), useUnmergedTree = true)
+                .assertIsNotDisplayed()
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_SELECTION_PARAMS_FOLLOW_UPS)
+    fun testSnackbarReplacedOnNewMessage_withAppIcon() =
+        testScope.runTest {
+            setupAppIconConfig()
+
+            composeTestRule.setContent { SnackbarTestContent() }
+
+            // Advance the UI clock manually to control for the fade animations on the snackbar.
+            composeTestRule.mainClock.autoAdvance = false
+
+            events.dispatch(
+                Event.ShowSnackbarMessage(CORE.token, TEST_MESSAGE_1, isSelectionParams = true)
+            )
+            advanceTimeBy(500)
+
+            assertSnackbarWithAppIcon(TEST_MESSAGE_1)
+
+            events.dispatch(
+                Event.ShowSnackbarMessage(CORE.token, TEST_MESSAGE_2, isSelectionParams = true)
+            )
+            advanceTimeBy(100)
+
+            // Advance ui clock to allow fade out of first and fade in of second
+            composeTestRule.mainClock.advanceTimeBy(2000L)
+            composeTestRule.onNode(hasText(TEST_MESSAGE_1)).assertIsNotDisplayed()
+
+            assertSnackbarWithAppIcon(TEST_MESSAGE_2)
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_SELECTION_PARAMS_FOLLOW_UPS)
+    fun testSnackbar_withAppIcon_flagEnabled() =
+        testScope.runTest {
+            setupAppIconConfig()
+
+            composeTestRule.setContent { SnackbarTestContent() }
+
+            // Advance the UI clock manually to control for the fade animations on the snackbar.
+            composeTestRule.mainClock.autoAdvance = false
+
+            events.dispatch(
+                Event.ShowSnackbarMessage(CORE.token, TEST_MESSAGE, isSelectionParams = true)
+            )
+            advanceTimeBy(500)
+
+            assertSnackbarWithAppIcon(TEST_MESSAGE)
+        }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENABLE_SELECTION_PARAMS_FOLLOW_UPS)
+    fun testSnackbar_noAppIcon_flagDisabled() =
+        testScope.runTest {
+            setupAppIconConfig()
+
+            composeTestRule.setContent { SnackbarTestContent() }
+
+            // Advance the UI clock manually to control for the fade animations on the snackbar.
+            composeTestRule.mainClock.autoAdvance = false
+
+            events.dispatch(
+                Event.ShowSnackbarMessage(CORE.token, TEST_MESSAGE, isSelectionParams = true)
+            )
+            advanceTimeBy(500)
+
+            composeTestRule.mainClock.advanceTimeBy(2000L)
+
+            // The snackbar should be displayed
+            composeTestRule.onNode(hasText(TEST_MESSAGE)).assertIsDisplayed()
+
+            // Wait for background icon loading to finish
+            // Although there should be no background task when flag is disabled
+            advanceUntilIdle()
+            // Advance UI clock to trigger recomposition after icon is loaded
+            composeTestRule.mainClock.advanceTimeBy(100L)
+
+            // Verification of the icon presence using the app label as content description
+            composeTestRule
+                .onNode(hasContentDescription(APP_LABEL), useUnmergedTree = true)
+                .assertIsNotDisplayed()
+        }
+
+    /** Helper to set up the snackbar UI with required dependencies and mocks. */
+    @Composable
+    private fun SnackbarTestContent() {
+        val config by configurationManager.get().configuration.collectAsStateWithLifecycle()
+        CompositionLocalProvider(
+            LocalFeatureManager provides featureManager,
+            LocalSelection provides selection,
+            LocalEvents provides events,
+            LocalNavController provides createNavController(),
+            LocalPhotopickerConfiguration provides config,
+            LocalContext provides mockContext,
+        ) {
+            Snackbar(modifier = Modifier, backgroundDispatcher = testDispatcher)
+        }
+    }
+
+    /** Asserts that a snackbar with the given message and app icon (via app label) is displayed. */
+    private fun TestScope.assertSnackbarWithAppIcon(message: String, appLabel: String = APP_LABEL) {
+        composeTestRule.mainClock.advanceTimeBy(2000L)
+
+        // The snackbar should be displayed
+        composeTestRule.onNode(hasContentDescription(message)).assertIsDisplayed()
+
+        // Wait for background icon loading to finish
+        advanceUntilIdle()
+        // Advance UI clock to trigger recomposition after icon is loaded
+        composeTestRule.mainClock.advanceTimeBy(100L)
+
+        // Verification of the icon presence using the app label as content description
+        composeTestRule
+            .onNode(hasContentDescription(appLabel), useUnmergedTree = true)
+            .assertIsDisplayed()
+    }
+
+    /** Helper to set up the photo picker configuration. */
+    private fun setupAppIconConfig() {
+        configurationManager.get().setCaller(CALLING_PACKAGE, 1234, APP_LABEL)
+        configurationManager.get().setIntent(Intent(MediaStore.ACTION_PICK_IMAGES))
+    }
 }
