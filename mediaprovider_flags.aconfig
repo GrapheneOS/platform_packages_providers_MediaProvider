@@ -581,7 +581,7 @@ flag {
 }
 
 flag {
-    name: "enable_async_thumbnail_generation"
+    name: "enable_async_thumbnails"
     is_exported: false
     namespace: "mediaprovider"
     description: "This flag enables async thumbnail generation."
