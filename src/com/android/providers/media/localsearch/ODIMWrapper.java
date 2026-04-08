@@ -48,6 +48,7 @@ import android.util.Log;
 
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
+import androidx.annotation.VisibleForTesting;
 
 import com.android.providers.media.appsearch.AppSearchDbManager;
 
@@ -67,7 +68,7 @@ import java.util.concurrent.TimeUnit;
  * synchronously.
  */
 @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
-public final class ODIMWrapper {
+public class ODIMWrapper {
     private static final String TAG = "ODIMWrapper";
 
     // TODO(b/492016263) : Fine tune timeout durations
@@ -105,8 +106,9 @@ public final class ODIMWrapper {
      *
      * @return a list of available {@link EmbeddingModel}s.
      */
+    @VisibleForTesting
     @NonNull
-    private List<EmbeddingModel> listEmbeddingModels() {
+    public List<EmbeddingModel> listEmbeddingModels() {
         if (mIntelligenceManager == null) {
             throw new UnsupportedOperationException("OnDeviceIntelligenceManager is not available");
         }
@@ -187,8 +189,9 @@ public final class ODIMWrapper {
      * @param model the embedding model whose status is to be fetched.
      * @return the status of the model.
      */
+    @VisibleForTesting
     @NonNull
-    private Integer getEmbeddingModelStatus(EmbeddingModel model) {
+    public Integer getEmbeddingModelStatus(EmbeddingModel model) {
         if (model == null) {
             throw new IllegalArgumentException("Embedding Model is null");
         }
@@ -437,8 +440,9 @@ public final class ODIMWrapper {
      *
      * @return the {@link ImageDescriptionModel} instance.
      */
+    @VisibleForTesting
     @NonNull
-    private ImageDescriptionModel fetchImageDescriptionModel() {
+    public ImageDescriptionModel fetchImageDescriptionModel() {
         if (mIntelligenceManager == null) {
             throw new UnsupportedOperationException("OnDeviceIntelligenceManager is not available");
         }
@@ -484,8 +488,9 @@ public final class ODIMWrapper {
      * @param model the image description model whose status is to be fetched.
      * @return the status of the model.
      */
+    @VisibleForTesting
     @NonNull
-    private Integer getImageDescriptionModelStatus(ImageDescriptionModel model) {
+    public Integer getImageDescriptionModelStatus(ImageDescriptionModel model) {
         if (model == null) {
             throw new IllegalArgumentException("Image Description Model is null");
         }

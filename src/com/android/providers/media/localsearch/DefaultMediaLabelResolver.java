@@ -29,20 +29,63 @@ import static com.android.providers.media.localsearch.ProcessingHelper.DEFAULT_M
 
 import android.content.Context;
 import android.content.res.Resources;
+import android.net.Uri;
+import android.os.Build;
+import android.os.CancellationSignal;
+import android.provider.mediaprocessingservice.EmbeddingVector;
+import android.provider.mediaprocessingservice.MediaProcessingRequest;
+import android.provider.mediaprocessingservice.MediaProcessingResponse;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 
 import com.android.providers.media.R;
 import com.android.providers.media.flags.Flags;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 public class DefaultMediaLabelResolver {
     private static final String TAG = "MediaLabelResolver";
+    private static final int MAX_CONCURRENT_PROCESSING_THREADS = 3;
+    private static final int SHUTDOWN_EXECUTOR_SERVICE_TIMEOUT_SECONDS = 30;
+
     private static volatile Map<Integer, Integer> sProcessingRequested;
+    private final Context mContext;
+    private final ExecutorService mExecutorService;
+    private final ODIMWrapper mODIManager;
+    private final CancellationSignal mCancellationSignal;
+
+    DefaultMediaLabelResolver(@NonNull Context context, CancellationSignal signal) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            throw new UnsupportedOperationException("SDK version not supported");
+        }
+
+        mContext = context;
+        mCancellationSignal = signal;
+        mExecutorService = Executors.newFixedThreadPool(MAX_CONCURRENT_PROCESSING_THREADS);
+        mODIManager = new ODIMWrapper(context, mExecutorService);
+    }
+
+    @VisibleForTesting
+    DefaultMediaLabelResolver(@NonNull Context context, @NonNull ExecutorService executorService,
+            @NonNull ODIMWrapper odiManager, CancellationSignal signal) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            throw new UnsupportedOperationException("SDK version not supported");
+        }
+
+        mContext = context;
+        mCancellationSignal = signal;
+        mExecutorService = executorService;
+        mODIManager = odiManager;
+    }
 
     /**
      * Returns default processing types requested per media type
@@ -78,6 +121,85 @@ public class DefaultMediaLabelResolver {
             Log.e(TAG, "Default config for media label processing batch size not found. Using"
                     + " default value " + DEFAULT_MEDIA_LABEL_PROCESSING_LIMIT, e);
             return DEFAULT_MEDIA_LABEL_PROCESSING_LIMIT;
+        }
+    }
+
+    /**
+     * Generates embeddings for the provided media requests using an on-device embedding model.
+     *
+     * @param requests the list of media items for which embeddings are to be generated.
+     * @return a list of {@link MediaProcessingResponse} objects containing the results of the
+     * embedding generation.
+     * @throws UnsupportedOperationException if the device's SDK version is below
+     *                                       {@link Build.VERSION_CODES#VANILLA_ICE_CREAM}
+     */
+    @NonNull
+    public List<MediaProcessingResponse> generateEmbeddingsForMedia(
+            @NonNull List<MediaProcessingRequest> requests) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            throw new UnsupportedOperationException("SDK version not supported");
+        }
+
+        if (requests == null || requests.isEmpty()) {
+            Log.d(TAG, "No requests to process.");
+            return new ArrayList<>();
+        }
+
+        try {
+            List<Uri> requestedUris = new ArrayList<>();
+            HashMap<Uri, Long> uriToGenModifiedMap = new HashMap<>();
+
+            for (MediaProcessingRequest request : requests) {
+                Uri uri = request.getUri();
+                requestedUris.add(uri);
+                uriToGenModifiedMap.put(uri, request.getProcessingGenerationNumber());
+            }
+
+            Map<Uri, List<String>> uriToDescriptionMap =
+                    mODIManager.generateImageDescriptionForMedia(requestedUris,
+                            mCancellationSignal);
+
+            Map<Uri, List<EmbeddingVector>> uriToEmbeddingVectorMap =
+                    mODIManager.generateEmbeddingsForMedia(uriToDescriptionMap,
+                            mCancellationSignal);
+
+            List<MediaProcessingResponse> responses = new ArrayList<>();
+
+            for (Map.Entry<Uri, List<EmbeddingVector>> entry : uriToEmbeddingVectorMap.entrySet()) {
+                Uri uri = entry.getKey();
+                MediaProcessingResponse response = new MediaProcessingResponse.Builder(uri,
+                        uriToGenModifiedMap.get(uri)).setEmbeddingVectorList(
+                        entry.getValue()).build();
+                responses.add(response);
+            }
+
+            return responses;
+        } catch (IllegalStateException e) {
+            Log.e(TAG, "Unable to generate embeddings for media files. " + e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
+    /**
+     * Shuts down the executor service. Wait up to 30 seconds for existing tasks to complete
+     * before terminating.
+     */
+    public void shutdown() {
+        if (mExecutorService == null) {
+            return;
+        }
+
+        if (!mExecutorService.isShutdown()) {
+            mExecutorService.shutdown();
+            try {
+                if (!mExecutorService.awaitTermination(
+                        SHUTDOWN_EXECUTOR_SERVICE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                    mExecutorService.shutdownNow();
+                }
+            } catch (InterruptedException e) {
+                mExecutorService.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
         }
     }
 }

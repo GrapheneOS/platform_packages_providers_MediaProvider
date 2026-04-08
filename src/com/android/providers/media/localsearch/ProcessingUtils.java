@@ -21,8 +21,13 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.provider.MediaStore;
+import android.provider.mediaprocessingservice.EmbeddingVector;
+import android.provider.mediaprocessingservice.MediaProcessingResponse;
 import android.provider.mediaprocessingservice.MediaProcessingService;
 import android.util.Log;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.RequiresApi;
 
 import com.android.providers.media.R;
 import com.android.providers.media.appsearch.AppSearchDbManager;
@@ -162,5 +167,34 @@ public final class ProcessingUtils {
             }
         }
         return requestedMediaTypes;
+    }
+
+    /**
+     * Converts a {@link MediaProcessingResponse} into a list of AppSearch-compatible
+     * {@link androidx.appsearch.app.EmbeddingVector} objects.
+     *
+     * @param response the media processing response containing the generated embeddings.
+     * @return a list of AppSearch-compatible embedding vectors.
+     */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    public static List<androidx.appsearch.app.EmbeddingVector> createAppSearchEmbeddingFromResponse(
+            @NonNull MediaProcessingResponse response) {
+        if (response == null) {
+            throw new IllegalArgumentException("Argument expected to be non-null");
+        }
+
+        List<EmbeddingVector> embeddingVectorList = response.getEmbeddingVectorList();
+        if (embeddingVectorList.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        List<androidx.appsearch.app.EmbeddingVector> appSearchEmbeddings = new ArrayList<>();
+        for (EmbeddingVector embedding : embeddingVectorList) {
+            appSearchEmbeddings.add(
+                    new androidx.appsearch.app.EmbeddingVector(embedding.getValues(),
+                            embedding.getModelSignature()));
+        }
+
+        return appSearchEmbeddings;
     }
 }

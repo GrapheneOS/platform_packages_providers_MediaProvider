@@ -20,4 +20,6 @@ public class ProcessingConstants {
     // Lock object to ensure only one of MediaProcessingWorkScheduler and
     // MediaProcessingRecoveryScheduler performs work at the same time
     public static final Object WORKER_LOCK = new Object();
+
+    public static final int PROCESS_MEDIA_LABELS_TIMEOUT_SECONDS = 300;
 }

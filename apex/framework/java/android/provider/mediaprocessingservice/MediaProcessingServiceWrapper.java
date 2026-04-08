@@ -25,7 +25,6 @@ import com.android.providers.media.flags.Flags;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -109,7 +108,7 @@ public final class MediaProcessingServiceWrapper {
      */
     public List<MediaProcessingResponse> processMedia(
             @NonNull List<MediaProcessingRequest> requests, int serviceTimeoutInSeconds)
-            throws ExecutionException, InterruptedException, TimeoutException {
+            throws Exception {
         if (!Flags.enableMediaProcessingService()) {
             throw new UnsupportedOperationException("MediaProcessingService is not enabled");
         }

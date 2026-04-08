@@ -36,6 +36,9 @@
     <uses-permission
         android:name="com.android.providers.media.permission.BIND_SEARCH_MEDIA_SERVICE"/>
 
+    <!-- Permission required to use OnDeviceIntelligenceManager -->
+    <uses-permission android:name="android.permission.USE_ON_DEVICE_INTELLIGENCE" />
+
     <application android:label="MediaProvider Tests"
         android:debuggable="true">
         <uses-library android:name="android.test.runner" />
