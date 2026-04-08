@@ -3654,6 +3654,14 @@ public final class MediaStore {
              */
             @Column(value = Cursor.FIELD_TYPE_INTEGER, readOnly = true)
             public static final String SCENE_CAPTURE_TYPE = "scene_capture_type";
+
+            /**
+             * Flag indicating if the image file contains a gain map or not
+             * (e.g., Ultra HDR or ISO 21496-1).
+             */
+            @FlaggedApi(com.android.providers.media.flags.Flags.FLAG_ENABLE_GAINMAP_DETECTION)
+            @Column(value = Cursor.FIELD_TYPE_INTEGER, readOnly = true)
+            public static final String HAS_GAIN_MAP = "has_gain_map";
         }
 
         public static final class Media implements ImageColumns {

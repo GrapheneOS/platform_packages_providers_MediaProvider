@@ -587,3 +587,11 @@ flag {
     description: "This flag enables async thumbnail generation."
     bug: "484046262"
 }
+
+flag {
+    name: "enable_gainmap_detection"
+    is_exported: true
+    namespace: "mediaprovider"
+    description: "This flag enables Gain Map detection support in MediaStore for JPEG, PNG, HEIF, HEIC, and AVIF image formats."
+    bug: "301441740"
+}

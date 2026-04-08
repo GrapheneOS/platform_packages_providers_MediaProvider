@@ -465,6 +465,7 @@ package android.provider {
     field public static final String DESCRIPTION = "description";
     field public static final String EXPOSURE_TIME = "exposure_time";
     field public static final String F_NUMBER = "f_number";
+    field @FlaggedApi("com.android.providers.media.flags.enable_gainmap_detection") public static final String HAS_GAIN_MAP = "has_gain_map";
     field public static final String ISO = "iso";
     field public static final String IS_PRIVATE = "isprivate";
     field @Deprecated public static final String LATITUDE = "latitude";
