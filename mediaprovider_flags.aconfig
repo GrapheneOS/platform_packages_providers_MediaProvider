@@ -595,3 +595,11 @@ flag {
     description: "This flag enables Gain Map detection support in MediaStore for JPEG, PNG, HEIF, HEIC, and AVIF image formats."
     bug: "301441740"
 }
+
+flag {
+    name: "enable_selection_params_follow_ups"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables selection params follow ups."
+    bug: "498827724"
+}
