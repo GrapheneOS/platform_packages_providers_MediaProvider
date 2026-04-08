@@ -31,37 +31,40 @@ import android.content.Context;
 import android.content.res.Resources;
 import android.util.Log;
 
+import androidx.annotation.NonNull;
+
 import com.android.providers.media.R;
 import com.android.providers.media.flags.Flags;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
 public class DefaultMediaLabelResolver {
     private static final String TAG = "MediaLabelResolver";
-
-    DefaultMediaLabelResolver() {
-        //TODO(b/428140364) : Add integration for processing media label and embeddings
-    }
+    private static volatile Map<Integer, Integer> sProcessingRequested;
 
     /**
      * Returns default processing types requested per media type
      */
-    public static Map<Integer, Integer> getProcessingRequestedPerMediaType() {
-        Map<Integer, Integer> processingRequested = new HashMap<>();
+    @NonNull
+    public static synchronized Map<Integer, Integer> getProcessingRequestedPerMediaType() {
+        if (sProcessingRequested == null) {
+            sProcessingRequested = new HashMap<>();
 
-        if (Flags.enableMediaProcessingService()) {
-            processingRequested.put(MEDIA_TYPE_IMAGE,
-                    DEFAULT_MEDIA_LABELS_PROCESSING | DEFAULT_LOCATION_PROCESSING
-                            | DEFAULT_METADATA_PROCESSING);
-            processingRequested.put(MEDIA_TYPE_VIDEO,
-                    DEFAULT_LOCATION_PROCESSING | DEFAULT_METADATA_PROCESSING);
-            processingRequested.put(MEDIA_TYPE_AUDIO, DEFAULT_METADATA_PROCESSING);
-            processingRequested.put(MEDIA_TYPE_DOCUMENT, DEFAULT_METADATA_PROCESSING);
-            processingRequested.put(MEDIA_TYPE_NONE, DEFAULT_METADATA_PROCESSING);
+            if (Flags.enableMediaProcessing()) {
+                sProcessingRequested.put(MEDIA_TYPE_IMAGE,
+                        DEFAULT_MEDIA_LABELS_PROCESSING | DEFAULT_LOCATION_PROCESSING
+                                | DEFAULT_METADATA_PROCESSING);
+                sProcessingRequested.put(MEDIA_TYPE_VIDEO,
+                        DEFAULT_LOCATION_PROCESSING | DEFAULT_METADATA_PROCESSING);
+                sProcessingRequested.put(MEDIA_TYPE_AUDIO, DEFAULT_METADATA_PROCESSING);
+                sProcessingRequested.put(MEDIA_TYPE_DOCUMENT, DEFAULT_METADATA_PROCESSING);
+                sProcessingRequested.put(MEDIA_TYPE_NONE, DEFAULT_METADATA_PROCESSING);
+            }
         }
 
-        return processingRequested;
+        return Collections.unmodifiableMap(sProcessingRequested);
     }
 
     /**

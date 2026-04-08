@@ -21,15 +21,19 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.provider.MediaStore;
+import android.provider.mediaprocessingservice.MediaProcessingService;
 import android.util.Log;
 
 import com.android.providers.media.R;
 import com.android.providers.media.appsearch.AppSearchDbManager;
 import com.android.providers.media.flags.Flags;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
-public class ProcessingUtils {
+public final class ProcessingUtils {
     private static final String TAG = ProcessingUtils.class.getSimpleName();
     private static Optional<Boolean> sIsMediaProcessingRequired = Optional.empty();
 
@@ -134,5 +138,29 @@ public class ProcessingUtils {
                 appSearchDbManager.disconnect();
             }
         }
+    }
+
+    /**
+     * Filters the configuration to find which media types require media embedding processing.
+     *
+     * @param processingRequestedPerMediaType A map of media types to their requested processing
+     *                                        types.
+     * @return A list of media types that have the DEFAULT_MEDIA_LABELS_PROCESSING flag set.
+     * @throws IllegalArgumentException if processingRequestedPerMediaType is null.
+     */
+    public static List<Integer> getMediaTypesWithEmbeddingsRequested(
+            Map<Integer, Integer> processingRequestedPerMediaType) {
+        if (processingRequestedPerMediaType == null) {
+            throw new IllegalArgumentException("Processing Requested map is null");
+        }
+
+        List<Integer> requestedMediaTypes = new ArrayList<>();
+        for (int mediaType : processingRequestedPerMediaType.keySet()) {
+            if ((processingRequestedPerMediaType.get(mediaType)
+                    & MediaProcessingService.ProcessingType.DEFAULT_MEDIA_LABELS_PROCESSING) != 0) {
+                requestedMediaTypes.add(mediaType);
+            }
+        }
+        return requestedMediaTypes;
     }
 }
