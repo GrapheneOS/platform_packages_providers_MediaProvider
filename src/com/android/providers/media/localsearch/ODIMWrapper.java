@@ -76,7 +76,7 @@ public class ODIMWrapper {
     private static final int FETCH_EMBEDDING_MODEL_TIMEOUT_SECONDS = 10;
     private static final int GET_MODEL_STATUS_TIMEOUT_SECONDS = 5;
     private static final int GENERATE_EMBEDDINGS_FOR_MEDIA_TIMEOUT_SECONDS = 300;
-    private static final int GENERATE_EMBEDDING_FOR_TEXT_TIMEOUT_SECONDS = 30;
+    private static final int GENERATE_EMBEDDING_FOR_TEXT_TIMEOUT_MILLIS = 1500;
     private static final int GENERATE_EMBEDDINGS_REQUEST_LIMIT = 100;
     private static final int FETCH_IMAGE_DESCRIPTION_MODEL_TIMEOUT_SECONDS = 60;
     private static final int GENERATE_DESCRIPTION_FOR_MEDIA_TIMEOUT_SECONDS = 300;
@@ -419,8 +419,8 @@ public class ODIMWrapper {
                         }
                     });
 
-            EmbeddingResponse response = future.get(GENERATE_EMBEDDING_FOR_TEXT_TIMEOUT_SECONDS,
-                    TimeUnit.SECONDS);
+            EmbeddingResponse response = future.get(GENERATE_EMBEDDING_FOR_TEXT_TIMEOUT_MILLIS,
+                    TimeUnit.MILLISECONDS);
 
             return createAppSearchEmbeddingVectorFromResponse(response,
                     model.get().getModelSignature());

@@ -59,7 +59,7 @@ public final class SearchMediaExecutorHelper {
 
     /** The default upper bound for date taken in milliseconds. */
     private static final long MAX_DATE_TAKEN_MILLIS = Long.MAX_VALUE;
-    private static final double SEMANTIC_SEARCH_THRESHOLD = 0.7;
+    private static final double SEMANTIC_SEARCH_THRESHOLD = 0.47;
 
     private static final String OR_CONNECTOR = " OR ";
     private static final String AND_CONNECTOR = " AND ";

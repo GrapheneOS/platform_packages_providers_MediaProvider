@@ -94,6 +94,10 @@ public class DefaultSearchMediaService extends SearchMediaService {
         mSearchMediaExecutor.cancelSearch(searchId);
     }
 
+    /**
+     * {@link isDefaultSearchMediaServiceSupported} checks if media embedding processing is
+     * supported and the device targets Android SDK version C+.
+     */
     @Override
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     public boolean onCheckSemanticSearchSupport() {
@@ -101,8 +105,7 @@ public class DefaultSearchMediaService extends SearchMediaService {
             throw new UnsupportedOperationException("DefaultSearchMediaService is not supported.");
         }
 
-        // currently semantic search is not supported.
-        return false;
+        return true;
     }
 
     @Override
