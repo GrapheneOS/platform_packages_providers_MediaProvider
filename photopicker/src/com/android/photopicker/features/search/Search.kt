@@ -510,7 +510,7 @@ private fun SearchInput(
                     if (focused) {
                         MaterialTheme.colorScheme.surfaceContainer
                     } else {
-                        MaterialTheme.colorScheme.surface
+                        MaterialTheme.colorScheme.surfaceContainerLowest
                     },
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
             ),
