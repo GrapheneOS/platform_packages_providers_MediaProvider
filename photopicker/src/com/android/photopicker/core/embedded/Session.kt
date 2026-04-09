@@ -25,6 +25,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.RemoteException
 import android.util.Log
+import android.view.Display
 import android.view.SurfaceControlViewHost
 import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo
 import android.widget.photopicker.IEmbeddedPhotoPickerClient
@@ -119,7 +120,8 @@ internal typealias SessionFactory =
  * @property clientUid The uid of the client application that is opening the embedded photopicker.
  * @property hostToken Binder token from the client for the [SurfaceControlViewHost].
  * @property displayId the displayId to locate the display for the [SurfaceControlViewHost]. This
- *   must resolve to a corresponding display in [DisplayManager] or the Session will crash.
+ *   must resolve to a corresponding display in [DisplayManager] or an [IllegalArgumentException]
+ *   will be thrown.
  * @property width the width in pixels of the embedded view
  * @property height the height in pixels of the embedded view
  * @property featureInfo The API featureInfo from the client to set in [photopickerConfiguration]
@@ -271,7 +273,32 @@ open class Session(
 
         _view = createPhotopickerComposeView(context)
         _onBackInvokedCallback = setupBackInvokedCallback()
-        _host = createSurfaceControlViewHost(context, displayId, hostToken)
+
+        val displayManager: DisplayManager = context.requireSystemService()
+        val display = displayManager.getDisplay(displayId)
+        if (display == null) {
+            val exception =
+                IllegalArgumentException(
+                    "The displayId provided to openSession did not result in a valid display."
+                )
+            try {
+                clientCallback.onSessionError(ParcelableException(exception))
+            } catch (e: RemoteException) {
+                Log.e(TAG, "onSessionError failed: client binder is likely dead.", e)
+            }
+            // Close the session to cleanup view/lifecycle
+            runBlocking(_main) {
+                _view
+                    .findOnBackInvokedDispatcher()
+                    ?.unregisterOnBackInvokedCallback(_onBackInvokedCallback)
+                _embeddedViewLifecycle.onStop()
+                _embeddedViewLifecycle.onDestroy()
+            }
+            isActive.set(false)
+            throw exception
+        }
+
+        _host = createSurfaceControlViewHost(context, display, hostToken)
         // This initialization should happen only after receiving the [_host]
         _stateManager =
             EmbeddedStateManager(
@@ -346,20 +373,14 @@ open class Session(
      * coroutine on the @Main dispatcher and block until that coroutine has completed.
      *
      * @param context The service context
-     * @param displayId the displayId to locate the display for the [SurfaceControlViewHost]. This
-     *   must resolve to a corresponding display in [DisplayManager] or the Session will crash.
+     * @param display the display for the [SurfaceControlViewHost].
      * @param hostToken A [Binder] token from the client to pass to the [SurfaceControlViewHost]
      */
     private fun createSurfaceControlViewHost(
         context: Context,
-        displayId: Int,
+        display: Display,
         hostToken: IBinder,
     ): SurfaceControlViewHost {
-        val displayManager: DisplayManager = context.requireSystemService()
-        val display =
-            checkNotNull(displayManager.getDisplay(displayId)) {
-                "The displayId provided to openSession did not result in a valid display."
-            }
         return runBlocking(_main) { SurfaceControlViewHost(context, display, hostToken) }
     }
 
