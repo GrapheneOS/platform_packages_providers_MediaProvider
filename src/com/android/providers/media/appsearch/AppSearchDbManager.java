@@ -474,14 +474,12 @@ public final class AppSearchDbManager {
         ensureAppSearchDbConnected();
         sReadWriteLock.readLock().lock();
         try {
-            Trace.beginSection("AppSearchDbManager.searchDocuments");
             return mAppSearchSession.search(query, searchSpec);
         } catch (Exception e) {
             Log.e(TAG, "searchDocuments() failed for query " + query, e);
             throw new RuntimeException(e);
         } finally {
             sReadWriteLock.readLock().unlock();
-            Trace.endSection();
             Log.d(TAG, "searchDocuments() took " + (SystemClock.elapsedRealtime()
                     - startTimeMillis) + " ms");
         }

@@ -35,6 +35,7 @@ import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.OutcomeReceiver;
+import android.os.SystemClock;
 import android.os.Trace;
 import android.provider.SearchMediaException;
 import android.provider.SearchMediaResult;
@@ -55,36 +56,34 @@ import com.google.common.annotations.VisibleForTesting;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class SearchMediaExecutor {
     private static final String TAG = SearchMediaExecutor.class.getSimpleName();
-
     public static final int MAX_ALLOWED_SEARCH_TEXT_LENGTH = 100;
-    private final Handler mHandler = SearchMediaServiceBackgroundThread.getHandler();
+
+    private Handler mHandler;
     private final Map<String, CancellationSignal> mCancellationSignalMap =
             new ConcurrentHashMap<>();
-
-    private AppSearchDbManager mAppSearchDbManager;
-    private Optional<RestrictedQueryChecker> mRestrictedQueryChecker;
+    private Optional<AppSearchDbManager> mAppSearchDbManager = Optional.empty();
+    private Optional<RestrictedQueryChecker> mRestrictedQueryChecker = Optional.empty();
+    private Context mContext;
 
     public SearchMediaExecutor(Context context) {
         final long start = System.currentTimeMillis();
         try {
-            mRestrictedQueryChecker = Optional.of(new RestrictedQueryChecker(context));
-        } catch (Exception e) {
-            Log.w(TAG, "Failed to initialize RestrictedQueryChecker", e);
-            mRestrictedQueryChecker = Optional.empty();
-        }
-        try {
-            mAppSearchDbManager = new AppSearchDbManager(context);
+            mAppSearchDbManager = Optional.of(new AppSearchDbManager(context));
+            mContext = context;
+            mHandler = SearchMediaServiceBackgroundThread.getHandler();
         } catch (Exception e) {
             Log.e(TAG, "Failed to initialize AppSearchDbManager", e);
+        } finally {
+            Log.d(TAG, "SearchMediaExecutor took " + (System.currentTimeMillis() - start)
+                    + "ms to initialise");
         }
-        Log.d(TAG, "SearchMediaExecutor took " + (System.currentTimeMillis() - start)
-                + "ms to initialise");
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -93,7 +92,7 @@ public class SearchMediaExecutor {
             @NonNull OutcomeReceiver<SearchMediaResultPage, SearchMediaException> receiver) {
         Trace.beginAsyncSection("SearchMediaExecutor.onSearchMedia", searchId.hashCode());
 
-        if (mAppSearchDbManager == null) {
+        if (mAppSearchDbManager.isEmpty()) {
             receiver.onError(new SearchMediaException(searchId, "AppSearchDbManager is not "
                     + "initialized, cannot perform search. Please try again later.",
                     SearchMediaException.ERROR_UNKNOWN, /* retryable */ true));
@@ -123,6 +122,7 @@ public class SearchMediaExecutor {
                 return;
             }
 
+            ensureRestrictedQueryCheckerInitialised();
             if (mRestrictedQueryChecker.isEmpty()) {
                 Log.d(TAG, "Query checker failed to load, returning empty results");
                 receiver.onResult(new SearchMediaResultPage(searchId,
@@ -131,7 +131,8 @@ public class SearchMediaExecutor {
                 return;
             }
 
-            if (mRestrictedQueryChecker.get().isQueryRestricted(searchText)) {
+            String searchTextLowerCase = searchText.toLowerCase(Locale.ROOT);
+            if (mRestrictedQueryChecker.get().isQueryRestricted(searchTextLowerCase)) {
                 Log.d(TAG, "Query is restricted, returning empty results");
                 receiver.onResult(new SearchMediaResultPage(searchId,
                         /* searchResults */ new ArrayList<>(), /* extras */ Bundle.EMPTY));
@@ -141,7 +142,7 @@ public class SearchMediaExecutor {
 
             List<SearchMediaResult> searchMediaResults;
             try {
-                searchMediaResults = performSearch(searchText, searchParams);
+                searchMediaResults = performSearch(searchTextLowerCase, searchParams);
             } catch (Exception e) {
                 Log.e(TAG, "Failed to perform search", e);
                 try {
@@ -204,12 +205,25 @@ public class SearchMediaExecutor {
 
     void disconnect() {
         final long start = System.currentTimeMillis();
-        if (mAppSearchDbManager != null) {
-            mAppSearchDbManager.disconnect();
+        if (mAppSearchDbManager.isPresent()) {
+            mAppSearchDbManager.get().disconnect();
+            mAppSearchDbManager = Optional.empty();
         }
         mCancellationSignalMap.clear();
         Log.d(TAG, "disconnect() took " + (System.currentTimeMillis() - start) + "ms");
     }
+
+
+    private void ensureRestrictedQueryCheckerInitialised() {
+        if (mRestrictedQueryChecker.isEmpty()) {
+            try {
+                mRestrictedQueryChecker = Optional.of(new RestrictedQueryChecker(mContext));
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to initialize RestrictedQueryChecker", e);
+            }
+        }
+    }
+
 
     private String getUniqueSearchIdPerUid(String searchId) {
         return searchId + SEPARATOR + Binder.getCallingUid();
@@ -224,16 +238,27 @@ public class SearchMediaExecutor {
         SearchSpec searchSpec = SearchMediaExecutorHelper.createAppSearchSpec(searchParams,
                 embedding);
 
-        List<SearchResult> results;
+        List<SearchResult> results = getSearchResults(searchParams, queryString, searchSpec);
+
+        return convertToSearchMediaResults(results);
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private List<SearchResult> getSearchResults(Bundle searchParams, String queryString,
+            SearchSpec searchSpec) throws Exception {
+        final long startTimeMillis = SystemClock.elapsedRealtime();
+        Trace.beginSection("SearchMediaExecutor.getSearchResults");
         try (SearchResults searchResults =
-                     mAppSearchDbManager.searchDocuments(queryString, searchSpec)) {
-            results = retrieveSearchResults(searchResults, searchParams);
+                     mAppSearchDbManager.get().searchDocuments(queryString, searchSpec)) {
+            return retrieveSearchResults(searchResults, searchParams);
         } catch (Exception ex) {
             Log.e(TAG, "Failed to get search results from Appsearch DB", ex);
             throw ex;
+        } finally {
+            Trace.endSection();
+            Log.d(TAG, "getSearchResults() took " + (SystemClock.elapsedRealtime()
+                    - startTimeMillis) + " ms");
         }
-
-        return convertToSearchMediaResults(results);
     }
 
     private static List<SearchResult> retrieveSearchResults(SearchResults searchResults,
