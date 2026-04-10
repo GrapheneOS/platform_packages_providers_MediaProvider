@@ -87,16 +87,21 @@ class EmbeddedPhotopickerImpl(
         val callingIdentity = Binder.clearCallingIdentity()
         try {
             val session =
-                sessionFactory(
-                    packageName,
-                    callingUid,
-                    hostToken,
-                    displayId,
-                    width,
-                    height,
-                    featureInfo,
-                    clientCallback,
-                )
+                try {
+                    sessionFactory(
+                        packageName,
+                        callingUid,
+                        hostToken,
+                        displayId,
+                        width,
+                        height,
+                        featureInfo,
+                        clientCallback,
+                    )
+                } catch (e: Exception) {
+                    Log.e(EmbeddedService.TAG, "Failed to create session", e)
+                    return
+                }
 
             // Notify client about the successful creation of Session & SurfacePackage
             val response = EmbeddedPhotoPickerSessionResponse(session, session.surfacePackage)

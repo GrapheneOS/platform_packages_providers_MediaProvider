@@ -114,6 +114,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.After
+import org.junit.Assert.assertThrows
 import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -395,6 +396,48 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
             assertWithMessage("Expected state to be RESUMED")
                 .that(sessionLifecycle.lifecycle.currentState)
                 .isEqualTo(Lifecycle.State.RESUMED)
+        }
+
+    @Test
+    fun testSessionInit_withInvalidDisplayId_callsOnSessionError() =
+        testScope.runTest {
+            val component = embeddedServiceComponentBuilder.build()
+            val entryPoint = EntryPoints.get(component, Session.EmbeddedEntryPoint::class.java)
+            val sessionLifecycle: EmbeddedLifecycle = entryPoint.lifecycle()
+
+            val invalidDisplayId = 99999
+
+            assertThrows(IllegalArgumentException::class.java) {
+                Session(
+                    context = getTestableContext(),
+                    clientPackageName = getTestableContext().getPackageName(),
+                    clientUid = Process.myUid(),
+                    component = component,
+                    width = 100,
+                    height = 100,
+                    displayId = invalidDisplayId,
+                    hostToken = Binder(),
+                    featureInfo = featureInfo,
+                    clientCallback = mockClient,
+                    grantUriPermission = { _, _ -> EmbeddedService.GrantResult.SUCCESS },
+                    revokeUriPermission = { _, _ -> EmbeddedService.GrantResult.SUCCESS },
+                )
+            }
+            advanceTimeBy(100)
+
+            // Verify that the client was notified of an error.
+            verify(mockClient).onSessionError(exceptionCaptor.capture())
+
+            val capturedException = exceptionCaptor.value
+            assertThat(capturedException.cause).isInstanceOf(IllegalArgumentException::class.java)
+            assertThat(capturedException.cause?.message)
+                .isEqualTo(
+                    "The displayId provided to openSession did not result in a valid display."
+                )
+
+            assertWithMessage("Expected state to be DESTROYED")
+                .that(sessionLifecycle.lifecycle.currentState)
+                .isEqualTo(Lifecycle.State.DESTROYED)
         }
 
     @Test
