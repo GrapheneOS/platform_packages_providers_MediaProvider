@@ -20,7 +20,6 @@ import android.app.ActivityManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
-import android.provider.MediaStore;
 import android.provider.mediaprocessingservice.EmbeddingVector;
 import android.provider.mediaprocessingservice.MediaProcessingResponse;
 import android.provider.mediaprocessingservice.MediaProcessingService;
@@ -30,7 +29,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
 
 import com.android.providers.media.R;
-import com.android.providers.media.appsearch.AppSearchDbManager;
 import com.android.providers.media.flags.Flags;
 
 import java.util.ArrayList;
@@ -40,59 +38,56 @@ import java.util.Optional;
 
 public final class ProcessingUtils {
     private static final String TAG = ProcessingUtils.class.getSimpleName();
-    private static Optional<Boolean> sIsMediaProcessingRequired = Optional.empty();
-
-    private static Optional<Boolean> sDefaultServiceSupported = Optional.empty();
+    private static Optional<Boolean> sIsMediaProcessingSupported = Optional.empty();
+    private static Optional<Boolean> sIsDefaultSearchServiceSupported = Optional.empty();
 
     /**
-     * Checks if the default search media service is supported and caches the result.
+     * Default search media service is supported only when media processing is also
+     * supported on the device.
+     *
+     * @return {@code true} if the default search media service is supported and configured.
      */
     public static boolean isDefaultSearchMediaServiceSupported(Context context) {
-        if (sDefaultServiceSupported.isEmpty()) {
-            sDefaultServiceSupported = Optional.of(checkServiceSupported(context));
+        if (sIsDefaultSearchServiceSupported.isPresent()) {
+            return sIsDefaultSearchServiceSupported.get();
         }
-        return sDefaultServiceSupported.get();
+
+        if (sIsMediaProcessingSupported.isEmpty()) {
+            sIsMediaProcessingSupported = Optional.of(isMediaProcessingSupported(context));
+        }
+
+        if (sIsMediaProcessingSupported.get()) {
+            String packageName = context.getResources().getString(
+                    R.string.config_default_search_media_service_package);
+            sIsDefaultSearchServiceSupported = Optional.of(packageName.isEmpty());
+        } else {
+            sIsDefaultSearchServiceSupported = Optional.of(false);
+        }
+
+        return sIsDefaultSearchServiceSupported.get();
     }
 
     /**
-     * Returns whether media processing tasks should be scheduled on this device
+     * Returns whether media processing tasks should be scheduled on this device.
+     * Processing tasks are scheduled only if default search media service is defined and supported.
      */
     public static boolean isMediaProcessingRequired(Context context) {
-        if (sIsMediaProcessingRequired.isEmpty()) {
-            String searchMediaServicePackage = MediaStore.getPackageForSearchMediaService(
-                    context.getContentResolver());
-            if (context.getPackageName().equalsIgnoreCase(searchMediaServicePackage)) {
-                sIsMediaProcessingRequired = Optional.of(true);
-            } else {
-                Log.i(TAG, "OEM defined SearchMediaService is used or SearchMediaService is "
-                        + "not enabled. Skip media processing.");
-                sIsMediaProcessingRequired = Optional.of(false);
-            }
-        }
-
-        return sIsMediaProcessingRequired.get();
+        return isDefaultSearchMediaServiceSupported(context);
     }
 
-    private static boolean checkServiceSupported(Context context) {
-        if (!Flags.enableMediaSearch()) {
-            Log.e(TAG, "enable_media_search flag is disabled.");
-            return false;
-        }
-
-        if (!isMediaProcessingEnabled(context)) {
-            Log.e(TAG, "Media processing is disabled.");
-            return false;
-        }
-
-        if (!isAppSearchDbSupported(context)) {
-            Log.e(TAG, "AppSearch is unavailable or incompatible.");
-            return false;
-        }
-
-        return true;
-    }
-
-    private static boolean isMediaProcessingEnabled(Context context) {
+    /**
+     * Default media processing is supported if the following conditions are met -
+     * <li>
+     *     <ol>Android SDK version is {@link Build.VERSION_CODES#CINNAMON_BUN} or higher.</ol>
+     *     <ol>enable_media_processing feature flag is enabled.</ol>
+     *     <ol>Overlayable configuration disable_media_processing_for_search is set as false.</ol>
+     *     <ol>Device type is one of phones, tablets, and PCs.</ol>
+     *     <ol>Device is not a low RAM device.</ol>
+     * </li>
+     *
+     * @return {@code true} if default media processing is supported on this device
+     */
+    private static boolean isMediaProcessingSupported(Context context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
             Log.v(TAG, "Media processing is not supported on this device. "
                     + "Supported only on C+ devices.");
@@ -129,20 +124,6 @@ public final class ProcessingUtils {
         }
 
         return true;
-    }
-
-    private static boolean isAppSearchDbSupported(Context context) {
-        AppSearchDbManager appSearchDbManager = null;
-        try {
-            appSearchDbManager = new AppSearchDbManager(context);
-            return true;
-        } catch (Exception e) {
-            return false;
-        } finally {
-            if (appSearchDbManager != null) {
-                appSearchDbManager.disconnect();
-            }
-        }
     }
 
     /**

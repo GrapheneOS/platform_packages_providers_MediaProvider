@@ -104,6 +104,9 @@ public class MediaProcessingWorkScheduler extends Worker {
         }
     }
 
+    /**
+     * Media Processing work is scheduled only for Android C+ devices.
+     */
     @SuppressWarnings("NewApi")
     private Result doProcessingWork() {
         Log.v(TAG, "Media processing job run started.");

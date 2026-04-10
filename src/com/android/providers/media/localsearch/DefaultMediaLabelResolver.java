@@ -64,7 +64,7 @@ public class DefaultMediaLabelResolver {
     private final CancellationSignal mCancellationSignal;
 
     DefaultMediaLabelResolver(@NonNull Context context, CancellationSignal signal) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
             throw new UnsupportedOperationException("SDK version not supported");
         }
 
@@ -77,7 +77,7 @@ public class DefaultMediaLabelResolver {
     @VisibleForTesting
     DefaultMediaLabelResolver(@NonNull Context context, @NonNull ExecutorService executorService,
             @NonNull ODIMWrapper odiManager, CancellationSignal signal) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
             throw new UnsupportedOperationException("SDK version not supported");
         }
 
@@ -131,12 +131,12 @@ public class DefaultMediaLabelResolver {
      * @return a list of {@link MediaProcessingResponse} objects containing the results of the
      * embedding generation.
      * @throws UnsupportedOperationException if the device's SDK version is below
-     *                                       {@link Build.VERSION_CODES#VANILLA_ICE_CREAM}
+     *                                       {@link Build.VERSION_CODES#CINNAMON_BUN}
      */
     @NonNull
     public List<MediaProcessingResponse> generateEmbeddingsForMedia(
             @NonNull List<MediaProcessingRequest> requests) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
             throw new UnsupportedOperationException("SDK version not supported");
         }
 

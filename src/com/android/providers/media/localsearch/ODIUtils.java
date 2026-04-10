@@ -49,7 +49,7 @@ public final class ODIUtils {
      * @throws IllegalArgumentException if textList is null or empty.
      */
     @NonNull
-    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
     public static EmbeddingRequest createEmbeddingRequestForText(@NonNull List<String> textList) {
         if (textList == null || textList.isEmpty()) {
             throw new IllegalArgumentException("String argument should be non-null");
@@ -68,7 +68,7 @@ public final class ODIUtils {
      * provided {@link EmbeddingResponse} and the embedding model signature
      */
     @NonNull
-    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
     public static List<EmbeddingVector> createAppSearchEmbeddingVectorFromResponse(
             @NonNull EmbeddingResponse response, @NonNull String modelSignature) {
         if (response == null || modelSignature == null) {
@@ -103,7 +103,7 @@ public final class ODIUtils {
      * @throws IllegalArgumentException if the provided response or modelSignature is null.
      */
     @NonNull
-    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
     public static List<android.provider.mediaprocessingservice.EmbeddingVector>
             createEmbeddingVectorListFromResponse(
                     @NonNull EmbeddingResponse response, String modelSignature) {
@@ -141,7 +141,7 @@ public final class ODIUtils {
      * @throws IOException if the image could not be decoded.
      */
     @NonNull
-    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
     public static ImageDescriptionRequest createImageDescriptionRequestForMedia(
             @NonNull Context context, @NonNull Uri uri, @Nullable String prompt)
             throws IOException {
