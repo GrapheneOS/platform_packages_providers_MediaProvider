@@ -40,9 +40,9 @@ class SelectionDisabledReasonTest {
         private const val RESOLUTION_100PX = 100L
         private const val SIZE_512KB = 512 * 1024L
         private const val SIZE_5MB = 5 * 1024 * 1024L
-        private const val SIZE_1_556MB = (1.556 * 1024 * 1024).toLong()
-        private const val DECIMAL_1_56 = 1.56
         private const val SIZE_2GB = 2 * 1024 * 1024 * 1024L
+        private const val SIZE_0_001KB = 2L
+        private const val SIZE_3_999KB = (3.999 * 1024).toLong()
     }
 
     private val localizationHelper = LocalizationHelper(Locale.US)
@@ -230,17 +230,38 @@ class SelectionDisabledReasonTest {
     }
 
     @Test
-    fun testExceedsMaxSizeWithDecimalUpToTwoPlaces() {
+    fun testSizeWithThreeDecimalPlacesWhenFirstTwoAreZero() {
         val selectionParams =
-            PhotoPickerSelectionParams.Builder().setMaxMediaItemSizeInBytes(SIZE_1_556MB).build()
+            PhotoPickerSelectionParams.Builder().setMaxMediaItemSizeInBytes(SIZE_0_001KB).build()
         val config = createConfig(selectionParams, appName)
         val reason = SelectionDisabledReason.EXCEEDS_MAX_SIZE
 
+        // This is expected to be "4.001"
         val expectedMessage =
             resources.getString(
-                R.string.photopicker_selection_max_media_item_size_error_mb,
+                R.string.photopicker_selection_max_media_item_size_error_kb,
                 appName,
-                localizationHelper.getLocalizedCount(DECIMAL_1_56),
+                "0.001",
+            )
+
+        val message = reason.getDisabledMessage(config, localizationHelper, resources)
+
+        assertThat(message).isEqualTo(expectedMessage)
+    }
+
+    @Test
+    fun testSizeWithThreeDecimalPlacesWhenFirstTwoAreNotZeroFloorsToTwoDecimalPlace() {
+        val selectionParams =
+            PhotoPickerSelectionParams.Builder().setMaxMediaItemSizeInBytes(SIZE_3_999KB).build()
+        val config = createConfig(selectionParams, appName)
+        val reason = SelectionDisabledReason.EXCEEDS_MAX_SIZE
+
+        // 3.999 should be rounded to 3.99 (limited to 2 decimal places)
+        val expectedMessage =
+            resources.getString(
+                R.string.photopicker_selection_max_media_item_size_error_kb,
+                appName,
+                "3.99",
             )
 
         val message = reason.getDisabledMessage(config, localizationHelper, resources)

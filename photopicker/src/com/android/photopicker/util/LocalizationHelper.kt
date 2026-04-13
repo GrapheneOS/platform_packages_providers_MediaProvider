@@ -19,6 +19,7 @@ package com.android.photopicker.util
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
+import java.math.RoundingMode
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -34,11 +35,19 @@ data class LocalizationHelper(private val locale: Locale = Locale.getDefault()) 
     private val numberFormat = NumberFormat.getInstance(locale)
 
     // Shows "1" instead of "1.00", "1.5" instead of "1.50" and "1.33" for "1.3333"
-    // TODO: b/483956548 Handle edge case of size having only the 3rd decimal place as non-zero
-    private val decimalFormat =
+    private val decimalFormatWithTwoPlaces =
         NumberFormat.getInstance(locale).apply {
             maximumFractionDigits = 2
             minimumFractionDigits = 0
+            roundingMode = RoundingMode.FLOOR
+        }
+
+    // Shows "4.001" for "4.001"
+    private val decimalFormatWithThreePlaces =
+        NumberFormat.getInstance(locale).apply {
+            maximumFractionDigits = 3
+            minimumFractionDigits = 0
+            roundingMode = RoundingMode.FLOOR
         }
 
     /**
@@ -62,13 +71,21 @@ data class LocalizationHelper(private val locale: Locale = Locale.getDefault()) 
     }
 
     /**
-     * Localized string for Double values. Limits output to 2 decimal place.
+     * Localized string for Double values. Limits output to 2 or 3 decimal places.
      *
      * @param count The count as a Double to format.
-     * @return The localized string representation of the count (e.g. "40.52").
+     * @return The localized string representation of the count (e.g. "40.52" or "4.001").
      */
     fun getLocalizedCount(count: Double): String {
-        return decimalFormat.format(count)
+        val frac = count - Math.floor(count)
+        val firstTwoDecimalsAreZero = (frac * 100).toInt() == 0
+        val thirdDecimalIsNonZero = (frac * 1000).toInt() % 10 != 0
+
+        return if (firstTwoDecimalsAreZero && thirdDecimalIsNonZero) {
+            decimalFormatWithThreePlaces.format(count)
+        } else {
+            decimalFormatWithTwoPlaces.format(count)
+        }
     }
 
     /**
