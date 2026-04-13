@@ -43,16 +43,17 @@ import android.provider.SearchMediaResultPage;
 import android.util.Log;
 
 import androidx.annotation.RequiresApi;
+import androidx.annotation.VisibleForTesting;
 import androidx.appsearch.app.EmbeddingVector;
 import androidx.appsearch.app.GenericDocument;
 import androidx.appsearch.app.SearchResult;
 import androidx.appsearch.app.SearchResults;
 import androidx.appsearch.app.SearchSpec;
 
+import com.android.modules.utils.build.SdkLevel;
 import com.android.providers.media.appsearch.AppSearchDbManager;
 import com.android.providers.media.appsearch.MediaItem;
-
-import com.google.common.annotations.VisibleForTesting;
+import com.android.providers.media.util.ForegroundThread;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -65,12 +66,13 @@ public class SearchMediaExecutor {
     private static final String TAG = SearchMediaExecutor.class.getSimpleName();
     public static final int MAX_ALLOWED_SEARCH_TEXT_LENGTH = 100;
 
-    private Handler mHandler;
     private final Map<String, CancellationSignal> mCancellationSignalMap =
             new ConcurrentHashMap<>();
+    private Context mContext;
+    private Handler mHandler;
     private Optional<AppSearchDbManager> mAppSearchDbManager = Optional.empty();
     private Optional<RestrictedQueryChecker> mRestrictedQueryChecker = Optional.empty();
-    private Context mContext;
+    private Optional<ODIMWrapper> mODIMWrapper = Optional.empty();
 
     public SearchMediaExecutor(Context context) {
         final long start = System.currentTimeMillis();
@@ -78,6 +80,10 @@ public class SearchMediaExecutor {
             mAppSearchDbManager = Optional.of(new AppSearchDbManager(context));
             mContext = context;
             mHandler = SearchMediaServiceBackgroundThread.getHandler();
+            if (SdkLevel.isAtLeastV()) {
+                mODIMWrapper = Optional.of(
+                        new ODIMWrapper(mContext, ForegroundThread.getExecutor()));
+            }
         } catch (Exception e) {
             Log.e(TAG, "Failed to initialize AppSearchDbManager", e);
         } finally {
@@ -142,7 +148,8 @@ public class SearchMediaExecutor {
 
             List<SearchMediaResult> searchMediaResults;
             try {
-                searchMediaResults = performSearch(searchTextLowerCase, searchParams);
+                searchMediaResults = performSearch(searchTextLowerCase, searchParams,
+                        mCancellationSignalMap.get(uniqueSearchId));
             } catch (Exception e) {
                 Log.e(TAG, "Failed to perform search", e);
                 try {
@@ -230,9 +237,9 @@ public class SearchMediaExecutor {
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private List<SearchMediaResult> performSearch(String searchText, Bundle searchParams) throws
-            Exception {
-        Optional<EmbeddingVector> embedding = getEmbeddingForSearchText(searchText);
+    private List<SearchMediaResult> performSearch(String searchText, Bundle searchParams,
+            CancellationSignal signal) throws Exception {
+        Optional<EmbeddingVector> embedding = getEmbeddingForSearchText(searchText, signal);
         String queryString = SearchMediaExecutorHelper.createAppSearchQueryString(searchText,
                 searchParams, embedding);
         SearchSpec searchSpec = SearchMediaExecutorHelper.createAppSearchSpec(searchParams,
@@ -353,11 +360,25 @@ public class SearchMediaExecutor {
     }
 
     @VisibleForTesting
-    protected Optional<EmbeddingVector> getEmbeddingForSearchText(String searchText) {
+    protected Optional<EmbeddingVector> getEmbeddingForSearchText(String searchText,
+            CancellationSignal signal) {
+        if (mODIMWrapper.isEmpty() || !SdkLevel.isAtLeastV()) {
+            return Optional.empty();
+        }
+
         try {
             Trace.beginSection("SearchMediaExecutor.getEmbeddingForSearchText");
-            // TODO: this EmbeddingVector should be retrieved from {@link MediaProcessingService},
-            //  support for which will be added in future.
+
+            List<EmbeddingVector> embeddings =
+                    mODIMWrapper.get().generateEmbeddingForSearchText(searchText, signal);
+
+            if (embeddings.isEmpty()) {
+                return Optional.empty();
+            }
+
+            return Optional.of(embeddings.get(0));
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to generate embeddings for search text", e);
             return Optional.empty();
         } finally {
             Trace.endSection();

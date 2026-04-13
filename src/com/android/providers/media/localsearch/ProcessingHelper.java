@@ -1495,7 +1495,7 @@ public class ProcessingHelper implements AutoCloseable {
                             missingIds.subList(startIndex, endIndex));
                 }
 
-                Log.i(TAG, "Cleaned " + missingIds.size() + " stale documents from AppSearch");
+                Log.i(TAG, "Deleted " + missingIds.size() + " stale documents from AppSearch.");
             }
         } catch (OperationCanceledException e) {
             Log.v(TAG, "AppSearch db cleanup cancelled");
