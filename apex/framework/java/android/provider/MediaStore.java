@@ -2949,6 +2949,47 @@ public final class MediaStore {
     }
 
     /**
+     * Media provider table containing records of deleted media items.
+     */
+    @FlaggedApi(Flags.FLAG_ENABLE_DELETED_FILES_API)
+    public static final class DeletedFiles {
+        private DeletedFiles() {}
+
+        /** @hide */
+        public static final String TABLE = "deleted_files";
+
+        /**
+         * Get the content:// style URI for the deleted_files table on the
+         * given volume.
+         *
+         * @param volumeName the name of the volume to get the URI for
+         * @return the URI to the deleted files table on the given volume
+         */
+        public static @NonNull Uri getContentUri(@NonNull String volumeName) {
+            return AUTHORITY_URI.buildUpon().appendPath(volumeName)
+                    .appendPath(TABLE).build();
+        }
+
+        /**
+         * Column definitions for the deleted_files table.
+         */
+        @FlaggedApi(Flags.FLAG_ENABLE_DELETED_FILES_API)
+        public interface DeletedFilesColumns extends BaseColumns {
+            /** The media type of the deleted file. */
+            @Column(value = Cursor.FIELD_TYPE_INTEGER, readOnly = true)
+            String MEDIA_TYPE = Files.FileColumns.MEDIA_TYPE;
+
+            /** The generation at which the file was deleted. */
+            @Column(value = Cursor.FIELD_TYPE_INTEGER, readOnly = true)
+            String DELETED_GENERATION = "deleted_generation";
+
+            /** The volume name of the deleted file. */
+            @Column(value = Cursor.FIELD_TYPE_STRING, readOnly = true)
+            String VOLUME_NAME = Files.FileColumns.VOLUME_NAME;
+        }
+    }
+
+    /**
      * Media provider table containing an index of all files in the media storage,
      * including non-media files.  This should be used by applications that work with
      * non-media file types (text, HTML, PDF, etc) as well as applications that need to
