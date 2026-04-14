@@ -73,6 +73,8 @@ class LocalUriMatcher {
     static final int DOWNLOADS = 800;
     static final int DOWNLOADS_ID = 801;
 
+    static final int DELETED_FILES = 802;
+
     static final int PICKER = 900;
     public static final int PICKER_ID = 901;
     static final int PICKER_INTERNAL_MEDIA_ALL = 902;
@@ -217,5 +219,7 @@ class LocalUriMatcher {
 
         mPublic.addURI(auth, "*/downloads", DOWNLOADS);
         mPublic.addURI(auth, "*/downloads/#", DOWNLOADS_ID);
+
+        mPublic.addURI(auth, "*/deleted_files", DELETED_FILES);
     }
 }

@@ -2949,6 +2949,40 @@ public final class MediaStore {
     }
 
     /**
+     * Returns a cursor of deleted items matching the given query arguments.
+     * <p>
+     * <strong>Note:</strong> This method only returns deleted items for external volumes.
+     * Items deleted from the internal volume are not tracked or returned by this API.
+     * <p>
+     * <strong>Note:</strong> If an external volume (such as an SD card) is removed from the device,
+     * its associated deleted items are no longer tracked or returned by this API.
+     * <p>
+     * The returned cursor includes columns such as {@link DeletedFiles.DeletedFilesColumns#_ID},
+     * {@link DeletedFiles.DeletedFilesColumns#MEDIA_TYPE},
+     * {@link DeletedFiles.DeletedFilesColumns#DELETED_GENERATION}, and
+     * {@link DeletedFiles.DeletedFilesColumns#VOLUME_NAME}.
+     *
+     * @param resolver The ContentResolver to use for the call.
+     * @param queryArgs Arguments for the query. Supported arguments include
+     *            {@link ContentResolver#QUERY_ARG_SQL_SELECTION},
+     *            {@link ContentResolver#QUERY_ARG_SQL_SELECTION_ARGS},
+     *            {@link ContentResolver#QUERY_ARG_SQL_SORT_ORDER},
+     *            {@link ContentResolver#QUERY_ARG_LIMIT}, and
+     *            {@link ContentResolver#QUERY_ARG_OFFSET}. The selection and sort order can
+     *            filter and sort on any of the columns defined in
+     *            {@link DeletedFiles.DeletedFilesColumns}.
+     * @param signal A cancellation signal to cancel the operation in progress.
+     * @return A cursor of deleted items, or null if the operation failed.
+     * @see DeletedFiles.DeletedFilesColumns
+     */
+    @FlaggedApi(Flags.FLAG_ENABLE_DELETED_FILES_API)
+    public static @Nullable Cursor queryDeletedFiles(@NonNull ContentResolver resolver,
+            @Nullable Bundle queryArgs, @Nullable CancellationSignal signal) {
+        return resolver.query(DeletedFiles.getContentUri(VOLUME_EXTERNAL),
+                /* projection= */ null, queryArgs, signal);
+    }
+
+    /**
      * Media provider table containing records of deleted media items.
      */
     @FlaggedApi(Flags.FLAG_ENABLE_DELETED_FILES_API)
