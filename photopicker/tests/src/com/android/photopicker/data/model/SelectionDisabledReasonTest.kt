@@ -43,6 +43,8 @@ class SelectionDisabledReasonTest {
         private const val SIZE_2GB = 2 * 1024 * 1024 * 1024L
         private const val SIZE_0_001KB = 2L
         private const val SIZE_3_999KB = (3.999 * 1024).toLong()
+        private val DURATION_5_001S = Duration.ofNanos(5_001_000_000L)
+        private val DURATION_5_556S = Duration.ofNanos(5_556_000_000L)
     }
 
     private val localizationHelper = LocalizationHelper(Locale.US)
@@ -111,6 +113,48 @@ class SelectionDisabledReasonTest {
                 R.string.photopicker_selection_min_video_duration_error,
                 appName,
                 localizationHelper.getLocalizedCount(DURATION_10S.toSeconds()),
+            )
+
+        val message = reason.getDisabledMessage(config, localizationHelper, resources)
+
+        assertThat(message).isEqualTo(expectedMessage)
+    }
+
+    @Test
+    fun testMaxDurationFloorsToNearestSecond() {
+        val duration = DURATION_5_556S
+        val selectionParams =
+            PhotoPickerSelectionParams.Builder().setMaxVideoDuration(duration).build()
+        val config = createConfig(selectionParams, appName)
+        val reason = SelectionDisabledReason.EXCEEDS_MAX_DURATION
+
+        // 5.556 should be floored to 5
+        val expectedMessage =
+            resources.getString(
+                R.string.photopicker_selection_max_video_duration_error,
+                appName,
+                "5",
+            )
+
+        val message = reason.getDisabledMessage(config, localizationHelper, resources)
+
+        assertThat(message).isEqualTo(expectedMessage)
+    }
+
+    @Test
+    fun testMinDurationCeilsToNearestSecond() {
+        val duration = DURATION_5_001S
+        val selectionParams =
+            PhotoPickerSelectionParams.Builder().setMinVideoDuration(duration).build()
+        val config = createConfig(selectionParams, appName)
+        val reason = SelectionDisabledReason.FALLS_BELOW_MIN_DURATION
+
+        // 5.001 should be ceiled to 6
+        val expectedMessage =
+            resources.getString(
+                R.string.photopicker_selection_min_video_duration_error,
+                appName,
+                "6",
             )
 
         val message = reason.getDisabledMessage(config, localizationHelper, resources)
