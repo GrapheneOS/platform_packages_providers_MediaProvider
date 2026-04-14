@@ -97,6 +97,7 @@ import com.android.photopicker.core.selection.SelectionStrategy.Companion.determ
 import com.android.photopicker.core.theme.CustomAccentColorScheme
 import com.android.photopicker.core.theme.LocalFixedAccentColors
 import com.android.photopicker.data.model.Media
+import com.android.photopicker.data.model.SelectionDisabledReason
 import com.android.photopicker.extensions.getOrNull
 import com.android.photopicker.extensions.navigateToPreviewSelection
 import com.android.photopicker.util.HierarchicalFocusCoordinator
@@ -170,6 +171,13 @@ fun PreviewSelection(
         val navController = LocalNavController.current
 
         Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
+
+            /** SnackbarHost api for launching Snackbars */
+            val snackbarHostState = remember { SnackbarHostState() }
+
+            // Page count equal to size of selection
+            val state = rememberPagerState { selection.itemCount }
+
             Column(
                 modifier =
                     // This is inside an edge-to-edge dialog, so apply padding to ensure the
@@ -183,7 +191,12 @@ fun PreviewSelection(
                         Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp, start = 8.dp)
                 ) {
                     // back button
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(
+                        onClick = {
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            navController.popBackStack()
+                        }
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             // For accessibility
@@ -192,12 +205,6 @@ fun PreviewSelection(
                         )
                     }
                 }
-
-                /** SnackbarHost api for launching Snackbars */
-                val snackbarHostState = remember { SnackbarHostState() }
-
-                // Page count equal to size of selection
-                val state = rememberPagerState { selection.itemCount }
 
                 Box(
                     modifier =
@@ -241,7 +248,7 @@ fun PreviewSelection(
                                 modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp),
                                 onClick = {
                                     val media = selection.getOrNull(index = state.currentPage)
-                                    media?.let { viewModel.toggleInSelection(it, {}) }
+                                    media?.let { viewModel.toggleInSelection(it) }
                                 },
                             ) {
                                 if (
@@ -328,11 +335,34 @@ fun PreviewSelection(
                     val isSingleSelectSinglePreviewMode =
                         config.selectionLimit == 1 && previewSingleItem
 
+                    val selectionBatchSizeLimitExceededMessage =
+                        SelectionDisabledReason.getSelectionBatchSizeLimitExceededMessage(
+                            config,
+                            localizationHelper,
+                            resources,
+                        )
+
+                    val onBatchSizeLimitExceeded: () -> Unit = {
+                        selectionBatchSizeLimitExceededMessage?.let {
+                            scope.launch { snackbarHostState.showSnackbar(it) }
+                        }
+                    }
+
+                    val onSuccessInSingleSelect: () -> Unit = {
+                        scope.launch {
+                            events.dispatch(
+                                Event.MediaSelectionConfirmed(FeatureToken.PREVIEW.token)
+                            )
+                        }
+                    }
+
                     FilledTonalButton(
                         onClick = {
                             if (isSingleSelectSinglePreviewMode) {
                                 val media = selection.getOrNull(index = state.currentPage)
                                 media?.let {
+                                    // If an item has a disabledReason, it failed item-level
+                                    // restrictions (e.g. max size, duration, resolution).
                                     if (it.disabledReason != null) {
                                         val message =
                                             it.disabledReason!!.getDisabledMessage(
@@ -342,14 +372,15 @@ fun PreviewSelection(
                                             )
                                         scope.launch { snackbarHostState.showSnackbar(message) }
                                     } else {
-                                        viewModel.toggleInSelection(it, {})
-                                        scope.launch {
-                                            events.dispatch(
-                                                Event.MediaSelectionConfirmed(
-                                                    FeatureToken.PREVIEW.token
-                                                )
-                                            )
-                                        }
+                                        // Item is selectable, but its selection might still
+                                        // fail due to batch-level selection restrictions
+                                        // (e.g. batch size limit).
+                                        viewModel.toggleInSelection(
+                                            media = it,
+                                            onSuccess = onSuccessInSingleSelect,
+                                            onSelectionLimitExceeded = {},
+                                            onBatchSizeLimitExceeded = onBatchSizeLimitExceeded,
+                                        )
                                     }
                                 }
                             } else {
@@ -393,10 +424,10 @@ private fun SelectionButton(
         onClick = {
             if (currentSelection.size > 0 && viewModel.selectionSnapshot.value.size > 0) {
                 // Deselect All in current selection
-                viewModel.toggleInSelection(currentSelection, {})
+                viewModel.toggleInSelection(currentSelection)
             } else {
                 // Select All in snapshot
-                viewModel.toggleInSelection(viewModel.selectionSnapshot.value, {})
+                viewModel.toggleInSelection(viewModel.selectionSnapshot.value)
             }
         },
         colors =
