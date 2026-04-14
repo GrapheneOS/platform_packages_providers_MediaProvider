@@ -30,4 +30,26 @@
             column="52"/>
     </issue>
 
+    <issue
+        id="NewApi"
+        message="Call requires API level 33 (current min is 30): `write`"
+        errorLine1="                        MediaProviderStatsLog.write("
+        errorLine2="                                              ~~~~~">
+        <location
+            file="packages/providers/MediaProvider/photopicker/src/com/android/photopicker/core/events/PhotopickerEventLogger.kt"
+            line="262"
+            column="47"/>
+    </issue>
+
+    <issue
+        id="NewApi"
+        message="Call requires API level 33 (current min is 30): `android.os.Bundle#getParcelable`"
+        errorLine1="                    playbackInfo.playbackStateInfo?.getParcelable(EXTRA_SIZE, Point::class.java)"
+        errorLine2="                                                    ~~~~~~~~~~~~~">
+        <location
+            file="packages/providers/MediaProvider/photopicker/src/com/android/photopicker/features/preview/video/VideoUi.kt"
+            line="751"
+            column="53"/>
+    </issue>
+
 </issues>
