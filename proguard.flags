@@ -11,3 +11,7 @@
 -keep class com.bumptech.glide.load.data.ParcelFileDescriptorRewinder$InternalRewinder {
   *** rewind();
 }
+-keep class com.android.providers.media.fuse.FuseDaemon {
+    native void native_delete_volume_db_data(...);
+    native java.lang.String native_read_from_leveldb(...);
+}

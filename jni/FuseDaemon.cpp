@@ -115,6 +115,7 @@ constexpr int MAX_USER_ID = UINT32_MAX / PER_USER_RANGE;
 const int MY_UID = getuid();
 const int MY_USER_ID = MY_UID / PER_USER_RANGE;
 const std::string MY_USER_ID_STRING(std::to_string(MY_UID / PER_USER_RANGE));
+const std::string LEVELDB_DELETED_FILES_PREFIX = "deleted-files-";
 
 // Regex copied from FileUtils.java in MediaProvider, but without media directory.
 const std::regex PATTERN_OWNED_PATH(
@@ -830,12 +831,14 @@ static void removeLevelDbConnection(struct fuse* fuse) {
         removeInstance(fuse, VOLUME_INTERNAL);
         removeInstance(fuse, OWNERSHIP_RELATION);
         removeInstance(fuse, VOLUME_EXTERNAL_PRIMARY);
+        removeInstance(fuse, LEVELDB_DELETED_FILES_PREFIX + VOLUME_EXTERNAL_PRIMARY);
     } else {
         // Return "C58E-1702" from the path like "/storage/C58E-1702"
         std::string volume_name = (fuse->path).substr(9);
         // Convert to lowercase
         std::transform(volume_name.begin(), volume_name.end(), volume_name.begin(), ::tolower);
         removeInstance(fuse, volume_name);
+        removeInstance(fuse, LEVELDB_DELETED_FILES_PREFIX + volume_name);
     }
     fuse->level_db_mutex.unlock();
 }
@@ -2850,6 +2853,8 @@ void FuseDaemon::SetupLevelDbInstances() {
         SetupLevelDbConnection(VOLUME_EXTERNAL_PRIMARY);
         // Create level db instance to store owner id to owner package name and vice versa relation
         SetupLevelDbConnection(OWNERSHIP_RELATION);
+        // Create level db instance to store deleted files
+        SetupLevelDbConnection(LEVELDB_DELETED_FILES_PREFIX + VOLUME_EXTERNAL_PRIMARY);
         fuse->level_db_mutex.unlock();
     }
 }
@@ -2859,6 +2864,8 @@ void FuseDaemon::SetupPublicVolumeLevelDbInstance(const std::string& volume_name
     fuse->level_db_mutex.lock();
     // Create level db instance for public volume
     SetupLevelDbConnection(volume_name);
+    // Create level db instance for deleted files of public volume
+    SetupLevelDbConnection(LEVELDB_DELETED_FILES_PREFIX + volume_name);
     fuse->level_db_mutex.unlock();
 }
 
@@ -2886,6 +2893,24 @@ void FuseDaemon::DeleteFromLevelDb(const std::string& key) {
     if (!status.ok()) {
         LOG(ERROR) << "Failure in leveldb delete for key: " << key
                    << " from volume:" << volume_name;
+    }
+    fuse->level_db_mutex.unlock();
+}
+
+void FuseDaemon::DeleteFromLevelDb(const std::string& instance_name, const std::string& key) {
+    fuse->level_db_mutex.lock();
+    if (!CheckLevelDbConnection(instance_name)) {
+        fuse->level_db_mutex.unlock();
+        LOG(ERROR) << "DeleteFromLevelDb: Missing leveldb connection for instance: "
+                   << instance_name;
+        return;
+    }
+
+    leveldb::Status status;
+    status = fuse->level_db_connection_map[instance_name]->Delete(leveldb::WriteOptions(), key);
+    if (!status.ok()) {
+        LOG(ERROR) << "Failure in leveldb delete for key: " << key
+                   << " from instance:" << instance_name;
     }
     fuse->level_db_mutex.unlock();
 }
