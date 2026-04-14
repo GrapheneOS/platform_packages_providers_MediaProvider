@@ -43,11 +43,6 @@ import java.util.Locale;
 public final class PhotoPickerSelectionParams implements Parcelable {
     private static final String TAG = "PhotoPickerSelectionParams";
 
-    /**
-     * @hide
-     */
-    public static final long UNSET_PARAM = -1L;
-
     private final long mMaxMediaItemSizeInBytes;
     @Nullable
     private final Duration mMaxVideoDuration;
@@ -83,10 +78,10 @@ public final class PhotoPickerSelectionParams implements Parcelable {
     private PhotoPickerSelectionParams(Parcel in) {
         mMaxMediaItemSizeInBytes = in.readLong();
         long maxDurationSeconds = in.readLong();
-        mMaxVideoDuration = maxDurationSeconds == UNSET_PARAM
+        mMaxVideoDuration = maxDurationSeconds == -1
                 ? null : Duration.ofSeconds(maxDurationSeconds);
         long minDurationSeconds = in.readLong();
-        mMinVideoDuration = minDurationSeconds == UNSET_PARAM
+        mMinVideoDuration = minDurationSeconds == -1
                 ? null : Duration.ofSeconds(minDurationSeconds);
         mMaxMediaItemResolutionInPixels = in.readLong();
         mMinMediaItemResolutionInPixels = in.readLong();
@@ -101,9 +96,9 @@ public final class PhotoPickerSelectionParams implements Parcelable {
     public void writeToParcel(@NonNull Parcel dest, int flags) {
         dest.writeLong(mMaxMediaItemSizeInBytes);
         dest.writeLong(mMaxVideoDuration != null
-                ? mMaxVideoDuration.toSeconds() : UNSET_PARAM);
+                ? mMaxVideoDuration.toSeconds() : -1);
         dest.writeLong(mMinVideoDuration != null
-                ? mMinVideoDuration.toSeconds() : UNSET_PARAM);
+                ? mMinVideoDuration.toSeconds() : -1);
         dest.writeLong(mMaxMediaItemResolutionInPixels);
         dest.writeLong(mMinMediaItemResolutionInPixels);
         dest.writeStringList(mMimeTypes);
@@ -218,13 +213,13 @@ public final class PhotoPickerSelectionParams implements Parcelable {
      */
     public static final class Builder {
 
-        private long mMaxMediaItemSizeInBytes = UNSET_PARAM;
+        private long mMaxMediaItemSizeInBytes = -1;
         @Nullable private Duration mMaxVideoDuration = null;
         @Nullable private Duration mMinVideoDuration = null;
-        private long mMaxMediaItemResolutionInPixels = UNSET_PARAM;
-        private long mMinMediaItemResolutionInPixels = UNSET_PARAM;
+        private long mMaxMediaItemResolutionInPixels = -1;
+        private long mMinMediaItemResolutionInPixels = -1;
         private List<String> mMimeTypes = new ArrayList<>();
-        private long mMaxSelectionBatchSizeInBytes = UNSET_PARAM;
+        private long mMaxSelectionBatchSizeInBytes = -1;
 
         public Builder() {
         }
@@ -261,7 +256,7 @@ public final class PhotoPickerSelectionParams implements Parcelable {
          */
         @NonNull
         public Builder clearMaxMediaItemSize() {
-            mMaxMediaItemSizeInBytes = UNSET_PARAM;
+            mMaxMediaItemSizeInBytes = -1;
             return this;
         }
 
@@ -382,7 +377,7 @@ public final class PhotoPickerSelectionParams implements Parcelable {
          */
         @NonNull
         public Builder clearMaxMediaItemResolution() {
-            mMaxMediaItemResolutionInPixels = UNSET_PARAM;
+            mMaxMediaItemResolutionInPixels = -1;
             return this;
         }
 
@@ -421,7 +416,7 @@ public final class PhotoPickerSelectionParams implements Parcelable {
          */
         @NonNull
         public Builder clearMinMediaItemResolution() {
-            mMinMediaItemResolutionInPixels = UNSET_PARAM;
+            mMinMediaItemResolutionInPixels = -1;
             return this;
         }
 
@@ -512,7 +507,7 @@ public final class PhotoPickerSelectionParams implements Parcelable {
          */
         @NonNull
         public Builder clearMaxSelectionBatchSize() {
-            mMaxSelectionBatchSizeInBytes = UNSET_PARAM;
+            mMaxSelectionBatchSizeInBytes = -1;
             return this;
         }
 
@@ -548,7 +543,7 @@ public final class PhotoPickerSelectionParams implements Parcelable {
          * @param param the set of param whose minimum and maximum values are being validated
          */
         private void validateMinMax(long minValue, long maxValue, @NonNull String param) {
-            if (minValue != UNSET_PARAM && maxValue != UNSET_PARAM && minValue > maxValue) {
+            if (minValue != -1 && maxValue != -1 && minValue > maxValue) {
                 throw new IllegalArgumentException(String.format(
                         Locale.ROOT,
                         "Min %s cannot be greater than the max %s.",

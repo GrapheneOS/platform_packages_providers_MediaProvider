@@ -335,7 +335,7 @@ class PreviewViewModelTest {
                 .isEqualTo(0)
 
             // Toggle the item into the selection
-            viewModel.toggleInSelection(TEST_MEDIA_IMAGE)
+            viewModel.toggleInSelection(TEST_MEDIA_IMAGE, {})
 
             // Wait for selection update.
             advanceTimeBy(100)
@@ -345,7 +345,7 @@ class PreviewViewModelTest {
                 .contains(TEST_MEDIA_IMAGE)
 
             // Toggle the item out of the selection
-            viewModel.toggleInSelection(TEST_MEDIA_IMAGE)
+            viewModel.toggleInSelection(TEST_MEDIA_IMAGE, {})
 
             advanceTimeBy(100)
 
@@ -416,7 +416,7 @@ class PreviewViewModelTest {
                 .isEqualTo(0)
 
             // Toggle the item into the selection
-            viewModel.toggleInSelection(setOf(TEST_MEDIA_IMAGE, TEST_MEDIA_VIDEO))
+            viewModel.toggleInSelection(setOf(TEST_MEDIA_IMAGE, TEST_MEDIA_VIDEO), {})
 
             // Wait for selection update.
             advanceTimeBy(100)
@@ -426,7 +426,7 @@ class PreviewViewModelTest {
                 .containsExactly(TEST_MEDIA_IMAGE, TEST_MEDIA_VIDEO)
 
             // Toggle the item out of the selection
-            viewModel.toggleInSelection(setOf(TEST_MEDIA_IMAGE, TEST_MEDIA_VIDEO))
+            viewModel.toggleInSelection(setOf(TEST_MEDIA_IMAGE, TEST_MEDIA_VIDEO), {})
 
             advanceTimeBy(100)
 
