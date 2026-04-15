@@ -612,3 +612,10 @@ flag {
     bug: "498145438"
 }
 
+flag {
+    name: "enable_media_label_processing"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables semantic description and embedding processing for media files"
+    bug: "428140364"
+}

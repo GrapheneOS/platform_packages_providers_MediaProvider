@@ -53,6 +53,7 @@ import androidx.appsearch.app.SearchSpec;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.providers.media.appsearch.AppSearchDbManager;
 import com.android.providers.media.appsearch.MediaItem;
+import com.android.providers.media.flags.Flags;
 import com.android.providers.media.util.ForegroundThread;
 
 import java.util.ArrayList;
@@ -80,7 +81,7 @@ public class SearchMediaExecutor {
             mAppSearchDbManager = Optional.of(new AppSearchDbManager(context));
             mContext = context;
             mHandler = SearchMediaServiceBackgroundThread.getHandler();
-            if (SdkLevel.isAtLeastV()) {
+            if (Flags.enableMediaLabelProcessing() && SdkLevel.isAtLeastC()) {
                 mODIMWrapper = Optional.of(
                         new ODIMWrapper(mContext, ForegroundThread.getExecutor()));
             }
@@ -369,7 +370,8 @@ public class SearchMediaExecutor {
     @VisibleForTesting
     protected Optional<EmbeddingVector> getEmbeddingForSearchText(String searchText,
             CancellationSignal signal) {
-        if (mODIMWrapper.isEmpty() || !SdkLevel.isAtLeastV()) {
+        if (!Flags.enableMediaLabelProcessing() || mODIMWrapper.isEmpty()
+                || !SdkLevel.isAtLeastC()) {
             return Optional.empty();
         }
 
