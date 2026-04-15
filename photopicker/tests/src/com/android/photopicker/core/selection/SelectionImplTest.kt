@@ -654,6 +654,44 @@ class SelectionImplTest {
             .isEqualTo(SelectionModifiedResult.FAILURE_SELECTION_BATCH_SIZE_LIMIT_EXCEEDED)
     }
 
+    /**
+     * Ensures toggling a new item when selection limit is 1 respects the batch limit based only on
+     * the new item's size, since the old item is removed.
+     */
+    @Test
+    fun testToggleWithSelectionLimitOneRespectsBatchSizeLimit_ReplacesItem() = runTest {
+        val selection =
+            createSelection(
+                selectionLimit = 1,
+                maxBatchSize = BATCH_SIZE_LIMIT_15,
+                itemSize = ITEM_SIZE_10,
+            )
+
+        val initialItem = SelectionData(id = 1)
+        val newItem = SelectionData(id = 2)
+
+        // Add initial item (10/15 bytes) -> Success
+        selection.toggle(initialItem)
+        assertWithMessage("Initial selection should contain the initial item")
+            .that(selection.snapshot())
+            .contains(initialItem)
+
+        // Toggle new item (10/15 bytes) -> Success
+        // Since it replaces, it's just 10 <= 15, so it should succeed.
+        val result = selection.toggle(newItem)
+
+        assertWithMessage("Toggle operation should be successful as it replaces the existing item")
+            .that(result)
+            .isEqualTo(SelectionModifiedResult.SUCCESS)
+
+        val snapshot = selection.snapshot()
+        assertWithMessage("Snapshot should contain the new item").that(snapshot).contains(newItem)
+        assertWithMessage("Snapshot should not contain the initial item")
+            .that(snapshot)
+            .doesNotContain(initialItem)
+        assertWithMessage("Snapshot size should still be 1").that(snapshot).hasSize(1)
+    }
+
     @Test
     fun testPreselectionExceedsCountLimit() = runTest {
         testPreSelectionMediaData.update { ArrayList() }
