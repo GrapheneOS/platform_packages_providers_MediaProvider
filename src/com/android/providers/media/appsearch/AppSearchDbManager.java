@@ -73,7 +73,7 @@ public final class AppSearchDbManager {
     private static final String TAG = AppSearchDbManager.class.getSimpleName();
     public static final String NAMESPACE = "media_appsearch_namespace";
     static final String DATABASE_NAME = "media_appsearch_db";
-    static final int LATEST_SCHEMA_VERSION = 1;
+    static final int LATEST_SCHEMA_VERSION = 2;
     static final String SHARED_PREFERENCE_NAME = "media_appsearch_schema_version";
     static final String CURRENT_SCHEMA_VERSION = "media_appsearch_current_schema_version";
     public static final int MAX_BULK_OPERATIONS_SIZE = 500;
@@ -305,6 +305,8 @@ public final class AppSearchDbManager {
                                     mediaItem.setLocationExtracted((String) value);
                             case MediaItem.PROPERTY_LABELS_EXTRACTED ->
                                     mediaItem.setLabelsExtracted((String) value);
+                            case MediaItem.PROPERTY_MEDIA_DESCRIPTION ->
+                                    mediaItem.setMediaDescription((String) value);
                             case MediaItem.PROPERTY_DIRTY -> mediaItem.setDirty((boolean) value);
                             case MediaItem.PROPERTY_EMBEDDINGS -> {
                                 @SuppressWarnings("unchecked")
@@ -641,6 +643,7 @@ public final class AppSearchDbManager {
         item.setMetadataExtracted(doc.getPropertyString(MediaItem.PROPERTY_METADATA_EXTRACTED));
         item.setLocationExtracted(doc.getPropertyString(MediaItem.PROPERTY_LOCATION_EXTRACTED));
         item.setLabelsExtracted(doc.getPropertyString(MediaItem.PROPERTY_LABELS_EXTRACTED));
+        item.setMediaDescription(doc.getPropertyString(MediaItem.PROPERTY_MEDIA_DESCRIPTION));
         EmbeddingVector[] embeddings = doc.getPropertyEmbeddingArray(MediaItem.PROPERTY_EMBEDDINGS);
         if (embeddings != null) {
             item.setEmbeddings(Arrays.asList(embeddings));

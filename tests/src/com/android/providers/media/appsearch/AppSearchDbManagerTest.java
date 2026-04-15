@@ -461,6 +461,40 @@ public class AppSearchDbManagerTest {
 
     }
 
+    @Test
+    public void testMediaDescriptionProperty() throws Exception {
+        MediaItem item = new MediaItem(200, MEDIA_TYPE_IMAGE, 10000, VOLUME_EXTERNAL_PRIMARY);
+        String description = "a beautiful sunset over the mountains";
+        item.setMediaDescription(description);
+        item.setLabelsExtracted("sunset");
+        mAppSearchDbManager.insertDocuments(List.of(item));
+
+        SearchSpec searchSpec = new SearchSpec.Builder()
+                .addFilterNamespaces(AppSearchDbManager.NAMESPACE)
+                .addFilterSchemas(MediaItem.SCHEMA_TYPE)
+                .build();
+
+        // Verify that searching for text in mediaDescription returns 0 results since it is not
+        // indexed
+        try (SearchResults searchResults = mAppSearchDbManager.searchDocuments(
+                "beautiful", searchSpec)) {
+            List<GenericDocument> results = convertSearchResultsToDocuments(searchResults);
+            assertEquals("Should not find document by non-indexed description", 0, results.size());
+        }
+
+        // Verify that the document is found by indexed fields
+        try (SearchResults searchResults = mAppSearchDbManager.searchDocuments(
+                "sunset", searchSpec)) {
+            List<GenericDocument> results = convertSearchResultsToDocuments(searchResults);
+            assertEquals(1, results.size());
+
+            // Verify that the mediaDescription is correctly retrieved from the document
+            GenericDocument fetchedDoc = results.get(0);
+            assertEquals(description,
+                    fetchedDoc.getPropertyString(MediaItem.PROPERTY_MEDIA_DESCRIPTION));
+        }
+    }
+
     private void indexDocuments(MediaItem image, MediaItem video) throws Exception {
         List<MediaItem> documents = new ArrayList<>();
         documents.add(image);
