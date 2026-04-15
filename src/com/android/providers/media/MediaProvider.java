@@ -326,6 +326,8 @@ import com.android.providers.media.dao.FileRow;
 import com.android.providers.media.flags.Flags;
 import com.android.providers.media.fuse.ExternalStorageServiceImpl;
 import com.android.providers.media.fuse.FuseDaemon;
+import com.android.providers.media.localsearch.MediaProcessingRecoveryScheduler;
+import com.android.providers.media.localsearch.MediaProcessingWorkScheduler;
 import com.android.providers.media.metrics.PulledMetrics;
 import com.android.providers.media.photopicker.PhotoPickerActivity;
 import com.android.providers.media.photopicker.PickerDataLayer;
@@ -1990,11 +1992,16 @@ public class MediaProvider extends ContentProvider {
         // existing data with these unsupported MIME types
         fixUnsupportedMimeTypesForAndroid15(getContext());
 
-        MediaServiceV2.performCleanUp(getContext());
+        // Schedule media processing and recovery job. Ignores new attempt to schedule the job if
+        // a job with the same periodic frequency already exists.
+        MediaProcessingWorkScheduler.enqueueWork(getContext());
+        MediaProcessingRecoveryScheduler.enqueueWork(getContext());
 
         // Schedule unique periodic job to log Device Storage stats. Ignores new attempt to schedule
         // the job if a job is already scheduled.
         Metrics.scheduleDeviceStorageStateLoggingJob(getContext());
+
+        MediaServiceV2.performCleanUp(getContext());
 
         final long durationMillis = (SystemClock.elapsedRealtime() - startTime);
         Metrics.logIdleMaintenance(MediaStore.VOLUME_EXTERNAL, itemCount,
