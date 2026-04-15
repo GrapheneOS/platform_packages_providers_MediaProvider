@@ -136,18 +136,12 @@ constructor(
      *
      * @param media
      */
-    fun toggleInSelection(
-        media: Media,
-        onSuccess: () -> Unit = {},
-        onSelectionLimitExceeded: () -> Unit = {},
-        onBatchSizeLimitExceeded: () -> Unit = {},
-    ) {
+    fun toggleInSelection(media: Media, onSelectionLimitExceeded: () -> Unit) {
         scope.launch {
             val result = selection.toggle(item = media)
             when (result) {
                 SUCCESS -> {
                     events.dispatch(Event.DismissSnackbar(FeatureToken.PREVIEW.token))
-                    onSuccess()
                 }
                 FAILURE_SELECTION_LIMIT_EXCEEDED -> {
                     events.dispatch(Event.DismissSnackbar(FeatureToken.PREVIEW.token))
@@ -155,24 +149,17 @@ constructor(
                 }
                 FAILURE_SELECTION_BATCH_SIZE_LIMIT_EXCEEDED -> {
                     events.dispatch(Event.DismissSnackbar(FeatureToken.PREVIEW.token))
-                    onBatchSizeLimitExceeded()
                 }
             }
         }
     }
 
-    fun toggleInSelection(
-        media: Collection<Media>,
-        onSuccess: () -> Unit = {},
-        onSelectionLimitExceeded: () -> Unit = {},
-        onBatchSizeLimitExceeded: () -> Unit = {},
-    ) {
+    fun toggleInSelection(media: Collection<Media>, onSelectionLimitExceeded: () -> Unit) {
         scope.launch {
             val result = selection.toggleAll(media)
             when (result) {
                 SUCCESS -> {
                     events.dispatch(Event.DismissSnackbar(FeatureToken.PREVIEW.token))
-                    onSuccess()
                 }
                 FAILURE_SELECTION_LIMIT_EXCEEDED -> {
                     events.dispatch(Event.DismissSnackbar(FeatureToken.PREVIEW.token))
@@ -180,7 +167,6 @@ constructor(
                 }
                 FAILURE_SELECTION_BATCH_SIZE_LIMIT_EXCEEDED -> {
                     events.dispatch(Event.DismissSnackbar(FeatureToken.PREVIEW.token))
-                    onBatchSizeLimitExceeded()
                 }
             }
         }

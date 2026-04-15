@@ -70,7 +70,6 @@ class SelectionImpl<T>(
 ) : Selection<T> {
 
     private val TAG = "SelectionImpl"
-
     // An internal mutex is used to enforce thread-safe access of the selection set.
     private val mutex = Mutex()
     private val _selection: LinkedHashSet<T> = LinkedHashSet<T>()
@@ -299,13 +298,7 @@ class SelectionImpl<T>(
                     _currentSelectionSizeInBytes -= itemSizeInBytes
                 }
                 configuration.value.selectionLimit == 1 -> {
-                    val maxBatchSize =
-                        configuration.value.selectionParams?.maxSelectionBatchSizeInBytes
-                            ?: PhotoPickerSelectionParams.UNSET_PARAM
-                    if (
-                        maxBatchSize == PhotoPickerSelectionParams.UNSET_PARAM ||
-                            itemSizeInBytes <= maxBatchSize
-                    ) {
+                    if (ensureSelectionBatchSizeBytesLimitLocked(itemSizeInBytes)) {
                         _selection.clear()
                         _selection.add(item)
                         // selection was cleared and then the item was added
@@ -448,10 +441,8 @@ class SelectionImpl<T>(
     private suspend fun ensureSelectionBatchSizeBytesLimitLocked(
         additionalSizeInBytes: Long
     ): Boolean {
-        val maxBatchSize =
-            configuration.value.selectionParams?.maxSelectionBatchSizeInBytes
-                ?: PhotoPickerSelectionParams.UNSET_PARAM
-        if (maxBatchSize == PhotoPickerSelectionParams.UNSET_PARAM) return true
+        val maxBatchSize = configuration.value.selectionParams?.maxSelectionBatchSizeInBytes ?: -1L
+        if (maxBatchSize == -1L) return true
 
         return _currentSelectionSizeInBytes + additionalSizeInBytes <= maxBatchSize
     }
