@@ -154,7 +154,9 @@ public class MediaProcessingWorkScheduler extends Worker {
                             + "Skip location label processing");
                 }
 
-                processingHelper.runProcessMediaEmbeddings();
+                if (Flags.enableMediaLabelProcessing()) {
+                    processingHelper.runProcessMediaEmbeddings();
+                }
 
                 return Result.success();
             } catch (IllegalStateException e) {
