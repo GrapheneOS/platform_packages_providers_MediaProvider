@@ -739,16 +739,11 @@ public class ModernMediaScanner implements MediaScanner {
             int[] countPerMediaType;
             try {
                 countPerMediaType = addUnknownIdsAndGetMediaTypeCount(queryArgs, scannedIds);
-            } catch (SQLiteBlobTooBigException e) {
-                // Catching SQLiteBlobTooBigException to avoid MP process crash. There can be two
-                // scenarios where SQLiteBlobTooBigException is thrown.
-                // First, where data read by cursor is more than 2MB size. In this case,
-                // next fill window request might try to read data which may not exist anymore due
-                // to a recent update after the last query.
-                // Second, when columns being read have total size of more than 2MB.
-                // We intend to solve for first scenario by querying MP again. If the initial
-                // failure was because of second scenario, a runtime exception will be thrown.
-                Log.e(TAG, "Encountered exception: ", e);
+            } catch (SQLiteBlobTooBigException | IllegalStateException e) {
+                // Catching these exceptions to avoid MP process crash.
+                // Both can be thrown when the data read by the cursor is larger than the 2MB
+                // window size and a subsequent window refill fails due to concurrent modifications.
+                Log.e(TAG, "Encountered exception during reconciliation: ", e);
                 mUnknownIds.clear();
                 countPerMediaType = addUnknownIdsAndGetMediaTypeCount(queryArgs, scannedIds);
             } finally {
