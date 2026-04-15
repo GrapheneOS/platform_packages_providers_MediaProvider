@@ -41,6 +41,7 @@ import com.android.providers.media.appsearch.AppSearchDbManager;
 import com.android.providers.media.appsearch.MediaItem;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -89,6 +90,7 @@ public final class SearchMediaExecutorHelper {
         SearchSpec.Builder searchSpecBuilder = new SearchSpec.Builder();
         addDefaultSearchFilters(searchSpecBuilder);
         addPageSizeFilters(searchSpecBuilder, searchParams);
+        addProjections(searchSpecBuilder);
         if (queryEmbedding.isPresent()) {
             addQueryEmbedding(searchSpecBuilder, queryEmbedding.get());
         }
@@ -168,6 +170,14 @@ public final class SearchMediaExecutorHelper {
         searchSpecBuilder.setListFilterQueryLanguageEnabled(true);
         searchSpecBuilder.setNumericSearchEnabled(true);
         searchSpecBuilder.setScorablePropertyRankingEnabled(true);
+    }
+
+    private static void addProjections(SearchSpec.Builder searchSpecBuilder) {
+        searchSpecBuilder.addProjection(MediaItem.SCHEMA_TYPE, List.of(
+                MediaItem.PROPERTY_FILE_ID,
+                MediaItem.PROPERTY_DATE_TAKEN,
+                MediaItem.PROPERTY_MEDIA_TYPE
+        ));
     }
 
     private static void addQueryEmbedding(SearchSpec.Builder searchSpecBuilder,

@@ -98,6 +98,13 @@ public class SearchMediaExecutor {
             @NonNull OutcomeReceiver<SearchMediaResultPage, SearchMediaException> receiver) {
         Trace.beginAsyncSection("SearchMediaExecutor.onSearchMedia", searchId.hashCode());
 
+        if (searchText == null) {
+            receiver.onError(new SearchMediaException(searchId, "Search text is null.",
+                    SearchMediaException.ERROR_INVALID_ARGUMENTS, /* retryable */ false));
+            Trace.endAsyncSection("SearchMediaExecutor.onSearchMedia", searchId.hashCode());
+            return;
+        }
+
         if (mAppSearchDbManager.isEmpty()) {
             receiver.onError(new SearchMediaException(searchId, "AppSearchDbManager is not "
                     + "initialized, cannot perform search. Please try again later.",
