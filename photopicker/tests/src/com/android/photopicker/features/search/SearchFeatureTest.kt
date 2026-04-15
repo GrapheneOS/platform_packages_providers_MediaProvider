@@ -1587,6 +1587,7 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
             val intent =
                 Intent(MediaStore.ACTION_PICK_IMAGES).apply {
                     putExtra(MediaStore.EXTRA_PICK_IMAGES_SELECTION_PARAMS, selectionParams)
+                    putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 10)
                 }
             configurationManager.get().setIntent(intent)
             configurationManager.get().setCaller("com.android.test", 123, TEST_APP_LABEL)
