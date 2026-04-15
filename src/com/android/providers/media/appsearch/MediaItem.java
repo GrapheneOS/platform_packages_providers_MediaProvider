@@ -34,6 +34,7 @@ public class MediaItem {
     public static final String PROPERTY_METADATA_EXTRACTED = "metadataExtracted";
     public static final String PROPERTY_LOCATION_EXTRACTED = "locationExtracted";
     public static final String PROPERTY_LABELS_EXTRACTED = "labelsExtracted";
+    public static final String PROPERTY_MEDIA_DESCRIPTION = "mediaDescription";
     public static final String PROPERTY_DIRTY = "dirty";
     public static final String PROPERTY_EMBEDDINGS = "embeddings";
     public static final String PROPERTY_VOLUME_NAME = "volumeName";
@@ -79,6 +80,11 @@ public class MediaItem {
      * These are machine-generated labels (e.g., "water", "dog", "pet").
      */
     String labelsExtracted;
+
+    /**
+     * Machine generated image description. This is NOT indexed.
+     */
+    String mediaDescription;
 
     /**
      * Whether the media item is dirty.
@@ -172,6 +178,14 @@ public class MediaItem {
         this.labelsExtracted = labelsExtracted;
     }
 
+    public String getMediaDescription() {
+        return mediaDescription;
+    }
+
+    public void setMediaDescription(String mediaDescription) {
+        this.mediaDescription = mediaDescription;
+    }
+
     public boolean isDirty() {
         return dirty;
     }
@@ -216,6 +230,7 @@ public class MediaItem {
                 + ", metadataExtracted='" + metadataExtracted + '\''
                 + ", locationExtracted='" + locationExtracted + '\''
                 + ", labelsExtracted='" + labelsExtracted + '\''
+                + ", mediaDescription='" + mediaDescription + '\''
                 + ", dirty=" + dirty
                 + ", volumeName='" + volumeName + '\''
                 + ", embeddings=" + embeddings
@@ -243,6 +258,9 @@ public class MediaItem {
         }
         if (labelsExtracted != null) {
             builder.setPropertyString(PROPERTY_LABELS_EXTRACTED, labelsExtracted);
+        }
+        if (mediaDescription != null) {
+            builder.setPropertyString(PROPERTY_MEDIA_DESCRIPTION, mediaDescription);
         }
         if (volumeName != null) {
             builder.setPropertyString(PROPERTY_VOLUME_NAME, volumeName);

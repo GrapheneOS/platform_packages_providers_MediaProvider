@@ -22,6 +22,7 @@ import static androidx.appsearch.app.AppSearchSchema.PropertyConfig.CARDINALITY_
 import static androidx.appsearch.app.AppSearchSchema.PropertyConfig.CARDINALITY_REPEATED;
 import static androidx.appsearch.app.AppSearchSchema.PropertyConfig.CARDINALITY_REQUIRED;
 import static androidx.appsearch.app.AppSearchSchema.StringPropertyConfig.INDEXING_TYPE_EXACT_TERMS;
+import static androidx.appsearch.app.AppSearchSchema.StringPropertyConfig.INDEXING_TYPE_NONE;
 import static androidx.appsearch.app.AppSearchSchema.StringPropertyConfig.TOKENIZER_TYPE_PLAIN;
 
 import androidx.appsearch.app.AppSearchSchema;
@@ -82,6 +83,11 @@ public final class AppSearchSchemaFactory {
                                         .setIndexingType(
                                                 INDEXING_TYPE_EXACT_TERMS)
                                         .setTokenizerType(TOKENIZER_TYPE_PLAIN)
+                                        .build())
+                                .addProperty(new AppSearchSchema.StringPropertyConfig.Builder(
+                                        MediaItem.PROPERTY_MEDIA_DESCRIPTION)
+                                        .setCardinality(CARDINALITY_OPTIONAL)
+                                        .setIndexingType(INDEXING_TYPE_NONE)
                                         .build())
                                 .addProperty(new AppSearchSchema.StringPropertyConfig.Builder(
                                         MediaItem.PROPERTY_VOLUME_NAME)
