@@ -134,9 +134,7 @@ public final class RenderParams {
         if (android.graphics.pdf.flags.readonly.Flags.enableEditPdfTextAnnotations()) {
             renderMask |= FLAG_RENDER_FREETEXT_ANNOTATIONS;
         }
-        if (android.graphics.pdf.flags.readonly.Flags.enableEditPdfStampAnnotations()) {
-            renderMask |= FLAG_RENDER_STAMP_ANNOTATIONS;
-        }
+        renderMask |= FLAG_RENDER_STAMP_ANNOTATIONS;
         return renderMask;
     }
 
