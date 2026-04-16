@@ -74,9 +74,11 @@ import com.android.photopicker.core.user.UserMonitor
 import com.android.photopicker.data.DataService
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.extensions.canHandleGetContentIntentMimeTypes
+import com.android.photopicker.features.locationmetadata.LocationAwarePickerUriUtils
 import com.android.photopicker.features.locationmetadata.LocationConsentDialogOverlay
 import com.android.photopicker.features.locationmetadata.LocationMetadataFeature
 import com.android.photopicker.features.locationmetadata.LocationMetadataViewModel
+import com.android.photopicker.features.locationmetadata.LocationSharingState
 import com.android.photopicker.features.preparemedia.PrepareMediaFeature
 import com.android.photopicker.features.preparemedia.PrepareMediaResult
 import com.android.photopicker.features.preparemedia.PrepareMediaResult.PrepareMediaFailed
@@ -591,7 +593,33 @@ class MainActivity : Hilt_MainActivity() {
 
         val resultData = Intent()
 
-        val uris: MutableList<Uri> = selection.map { it.mediaUri }.toMutableList()
+        val config = configurationManager.configuration.value
+
+        val locationState =
+            if (isLocationMetadataFeatureEnabled) {
+                locationMetadataViewModel.locationSharingState.value
+            } else null
+
+        // If the user's location sharing preference is not yet initialized (Uninitialized),
+        // is still loading (Loading), or no user choice preference is found yet (Crash/NoState),
+        // location sharing will default to false.
+        val isLocationSharedByUser =
+            (locationState as? LocationSharingState.Loaded)?.isLocationEnabled ?: false
+
+        val shouldModifyUrisForLocation =
+            isLocationMetadataFeatureEnabled &&
+                config.locationMetadataAccessRequested &&
+                isLocationSharedByUser
+
+        // Map the selected Media objects to their modified URIs
+        val uris: MutableList<Uri> =
+            selection
+                .map { item ->
+                    if (shouldModifyUrisForLocation)
+                        LocationAwarePickerUriUtils.modifyUriForLocation(item.mediaUri)
+                    else item.mediaUri
+                }
+                .toMutableList()
 
         if (!canSelectMultiple) {
             // For Single selection set the Uri on the intent directly.

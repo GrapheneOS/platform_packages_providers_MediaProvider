@@ -178,12 +178,12 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
-    fun testLocationMetadataFeature_isEnabledForGetContent() {
+    fun testLocationMetadataFeature_isDisableForGetContent() {
         val config =
             PhotopickerConfiguration(action = Intent.ACTION_GET_CONTENT, sessionId = sessionId)
-        assertWithMessage("Feature should be enabled for GET_CONTENT")
+        assertWithMessage("Feature must be disabled for GET_CONTENT")
             .that(LocationMetadataFeature.Registration.isEnabled(config))
-            .isTrue()
+            .isFalse()
     }
 
     @Test

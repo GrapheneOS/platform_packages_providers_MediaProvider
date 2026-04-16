@@ -1731,7 +1731,7 @@ class ConfigurationManagerTest {
 
     /**
      * Ensures that [ConfigurationManager.configuration] will emit an updated configuration with the
-     * expected location metadata access request in ACTION_GET_CONTENT.
+     * expected location metadata default value in ACTION_GET_CONTENT since the extra is ignored.
      */
     @Test
     @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PICKER_LOCATION_METADATA_API)
@@ -1764,7 +1764,9 @@ class ConfigurationManagerTest {
             assertThat(emissions.size).isEqualTo(2)
             assertThat(emissions.first()).isEqualTo(expectedConfiguration)
             assertThat(emissions.last().action).isEqualTo(Intent.ACTION_GET_CONTENT)
-            assertThat(emissions.last().locationMetadataAccessRequested).isTrue()
+
+            // This must now expect false, since ACTION_GET_CONTENT ignores the extra
+            assertThat(emissions.last().locationMetadataAccessRequested).isFalse()
         }
     }
 

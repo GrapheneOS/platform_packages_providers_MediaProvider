@@ -195,7 +195,12 @@ class ConfigurationManager(
         val launchedInExpandedState = featureInfo.isPickerLaunchedInExpandedState
 
         // Check if calling app is requesting access to metadata
-        val locationMetadataAccessRequested = featureInfo.isLocationMetadataRequested
+        val locationMetadataAccessRequested =
+            if (Flags.enablePickerLocationMetadataApi()) {
+                featureInfo.isLocationMetadataRequested
+            } else {
+                false
+            }
 
         // Get calling app's constraints on items for them to be selectable
         val selectionParams =

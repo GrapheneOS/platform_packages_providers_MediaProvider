@@ -1396,7 +1396,7 @@ public final class MediaStore {
     /**
      * The name of an optional intent-extra used to allow apps to request access to the location
      * metadata of the media items selected by the user and returned by
-     * {@link MediaStore#ACTION_PICK_IMAGES} or {@link Intent#ACTION_GET_CONTENT}.
+     * {@link MediaStore#ACTION_PICK_IMAGES}.
      *
      * <p>
      * This is a boolean intent extra which when set to {@code true} informs the photopicker that
@@ -1410,26 +1410,11 @@ public final class MediaStore {
      * is redacted by default.
      *
      * <p>
-     * <b>For {@link Intent#ACTION_GET_CONTENT}:</b>
-     * The behavior depends on the calling app's Target SDK:
-     * <ul>
-     * <li>If the app targets higher than Android 16, this extra is the sole source of truth.
-     * It behaves exactly like {@link MediaStore#ACTION_PICK_IMAGES}.</li>
-     * <li>If the app targets Android 16 or lower, this extra is not supported. The photopicker
-     * will rely solely on whether the client has been granted the
-     * {@link android.Manifest.permission#ACCESS_MEDIA_LOCATION} permission to determine if
-     * location should be included.</li>
-     * </ul>
-     *
-     * <p>
      * <b>Note on User Choice:</b>
-     * Using this intent extra (or holding the permission on older SDKs) does not guarantee that
+     * For {@link MediaStore#ACTION_PICK_IMAGES}, using this intent extra does not guarantee that
      * the calling app will get the location information. The photopicker reserves the right to
      * inform the user of this request via the UI. The user's choice to allow or deny location
      * sharing in the picker UI is <b>final</b>.
-     * <p>
-     * This user choice overrides both the value of this intent extra and the presence of the
-     * {@link android.Manifest.permission#ACCESS_MEDIA_LOCATION} permission.
      *
      * <p>
      * If location access is ultimately granted, calling apps can extract this metadata when the

@@ -139,11 +139,14 @@ constructor(
         }
     }
 
-    /** Determines whether the location button should be visible. */
+    /**
+     * Determines whether the location button should be visible.
+     *
+     * TODO(b/506765299): Enable Location Button in ACTION_GET_CONTENT
+     */
     private fun shouldShowLocationButton(): Boolean {
-        // TODO(b/481131239): Implement logic to check [ConfigurationManager] for visibility.
-        // Changes will be done along with URI segmentation support.
-        return false
+        // If the calling app did not request location metadata access, do not show the button.
+        return configurationManager.configuration.value.locationMetadataAccessRequested
     }
 
     /**

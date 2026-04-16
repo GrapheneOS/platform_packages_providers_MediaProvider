@@ -15,6 +15,7 @@
  */
 package com.android.photopicker.features.locationmetadata
 
+import android.content.Intent
 import android.provider.MediaStore
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -41,7 +42,11 @@ class LocationMetadataFeature : PhotopickerUiFeature {
             deferredPrefetchResultsMap: Map<PrefetchResultKey, Deferred<Any?>>,
         ): Boolean {
             // Location Metadata feature is not enabled in permission mode.
-            if (config.action == MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP) return false
+            if (
+                config.action == MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP ||
+                    config.action == Intent.ACTION_GET_CONTENT
+            )
+                return false
 
             return config.flags.PICKER_LOCATION_METADATA_ENABLED
         }

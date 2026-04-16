@@ -22,6 +22,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.util.Log
 import android.widget.photopicker.PhotoPickerSelectionParams
 import android.widget.photopicker.PhotoPickerUiCustomizationParams
 import androidx.annotation.RequiresApi
@@ -34,6 +35,8 @@ import com.android.photopicker.features.highlightmediaresults.model.HighlightQue
 import com.android.photopicker.features.highlightmediaresults.model.HighlightQueryResultsParams
 import com.android.photopicker.features.highlightmediaresults.model.QueryResultsHighlightType
 import com.android.providers.media.flags.Flags
+
+private const val TAG = "PhotopickerIntentExtensions"
 
 /**
  * Check the various possible actions the intent could be running under and extract a valid value
@@ -287,19 +290,28 @@ private fun getHighlightTypeFromBundle(highlightBundle: Bundle): QueryResultsHig
  */
 fun Intent.isLocationMetadataAccessRequested(default: Boolean): Boolean {
 
-    if (extras?.containsKey(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS) == true) {
-        return when (action) {
-            MediaStore.ACTION_PICK_IMAGES,
-            Intent.ACTION_GET_CONTENT ->
-                getBooleanExtra(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS, default)
-            else ->
-                // All other actions are unsupported.
-                throw IllegalIntentExtraException(
-                    "EXTRA_REQUEST_LOCATION_METADATA_ACCESS is not supported for ${getAction()}"
-                )
-        }
-    } else {
+    if (
+        !Flags.enablePickerLocationMetadataApi() ||
+            extras?.containsKey(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS) != true
+    ) {
         return default
+    }
+
+    return when (action) {
+        MediaStore.ACTION_PICK_IMAGES ->
+            getBooleanExtra(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS, default)
+        Intent.ACTION_GET_CONTENT -> {
+            Log.w(
+                TAG,
+                "EXTRA_REQUEST_LOCATION_METADATA_ACCESS is currently not supported and will be ignored for ACTION_GET_CONTENT",
+            )
+            default
+        }
+        else ->
+            // All other actions are unsupported.
+            throw IllegalIntentExtraException(
+                "EXTRA_REQUEST_LOCATION_METADATA_ACCESS is not supported for ${getAction()}"
+            )
     }
 }
 

@@ -26,13 +26,14 @@ class TestLocationSharingManagerImpl : LocationSharingManager {
     var savedChoice: Boolean? = null
     var invokeCount = 0
 
+    // Allows tests to control the initial database fetch result
+    var stateToReturn: LocationSharingState = LocationSharingState.NoState
+
     override suspend fun getLocationSharingState(
         uid: Int,
         packageName: String,
     ): LocationSharingState {
-        // TODO(b/481131239): Implement logic to check [ConfigurationManager] for visibility.
-        return LocationSharingState
-            .NoState // Not currently testing the initialize method, defaults to null
+        return stateToReturn
     }
 
     override suspend fun setLocationSharingChoice(
