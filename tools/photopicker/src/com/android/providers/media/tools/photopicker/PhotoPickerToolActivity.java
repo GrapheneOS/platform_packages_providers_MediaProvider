@@ -274,7 +274,12 @@ public class PhotoPickerToolActivity extends Activity {
             if (mBottomSheetBehavior != null) {
                 mBottomSheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
             }
-            mSurfaceView.setChildSurfacePackage(session.getSurfacePackage());
+            // Ensure View APIs are always called from the main thread to avoid crashes
+            runOnUiThread(() -> {
+                if (mSurfaceView != null) {
+                    mSurfaceView.setChildSurfacePackage(session.getSurfacePackage());
+                }
+            });
             Log.d(TAG, "Embedded PhotoPicker session opened successfully");
         }
 
