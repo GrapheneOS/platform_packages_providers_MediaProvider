@@ -25,18 +25,19 @@ import static com.android.providers.media.backupandrestore.BackupAndRestoreUtils
 import static com.android.providers.media.backupandrestore.BackupAndRestoreUtils.FIELD_SEPARATOR;
 import static com.android.providers.media.backupandrestore.BackupAndRestoreUtils.KEY_VALUE_SEPARATOR;
 import static com.android.providers.media.backupandrestore.BackupAndRestoreUtils.LATEST_LEVEL_DB_VERSION;
+import static com.android.providers.media.backupandrestore.BackupAndRestoreUtils.SHARED_PREFERENCE_NAME;
 import static com.android.providers.media.backupandrestore.BackupAndRestoreUtils.isBackupAndRestoreSupported;
 import static com.android.providers.media.util.Logging.TAG;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.os.CancellationSignal;
 import android.provider.MediaStore.Files.FileColumns;
 import android.provider.MediaStore.MediaColumns;
 import android.util.Log;
 
-import com.android.modules.utils.build.SdkLevel;
 import com.android.providers.media.DatabaseHelper;
 import com.android.providers.media.leveldb.LevelDBEntry;
 import com.android.providers.media.leveldb.LevelDBInstance;
@@ -72,15 +73,32 @@ public final class BackupExecutor {
     private static final String LAST_BACKED_GENERATION_NUMBER_KEY = "LAST_BACKED_GENERATION_NUMBER";
 
     /**
+     * Default value for last backed up generation number.
+     */
+    private static final long DEFAULT_LAST_BACKED_GENERATION_NUMBER = 0;
+
+    /**
      * Name of files table in MediaProvider database.
      */
     private static final String FILES_TABLE_NAME = "files";
 
+    private static final int BACKUP_ROWS_BATCH_LIMIT = 1000;
+    private static final int BACKUP_ROWS_FULL_BACKUP_LIMIT = Integer.MAX_VALUE;
+
+    /**
+     * Key corresponding to the number of consecutive times the backup has failed.
+     */
+    static final String BACKUP_FAILURE_COUNT_KEY = "BACKUP_FAILURE_COUNT";
+
+    /**
+     * Maximum number of consecutive backup failures before we stop attempting to back up.
+     */
+    static final int MAX_BACKUP_FAILURES = 10;
+
+
     private final Context mContext;
 
     private final DatabaseHelper mExternalDatabaseHelper;
-
-    private LevelDBInstance mLevelDBInstance;
 
     public BackupExecutor(Context context, DatabaseHelper databaseHelper) {
         mContext = context;
@@ -88,91 +106,165 @@ public final class BackupExecutor {
     }
 
     /**
-     * Addresses the following:-
-     * 1. Gets last backed generation number from leveldb
-     * 2. Backs up data for rows greater than last backed generation number
-     * 3. Updates the new backed up generation number
+     * Performs a backup of MediaProvider metadata to LevelDB.
+     *
+     * @param signal a {@link CancellationSignal} to cancel the backup in progress
+     * @param doFullBackup if {@code true}, the backup processes all pending files.
+     *                     If {@code false}, only a single batch (defined by
+     *                     {@link #BACKUP_ROWS_BATCH_LIMIT}) is processed.
      */
-    public void doBackup(CancellationSignal signal) {
+    public void doBackup(CancellationSignal signal, boolean doFullBackup) {
         if (!isBackupAndRestoreSupported(mContext)) {
-            removeBackupFolderForUnsupportedSdkLevels();
+            Log.v(TAG, "Backup is unsupported");
+            deleteLevelDbInstanceAndBackUpDirectory();
             return;
         }
+
+        if (hasReachedMaxBackupFailures()) {
+            Log.v(TAG, "Backup has failed repeatedly.");
+            deleteLevelDbInstanceAndBackUpDirectory();
+            return;
+        }
+
         Log.v(TAG, "Backup is enabled");
+        String backupPath = getBackupFilePath(mContext);
+        Optional<LevelDBInstance> instance = LevelDBManager.getInstance(backupPath);
 
-        mLevelDBInstance = LevelDBManager.getInstance(getBackupFilePath(mContext));
-        final long lastBackedUpGenerationNumberFromLevelDb = getLastBackedUpGenerationNumber();
-        final long currentLevelDbVersion = getCurrentLevelDbVersion();
-        final long currentDbGenerationNumber = mExternalDatabaseHelper.runWithoutTransaction(
-                DatabaseHelper::getGeneration);
-        final long lastBackedUpGenerationNumber = clearBackupIfNeededAndReturnLastBackedUpNumber(
-                currentDbGenerationNumber, lastBackedUpGenerationNumberFromLevelDb,
-                currentLevelDbVersion);
-        Log.v(TAG, "Last backed up generation number: " + lastBackedUpGenerationNumber);
-        long lastGenerationNumber = backupData(lastBackedUpGenerationNumber, signal);
-        updateLastBackedUpGenerationNumber(lastGenerationNumber);
-        setLatestLevelDbVersion();
-    }
+        Optional<Long> startGeneration = Optional.empty();
+        if (instance.isPresent()) {
+            startGeneration = determineStartGeneration(instance.get());
+        }
 
-    private void removeBackupFolderForUnsupportedSdkLevels() {
-        if (!SdkLevel.isAtLeastB()
-                && LevelDBManager.isLevelDbPresentForPath(getBackupFilePath(mContext))) {
-            Log.i(TAG, "Backup is enabled only for B+ devices. "
-                    + "Deleting leveldb backup since the SdkLevel < B.");
-            LevelDBManager.delete(getBackupFilePath(mContext));
+        if (startGeneration.isEmpty()) {
+            // We have determined level db needs to be recreated. This is because either level db
+            // instance is not available or there is a version mismatch or data in level db is
+            // inconsistent.
+            instance = LevelDBManager.recreate(backupPath);
+            if (instance.isEmpty()) {
+                Log.e(TAG, "LevelDB Instance missing after recreation, skipping backup.");
+                incrementBackupFailureCount();
+                return;
+            }
+            startGeneration = Optional.of(DEFAULT_LAST_BACKED_GENERATION_NUMBER);
+        }
+
+        try {
+            performBackup(instance.get(), startGeneration.get(), signal, doFullBackup);
+            resetBackupFailureCount();
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to perform backup, marking as corrupted", e);
+            incrementBackupFailureCount();
         }
     }
 
-    private long clearBackupIfNeededAndReturnLastBackedUpNumber(long currentDbGenerationNumber,
-            long lastBackedUpGenerationNumber, long currentLevelDbVersion) {
-        if (currentDbGenerationNumber < lastBackedUpGenerationNumber || currentLevelDbVersion
-                < LATEST_LEVEL_DB_VERSION) {
-             // If the DB generation number is less than the last backed-up value or the current
-             // levelDB version is lower than the latest version, a full re-sync is required.
-            mLevelDBInstance = LevelDBManager.recreate(getBackupFilePath(mContext));
-            return 0;
+    private void deleteLevelDbInstanceAndBackUpDirectory() {
+        String backupPath = getBackupFilePath(mContext);
+        if (LevelDBManager.isLevelDbPresentForPath(backupPath)) {
+            Log.v(TAG, "Deleting backup directory");
+            LevelDBManager.delete(backupPath);
         }
 
-        return lastBackedUpGenerationNumber;
+        File backupDir = new File(backupPath);
+        if (backupDir.exists() && backupDir.isDirectory()) {
+            File[] files = backupDir.listFiles();
+            if (files != null) {
+                for (File file : files) {
+                    file.delete();
+                }
+            }
+            backupDir.delete();
+        }
+    }
+
+    /**
+     * Determines where the backup should start.
+     *
+     * @return An Optional containing the generation to start from, or an empty Optional
+     *         if a full re-sync is required due to version mismatch or data inconsistency.
+     */
+    private Optional<Long> determineStartGeneration(LevelDBInstance instance) {
+        try {
+            long lastBackedUpGen = getLastBackedUpGenerationNumber(instance);
+            long currentDbGen = mExternalDatabaseHelper.runWithoutTransaction(
+                    DatabaseHelper::getGeneration);
+            long currentLevelDbVersion = getCurrentLevelDbVersion(instance);
+
+            boolean versionMismatch = currentLevelDbVersion < LATEST_LEVEL_DB_VERSION;
+            boolean dataInconsistent = currentDbGen < lastBackedUpGen;
+
+            if (versionMismatch || dataInconsistent) {
+                Log.v(TAG, "Full re-sync required. Version mismatch: " + versionMismatch
+                        + " Data Inconsistent " + dataInconsistent);
+                return Optional.empty();
+            }
+
+            return Optional.of(lastBackedUpGen);
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to determine start generation.", e);
+            return Optional.empty();
+        }
+    }
+
+    private void performBackup(LevelDBInstance instance, long startGen,
+            CancellationSignal signal, boolean doFullBackup) {
+        if (signal != null && signal.isCanceled()) {
+            Log.v(TAG, "Cancellation signal received. Skipping data backup.");
+            return;
+        }
+
+        Log.v(TAG, "Starting backup from generation: " + startGen);
+
+        long lastBackedUpGen = backupData(instance, startGen, signal, doFullBackup);
+        updateLastBackedUpGenerationNumber(instance, lastBackedUpGen);
+        setLatestLevelDbVersion(instance);
     }
 
     @SuppressLint("Range")
-    private long backupData(long lastBackedUpGenerationNumber, CancellationSignal signal) {
+    private long backupData(LevelDBInstance instance, long lastBackedUpGenerationNumber,
+            CancellationSignal signal, boolean doFullBackup) {
         List<String> queryColumns = new ArrayList<>(BACKUP_COLUMNS);
         queryColumns.addAll(Arrays.asList(FileColumns.DATA, FileColumns.GENERATION_MODIFIED));
         final String selectionClause = prepareSelectionClause(lastBackedUpGenerationNumber);
+        int limit = doFullBackup ? BACKUP_ROWS_FULL_BACKUP_LIMIT : BACKUP_ROWS_BATCH_LIMIT;
         return mExternalDatabaseHelper.runWithTransaction((db) -> {
             long maxGeneration = lastBackedUpGenerationNumber;
             try (Cursor c = db.query(true, FILES_TABLE_NAME,
                     queryColumns.stream().toArray(String[]::new),
                     selectionClause, null, null, null, MediaColumns.GENERATION_MODIFIED + " ASC",
-                    null, signal)) {
+                    String.valueOf(limit), signal)) {
                 while (c.moveToNext()) {
                     if (signal != null && signal.isCanceled()) {
                         Log.i(TAG, "Received a cancellation signal during the backup process");
                         break;
                     }
 
-                    backupDataValues(c);
+                    backupDataValues(instance, c);
                     maxGeneration = Math.max(maxGeneration,
                             c.getLong(c.getColumnIndex(FileColumns.GENERATION_MODIFIED)));
                 }
             } catch (Exception e) {
                 Log.e(TAG, "Failure in backing up for B&R ", e);
+                // Propagate up to performBackup to set corruption flag
+                throw new IllegalStateException("Database query failed", e);
             }
+
             return maxGeneration;
         });
     }
 
     @SuppressLint("Range")
-    private void backupDataValues(Cursor c) {
+    private void backupDataValues(LevelDBInstance instance, Cursor c) {
         String data = c.getString(c.getColumnIndex(FileColumns.DATA));
         // Skip backing up directories
         if (new File(data).isDirectory()) {
             return;
         }
 
-        mLevelDBInstance.insert(new LevelDBEntry(data, serialiseValueString(c)));
+        LevelDBResult result = instance.insert(new LevelDBEntry(data, serialiseValueString(c)));
+        if (!result.isSuccess()) {
+            throw new IllegalStateException("Failed to insert backup data into LevelDB: "
+                    + result.getErrorMessage());
+        }
     }
 
     private static String serialiseValueString(Cursor c) {
@@ -180,7 +272,7 @@ public final class BackupExecutor {
         BiMap<String, String> columnToIdBiMap =  BackupAndRestoreUtils.sIdToColumnBiMap.inverse();
         for (String backupColumn : BACKUP_COLUMNS) {
             Optional<String> optionalValue = extractValue(c, backupColumn);
-            if (!optionalValue.isPresent()) {
+            if (optionalValue.isEmpty()) {
                 continue;
             }
 
@@ -244,8 +336,8 @@ public final class BackupExecutor {
                 + SCANNER_AS_MODIFIER_CLAUSE;
     }
 
-    private long getLastBackedUpGenerationNumber() {
-        LevelDBResult levelDBResult = mLevelDBInstance.query(LAST_BACKED_GENERATION_NUMBER_KEY);
+    private long getLastBackedUpGenerationNumber(LevelDBInstance instance) {
+        LevelDBResult levelDBResult = instance.query(LAST_BACKED_GENERATION_NUMBER_KEY);
         if (!levelDBResult.isSuccess() && !levelDBResult.isNotFound()) {
             throw new IllegalStateException("Error in fetching last backed up generation number : "
                     + levelDBResult.getErrorMessage());
@@ -253,14 +345,14 @@ public final class BackupExecutor {
 
         String value = levelDBResult.getValue();
         if (levelDBResult.isNotFound() || value == null || value.isEmpty()) {
-            return 0L;
+            return DEFAULT_LAST_BACKED_GENERATION_NUMBER;
         }
 
         return Long.parseLong(value);
     }
 
-    private long getCurrentLevelDbVersion() {
-        LevelDBResult levelDBResult = mLevelDBInstance.query(CURRENT_LEVEL_DB_VERSION_KEY);
+    private long getCurrentLevelDbVersion(LevelDBInstance instance) {
+        LevelDBResult levelDBResult = instance.query(CURRENT_LEVEL_DB_VERSION_KEY);
         if (!levelDBResult.isSuccess() && !levelDBResult.isNotFound()) {
             throw new IllegalStateException("Error in fetching current level db version : "
                     + levelDBResult.getErrorMessage());
@@ -275,8 +367,9 @@ public final class BackupExecutor {
         return Long.parseLong(value);
     }
 
-    private void updateLastBackedUpGenerationNumber(long lastGenerationNumber) {
-        LevelDBResult levelDBResult = mLevelDBInstance.insert(
+    private void updateLastBackedUpGenerationNumber(LevelDBInstance instance,
+            long lastGenerationNumber) {
+        LevelDBResult levelDBResult = instance.insert(
                 new LevelDBEntry(LAST_BACKED_GENERATION_NUMBER_KEY,
                         String.valueOf(lastGenerationNumber)));
         if (!levelDBResult.isSuccess()) {
@@ -285,8 +378,8 @@ public final class BackupExecutor {
         }
     }
 
-    private void setLatestLevelDbVersion() {
-        LevelDBResult levelDBResult = mLevelDBInstance.insert(
+    private void setLatestLevelDbVersion(LevelDBInstance instance) {
+        LevelDBResult levelDBResult = instance.insert(
                 new LevelDBEntry(CURRENT_LEVEL_DB_VERSION_KEY,
                         String.valueOf(LATEST_LEVEL_DB_VERSION)));
         if (!levelDBResult.isSuccess()) {
@@ -314,12 +407,47 @@ public final class BackupExecutor {
      */
     public void deleteBackupForPath(String path) {
         if (isBackupAndRestoreSupported(mContext) && path != null) {
-            mLevelDBInstance = LevelDBManager.getInstance(getBackupFilePath(mContext));
+            if (hasReachedMaxBackupFailures()) {
+                return;
+            }
+
+            Optional<LevelDBInstance> instance =
+                    LevelDBManager.getInstance(getBackupFilePath(mContext));
+            if (instance.isEmpty()) {
+                Log.e(TAG, "LevelDB Instance is missing, skipping delete path from backup.");
+                return;
+            }
             try {
-                mLevelDBInstance.delete(path);
+                instance.get().delete(path);
             } catch (Exception e) {
                 Log.e(TAG,  "Failure in path delete from backup", e);
             }
         }
+    }
+
+    /**
+     * @return true if the backup has failed for more than or equal to the max threshold.
+     */
+    private boolean hasReachedMaxBackupFailures() {
+        return mContext.getSharedPreferences(SHARED_PREFERENCE_NAME, Context.MODE_PRIVATE)
+                .getInt(BACKUP_FAILURE_COUNT_KEY, 0) >= MAX_BACKUP_FAILURES;
+    }
+
+    /**
+     * Increments the backup failure counter in SharedPreferences.
+     */
+    private void incrementBackupFailureCount() {
+        SharedPreferences prefs = mContext.getSharedPreferences(
+                SHARED_PREFERENCE_NAME, Context.MODE_PRIVATE);
+        int currentCount = prefs.getInt(BACKUP_FAILURE_COUNT_KEY, 0);
+        prefs.edit().putInt(BACKUP_FAILURE_COUNT_KEY, currentCount + 1).apply();
+    }
+
+    /**
+     * Resets the backup failure counter in SharedPreferences upon a successful backup.
+     */
+    private void resetBackupFailureCount() {
+        mContext.getSharedPreferences(SHARED_PREFERENCE_NAME, Context.MODE_PRIVATE)
+                .edit().remove(BACKUP_FAILURE_COUNT_KEY).apply();
     }
 }
