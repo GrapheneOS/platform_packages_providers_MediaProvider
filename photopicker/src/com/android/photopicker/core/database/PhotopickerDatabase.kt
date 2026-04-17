@@ -16,6 +16,7 @@
 
 package com.android.photopicker.core.database
 
+import android.util.Log
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
@@ -23,6 +24,7 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.android.photopicker.core.banners.BannerDefinition
+import com.android.photopicker.core.banners.BannerDefinitions
 import com.android.photopicker.core.banners.BannerInteractionState
 import com.android.photopicker.core.banners.BannerInteractionStateDao
 import com.android.photopicker.core.banners.BannerState
@@ -39,7 +41,7 @@ import com.android.photopicker.core.banners.BannerStateDao
  * Photopicker is compiled, and be sure to commit any schema changes to source control for managing
  * migrations between versions.
  */
-@Database(entities = [BannerState::class, BannerInteractionState::class], version = 2)
+@Database(entities = [BannerState::class, BannerInteractionState::class], version = 3)
 @TypeConverters(Converters::class)
 abstract class PhotopickerDatabase : RoomDatabase() {
     abstract fun bannerStateDao(): BannerStateDao
@@ -47,6 +49,7 @@ abstract class PhotopickerDatabase : RoomDatabase() {
     abstract fun bannerInteractionStateDao(): BannerInteractionStateDao
 
     companion object {
+        private const val TAG = "PhotopickerDatabase"
         /**
          * Database migration from version 1 to version 2 adds new table banner_interaction_states
          */
@@ -62,10 +65,82 @@ abstract class PhotopickerDatabase : RoomDatabase() {
                     // Defaults shownCount to 1
                     db.execSQL(
                         "INSERT INTO `banner_interaction_states` (`bannerId`, `appUid`, `packageName`, `isDismissed`, `shownCount`) " +
-                            "SELECT `bannerId`, `uid`, 'system', `dismissed`, 1 " +
+                            "SELECT CASE `bannerId`" +
+                            "        WHEN '${BannerDefinitions.PRIVACY_EXPLAINER.id}' THEN '${BannerDefinition.PRIVACY_EXPLAINER}'\n" +
+                            "        WHEN '${BannerDefinitions.SWITCH_PROFILE.id}' THEN '${BannerDefinition.SWITCH_PROFILE}'\n" +
+                            "        WHEN '${BannerDefinitions.CLOUD_CHOOSE_ACCOUNT.id}' THEN '${BannerDefinition.CLOUD_CHOOSE_ACCOUNT}'\n" +
+                            "        WHEN '${BannerDefinitions.CLOUD_CHOOSE_PROVIDER.id}' THEN '${BannerDefinition.CLOUD_CHOOSE_PROVIDER}'\n" +
+                            "        WHEN '${BannerDefinitions.CLOUD_MEDIA_AVAILABLE.id}' THEN '${BannerDefinition.CLOUD_MEDIA_AVAILABLE}'\n" +
+                            "    END AS `bannerId` , `uid`, 'system', `dismissed`, 1 " +
                             "FROM `banner_state` " +
-                            "WHERE `uid` = 0"
+                            "WHERE `uid` = 0 "
                     )
+                }
+            }
+
+        val MIGRATION_2_3 =
+            object : Migration(2, 3) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+
+                    Log.i(TAG, "Running MIGRATION_2_3 to update bannerIds")
+
+                    val idMap =
+                        mapOf(
+                            BannerDefinitions.PRIVACY_EXPLAINER.id to
+                                BannerDefinition.PRIVACY_EXPLAINER.name,
+                            BannerDefinitions.SWITCH_PROFILE.id to
+                                BannerDefinition.SWITCH_PROFILE.name,
+                            BannerDefinitions.CLOUD_CHOOSE_ACCOUNT.id to
+                                BannerDefinition.CLOUD_CHOOSE_ACCOUNT.name,
+                            BannerDefinitions.CLOUD_CHOOSE_PROVIDER.id to
+                                BannerDefinition.CLOUD_CHOOSE_PROVIDER.name,
+                            BannerDefinitions.CLOUD_MEDIA_AVAILABLE.id to
+                                BannerDefinition.CLOUD_MEDIA_AVAILABLE.name,
+                        )
+
+                    idMap.forEach { (oldId, newId) ->
+                        // Attempt to update rows with the oldId to the newId.
+                        // This will only update if a conflicting row (newId, appUid, packageName)
+                        // does not already exist.
+                        val updateSql =
+                            """
+                            UPDATE banner_interaction_states
+                            SET bannerId = '$newId'
+                            WHERE bannerId = '$oldId'
+                              AND NOT EXISTS (
+                                SELECT 1
+                                FROM banner_interaction_states AS bis
+                                WHERE bis.bannerId = '$newId'
+                                  AND bis.appUid = banner_interaction_states.appUid
+                                  AND bis.packageName = banner_interaction_states.packageName
+                              )
+                        """
+                        Log.d(TAG, "Migration 2-3: Attempting update for $oldId to $newId")
+                        db.execSQL(updateSql)
+                    }
+                    // Get all valid banner IDs from the BannerDefinition enum.
+                    val validBannerIds = BannerDefinition.values().map { it }
+
+                    // Construct the WHERE clause to find bannerIds NOT IN the valid set.
+                    // SQLite's IN operator requires a comma-separated list of quoted strings.
+                    if (validBannerIds.isNotEmpty()) {
+                        val validIdsString =
+                            validBannerIds.joinToString(
+                                separator = "','",
+                                prefix = "'",
+                                postfix = "'",
+                            )
+                        // Delete rows with bannerId values that are not in the current
+                        // BannerDefinition enum.
+                        val deleteSql =
+                            "DELETE FROM `banner_interaction_states` WHERE `bannerId` NOT IN ($validIdsString)"
+                        Log.i(TAG, "Migration 2 to 3 deleteSql " + deleteSql)
+                        db.execSQL(deleteSql)
+                    } else {
+                        Log.e(TAG, "Migration 2 to 3 validBannerIds is empty")
+                    }
+
+                    Log.i(TAG, "Finished MIGRATION_2_3")
                 }
             }
 
@@ -80,12 +155,31 @@ abstract class PhotopickerDatabase : RoomDatabase() {
                     // We use INSERT OR REPLACE to update existing records or insert new ones
                     db.execSQL(
                         "INSERT OR REPLACE INTO `banner_state` (`bannerId`, `dismissed`, `uid`) " +
-                            "SELECT `bannerId`, `isDismissed`, `appUid` " +
+                            "SELECT CASE `bannerId`" +
+                            "        WHEN '${BannerDefinition.PRIVACY_EXPLAINER}' THEN '${BannerDefinitions.PRIVACY_EXPLAINER.id}'\n" +
+                            "        WHEN '${BannerDefinition.PRIVACY_EXPLAINER_LIMITED_ACCESS}' THEN '${BannerDefinitions.PRIVACY_EXPLAINER.id}'\n" +
+                            "        WHEN '${BannerDefinition.SWITCH_PROFILE}' THEN '${BannerDefinitions.SWITCH_PROFILE.id}'\n" +
+                            "        WHEN '${BannerDefinition.CLOUD_CHOOSE_ACCOUNT}' THEN '${BannerDefinitions.CLOUD_CHOOSE_ACCOUNT.id}'\n" +
+                            "        WHEN '${BannerDefinition.CLOUD_CHOOSE_PROVIDER}' THEN '${BannerDefinitions.CLOUD_CHOOSE_PROVIDER.id}'\n" +
+                            "        WHEN '${BannerDefinition.CLOUD_MEDIA_AVAILABLE}' THEN '${BannerDefinitions.CLOUD_MEDIA_AVAILABLE.id}'\n" +
+                            "    END AS `bannerId`, `isDismissed`, `appUid` " +
                             "FROM `banner_interaction_states`"
                     )
 
                     // Drop the new table to revert schema to version 1
                     db.execSQL("DROP TABLE IF EXISTS `banner_interaction_states`")
+                }
+            }
+
+        /** Database migration from version 3 to version 3 */
+        val MIGRATION_3_2 =
+            object : Migration(3, 2) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    // This migration is intentionally left empty.
+                    // We are acknowledging the version downgrade from 3 to 2
+                    // but not making any data or schema changes, as the existing
+                    // data in banner_interaction_states with v3 bannerIds are valid.
+                    Log.i(TAG, "Executing empty MIGRATION_3_2. No data changes.")
                 }
             }
     }
