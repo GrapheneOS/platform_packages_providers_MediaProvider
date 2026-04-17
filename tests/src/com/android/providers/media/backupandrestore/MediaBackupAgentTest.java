@@ -177,7 +177,7 @@ public class MediaBackupAgentTest {
             scanFileAndCreateBackup(path);
 
             //assume the higher version has a new columns that the has been saved in leveldb
-            LevelDBInstance levelDBInstance = LevelDBManager.getInstance(mLevelDbPath).get();
+            LevelDBInstance levelDBInstance = LevelDBManager.getInstance(mLevelDbPath);
             LevelDBResult levelDBResult = levelDBInstance.query(path);
             String value = getSerialisedValueWithOneColumnMore(levelDBResult);
             levelDBInstance.insert(new LevelDBEntry(path, value));
@@ -212,7 +212,7 @@ public class MediaBackupAgentTest {
             scanFileAndCreateBackup(path);
 
             //assume the higher version has a new columns that the has been saved in leveldb
-            LevelDBInstance levelDBInstance = LevelDBManager.getInstance(mLevelDbPath).get();
+            LevelDBInstance levelDBInstance = LevelDBManager.getInstance(mLevelDbPath);
             LevelDBResult levelDBResult = levelDBInstance.query(path);
             String value = getSerialisedValueWithOneColumnLess(levelDBResult);
             levelDBInstance.insert(new LevelDBEntry(path, value));
@@ -284,7 +284,7 @@ public class MediaBackupAgentTest {
 
     private void assertLevelDbExistsAndHasLatestValues(String path) {
         // check that entry is created in level db for the file
-        LevelDBInstance levelDBInstance = LevelDBManager.getInstance(mLevelDbPath).get();
+        LevelDBInstance levelDBInstance = LevelDBManager.getInstance(mLevelDbPath);
         assertNotNull(levelDBInstance);
 
         // check that entry created in level db has latest value(is_favorite = 1)

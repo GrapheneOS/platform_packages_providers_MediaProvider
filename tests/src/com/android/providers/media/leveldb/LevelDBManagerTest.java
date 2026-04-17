@@ -42,7 +42,7 @@ public class LevelDBManagerTest {
         final Context context = InstrumentationRegistry.getTargetContext();
         String levelDBFile = "test-leveldb";
         final String levelDBPath = context.getFilesDir().getPath() + "/" + levelDBFile;
-        LevelDBInstance levelDBInstance = LevelDBManager.getInstance(levelDBPath).get();
+        LevelDBInstance levelDBInstance = LevelDBManager.getInstance(levelDBPath);
         LevelDBResult levelDBResult;
         try {
 

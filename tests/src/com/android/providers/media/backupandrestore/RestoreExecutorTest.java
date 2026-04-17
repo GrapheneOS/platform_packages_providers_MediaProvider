@@ -114,7 +114,7 @@ public final class RestoreExecutorTest {
         if (!new File(mLevelDbPath).exists()) {
             new File(mLevelDbPath).mkdirs();
         }
-        LevelDBInstance levelDBInstance = LevelDBManager.getInstance(mLevelDbPath).get();
+        LevelDBInstance levelDBInstance = LevelDBManager.getInstance(mLevelDbPath);
         // Stage image file
         File testImageFile = new File(mDownloadsDir,
                 "a_" + SystemClock.elapsedRealtimeNanos() + ".jpg");
@@ -142,7 +142,7 @@ public final class RestoreExecutorTest {
         if (!new File(levelDbPath).exists()) {
             new File(levelDbPath).mkdirs();
         }
-        LevelDBInstance levelDBInstance = LevelDBManager.getInstance(levelDbPath).get();
+        LevelDBInstance levelDBInstance = LevelDBManager.getInstance(levelDbPath);
         // Stage video file
         File testVideoFile = new File(mDownloadsDir,
                 "b_" + SystemClock.elapsedRealtimeNanos() + ".mp4");
@@ -170,7 +170,7 @@ public final class RestoreExecutorTest {
         if (!new File(levelDbPath).exists()) {
             new File(levelDbPath).mkdirs();
         }
-        LevelDBInstance levelDBInstance = LevelDBManager.getInstance(levelDbPath).get();
+        LevelDBInstance levelDBInstance = LevelDBManager.getInstance(levelDbPath);
         // Stage audio file
         File testAudioFile = new File(mDownloadsDir,
                 "c_" + SystemClock.elapsedRealtimeNanos() + ".mp3");
