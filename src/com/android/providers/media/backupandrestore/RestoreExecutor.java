@@ -116,13 +116,11 @@ public final class RestoreExecutor {
 
         LevelDBInstance levelDBInstance;
         try {
-            Optional<LevelDBInstance> instance = LevelDBManager.getInstance(
-                    getRestoredFilePath(context));
-            if (instance.isEmpty()) {
-                Log.e(TAG, "Level db instance is missing");
+            levelDBInstance = LevelDBManager.getInstance(getRestoredFilePath(context));
+            if (levelDBInstance == null) {
+                Log.e(TAG, "Level db instance is null");
                 return Optional.empty();
             }
-            levelDBInstance = instance.get();
         } catch (Exception e) {
             Log.e(TAG, "Failed to get level db instance", e);
             return Optional.empty();

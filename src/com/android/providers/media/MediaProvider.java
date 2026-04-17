@@ -1981,7 +1981,7 @@ public class MediaProvider extends ContentProvider {
         // as null. Repopulates these columns only once for each device.
         LocationMetadataUtils.updateLocationMetadata(getContext(), mExternalDatabase, signal);
 
-        mExternalPrimaryBackupExecutor.doBackup(signal, /* doFullBackup */ false);
+        mExternalPrimaryBackupExecutor.doBackup(signal);
 
         // In Android 15, certain MIME types were introduced that are not supported, this fixes
         // existing data with these unsupported MIME types
@@ -7965,11 +7965,10 @@ public class MediaProvider extends ContentProvider {
     }
 
     /**
-     * Triggers full backup for MediaProvider.
+     * Triggers backup for MediaProvider.
      */
-    public void triggerFullBackup() {
-        mExternalPrimaryBackupExecutor.doBackup(/* cancellationSignal */ null,
-                /* doFullBackup */ true);
+    public void triggerBackup() {
+        mExternalPrimaryBackupExecutor.doBackup(null);
     }
 
     @Nullable
