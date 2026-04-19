@@ -90,8 +90,47 @@ enum class BannerDefinition(
         false,
         null,
         BannerDismissStrategy.PER_UID,
-    ),
+    )
     // keep-sorted end
+    ;
+
+    companion object {
+        const val SYSTEM_PACKAGE_NAME = "system"
+        const val SYSTEM_APP_ID = 0
+        const val INVALID_APP_ID = -1
+
+        /**
+         * Determines the target application package name for a given banner.
+         *
+         * @param bannerDefinition The banner definition.
+         * @param callingPackage Package name of the calling app
+         * @return The calling package name if the banner is dismissible per UID, otherwise
+         *   "system".
+         */
+        fun getTargetAppName(bannerDefinition: BannerDefinition, callingPackage: String?): String? {
+            return if (bannerDefinition.dismissiblePer == BannerDismissStrategy.PER_UID) {
+                callingPackage ?: null
+            } else {
+                SYSTEM_PACKAGE_NAME
+            }
+        }
+
+        /**
+         * Determines the target application UID for a given banner.
+         *
+         * @param bannerDefinition The banner definition.
+         * @param callingPackageUid Uid of the calling app
+         * @return The calling package UID if the banner is dismissible per UID, otherwise the
+         *   system UID (0).
+         */
+        fun getTargetAppId(bannerDefinition: BannerDefinition, callingPackageUid: Int?): Int {
+            return if (bannerDefinition.dismissiblePer == BannerDismissStrategy.PER_UID) {
+                callingPackageUid ?: INVALID_APP_ID
+            } else {
+                SYSTEM_APP_ID
+            }
+        }
+    }
 }
 
 /** Defines the strategy for how a banner's dismissal is tracked and persisted. */

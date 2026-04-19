@@ -16,6 +16,7 @@
 
 package com.android.photopicker.core.database
 
+import androidx.room.Room
 import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
@@ -42,6 +43,29 @@ class PhotopickerDatabaseMigrationTest {
             PhotopickerDatabase::class.java.canonicalName,
             FrameworkSQLiteOpenHelperFactory(),
         )
+
+    // Add other upgrade migrations added to the photopicker database to this test
+    @Test
+    @Throws(IOException::class)
+    fun testAllUpgradeMigrations() {
+        // Create earliest version of the database.
+        helper.createDatabase(TEST_DB, 1).apply { close() }
+
+        // Open latest version of the database. Room validates the schema
+        // once all migrations execute.
+        Room.databaseBuilder(
+                InstrumentationRegistry.getInstrumentation().targetContext,
+                PhotopickerDatabase::class.java,
+                TEST_DB,
+            )
+            .addMigrations(
+                PhotopickerDatabase.MIGRATION_1_2,
+                PhotopickerDatabase.MIGRATION_2_3,
+                PhotopickerDatabase.MIGRATION_3_4,
+            )
+            .build()
+            .apply { openHelper.writableDatabase.close() }
+    }
 
     @Test
     @Throws(IOException::class)
@@ -304,5 +328,56 @@ class PhotopickerDatabaseMigrationTest {
         assertThat(cursor.getInt(shownCountIndex)).isEqualTo(1)
 
         cursor.close()
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrate3To4() {
+        // Create the database in version 3
+        helper.createDatabase(TEST_DB, version = 3).close()
+
+        // Run the migration to version 4
+        database =
+            helper.runMigrationsAndValidate(TEST_DB, 4, true, PhotopickerDatabase.MIGRATION_3_4)
+
+        // Verify that the new table 'user_cloud_media_provider_selection' exists and has the
+        // correct columns
+        val cursor = database.query("SELECT * FROM `user_cloud_media_provider_selection`")
+        val columns = cursor.columnNames.toList()
+
+        assertThat(columns.contains("userId")).isTrue()
+        assertThat(columns.contains("authority")).isTrue()
+        assertThat(cursor.count).isEqualTo(0) // Should be empty initially
+
+        cursor.close()
+        database.close()
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun migrateDowngrade4To3() {
+        // Create the database in version 4
+        var db =
+            helper.createDatabase(TEST_DB, 4).apply {
+                // Insert some test data into user_cloud_media_provider_selection
+                execSQL(
+                    "INSERT INTO `user_cloud_media_provider_selection` " +
+                        "(userId, authority) VALUES (0, 'com.example.authority')"
+                )
+                close()
+            }
+
+        // Run migration back to version 3
+        db = helper.runMigrationsAndValidate(TEST_DB, 3, true, PhotopickerDatabase.MIGRATION_4_3)
+
+        // Verify the user_cloud_media_provider_selection table was dropped
+        val tableCheckCursor =
+            db.query(
+                "SELECT name FROM sqlite_master WHERE type='table' AND " +
+                    "name='user_cloud_media_provider_selection'"
+            )
+        assertThat(tableCheckCursor.count).isEqualTo(0)
+        tableCheckCursor.close()
+        db.close()
     }
 }

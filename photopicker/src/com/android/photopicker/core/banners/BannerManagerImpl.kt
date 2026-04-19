@@ -19,6 +19,11 @@ package com.android.photopicker.core.banners
 import android.os.UserHandle
 import android.util.Log
 import androidx.annotation.VisibleForTesting
+import com.android.photopicker.core.banners.BannerDefinition.Companion.INVALID_APP_ID
+import com.android.photopicker.core.banners.BannerDefinition.Companion.SYSTEM_APP_ID
+import com.android.photopicker.core.banners.BannerDefinition.Companion.SYSTEM_PACKAGE_NAME
+import com.android.photopicker.core.banners.BannerDefinition.Companion.getTargetAppId
+import com.android.photopicker.core.banners.BannerDefinition.Companion.getTargetAppName
 import com.android.photopicker.core.configuration.ConfigurationManager
 import com.android.photopicker.core.database.DatabaseManager
 import com.android.photopicker.core.features.FeatureManager
@@ -63,9 +68,6 @@ class BannerManagerImpl(
     companion object {
         val TAG = "PhotopickerBannerManager"
         const val GET_BANNER_PRIORITY_TIMEOUT_MS = 1000L
-        private const val SYSTEM_PACKAGE_NAME = "system"
-        private const val SYSTEM_APP_ID = 0
-        private const val INVALID_APP_ID = -1
     }
 
     private val _bannerFlowBylocation =
@@ -222,35 +224,6 @@ class BannerManagerImpl(
     }
 
     /**
-     * Determines the target application package name for a given banner.
-     *
-     * @param bannerDefinition The banner definition.
-     * @return The calling package name if the banner is dismissible per UID, otherwise "system".
-     */
-    private fun getTargetAppName(bannerDefinition: BannerDefinition): String? {
-        return if (bannerDefinition.dismissiblePer == BannerDismissStrategy.PER_UID) {
-            configurationManager.configuration.value.callingPackage ?: null
-        } else {
-            SYSTEM_PACKAGE_NAME
-        }
-    }
-
-    /**
-     * Determines the target application UID for a given banner.
-     *
-     * @param bannerDefinition The banner definition.
-     * @return The calling package UID if the banner is dismissible per UID, otherwise the system
-     *   UID (0).
-     */
-    private fun getTargetAppId(bannerDefinition: BannerDefinition): Int {
-        return if (bannerDefinition.dismissiblePer == BannerDismissStrategy.PER_UID) {
-            configurationManager.configuration.value.callingPackageUid ?: INVALID_APP_ID
-        } else {
-            SYSTEM_APP_ID
-        }
-    }
-
-    /**
      * Persists the provided [BannerInteractionState] to the database.
      *
      * @param state The state to save.
@@ -278,8 +251,16 @@ class BannerManagerImpl(
     override suspend fun markBannerAsManuallyDismissed(bannerDefinition: BannerDefinition) {
         if (!bannerDefinition.manualDismissible) return
 
-        val targetAppId = getTargetAppId(bannerDefinition)
-        val targetAppName = getTargetAppName(bannerDefinition)
+        val targetAppId =
+            getTargetAppId(
+                bannerDefinition,
+                configurationManager.configuration.value.callingPackageUid,
+            )
+        val targetAppName =
+            getTargetAppName(
+                bannerDefinition,
+                configurationManager.configuration.value.callingPackage,
+            )
         if (targetAppName == null || targetAppId == INVALID_APP_ID) {
             // If there is no calling app info set in configuration then
             // dismissible state for the banner can't actually be updated.
@@ -695,8 +676,16 @@ class BannerManagerImpl(
     private suspend fun recordBannerShown(bannerDefinition: BannerDefinition) {
         if (!bannerDefinition.autoDismissible || bannerDefinition.maxShowCount == null) return
 
-        val targetAppId = getTargetAppId(bannerDefinition)
-        val targetAppName = getTargetAppName(bannerDefinition)
+        val targetAppId =
+            getTargetAppId(
+                bannerDefinition,
+                configurationManager.configuration.value.callingPackageUid,
+            )
+        val targetAppName =
+            getTargetAppName(
+                bannerDefinition,
+                configurationManager.configuration.value.callingPackage,
+            )
         if (targetAppName == null || targetAppId == INVALID_APP_ID) {
             // If there is no calling app info set in configuration then
             // dismissible state for the banner can't actually be updated.
