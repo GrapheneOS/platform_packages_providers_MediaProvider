@@ -673,6 +673,41 @@ public class AppSearchDbManagerTest {
                 List.of(MEDIA_TYPE_AUDIO)).isEmpty());
     }
 
+    @Test
+    public void testInsertDocuments_mergesMissingFields() throws Exception {
+        // Initial indexing: Create a document with all fields populated
+        long fileId = 1001L;
+        MediaItem initialItem = new MediaItem(fileId, MEDIA_TYPE_IMAGE, 10000,
+                VOLUME_EXTERNAL_PRIMARY);
+        initialItem.setMetadataExtracted("metadata_v1");
+        initialItem.setLocationExtracted("location_v1");
+        initialItem.setLabelsExtracted("labels_v1");
+        EmbeddingVector embedding = getEmbeddingForText("dog");
+        initialItem.setEmbeddings(List.of(embedding));
+
+        mAppSearchDbManager.upsertDocuments(List.of(initialItem), /* updateOnly */ false);
+
+        // Prepare partially complete item for update: Only metadataExtracted is provided.
+        MediaItem partialItem = new MediaItem(fileId, MEDIA_TYPE_IMAGE, 10000,
+                VOLUME_EXTERNAL_PRIMARY);
+        partialItem.setMetadataExtracted("metadata_v2");
+
+        mAppSearchDbManager.upsertDocuments(List.of(partialItem), /* updateOnly */ false);
+
+        // Retrieve the document and check fields
+        List<GenericDocument> docs = mAppSearchDbManager.getDocumentsByFileIds(List.of(fileId));
+        assertEquals(1, docs.size());
+        GenericDocument doc = docs.get(0);
+
+        assertEquals("metadata_v2", doc.getPropertyString(MediaItem.PROPERTY_METADATA_EXTRACTED));
+        assertEquals("location_v1", doc.getPropertyString(MediaItem.PROPERTY_LOCATION_EXTRACTED));
+        assertEquals("labels_v1", doc.getPropertyString(MediaItem.PROPERTY_LABELS_EXTRACTED));
+        androidx.appsearch.app.EmbeddingVector[] vectors = doc.getPropertyEmbeddingArray(
+                MediaItem.PROPERTY_EMBEDDINGS);
+        assertEquals(1, vectors.length);
+        assertEquals(MODEL_SIG, vectors[0].getModelSignature());
+    }
+
     private void deleteAllDocuments() throws Exception {
         SearchSpec searchSpec = new SearchSpec.Builder()
                 .addFilterNamespaces(AppSearchDbManager.NAMESPACE)

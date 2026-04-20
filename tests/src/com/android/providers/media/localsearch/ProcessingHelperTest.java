@@ -16,11 +16,15 @@
 
 package com.android.providers.media.localsearch;
 
+import static com.android.providers.media.MediaProvider.MEDIAPROVIDER_PREFS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.FILE_ID_COLUMN;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.GEN_MODIFIED;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.LOCATION_LABEL_STATUS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_LABEL_STATUS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_PROCESSING_STATUS_TABLE;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.METADATA_LABEL_STATUS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_COMPLETED;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_UNPROCESSED;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_LOCATION_LABEL;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_MEDIA_LABEL;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_METADATA_LABEL;
@@ -38,6 +42,7 @@ import static org.mockito.Mockito.mock;
 
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.location.Geocoder;
 import android.net.Uri;
@@ -443,6 +448,52 @@ public class ProcessingHelperTest {
         assertThat(allRemainingIdsInProcessingTable).containsExactlyElementsIn(expectedIds);
     }
 
+    @Test
+    public void testResetProcessingStateOnLocaleChange() {
+        // Setup: Insert some rows into MEDIA_PROCESSING_STATUS_TABLE with STATUS_COMPLETED
+        mDatabaseHelper.runWithTransaction((db) -> {
+            ContentValues values1 = new ContentValues();
+            values1.put(FILE_ID_COLUMN, 1L);
+            values1.put(GEN_MODIFIED, 50);
+            values1.put(METADATA_LABEL_STATUS, STATUS_COMPLETED);
+            db.insert(MEDIA_PROCESSING_STATUS_TABLE, null, values1);
+
+            ContentValues values2 = new ContentValues();
+            values2.put(FILE_ID_COLUMN, 2L);
+            values2.put(GEN_MODIFIED, 51);
+            values2.put(METADATA_LABEL_STATUS, STATUS_COMPLETED);
+            db.insert(MEDIA_PROCESSING_STATUS_TABLE, null, values2);
+            return null;
+        });
+
+        SharedPreferences prefs = mIsolatedContext.getSharedPreferences(MEDIAPROVIDER_PREFS,
+                Context.MODE_PRIVATE);
+        prefs.edit().putLong(LAST_GEN_MODIFIED_WITH_METADATA_LABEL, 100L).apply();
+
+        // Verify initial state
+        verifyStatus(STATUS_COMPLETED);
+        assertThat(prefs.getLong(LAST_GEN_MODIFIED_WITH_METADATA_LABEL, -1L)).isEqualTo(100L);
+
+        ProcessingUtils.resetProcessingStateOnLocaleChange(mIsolatedContext, mDatabaseHelper);
+
+        // Check database rows are STATUS_UNPROCESSED and shared preference is reset to 0
+        verifyStatus(STATUS_UNPROCESSED);
+        assertThat(prefs.getLong(LAST_GEN_MODIFIED_WITH_METADATA_LABEL, -1L)).isEqualTo(0L);
+    }
+
+    private void verifyStatus(int expectedStatus) {
+        mDatabaseHelper.runWithoutTransaction((db) -> {
+            try (Cursor c = db.query(MEDIA_PROCESSING_STATUS_TABLE,
+                    new String[]{METADATA_LABEL_STATUS}, /* selection */ null,
+                    /* selectionArgs */ null, /* groupBy */ null, /* having */ null,
+                    /* orderBy */ null)) {
+                while (c.moveToNext()) {
+                    assertEquals(expectedStatus, c.getInt(0));
+                }
+            }
+            return null;
+        });
+    }
 
     /**
      * Helper to insert a file into the real (isolated) SQLute DV
