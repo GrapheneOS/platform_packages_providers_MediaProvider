@@ -109,6 +109,7 @@ TEST(Test, ComboboxReadOnlyGetFormWidgetInfo) {
     EXPECT_EQ(-1, result.max_length());
     EXPECT_EQ(0.0, result.font_size());
     EXPECT_EQ("Combo_ReadOnly", result.accessibility_label());
+    EXPECT_EQ("Combo_ReadOnly", result.widget_name());
 
     // We should not waste time populating options for read-only boxes since we
     // can't change them.
@@ -170,6 +171,7 @@ TEST(Test, ComboboxUneditableGetFormWidgetInfo) {
     EXPECT_EQ(-1, result.max_length());
     EXPECT_EQ(0.0, result.font_size());
     EXPECT_EQ("Combo1", result.accessibility_label());
+    EXPECT_EQ("Combo1", result.widget_name());
 
     EXPECT_TRUE(result.HasOptions());
     EXPECT_EQ(26, result.OptionCount());
@@ -236,6 +238,7 @@ TEST(Test, ComboboxEditableGetFormWidgetInfo) {
     EXPECT_EQ(-1, result.max_length());
     EXPECT_TRUE(std::abs(12.0 - result.font_size()) < kFontSizeComparisonDelta);
     EXPECT_EQ("Combo_Editable", result.accessibility_label());
+    EXPECT_EQ("Combo_Editable", result.widget_name());
 
     EXPECT_TRUE(result.HasOptions());
     EXPECT_EQ(3, result.OptionCount());
