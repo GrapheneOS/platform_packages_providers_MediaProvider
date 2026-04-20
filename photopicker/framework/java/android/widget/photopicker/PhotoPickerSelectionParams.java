@@ -82,12 +82,12 @@ public final class PhotoPickerSelectionParams implements Parcelable {
      */
     private PhotoPickerSelectionParams(Parcel in) {
         mMaxMediaItemSizeInBytes = in.readLong();
-        long maxDurationSeconds = in.readLong();
-        mMaxVideoDuration = maxDurationSeconds == UNSET_PARAM
-                ? null : Duration.ofSeconds(maxDurationSeconds);
-        long minDurationSeconds = in.readLong();
-        mMinVideoDuration = minDurationSeconds == UNSET_PARAM
-                ? null : Duration.ofSeconds(minDurationSeconds);
+        long maxDurationNanos = in.readLong();
+        mMaxVideoDuration = maxDurationNanos == UNSET_PARAM
+                ? null : Duration.ofNanos(maxDurationNanos);
+        long minDurationNanos = in.readLong();
+        mMinVideoDuration = minDurationNanos == UNSET_PARAM
+                ? null : Duration.ofNanos(minDurationNanos);
         mMaxMediaItemResolutionInPixels = in.readLong();
         mMinMediaItemResolutionInPixels = in.readLong();
         List<String> mimeTypes = new ArrayList<>();
@@ -101,9 +101,9 @@ public final class PhotoPickerSelectionParams implements Parcelable {
     public void writeToParcel(@NonNull Parcel dest, int flags) {
         dest.writeLong(mMaxMediaItemSizeInBytes);
         dest.writeLong(mMaxVideoDuration != null
-                ? mMaxVideoDuration.toSeconds() : UNSET_PARAM);
+                ? mMaxVideoDuration.toNanos() : UNSET_PARAM);
         dest.writeLong(mMinVideoDuration != null
-                ? mMinVideoDuration.toSeconds() : UNSET_PARAM);
+                ? mMinVideoDuration.toNanos() : UNSET_PARAM);
         dest.writeLong(mMaxMediaItemResolutionInPixels);
         dest.writeLong(mMinMediaItemResolutionInPixels);
         dest.writeStringList(mMimeTypes);

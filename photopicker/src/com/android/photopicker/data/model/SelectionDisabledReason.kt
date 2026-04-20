@@ -100,11 +100,14 @@ enum class SelectionDisabledReason {
                 checkNotNull(selectionParams.minVideoDuration) {
                     "Min video duration param cannot be null when disabled reason is FALLS_BELOW_MIN_DURATION."
                 }
-                val minDuration = selectionParams.minVideoDuration!!.toSeconds()
+                val minDurationNanosPart = selectionParams.minVideoDuration!!.toNanosPart()
+                val minDurationSeconds = selectionParams.minVideoDuration!!.toSeconds()
+                val minDurationRoundedUpSeconds =
+                    if (minDurationNanosPart > 0) minDurationSeconds + 1 else minDurationSeconds
                 resources.getString(
                     R.string.photopicker_selection_min_video_duration_error,
                     appName,
-                    localizationHelper.getLocalizedCount(minDuration),
+                    localizationHelper.getLocalizedCount(minDurationRoundedUpSeconds),
                 )
             }
             EXCEEDS_MAX_RESOLUTION -> {
