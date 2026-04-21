@@ -69,24 +69,22 @@ public class SearchMediaExecutor {
 
     private final Map<String, CancellationSignal> mCancellationSignalMap =
             new ConcurrentHashMap<>();
-    private Context mContext;
-    private Handler mHandler;
-    private Optional<AppSearchDbManager> mAppSearchDbManager = Optional.empty();
+    private final Context mContext;
+    private final Handler mHandler;
+    private final AppSearchDbManager mAppSearchDbManager;
     private Optional<RestrictedQueryChecker> mRestrictedQueryChecker = Optional.empty();
     private Optional<ODIMWrapper> mODIMWrapper = Optional.empty();
 
-    public SearchMediaExecutor(Context context) {
+    public SearchMediaExecutor(Context context) throws Exception {
         final long start = System.currentTimeMillis();
         try {
-            mAppSearchDbManager = Optional.of(new AppSearchDbManager(context));
+            mAppSearchDbManager = new AppSearchDbManager(context);
             mContext = context;
             mHandler = SearchMediaServiceBackgroundThread.getHandler();
             if (Flags.enableMediaLabelProcessing() && SdkLevel.isAtLeastC()) {
                 mODIMWrapper = Optional.of(
                         new ODIMWrapper(mContext, ForegroundThread.getExecutor()));
             }
-        } catch (Exception e) {
-            Log.e(TAG, "Failed to initialize AppSearchDbManager", e);
         } finally {
             Log.d(TAG, "SearchMediaExecutor took " + (System.currentTimeMillis() - start)
                     + "ms to initialise");
@@ -97,20 +95,21 @@ public class SearchMediaExecutor {
     void searchMedia(@NonNull String searchText, @NonNull String searchId,
             @NonNull Bundle searchParams,
             @NonNull OutcomeReceiver<SearchMediaResultPage, SearchMediaException> receiver) {
-        Trace.beginAsyncSection("SearchMediaExecutor.onSearchMedia", searchId.hashCode());
+        int uniqueCookie = searchId.hashCode();
+        Trace.beginAsyncSection("SearchMediaExecutor.onSearchMedia", uniqueCookie);
 
         if (searchText == null) {
             receiver.onError(new SearchMediaException(searchId, "Search text is null.",
                     SearchMediaException.ERROR_INVALID_ARGUMENTS, /* retryable */ false));
-            Trace.endAsyncSection("SearchMediaExecutor.onSearchMedia", searchId.hashCode());
+            Trace.endAsyncSection("SearchMediaExecutor.onSearchMedia", uniqueCookie);
             return;
         }
 
-        if (mAppSearchDbManager.isEmpty()) {
-            receiver.onError(new SearchMediaException(searchId, "AppSearchDbManager is not "
-                    + "initialized, cannot perform search. Please try again later.",
-                    SearchMediaException.ERROR_UNKNOWN, /* retryable */ true));
-            Trace.endAsyncSection("SearchMediaExecutor.onSearchMedia", searchId.hashCode());
+        if (searchText.length() > MAX_ALLOWED_SEARCH_TEXT_LENGTH) {
+            receiver.onError(new SearchMediaException(searchId, "Please limit search text to "
+                    + MAX_ALLOWED_SEARCH_TEXT_LENGTH + " characters or less.",
+                    SearchMediaException.ERROR_INVALID_ARGUMENTS, /* retryable */ false));
+            Trace.endAsyncSection("SearchMediaExecutor.onSearchMedia", uniqueCookie);
             return;
         }
 
@@ -124,15 +123,7 @@ public class SearchMediaExecutor {
             final long start = System.currentTimeMillis();
             if (isCancelled(uniqueSearchId)) {
                 Log.i(TAG, "Search was cancelled for searchId: " + searchId);
-                Trace.endAsyncSection("SearchMediaExecutor.onSearchMedia", searchId.hashCode());
-                return;
-            }
-
-            if (searchText.length() > MAX_ALLOWED_SEARCH_TEXT_LENGTH) {
-                receiver.onError(new SearchMediaException(searchId, "Please limit search text to "
-                        + MAX_ALLOWED_SEARCH_TEXT_LENGTH + " characters or less.",
-                        SearchMediaException.ERROR_INVALID_ARGUMENTS, /* retryable */ false));
-                Trace.endAsyncSection("SearchMediaExecutor.onSearchMedia", searchId.hashCode());
+                Trace.endAsyncSection("SearchMediaExecutor.onSearchMedia", uniqueCookie);
                 return;
             }
 
@@ -141,7 +132,7 @@ public class SearchMediaExecutor {
                 Log.d(TAG, "Query checker failed to load, returning empty results");
                 receiver.onResult(new SearchMediaResultPage(searchId,
                         /* searchResults */ new ArrayList<>(), /* extras */ Bundle.EMPTY));
-                Trace.endAsyncSection("SearchMediaExecutor.onSearchMedia", searchId.hashCode());
+                Trace.endAsyncSection("SearchMediaExecutor.onSearchMedia", uniqueCookie);
                 return;
             }
 
@@ -150,7 +141,7 @@ public class SearchMediaExecutor {
                 Log.d(TAG, "Query is restricted, returning empty results");
                 receiver.onResult(new SearchMediaResultPage(searchId,
                         /* searchResults */ new ArrayList<>(), /* extras */ Bundle.EMPTY));
-                Trace.endAsyncSection("SearchMediaExecutor.onSearchMedia", searchId.hashCode());
+                Trace.endAsyncSection("SearchMediaExecutor.onSearchMedia", uniqueCookie);
                 return;
             }
 
@@ -172,7 +163,7 @@ public class SearchMediaExecutor {
                 } finally {
                     mCancellationSignalMap.remove(uniqueSearchId);
                 }
-                Trace.endAsyncSection("SearchMediaExecutor.onSearchMedia", searchId.hashCode());
+                Trace.endAsyncSection("SearchMediaExecutor.onSearchMedia", uniqueCookie);
                 return;
             }
 
@@ -195,7 +186,7 @@ public class SearchMediaExecutor {
                 mCancellationSignalMap.remove(uniqueSearchId);
             }
             Log.d(TAG, "searchMedia took " + (System.currentTimeMillis() - start) + "ms");
-            Trace.endAsyncSection("SearchMediaExecutor.onSearchMedia", searchId.hashCode());
+            Trace.endAsyncSection("SearchMediaExecutor.onSearchMedia", uniqueCookie);
         });
     }
 
@@ -220,10 +211,7 @@ public class SearchMediaExecutor {
 
     void disconnect() {
         final long start = System.currentTimeMillis();
-        if (mAppSearchDbManager.isPresent()) {
-            mAppSearchDbManager.get().disconnect();
-            mAppSearchDbManager = Optional.empty();
-        }
+        mAppSearchDbManager.disconnect();
         mCancellationSignalMap.clear();
         Log.d(TAG, "disconnect() took " + (System.currentTimeMillis() - start) + "ms");
     }
@@ -264,7 +252,7 @@ public class SearchMediaExecutor {
         final long startTimeMillis = SystemClock.elapsedRealtime();
         Trace.beginSection("SearchMediaExecutor.getSearchResults");
         try (SearchResults searchResults =
-                     mAppSearchDbManager.get().searchDocuments(queryString, searchSpec)) {
+                     mAppSearchDbManager.searchDocuments(queryString, searchSpec)) {
             return retrieveSearchResults(searchResults, searchParams);
         } catch (Exception ex) {
             Log.e(TAG, "Failed to get search results from Appsearch DB", ex);
@@ -370,8 +358,7 @@ public class SearchMediaExecutor {
     @VisibleForTesting
     protected Optional<EmbeddingVector> getEmbeddingForSearchText(String searchText,
             CancellationSignal signal) {
-        if (!Flags.enableMediaLabelProcessing() || mODIMWrapper.isEmpty()
-                || !SdkLevel.isAtLeastC()) {
+        if (mODIMWrapper.isEmpty() || !SdkLevel.isAtLeastC()) {
             return Optional.empty();
         }
 

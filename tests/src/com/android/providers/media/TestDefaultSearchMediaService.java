@@ -30,13 +30,13 @@ public class TestDefaultSearchMediaService extends DefaultSearchMediaService {
 
     @Override
     public void onCreate() {
-        SearchMediaExecutor searchMediaExecutor = null;
         try {
-            searchMediaExecutor = new TestSearchMediaExecutor(this);
+            SearchMediaExecutor searchMediaExecutor = new TestSearchMediaExecutor(this);
+            setSearchMediaExecutor(searchMediaExecutor);
+            setServiceAvailable(true);
         } catch (Exception e) {
-            Log.e(TAG, "Failed to initialize SearchMediaServiceExecutor", e);
+            Log.e(TAG, "Failed to initialize SearchMediaExecutor", e);
         }
-        setSearchMediaExecutor(searchMediaExecutor);
     }
 
     @Override

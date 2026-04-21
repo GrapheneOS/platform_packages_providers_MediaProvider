@@ -29,7 +29,7 @@ import com.android.providers.media.localsearch.SearchMediaExecutor;
 import java.util.Optional;
 
 public class TestSearchMediaExecutor extends SearchMediaExecutor {
-    public TestSearchMediaExecutor(Context context) {
+    public TestSearchMediaExecutor(Context context) throws Exception {
         super(context);
     }
 

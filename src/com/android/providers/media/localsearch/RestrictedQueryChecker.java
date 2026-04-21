@@ -85,9 +85,6 @@ public final class RestrictedQueryChecker {
     }
 
     private static String normalize(String input) {
-        if (input == null) {
-            return "";
-        }
         String lowered = input.toLowerCase(Locale.ROOT);
         return Normalizer.normalize(lowered, Normalizer.Form.NFKC);
     }

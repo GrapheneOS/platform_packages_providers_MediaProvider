@@ -19,9 +19,12 @@ package com.android.providers.media.localsearch;
 import static com.android.providers.media.localsearch.ProcessingUtils.isDefaultSearchMediaServiceSupported;
 
 import android.annotation.NonNull;
+import android.annotation.Nullable;
 import android.app.ondeviceintelligence.OnDeviceIntelligenceManager;
+import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.IBinder;
 import android.os.OutcomeReceiver;
 import android.provider.SearchMediaException;
 import android.provider.SearchMediaResultPage;
@@ -45,6 +48,7 @@ import com.android.modules.utils.build.SdkLevel;
 public class DefaultSearchMediaService extends SearchMediaService {
     private static final String TAG = DefaultSearchMediaService.class.getSimpleName();
     private SearchMediaExecutor mSearchMediaExecutor;
+    private boolean mIsServiceAvailable;
 
     @Override
     public void onCreate() {
@@ -52,14 +56,30 @@ public class DefaultSearchMediaService extends SearchMediaService {
 
         if (!isDefaultSearchMediaServiceSupported(this)) {
             Log.e(TAG, "DefaultSearchMediaService is not supported.");
+            mIsServiceAvailable = false;
             return;
         }
 
         try {
             mSearchMediaExecutor = new SearchMediaExecutor(this);
         } catch (Exception e) {
-            Log.e(TAG, "Failed to initialize SearchMediaServiceExecutor", e);
+            Log.e(TAG, "Failed to initialize SearchMediaExecutor", e);
+            mIsServiceAvailable = false;
+            return;
         }
+
+        mIsServiceAvailable = true;
+    }
+
+    @Nullable
+    @Override
+    public IBinder onBind(@Nullable Intent intent) {
+        if (!mIsServiceAvailable) {
+            Log.e(TAG, "DefaultSearchMediaService is not initialized.");
+            return null;
+        }
+
+        return super.onBind(intent);
     }
 
     @Override
@@ -67,47 +87,22 @@ public class DefaultSearchMediaService extends SearchMediaService {
     public void onSearchMedia(@NonNull String searchText, @NonNull String searchId,
             @NonNull Bundle searchParams,
             @NonNull OutcomeReceiver<SearchMediaResultPage, SearchMediaException> receiver) {
-        if (!isDefaultSearchMediaServiceSupported(this)) {
-            throw new UnsupportedOperationException("DefaultSearchMediaService is not supported.");
-        }
-
-        if (mSearchMediaExecutor == null) {
-            Log.e(TAG, "SearchMediaExecutor is not initialized.");
-            receiver.onError(new SearchMediaException(searchId,
-                    "SearchMediaExecutor is not initialized.",
-                    SearchMediaException.ERROR_UNKNOWN,
-                    /* retryable */ true));
-            return;
-        }
-
         mSearchMediaExecutor.searchMedia(searchText, searchId, searchParams, receiver);
     }
 
     @Override
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     public void onCancelSearch(@NonNull String searchId) {
-        if (!isDefaultSearchMediaServiceSupported(this)) {
-            throw new UnsupportedOperationException("DefaultSearchMediaService is not supported.");
-        }
-
-        if (mSearchMediaExecutor == null) {
-            return;
-        }
-
         mSearchMediaExecutor.cancelSearch(searchId);
     }
 
     /**
-     * {@link isDefaultSearchMediaServiceSupported} checks if media embedding processing is
-     * supported and the device targets Android SDK version C+.
+     * Checks if media embedding processing is supported and the device targets Android SDK
+     * version C+.
      */
     @Override
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     public boolean onCheckSemanticSearchSupport() {
-        if (!isDefaultSearchMediaServiceSupported(this)) {
-            throw new UnsupportedOperationException("DefaultSearchMediaService is not supported.");
-        }
-
         boolean isODIServiceAvailable = false;
         if (SdkLevel.isAtLeastC()) {
             isODIServiceAvailable =
@@ -118,12 +113,7 @@ public class DefaultSearchMediaService extends SearchMediaService {
 
     @Override
     public void onDestroy() {
-        if (!isDefaultSearchMediaServiceSupported(this)) {
-            Log.e(TAG, "DefaultSearchMediaService is not supported.");
-            return;
-        }
-
-        if (mSearchMediaExecutor != null) {
+        if (mIsServiceAvailable) {
             mSearchMediaExecutor.disconnect();
         }
     }
@@ -134,5 +124,12 @@ public class DefaultSearchMediaService extends SearchMediaService {
     @VisibleForTesting
     protected void setSearchMediaExecutor(SearchMediaExecutor searchMediaExecutor) {
         mSearchMediaExecutor = searchMediaExecutor;
+    }
+
+    /**
+     * To be used for testing only
+     */
+    protected void setServiceAvailable(boolean isServiceAvailable) {
+        mIsServiceAvailable = isServiceAvailable;
     }
 }
