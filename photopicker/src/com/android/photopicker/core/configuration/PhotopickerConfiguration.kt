@@ -21,12 +21,16 @@ import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.media.ApplicationMediaCapabilities
 import android.net.Uri
+import android.os.Build
 import android.os.SystemProperties
 import android.os.UserHandle
 import android.provider.MediaStore
 import android.util.Log
+import android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams
 import android.widget.photopicker.PhotoPickerSelectionParams
 import android.widget.photopicker.PhotoPickerUiCustomizationParams
+import androidx.annotation.RequiresApi
+import androidx.annotation.VisibleForTesting
 import com.android.photopicker.core.navigation.PhotopickerDestinations
 import com.android.photopicker.data.model.AspectRatio
 import com.android.photopicker.features.highlightmediaresults.model.HighlightQuery
@@ -97,6 +101,9 @@ enum class PhotopickerRuntimeEnv {
  *   [MediaStore.EXTRA_PICK_IMAGES_UI_CUSTOMIZATION_PARAMS] with default value of null.
  * @property embeddedCollapsedModeScrollingEnabled whether the embedded photopicker allows scrolling
  *   when in a collapsed state.
+ * @property embeddedUiCustomizationParams a [EmbeddedPhotoPickerUiCustomizationParams] object from
+ *   [android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo] set by calling app for embedded
+ *   photopicker with default value of null.
  * @property deviceIsDebuggable if the device is running a build which has [ro.debuggable == 1]
  * @property flags a snapshot of the relevant flags in [DeviceConfig]. These are not live values.
  * @property sessionId identifies the current photopicker session
@@ -123,6 +130,7 @@ data class PhotopickerConfiguration(
     val selectionParams: PhotoPickerSelectionParams? = null,
     val uiCustomizationParams: PhotoPickerUiCustomizationParams? = null,
     val embeddedCollapsedModeScrollingEnabled: Boolean = false,
+    val embeddedUiCustomizationParams: EmbeddedPhotoPickerUiCustomizationParams? = null,
     val deviceIsDebuggable: Boolean = buildIsDebuggable,
     val flags: PhotopickerFlags = PhotopickerFlags(),
     val sessionId: Int,
@@ -256,20 +264,50 @@ data class PhotopickerConfiguration(
 
     /**
      * Returns the target aspect ratio for all grids displaying media items in the current session.
-     * If [PhotoPickerUiCustomizationParams] is not set then it defaults to 1:1 (Square).
+     * If neither [PhotoPickerUiCustomizationParams] (for ACTIVITY/DESKTOP runtime) nor
+     * [EmbeddedPhotoPickerUiCustomizationParams] or [PhotoPickerUiCustomizationParams] (for
+     * EMBEDDED runtime) is set, it defaults to 1:1 (Square).
      *
      * @return The target [AspectRatio] for media grid items.
      */
     fun getAspectRatioForMediaItemGrids(): AspectRatio {
-        return when {
+        val aspectRatioParam: Int? =
+            when (runtimeEnv) {
+                PhotopickerRuntimeEnv.EMBEDDED -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        embeddedUiCustomizationParams?.aspectRatio
+                            ?: uiCustomizationParams?.aspectRatio
+                    } else {
+                        // EMBEDDED runtime is only supported from Android U+.
+                        null
+                    }
+                }
 
+                PhotopickerRuntimeEnv.ACTIVITY,
+                PhotopickerRuntimeEnv.DESKTOP -> uiCustomizationParams?.aspectRatio
+            }
+
+        return if (
+            aspectRatioParam == EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16
+        ) {
             // If params exist AND the ratio is set to 9:16, return 9:16.
-            uiCustomizationParams?.aspectRatio ==
-                PhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16 ->
-                AspectRatio.PORTRAIT_9_16
-
+            AspectRatio.PORTRAIT_9_16
+        } else {
             // For everything else
-            else -> AspectRatio.SQUARE_1_1
+            AspectRatio.SQUARE_1_1
         }
+    }
+
+    /**
+     * Returns whether the selection bar should be visible in embedded picker in expanded mode
+     *
+     * @return `true` if the selection bar should be visible, `false` otherwise.
+     */
+    @VisibleForTesting
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun getSelectionBarVisibilityInExpanded(): Boolean {
+        // Return true if embeddedUiCustomizationParams is null, otherwise return the
+        // value of isSelectionBarVisibleInExpandedMode.
+        return embeddedUiCustomizationParams?.isSelectionBarVisibleInExpandedMode ?: true
     }
 }

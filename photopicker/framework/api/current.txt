@@ -13,6 +13,7 @@ package android.widget.photopicker {
   @FlaggedApi("com.android.providers.media.flags.enable_embedded_photopicker") public final class EmbeddedPhotoPickerFeatureInfo implements android.os.Parcelable {
     method public int describeContents();
     method @ColorLong public long getAccentColor();
+    method @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_v2_apis") @Nullable public android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams getEmbeddedUiCustomizationParams();
     method @FlaggedApi("com.android.providers.media.flags.enable_picker_highlight_search_results_apis") @NonNull public String getHighlightAlbumId();
     method @FlaggedApi("com.android.providers.media.flags.enable_picker_highlight_search_results_apis") @NonNull public String getHighlightSearchMediaTextQuery();
     method @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_expanded_highlight_type_api") public int getHighlightType();
@@ -21,7 +22,7 @@ package android.widget.photopicker {
     method @NonNull public java.util.List<android.net.Uri> getPreSelectedUris();
     method @FlaggedApi("com.android.providers.media.flags.enable_photopicker_selection_params_api") @Nullable public android.widget.photopicker.PhotoPickerSelectionParams getSelectionParams();
     method public int getThemeNightMode();
-    method @FlaggedApi("com.android.providers.media.flags.enable_photopicker_ui_customization_params_api") @Nullable public android.widget.photopicker.PhotoPickerUiCustomizationParams getUiCustomizationParams();
+    method @Deprecated @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_v2_apis") @Nullable public android.widget.photopicker.PhotoPickerUiCustomizationParams getUiCustomizationParams();
     method @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_v2_apis") public boolean isCollapsedModeScrollingEnabled();
     method @FlaggedApi("com.android.providers.media.flags.enable_picker_location_metadata_api") public boolean isLocationMetadataRequested();
     method public boolean isOrderedSelection();
@@ -36,6 +37,7 @@ package android.widget.photopicker {
     method @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo build();
     method @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setAccentColor(@ColorLong long);
     method @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_v2_apis") @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setCollapsedModeScrollingEnabled(boolean);
+    method @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_v2_apis") @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setEmbeddedUiCustomizationParams(@Nullable android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams);
     method @FlaggedApi("com.android.providers.media.flags.enable_picker_highlight_search_results_apis") @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setHighlightAlbumId(@NonNull String);
     method @FlaggedApi("com.android.providers.media.flags.enable_picker_highlight_search_results_apis") @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setHighlightSearchMediaTextQuery(@NonNull String);
     method @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_expanded_highlight_type_api") @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setHighlightType(int);
@@ -47,7 +49,7 @@ package android.widget.photopicker {
     method @FlaggedApi("com.android.providers.media.flags.enable_picker_location_metadata_api") @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setRequestLocationMetadata(boolean);
     method @FlaggedApi("com.android.providers.media.flags.enable_photopicker_selection_params_api") @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setSelectionParams(@Nullable android.widget.photopicker.PhotoPickerSelectionParams);
     method @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setThemeNightMode(int);
-    method @FlaggedApi("com.android.providers.media.flags.enable_photopicker_ui_customization_params_api") @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setUiCustomizationParams(@Nullable android.widget.photopicker.PhotoPickerUiCustomizationParams);
+    method @Deprecated @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_v2_apis") @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setUiCustomizationParams(@Nullable android.widget.photopicker.PhotoPickerUiCustomizationParams);
   }
 
   @FlaggedApi("com.android.providers.media.flags.enable_embedded_photopicker") public interface EmbeddedPhotoPickerProvider {
@@ -66,6 +68,24 @@ package android.widget.photopicker {
     method public void notifyResized(int, int);
     method public void notifyVisibilityChanged(boolean);
     method public void requestRevokeUriPermission(@NonNull java.util.List<android.net.Uri>);
+  }
+
+  @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_v2_apis") public final class EmbeddedPhotoPickerUiCustomizationParams implements android.os.Parcelable {
+    method public int describeContents();
+    method public int getAspectRatio();
+    method public boolean isSelectionBarVisibleInExpandedMode();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field public static final int ASPECT_RATIO_PORTRAIT_9_16 = 1; // 0x1
+    field public static final int ASPECT_RATIO_SQUARE_1_1 = 0; // 0x0
+    field public static final int ASPECT_RATIO_UNDEFINED = -1; // 0xffffffff
+    field @NonNull public static final android.os.Parcelable.Creator<android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams> CREATOR;
+  }
+
+  @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_v2_apis") public static final class EmbeddedPhotoPickerUiCustomizationParams.Builder {
+    ctor public EmbeddedPhotoPickerUiCustomizationParams.Builder();
+    method @NonNull public android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams build();
+    method @NonNull public android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams.Builder setAspectRatio(int);
+    method @NonNull public android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams.Builder setSelectionBarVisibleInExpandedMode(boolean);
   }
 
   @FlaggedApi("com.android.providers.media.flags.enable_photopicker_selection_params_api") public final class PhotoPickerSelectionParams implements android.os.Parcelable {

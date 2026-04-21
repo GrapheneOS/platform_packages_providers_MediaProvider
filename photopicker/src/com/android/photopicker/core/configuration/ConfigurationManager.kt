@@ -151,6 +151,9 @@ class ConfigurationManager(
      * feature manager from being re-initialized.
      */
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    // Suppress warnings for using featureInfo.uiCustomizationParams, which is deprecated.
+    // This is necessary to maintain functionality until the deprecated field usage is removed.
+    @Suppress("DEPRECATION")
     fun setEmbeddedPhotopickerFeatureInfo(featureInfo: EmbeddedPhotoPickerFeatureInfo) {
         Log.d(TAG, "New featureInfo received: $featureInfo : Configuration will now update.")
 
@@ -205,9 +208,19 @@ class ConfigurationManager(
                 null
             }
 
-        // get calling app's ui customization params
+        // Priority to the new Embedded ui customization params if available
+        val embeddedUiCustomizationParams =
+            if (Flags.enableEmbeddedPickerV2Apis()) {
+                featureInfo.embeddedUiCustomizationParams
+            } else {
+                null
+            }
+
         val uiCustomizationParams =
-            if (Flags.enablePhotopickerUiCustomizationParamsApi()) {
+            if (
+                embeddedUiCustomizationParams == null &&
+                    Flags.enablePhotopickerUiCustomizationParamsApi()
+            ) {
                 featureInfo.uiCustomizationParams
             } else {
                 null
@@ -236,6 +249,7 @@ class ConfigurationManager(
                 selectionParams = selectionParams,
                 uiCustomizationParams = uiCustomizationParams,
                 embeddedCollapsedModeScrollingEnabled = embeddedCollapsedModeScrollingEnabled,
+                embeddedUiCustomizationParams = embeddedUiCustomizationParams,
             )
         }
     }

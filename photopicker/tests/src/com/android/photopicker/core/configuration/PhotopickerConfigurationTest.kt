@@ -16,16 +16,26 @@
 
 package com.android.photopicker.core.configuration
 
+import android.os.Build
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.CheckFlagsRule
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import com.android.photopicker.core.events.generatePickerSessionId
+import com.android.providers.media.flags.Flags
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /** Unit tests for the [PhotopickerConfiguration] */
 @RunWith(AndroidJUnit4::class)
 class PhotopickerConfigurationTest {
+
+    @get:Rule val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     val sessionId = generatePickerSessionId()
 
@@ -72,5 +82,42 @@ class PhotopickerConfigurationTest {
                 sessionId = sessionId,
             )
         assertFalse(config.hasOnlyVideoMimeTypes())
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
+        Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS,
+    )
+    fun selectionBarVisibility_noEmbeddedUiCustomizationParams_returnsTrue() {
+        val config =
+            PhotopickerConfiguration(
+                action = "test",
+                runtimeEnv = PhotopickerRuntimeEnv.EMBEDDED,
+                sessionId = sessionId,
+            )
+        assertTrue(config.getSelectionBarVisibilityInExpanded())
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
+        Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS,
+    )
+    fun selectionBarVisibility_withEmbeddedUiCustomizationParamSet_returnsSetValue() {
+        val expectedVisibility = false
+        val config =
+            PhotopickerConfiguration(
+                action = "test",
+                runtimeEnv = PhotopickerRuntimeEnv.EMBEDDED,
+                sessionId = sessionId,
+                embeddedUiCustomizationParams =
+                    EmbeddedPhotoPickerUiCustomizationParams.Builder()
+                        .setSelectionBarVisibleInExpandedMode(expectedVisibility)
+                        .build(),
+            )
+        assertFalse(config.getSelectionBarVisibilityInExpanded())
     }
 }

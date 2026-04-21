@@ -38,6 +38,7 @@ import android.test.mock.MockContentResolver
 import android.view.SurfaceView
 import android.view.WindowManager
 import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo
+import android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams
 import android.widget.photopicker.IEmbeddedPhotoPickerClient
 import android.widget.photopicker.ParcelableException
 import android.widget.photopicker.PhotoPickerSelectionParams
@@ -497,6 +498,7 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
         Flags.FLAG_ENABLE_PICKER_LOCATION_METADATA_API,
         Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_API,
         Flags.FLAG_ENABLE_PHOTOPICKER_UI_CUSTOMIZATION_PARAMS_API,
+        Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS,
     )
     fun testSessionSetsEmbeddedPhotopickerFeatureInfoInConfiguration() =
         testScope.runTest {
@@ -541,6 +543,11 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
                 )
                 .that(configuration.embeddedCollapsedModeScrollingEnabled)
                 .isEqualTo(false)
+            assertWithMessage(
+                    "Expected configuration to contain the embedded ui customization options"
+                )
+                .that(configuration.embeddedUiCustomizationParams)
+                .isNull()
         }
 
     @Test
@@ -566,6 +573,37 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
                 .that(configuration.embeddedCollapsedModeScrollingEnabled)
                 .isEqualTo(true)
         }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_UI_CUSTOMIZATION_PARAMS_API)
+    fun testSessionSetsUiCustomizationParamsInConfiguration() {
+        val uiCustomizationParams =
+            PhotoPickerUiCustomizationParams.Builder()
+                .setAspectRatio(PhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16)
+                .build()
+        val featureInfo =
+            EmbeddedPhotoPickerFeatureInfo.Builder()
+                .setUiCustomizationParams(uiCustomizationParams)
+                .build()
+
+        testScope.runTest {
+            val component = embeddedServiceComponentBuilder.build()
+            val entryPoint = EntryPoints.get(component, Session.EmbeddedEntryPoint::class.java)
+
+            // Create a session with the component and let it initialize.
+            getSessionUnderTest(component)
+            advanceTimeBy(100)
+
+            // Manually update the feature info since we have a custom one
+            entryPoint.configurationManager().get().setEmbeddedPhotopickerFeatureInfo(featureInfo)
+            advanceTimeBy(100)
+
+            val configuration = entryPoint.configurationManager().get().configuration.value
+            assertWithMessage("Expected configuration to contain the ui customization options")
+                .that(configuration.uiCustomizationParams!!.aspectRatio)
+                .isEqualTo(PhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16)
+        }
+    }
 
     @Test
     @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_API)
@@ -623,15 +661,17 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_UI_CUSTOMIZATION_PARAMS_API)
-    fun testSessionSetsUiCustomizationParamsInConfiguration() {
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    fun testSessionSetsEmbeddedUiCustomizationParamsInConfiguration() {
         val uiCustomizationOptions =
-            PhotoPickerUiCustomizationParams.Builder()
-                .setAspectRatio(PhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16)
+            EmbeddedPhotoPickerUiCustomizationParams.Builder()
+                .setAspectRatio(EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16)
+                .setSelectionBarVisibleInExpandedMode(false)
                 .build()
+
         val featureInfo =
             EmbeddedPhotoPickerFeatureInfo.Builder()
-                .setUiCustomizationParams(uiCustomizationOptions)
+                .setEmbeddedUiCustomizationParams(uiCustomizationOptions)
                 .build()
 
         testScope.runTest {
@@ -647,9 +687,17 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
             advanceTimeBy(100)
 
             val configuration = entryPoint.configurationManager().get().configuration.value
-            assertWithMessage("Expected configuration to contain the ui customization options")
-                .that(configuration.uiCustomizationParams!!.aspectRatio)
-                .isEqualTo(PhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16)
+            assertWithMessage(
+                    "Expected configuration to contain the embedded ui customization options"
+                )
+                .that(configuration.embeddedUiCustomizationParams!!.aspectRatio)
+                .isEqualTo(EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16)
+            assertWithMessage("Expected configuration to contain selection bar visible as false")
+                .that(
+                    configuration.embeddedUiCustomizationParams!!
+                        .isSelectionBarVisibleInExpandedMode()
+                )
+                .isEqualTo(false)
         }
     }
 
