@@ -36,6 +36,7 @@ import static com.android.providers.media.backupandrestore.BackupAndRestoreUtils
 import static com.android.providers.media.backupandrestore.BackupAndRestoreUtils.isBackupAndRestoreSupported;
 import static com.android.providers.media.backupandrestore.BackupExecutor.BACKUP_FAILURE_COUNT_KEY;
 import static com.android.providers.media.backupandrestore.BackupExecutor.MAX_BACKUP_FAILURES;
+import static com.android.providers.media.backupandrestore.TestBackupExecutor.BACKUP_ROWS_BATCH_LIMIT;
 import static com.android.providers.media.scan.MediaScanner.REASON_UNKNOWN;
 import static com.android.providers.media.scan.MediaScannerTest.stage;
 
@@ -398,23 +399,27 @@ public final class BackupExecutorTest {
         assumeTrue(isBackupAndRestoreSupported(mIsolatedContext));
 
         try {
-            // Stage 2000 files
-            int totalFiles = 2000;
+            // Stage 30 files
+            int totalFiles = 30;
             for (int i = 0; i < totalFiles; i++) {
-                File file = new File(mDownloadsDir, "incremental_file_" + i + ".jpg");
+                File file = new File(mDownloadsDir, "incremental_file_" + i + "_"
+                        + SystemClock.elapsedRealtimeNanos() + ".jpg");
                 stageNewFile(R.raw.test_image, file);
+                mModern.scanFile(file, REASON_UNKNOWN);
             }
 
-            mModern.scanDirectory(mDownloadsDir, REASON_UNKNOWN);
-
-            // Run idle maintenance - Batch 1 (1000 entries expected)
+            // Run idle maintenance - Batch 1 (15 entries expected)
             MediaStore.runIdleMaintenance(mIsolatedResolver);
-            verifyLevelDbEntryCount(1000);
+            MediaStore.waitForIdle(mIsolatedResolver);
+            verifyLevelDbEntryCount(BACKUP_ROWS_BATCH_LIMIT);
 
-            // Run idle maintenance - Batch 2 (2000 total entries expected)
+            // Run idle maintenance - Batch 2 (29 total entries expected)
+            // We expect 29 not 30 entries since BackupExecutor queries for
+            // generationNumber >= previous generation number. So 1 file will be reprocessed and
+            // 14 new files will be processed.
             MediaStore.runIdleMaintenance(mIsolatedResolver);
-            verifyLevelDbEntryCount(2000);
-
+            MediaStore.waitForIdle(mIsolatedResolver);
+            verifyLevelDbEntryCount(2 * BACKUP_ROWS_BATCH_LIMIT - 1);
         } finally {
             FileUtils.deleteContents(mDownloadsDir);
             mStagedFiles.clear();
@@ -430,18 +435,19 @@ public final class BackupExecutorTest {
                 .acquireContentProviderClient(MediaStore.AUTHORITY)) {
             final MediaProvider provider = ((MediaProvider) cpc.getLocalContentProvider());
 
-            // Stage 1500 files
-            int totalFiles = 1500;
+            // Stage 100 files
+            int totalFiles = 100;
             for (int i = 0; i < totalFiles; i++) {
-                File file = new File(mDownloadsDir, "full_backup_file_" + i + ".jpg");
+                File file = new File(mDownloadsDir, "full_backup_file_" + i + "_"
+                        + SystemClock.elapsedRealtimeNanos() + ".jpg");
                 stageNewFile(R.raw.test_image, file);
             }
 
             mModern.scanDirectory(mDownloadsDir, REASON_UNKNOWN);
 
-            // Trigger full backup - Should process all 1500 entries in one trigger
+            // Trigger full backup - Should process all 100 entries in one trigger
             provider.triggerFullBackup();
-            verifyLevelDbEntryCount(1500);
+            verifyLevelDbEntryCount(100);
 
         } finally {
             FileUtils.deleteContents(mDownloadsDir);

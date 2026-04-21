@@ -55,7 +55,7 @@ import java.util.Optional;
 /**
  * Class containing implementation details for backing up files table data to leveldb.
  */
-public final class BackupExecutor {
+public class BackupExecutor {
     private static final String EXTERNAL_PRIMARY_VOLUME_CLAUSE =
             FileColumns.VOLUME_NAME + " = '" + VOLUME_EXTERNAL_PRIMARY + "'";
 
@@ -110,8 +110,7 @@ public final class BackupExecutor {
      *
      * @param signal a {@link CancellationSignal} to cancel the backup in progress
      * @param doFullBackup if {@code true}, the backup processes all pending files.
-     *                     If {@code false}, only a single batch (defined by
-     *                     {@link #BACKUP_ROWS_BATCH_LIMIT}) is processed.
+     *                     If {@code false}, only a single batch is processed.
      */
     public void doBackup(CancellationSignal signal, boolean doFullBackup) {
         if (!isBackupAndRestoreSupported(mContext)) {
@@ -224,7 +223,7 @@ public final class BackupExecutor {
         List<String> queryColumns = new ArrayList<>(BACKUP_COLUMNS);
         queryColumns.addAll(Arrays.asList(FileColumns.DATA, FileColumns.GENERATION_MODIFIED));
         final String selectionClause = prepareSelectionClause(lastBackedUpGenerationNumber);
-        int limit = doFullBackup ? BACKUP_ROWS_FULL_BACKUP_LIMIT : BACKUP_ROWS_BATCH_LIMIT;
+        int limit = doFullBackup ? BACKUP_ROWS_FULL_BACKUP_LIMIT : getBackupRowsBatchLimit();
         return mExternalDatabaseHelper.runWithTransaction((db) -> {
             long maxGeneration = lastBackedUpGenerationNumber;
             try (Cursor c = db.query(true, FILES_TABLE_NAME,
@@ -448,5 +447,9 @@ public final class BackupExecutor {
     private void resetBackupFailureCount() {
         mContext.getSharedPreferences(SHARED_PREFERENCE_NAME, Context.MODE_PRIVATE)
                 .edit().remove(BACKUP_FAILURE_COUNT_KEY).apply();
+    }
+
+    protected int getBackupRowsBatchLimit() {
+        return BACKUP_ROWS_BATCH_LIMIT;
     }
 }

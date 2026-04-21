@@ -1650,7 +1650,7 @@ public class MediaProvider extends ContentProvider {
                 mUriMatcher);
         mAsyncPickerFileOpener = new AsyncPickerFileOpener(this, mPickerUriResolver);
 
-        mExternalPrimaryBackupExecutor = new BackupExecutor(getContext(), mExternalDatabase);
+        mExternalPrimaryBackupExecutor = createBackupExecutor(getContext(), mExternalDatabase);
 
         if (SdkLevel.isAtLeastS()) {
             mTranscodeHelper = new TranscodeHelperImpl(context, this, mConfigStore);
@@ -13524,5 +13524,9 @@ public class MediaProvider extends ContentProvider {
 
     protected DatabaseBackupAndRecovery createDatabaseBackupAndRecovery() {
         return new DatabaseBackupAndRecovery(mConfigStore, mVolumeCache);
+    }
+
+    protected BackupExecutor createBackupExecutor(Context context, DatabaseHelper databaseHelper) {
+        return new BackupExecutor(context, databaseHelper);
     }
 }
