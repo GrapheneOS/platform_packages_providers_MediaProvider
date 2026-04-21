@@ -18,8 +18,8 @@ package com.android.providers.media.localsearch;
 
 import static com.android.providers.media.DatabaseHelper.EXTERNAL_DATABASE_NAME;
 import static com.android.providers.media.localsearch.ProcessingConstants.WORKER_LOCK;
-import static com.android.providers.media.localsearch.ProcessingUtils.isMediaProcessingRequired;
 import static com.android.providers.media.localsearch.ProcessingHelper.isNetworkAvailable;
+import static com.android.providers.media.localsearch.ProcessingUtils.isMediaProcessingRequired;
 
 import android.content.ContentProviderClient;
 import android.content.Context;
@@ -64,6 +64,9 @@ public class MediaProcessingRecoveryScheduler extends Worker {
             WorkManagerInitializer.getWorkManager(context).enqueueUniquePeriodicWork(
                     PERIODIC_WORK_NAME, ExistingPeriodicWorkPolicy.KEEP,
                     createPeriodicWorkRequest());
+        } else {
+            // Disable any scheduled work if processing job no longer required.
+            WorkManagerInitializer.getWorkManager(context).cancelUniqueWork(PERIODIC_WORK_NAME);
         }
     }
 
@@ -83,7 +86,12 @@ public class MediaProcessingRecoveryScheduler extends Worker {
     public Result doWork() {
         Trace.beginSection("MediaProcessing.doRecoveryWork");
         try {
-            return doRecoveryWork();
+            if (isMediaProcessingRequired(mContext)) {
+                return doRecoveryWork();
+            }
+
+            // If processing recovery job is not required, return successfully
+            return Result.success();
         } finally {
             Trace.endSection();
         }
