@@ -21,6 +21,7 @@ import androidx.room.Room
 import com.android.signature.data.AppDatabase
 import com.android.signature.data.SignatureDao
 import com.android.signature.data.SignatureRepository
+import com.android.signature.logging.SignatureEventLogger
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -31,27 +32,27 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
-
     private const val DATABASE_NAME = "signature_database"
 
     @Provides
     @Singleton
-    fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase {
-        return Room.databaseBuilder(
-            context,
-            AppDatabase::class.java,
-            DATABASE_NAME
-        ).build()
-    }
+    fun provideAppDatabase(
+        @ApplicationContext context: Context,
+    ): AppDatabase =
+        Room
+            .databaseBuilder(
+                context,
+                AppDatabase::class.java,
+                DATABASE_NAME,
+            ).build()
 
     @Provides
-    fun provideSignatureDao(database: AppDatabase): SignatureDao {
-        return database.signatureDao()
-    }
+    fun provideSignatureDao(database: AppDatabase): SignatureDao = database.signatureDao()
 
     @Provides
     @Singleton
-    fun provideSignatureRepository(signatureDao: SignatureDao): SignatureRepository {
-        return SignatureRepository(signatureDao)
-    }
+    fun provideSignatureRepository(
+        signatureDao: SignatureDao,
+        eventLogger: SignatureEventLogger,
+    ): SignatureRepository = SignatureRepository(signatureDao, eventLogger)
 }

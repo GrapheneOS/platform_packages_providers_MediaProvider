@@ -17,8 +17,15 @@
 package com.android.signature.data
 
 import android.net.Uri
+import com.android.signature.logging.SignatureEventLogger
 import com.android.signature.provider.SignatureProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 
 /**
  * Repository that provides a simplified API for data operations on signatures.
@@ -26,14 +33,34 @@ import kotlinx.coroutines.flow.Flow
  *
  * @param signatureDao The Data Access Object for the signatures table.
  */
-class SignatureRepository(val signatureDao: SignatureDao) {
+class SignatureRepository(
+    val signatureDao: SignatureDao,
+    private val eventLogger: SignatureEventLogger
+) {
 
     /**
      * Retrieves all signatures from the data source, ordered by creation date.
      *
      * @return A Flow emitting a list of all signatures.
      */
-    fun getAllSignatures(): Flow<List<Signature>> = signatureDao.getAllSignatures()
+    fun getAllSignatures(): Flow<List<Signature>> =
+        signatureDao.getAllSignatureIds().map { ids ->
+            coroutineScope {
+                ids.map { id ->
+                    async {
+                        try {
+                            signatureDao.getSignatureById(id) ?: Signature(id = id, type = Signature.TYPE_UNKNOWN)
+                        } catch (e: Exception) {
+                            eventLogger.logSignatureAppError(
+                                SignatureEventLogger.AppErrorType.DB_READ_FAILED,
+                                Signature.TYPE_UNKNOWN
+                            )
+                            Signature(id = id, type = Signature.TYPE_UNKNOWN)
+                        }
+                    }
+                }.awaitAll()
+            }
+        }.flowOn(Dispatchers.IO)
 
     /**
      * Returns the number of signatures in the database.

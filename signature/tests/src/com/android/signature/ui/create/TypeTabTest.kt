@@ -73,8 +73,8 @@ class TypeTabTest {
     fun typeTab_initialState_showsSignaturePreview() {
         val signatureDao = Mockito.mock(SignatureDao::class.java)
         whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(emptyList()))
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         composeTestRule.runOnUiThread {
@@ -98,8 +98,8 @@ class TypeTabTest {
     fun typeTab_emptyText_clickDoesNotSave() {
         val signatureDao = Mockito.mock(SignatureDao::class.java)
         whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(emptyList()))
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         composeTestRule.runOnUiThread {
@@ -133,8 +133,8 @@ class TypeTabTest {
     fun typeTab_typing_updatesPreview() {
         val signatureDao = Mockito.mock(SignatureDao::class.java)
         whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(emptyList()))
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         composeTestRule.runOnUiThread {
@@ -168,8 +168,8 @@ class TypeTabTest {
         runBlocking {
             whenever(signatureDao.getSignatureCount()).thenReturn(0)
         }
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         composeTestRule.runOnUiThread {

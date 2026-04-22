@@ -39,6 +39,7 @@
     <!-- Picker Screen -->
     <string name="picker_title">Signatures</string>
     <string name="picker_add_new">Add signature</string>
+    <string name="error_load_signature">Failed to load signature item</string>
     <string name="picker_no_signatures">No signatures found.\nAdd a new one to get started.</string>
 
     <!-- Create Signature Screen -->

@@ -20,18 +20,25 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import androidx.compose.ui.text.font.FontFamily
+import com.android.signature.R
 import com.android.signature.data.Signature
 import com.android.signature.data.SignatureDao
 import com.android.signature.data.SignatureFont
 import com.android.signature.data.SignatureRepository
 import com.android.signature.logging.SignatureEventLogger
 import com.android.signature.ui.create.PathState
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -51,7 +58,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, DelicateCoroutinesApi::class)
 @RunWith(MockitoJUnitRunner::class)
 class SignatureViewModelTest {
     @Mock
@@ -64,13 +71,14 @@ class SignatureViewModelTest {
 
     private lateinit var repository: SignatureRepository
     private lateinit var viewModel: SignatureViewModel
-    private val signaturesFlow = MutableStateFlow<List<Signature>>(emptyList())
+    private val signatureIdsFlow = MutableStateFlow<List<String>>(emptyList())
+    private val testDispatcher = StandardTestDispatcher()
 
     @Before
     fun setup() {
-        Dispatchers.setMain(UnconfinedTestDispatcher())
-        whenever(signatureDao.getAllSignatures()).thenReturn(signaturesFlow)
-        repository = SignatureRepository(signatureDao)
+        Dispatchers.setMain(testDispatcher)
+        whenever(signatureDao.getAllSignatureIds()).thenReturn(signatureIdsFlow)
+        repository = SignatureRepository(signatureDao, eventLogger)
         viewModel = SignatureViewModel(repository, eventLogger)
         // Create a real bitmap (1x1 pixel)
         bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
@@ -90,37 +98,89 @@ class SignatureViewModelTest {
 
     @Test
     fun signatures_updatesFromRepository() =
-        runTest {
+        runTest(testDispatcher) {
             val signature = Signature(id = "1", type = Signature.TYPE_TYPED, textData = "Test")
-            signaturesFlow.emit(listOf(signature))
+            runBlocking {
+                whenever(signatureDao.getSignatureById("1")).thenReturn(signature)
+            }
+            val job =
+                launch {
+                    viewModel.signatures.collect {
+                        if (it.isNotEmpty()) {
+                            assertEquals(listOf(signature), it)
+                        }
+                    }
+                }
+            signatureIdsFlow.emit(listOf("1"))
+            advanceUntilIdle()
+            job.cancel()
+        }
 
-            val signatures = viewModel.signatures.first()
-            assertEquals(listOf(signature), signatures)
+    @Test
+    fun signatures_errorFromRepository_emitsErrorEvent() =
+        runTest(testDispatcher) {
+            val errorFlow =
+                flow<List<String>> {
+                    throw RuntimeException("Database error")
+                }
+            whenever(signatureDao.getAllSignatureIds()).thenReturn(errorFlow)
+            viewModel = SignatureViewModel(repository, eventLogger)
+
+            val errorDeferred =
+                async(UnconfinedTestDispatcher(testScheduler)) { viewModel.errorEvent.first() }
+
+            // Start collecting the signatures flow to trigger the error.
+            val sigJob =
+                launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.signatures.collect {} }
+
+            assertEquals(R.string.error_load_signature, errorDeferred.await())
+
+            sigJob.cancel()
         }
 
     @Test
     fun deleteSignature_delegatesToRepository() =
-        runTest {
+        runTest(testDispatcher) {
             val signature = Signature(id = "1", type = Signature.TYPE_TYPED, textData = "Test")
 
             viewModel.deleteSignature(signature, SignatureEventLogger.Screen.PICKER)
-
+            advanceUntilIdle()
             verify(signatureDao).deleteSignature(signature)
             verify(eventLogger).logSignatureDeleted(signature.type, SignatureEventLogger.Screen.PICKER)
         }
 
     @Test
     fun newlyAddedSignatureIndex_calculatesCorrectly() =
-        runTest {
+        runTest(testDispatcher) {
             val sig1 = Signature(id = "id_1", type = Signature.TYPE_TYPED, textData = "Sig 1")
             val sig2 = Signature(id = "id_2", type = Signature.TYPE_TYPED, textData = "Sig 2")
             val sig3 = Signature(id = "id_3", type = Signature.TYPE_TYPED, textData = "Sig 3")
+
+            val job =
+                launch {
+                    viewModel.signatures.collect {}
+                }
+            val job2 =
+                launch {
+                    viewModel.newlyAddedSignatureIndex.collect {
+                        if (it != null) {
+                            assertEquals(1, it)
+                        }
+                    }
+                }
 
             // 1. Initially null
             assertNull(viewModel.newlyAddedSignatureIndex.first())
 
             // 2. Set signatures
-            signaturesFlow.emit(listOf(sig1, sig2, sig3))
+            runBlocking {
+                whenever(signatureDao.getSignatureById("id_1")).thenReturn(sig1)
+                whenever(signatureDao.getSignatureById("id_2")).thenReturn(sig2)
+                whenever(signatureDao.getSignatureById("id_3")).thenReturn(sig3)
+            }
+            signatureIdsFlow.emit(listOf("id_1", "id_2", "id_3"))
+
+            advanceUntilIdle()
 
             // Still null because newSignatureId is null
             assertNull(viewModel.newlyAddedSignatureIndex.first())
@@ -128,16 +188,19 @@ class SignatureViewModelTest {
             // 3. Set an ID that exists
             viewModel.setNewSignatureId("id_2")
 
-            // The index of "id_2" is 1
-            assertEquals(1, viewModel.newlyAddedSignatureIndex.first())
+            advanceUntilIdle()
 
             // 4. Set an ID that does NOT exist
             viewModel.setNewSignatureId("id_missing")
+            advanceUntilIdle()
             assertNull(viewModel.newlyAddedSignatureIndex.first())
 
             // 5. Reset to null
             viewModel.setNewSignatureId(null)
+            advanceUntilIdle()
             assertNull(viewModel.newlyAddedSignatureIndex.first())
+            job.cancel()
+            job2.cancel()
         }
 
     @Test

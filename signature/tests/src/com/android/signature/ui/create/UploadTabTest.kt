@@ -87,8 +87,8 @@ class UploadTabTest {
     fun uploadTab_initialState_showsPlaceholder() {
         val signatureDao = Mockito.mock(SignatureDao::class.java)
         whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(emptyList()))
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         composeTestRule.runOnUiThread {
@@ -112,8 +112,8 @@ class UploadTabTest {
     fun uploadTab_cancel_triggersCallback() {
         val signatureDao = Mockito.mock(SignatureDao::class.java)
         whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(emptyList()))
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
         var cancelClicked = false
 
@@ -137,8 +137,8 @@ class UploadTabTest {
     fun uploadTab_imageSelected_showsButtons() {
         val signatureDao = Mockito.mock(SignatureDao::class.java)
         whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(emptyList()))
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         // Create dummy image
@@ -182,8 +182,8 @@ class UploadTabTest {
     fun uploadTab_back_relaunchesPicker() {
         val signatureDao = Mockito.mock(SignatureDao::class.java)
         whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(emptyList()))
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         // Create dummy image
@@ -244,8 +244,8 @@ class UploadTabTest {
         runBlocking {
             whenever(signatureDao.getSignatureCount()).thenReturn(0)
         }
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         // Create a dummy image file
@@ -301,8 +301,8 @@ class UploadTabTest {
     fun createSignatureScreen_uploadTab_largeFile_showsError() {
         val signatureDao = Mockito.mock(SignatureDao::class.java)
         whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(emptyList()))
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         // Create a dummy large image file (> 2MB)
@@ -349,8 +349,8 @@ class UploadTabTest {
         runBlocking {
             whenever(signatureDao.getSignatureCount()).thenReturn(5)
         }
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         // Create a dummy image file
@@ -402,8 +402,8 @@ class UploadTabTest {
     fun uploadTab_corruptedImage_showsError() {
         val signatureDao = Mockito.mock(SignatureDao::class.java)
         whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(emptyList()))
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         // Create a corrupted image file (random bytes)
@@ -447,8 +447,8 @@ class UploadTabTest {
     fun uploadTab_nullUri_doesNothing() {
         val signatureDao = Mockito.mock(SignatureDao::class.java)
         whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(emptyList()))
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         // Registry returns null

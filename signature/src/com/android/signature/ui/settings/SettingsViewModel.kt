@@ -18,15 +18,20 @@ package com.android.signature.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.signature.R
 import com.android.signature.data.Signature
 import com.android.signature.data.SignatureRepository
 import com.android.signature.logging.SignatureEventLogger
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -53,6 +58,13 @@ class SettingsViewModel
          */
         val signatureToDelete: StateFlow<Signature?> = _signatureToDelete.asStateFlow()
 
+        private val _errorEvent =
+            MutableSharedFlow<Int>(
+                extraBufferCapacity = 1,
+                onBufferOverflow = BufferOverflow.DROP_OLDEST,
+            )
+        val errorEvent = _errorEvent.asSharedFlow()
+
         /**
          * A stream of all signatures observed from the database.
          * Starts as empty until the data loads.
@@ -73,6 +85,12 @@ class SettingsViewModel
                             SignatureEventLogger.Screen.SETTINGS,
                         )
                     }
+                    if (list.any { sig -> sig.type == Signature.TYPE_UNKNOWN }) {
+                        _errorEvent.emit(R.string.error_load_signature)
+                    }
+                }.catch { e ->
+                    _errorEvent.emit(R.string.error_load_signature)
+                    emit(emptyList())
                 }.stateIn(
                     scope = viewModelScope,
                     started = SharingStarted.WhileSubscribed(5000L),
