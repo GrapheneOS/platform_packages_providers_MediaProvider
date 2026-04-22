@@ -41,6 +41,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
+import com.android.providers.media.backupandrestore.BackupExecutor;
+import com.android.providers.media.backupandrestore.TestBackupExecutor;
 import com.android.providers.media.cloudproviders.CloudProviderPrimary;
 import com.android.providers.media.cloudproviders.FlakyCloudProvider;
 import com.android.providers.media.dao.FileRow;
@@ -150,6 +152,12 @@ public class IsolatedContext extends ContextWrapper {
             @Override
             protected DatabaseBackupAndRecovery createDatabaseBackupAndRecovery() {
                 return new TestDatabaseBackupAndRecovery(configStore, getVolumeCache());
+            }
+
+            @Override
+            protected BackupExecutor createBackupExecutor(Context context,
+                    DatabaseHelper databaseHelper) {
+                return new TestBackupExecutor(getContext(), databaseHelper);
             }
 
             @Override
