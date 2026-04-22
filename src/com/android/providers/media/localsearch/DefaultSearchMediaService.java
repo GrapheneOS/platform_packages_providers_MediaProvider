@@ -19,6 +19,7 @@ package com.android.providers.media.localsearch;
 import static com.android.providers.media.localsearch.ProcessingUtils.isDefaultSearchMediaServiceSupported;
 
 import android.annotation.NonNull;
+import android.app.ondeviceintelligence.OnDeviceIntelligenceManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.OutcomeReceiver;
@@ -29,6 +30,8 @@ import android.util.Log;
 
 import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
+
+import com.android.modules.utils.build.SdkLevel;
 
 /**
  * Default implementation of {@link SearchMediaService} that performs local media search using
@@ -105,7 +108,12 @@ public class DefaultSearchMediaService extends SearchMediaService {
             throw new UnsupportedOperationException("DefaultSearchMediaService is not supported.");
         }
 
-        return true;
+        boolean isODIServiceAvailable = false;
+        if (SdkLevel.isAtLeastC()) {
+            isODIServiceAvailable =
+                    (this.getSystemService(OnDeviceIntelligenceManager.class) != null);
+        }
+        return isODIServiceAvailable;
     }
 
     @Override

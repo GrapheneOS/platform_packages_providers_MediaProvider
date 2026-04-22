@@ -1192,8 +1192,7 @@ public class MediaProvider extends ContentProvider {
 
             mDatabaseBackupAndRecovery.updateNextRowIdAndSetDirty(helper, oldRow, newRow);
 
-            if (VOLUME_EXTERNAL_PRIMARY.equals(oldRow.getVolumeName())
-                    && isMediaProcessingRequired(getContext())) {
+            if (deleteProcessingStatusRowOnUpdate(oldRow, newRow)) {
                 helper.runWithoutTransaction((db) -> {
                     db.delete(MEDIA_PROCESSING_STATUS_TABLE, FILE_ID_COLUMN + "=?",
                             new String[]{String.valueOf(oldRow.getId())});
@@ -1229,8 +1228,7 @@ public class MediaProvider extends ContentProvider {
                     }
                 }
 
-                if (VOLUME_EXTERNAL_PRIMARY.equals(oldRow.getVolumeName())
-                        && isMediaProcessingRequired(getContext())) {
+                if (deleteProcessingStatusRowOnUpdate(oldRow, newRow)) {
                     Trace.beginSection("MP.onUpdate.cleanupAppSearch");
                     try {
                         AppSearchDbManager appSearchDb = new AppSearchDbManager(getContext());
@@ -1281,8 +1279,7 @@ public class MediaProvider extends ContentProvider {
                 mDatabaseBackupAndRecovery.markBackupAsDirty(helper, deletedRow);
             }
 
-            if (VOLUME_EXTERNAL_PRIMARY.equals(deletedRow.getVolumeName())
-                    && isMediaProcessingRequired(getContext())) {
+            if (deleteProcessingStatusRowOnDelete(deletedRow)) {
                 helper.runWithoutTransaction((db) -> {
                     db.delete(MEDIA_PROCESSING_STATUS_TABLE, FILE_ID_COLUMN + "=?",
                             new String[]{String.valueOf(deletedRow.getId())});
@@ -1338,8 +1335,7 @@ public class MediaProvider extends ContentProvider {
                             (file) -> scanFileAsMediaProvider(file));
                 }
 
-                if (VOLUME_EXTERNAL_PRIMARY.equals(deletedRow.getVolumeName())
-                        && isMediaProcessingRequired(getContext())) {
+                if (deleteProcessingStatusRowOnDelete(deletedRow)) {
                     Trace.beginSection("MP.onDelete.cleanupAppSearch");
                     try {
                         AppSearchDbManager appSearchDb = new AppSearchDbManager(getContext());
@@ -1353,6 +1349,20 @@ public class MediaProvider extends ContentProvider {
             });
         }
     };
+
+    private boolean deleteProcessingStatusRowOnUpdate(@NonNull FileRow oldRow,
+            @NonNull FileRow newRow) {
+        return VOLUME_EXTERNAL_PRIMARY.equals(oldRow.getVolumeName())
+                && !oldRow.isPending() && !oldRow.isTrashed()
+                && (oldRow.getGenerationModified() != newRow.getGenerationModified())
+                && isMediaProcessingRequired(getContext());
+    }
+
+    private boolean deleteProcessingStatusRowOnDelete(@NonNull FileRow deletedRow) {
+        return VOLUME_EXTERNAL_PRIMARY.equals(deletedRow.getVolumeName())
+                && !deletedRow.isPending() && !deletedRow.isTrashed()
+                && isMediaProcessingRequired(getContext());
+    }
 
     private void updateNextGenerationNumber(DatabaseHelper helper) {
         if (!DatabaseBackupAndRecovery.isNextGenerationFlagEnabled()) {

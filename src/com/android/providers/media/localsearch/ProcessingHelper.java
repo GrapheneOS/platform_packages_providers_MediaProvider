@@ -210,7 +210,7 @@ public class ProcessingHelper implements AutoCloseable {
                 && capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
     }
 
-    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
     private DefaultMediaLabelResolver getMediaLabelResolver() {
         if (mMediaLabelResolver != null) {
             return mMediaLabelResolver;
@@ -849,7 +849,7 @@ public class ProcessingHelper implements AutoCloseable {
      * Executes the {@link #processMediaEmbeddings()} method within and measures its execution
      * time using system trace markers.
      */
-    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
     public void runProcessMediaEmbeddings() {
         Trace.beginSection("MediaProcessing.processMediaEmbeddings");
         try {
@@ -861,7 +861,7 @@ public class ProcessingHelper implements AutoCloseable {
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
     private void processMediaEmbeddings() throws OperationCanceledException {
         mCancellationSignal.throwIfCanceled();
 
@@ -1251,7 +1251,7 @@ public class ProcessingHelper implements AutoCloseable {
             List<MediaProcessingRequest> requests) {
         try {
             if (mMediaProcessingServicePackage.isEmpty()) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
                     DefaultMediaLabelResolver resolver = getMediaLabelResolver();
                     if (resolver != null) {
                         return resolver.generateEmbeddingsForMedia(requests);

@@ -300,7 +300,7 @@ public class ProcessingHelperTest {
     }
 
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     public void testProcessMediaLabels() throws Exception {
         // 1. Insert test image file
         long genModified = 300L;

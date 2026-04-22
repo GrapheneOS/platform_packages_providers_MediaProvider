@@ -67,7 +67,7 @@ import java.util.concurrent.TimeUnit;
  * Wrapper class for {@link OnDeviceIntelligenceManager} to handle embedding-related tasks
  * synchronously.
  */
-@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+@RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
 public class ODIMWrapper {
     private static final String TAG = "ODIMWrapper";
 
@@ -719,7 +719,7 @@ public class ODIMWrapper {
         signal.throwIfCanceled();
 
         if (sEmbeddingModel.isEmpty()) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
                 throw new IllegalStateException(
                         "SDK version " + Build.VERSION.SDK_INT + " is not supported");
             }
@@ -859,7 +859,7 @@ public class ODIMWrapper {
             CancellationSignal signal) {
         signal.throwIfCanceled();
         if (sImageDescriptionModel.isEmpty()) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
                 throw new IllegalStateException(
                         "SDK version " + Build.VERSION.SDK_INT + " is not supported");
             }
