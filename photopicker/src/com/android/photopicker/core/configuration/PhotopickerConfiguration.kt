@@ -95,6 +95,8 @@ enum class PhotopickerRuntimeEnv {
  *   [MediaStore.EXTRA_PICK_IMAGES_SELECTION_PARAMS] with default value of null.
  * @property uiCustomizationParams a [PhotoPickerUiCustomizationParams] object from
  *   [MediaStore.EXTRA_PICK_IMAGES_UI_CUSTOMIZATION_PARAMS] with default value of null.
+ * @property embeddedCollapsedModeScrollingEnabled whether the embedded photopicker allows scrolling
+ *   when in a collapsed state.
  * @property deviceIsDebuggable if the device is running a build which has [ro.debuggable == 1]
  * @property flags a snapshot of the relevant flags in [DeviceConfig]. These are not live values.
  * @property sessionId identifies the current photopicker session
@@ -120,6 +122,7 @@ data class PhotopickerConfiguration(
     val locationMetadataAccessRequested: Boolean = false,
     val selectionParams: PhotoPickerSelectionParams? = null,
     val uiCustomizationParams: PhotoPickerUiCustomizationParams? = null,
+    val embeddedCollapsedModeScrollingEnabled: Boolean = false,
     val deviceIsDebuggable: Boolean = buildIsDebuggable,
     val flags: PhotopickerFlags = PhotopickerFlags(),
     val sessionId: Int,

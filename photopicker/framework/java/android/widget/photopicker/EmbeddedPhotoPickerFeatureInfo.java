@@ -80,6 +80,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
     private final int mHighlightType;
     private final boolean mLaunchedPickerInExpandedState;
     private final boolean mLocationMetadataRequested;
+    private final boolean mCollapsedModeScrollingEnabled;
     @Nullable private final PhotoPickerSelectionParams mSelectionParams;
     @Nullable private final PhotoPickerUiCustomizationParams mUiCustomizationParams;
 
@@ -96,7 +97,8 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
             boolean launchedPickerInExpandedState,
             boolean locationMetadataRequested,
             @Nullable PhotoPickerSelectionParams selectionParams,
-            @Nullable PhotoPickerUiCustomizationParams uiCustomizationParams
+            @Nullable PhotoPickerUiCustomizationParams uiCustomizationParams,
+            boolean collapsedModeScrollingEnabled
     ) {
         this.mMimeTypes = mimeTypes;
         this.mAccentColor = accentColor;
@@ -111,6 +113,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
         this.mLocationMetadataRequested = locationMetadataRequested;
         this.mSelectionParams = selectionParams;
         this.mUiCustomizationParams = uiCustomizationParams;
+        this.mCollapsedModeScrollingEnabled = collapsedModeScrollingEnabled;
     }
     @NonNull
     public List<Uri> getPreSelectedUris() {
@@ -200,6 +203,16 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
         return mUiCustomizationParams;
     }
 
+    /**
+     * Returns whether the app enabled scrolling in collapsed mode.
+     *
+     *  @return {@code true} if the app enabled scrolling in collapsed mode,
+     *          {@code false} otherwise.
+     */
+    @FlaggedApi(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    public boolean isCollapsedModeScrollingEnabled() {
+        return mCollapsedModeScrollingEnabled;
+    }
 
     public static final class Builder {
         //All mime-types are returned by default.
@@ -224,6 +237,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
         private static final PhotoPickerSelectionParams DEFAULT_SELECTION_PARAMS = null;
         private static final PhotoPickerUiCustomizationParams DEFAULT_UI_CUSTOMIZATION_PARAMS =
                 null;
+        private static  final boolean DEFAULT_COLLAPSED_MODE_SCROLLING_ENABLED = false;
 
         private List<String> mMimeTypes = DEFAULT_MIME_TYPES;
         private long mAccentColor = DEFAULT_ACCENT_COLOR;
@@ -236,6 +250,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
         private int mHighlightType = DEFAULT_HIGHLIGHT_TYPE;
         private boolean mLaunchedPickerInExpandedState = DEFAULT_EXPANDED_STATE;
         private boolean mLocationMetadataRequested = DEFAULT_ACCESS_LOCATION_METADATA;
+        private boolean mCollapsedModeScrollingEnabled = DEFAULT_COLLAPSED_MODE_SCROLLING_ENABLED;
         private PhotoPickerSelectionParams mSelectionParams = DEFAULT_SELECTION_PARAMS;
         private PhotoPickerUiCustomizationParams mUiCustomizationParams =
                 DEFAULT_UI_CUSTOMIZATION_PARAMS;
@@ -268,6 +283,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
             this.mLocationMetadataRequested = featureInfo.isLocationMetadataRequested();
             this.mSelectionParams = featureInfo.getSelectionParams();
             this.mUiCustomizationParams = featureInfo.getUiCustomizationParams();
+            this.mCollapsedModeScrollingEnabled = featureInfo.isCollapsedModeScrollingEnabled();
         }
 
         /**
@@ -572,6 +588,26 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
             return this;
         }
 
+        /**
+         * Sets whether the app chooses to allow the collapsed mode to be scrollable.
+         *
+         * <p>By default, the photopicker is non-scrollable in the collapsed state.
+         * Setting this to {@code false} or {@code true} does not affect the expanded mode, which
+         * remains scrollable. This is a setup-time option and cannot be
+         * changed mid-session.
+         *
+         * @param collapsedModeScrollingEnabled {@code true} if the app chooses to allow
+         *                              the collapsed mode to be scrollable,
+         *                              {@code false} otherwise.
+         * @return This Builder object to allow for chaining of calls.
+         */
+        @NonNull
+        @FlaggedApi(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+        public Builder setCollapsedModeScrollingEnabled(boolean collapsedModeScrollingEnabled) {
+            mCollapsedModeScrollingEnabled = collapsedModeScrollingEnabled;
+            return this;
+        }
+
         private static boolean isSupportedNightModeConstant(int value) {
             return value == Configuration.UI_MODE_NIGHT_UNDEFINED
                     || value == Configuration.UI_MODE_NIGHT_NO
@@ -596,7 +632,8 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
                     mLaunchedPickerInExpandedState,
                     mLocationMetadataRequested,
                     mSelectionParams,
-                    mUiCustomizationParams);
+                    mUiCustomizationParams,
+                    mCollapsedModeScrollingEnabled);
         }
     }
     private EmbeddedPhotoPickerFeatureInfo(Parcel in) {
@@ -623,6 +660,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
                 PhotoPickerUiCustomizationParams.class.getClassLoader(),
                 PhotoPickerUiCustomizationParams.class
         );
+        this.mCollapsedModeScrollingEnabled = in.readBoolean();
     }
 
     @Override
@@ -640,6 +678,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
         dest.writeBoolean(mLocationMetadataRequested);
         dest.writeParcelable(mSelectionParams, flags);
         dest.writeParcelable(mUiCustomizationParams, flags);
+        dest.writeBoolean(mCollapsedModeScrollingEnabled);
     }
 
     @Override
@@ -677,6 +716,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
                 + ", mLocationMetadataRequested=" + mLocationMetadataRequested
                 + ", mSelectionParams=" + mSelectionParams
                 + ", mUiCustomizationOptions=" + mUiCustomizationParams
+                + ", mCollapsedModeScrollingEnabled" + mCollapsedModeScrollingEnabled
                 + '}';
     }
 }

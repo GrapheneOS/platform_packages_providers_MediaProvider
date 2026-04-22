@@ -22,6 +22,7 @@ package android.widget.photopicker {
     method @FlaggedApi("com.android.providers.media.flags.enable_photopicker_selection_params_api") @Nullable public android.widget.photopicker.PhotoPickerSelectionParams getSelectionParams();
     method public int getThemeNightMode();
     method @FlaggedApi("com.android.providers.media.flags.enable_photopicker_ui_customization_params_api") @Nullable public android.widget.photopicker.PhotoPickerUiCustomizationParams getUiCustomizationParams();
+    method @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_v2_apis") public boolean isCollapsedModeScrollingEnabled();
     method @FlaggedApi("com.android.providers.media.flags.enable_picker_location_metadata_api") public boolean isLocationMetadataRequested();
     method public boolean isOrderedSelection();
     method @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_expanded_highlight_type_api") public boolean isPickerLaunchedInExpandedState();
@@ -34,6 +35,7 @@ package android.widget.photopicker {
     ctor @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_expanded_highlight_type_api") public EmbeddedPhotoPickerFeatureInfo.Builder(@NonNull android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo);
     method @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo build();
     method @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setAccentColor(@ColorLong long);
+    method @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_v2_apis") @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setCollapsedModeScrollingEnabled(boolean);
     method @FlaggedApi("com.android.providers.media.flags.enable_picker_highlight_search_results_apis") @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setHighlightAlbumId(@NonNull String);
     method @FlaggedApi("com.android.providers.media.flags.enable_picker_highlight_search_results_apis") @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setHighlightSearchMediaTextQuery(@NonNull String);
     method @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_expanded_highlight_type_api") @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setHighlightType(int);

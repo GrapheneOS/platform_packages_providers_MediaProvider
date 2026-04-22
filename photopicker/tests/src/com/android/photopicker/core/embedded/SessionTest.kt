@@ -536,6 +536,35 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
             assertWithMessage("Expected configuration to contain the ui customization options")
                 .that(configuration.uiCustomizationParams)
                 .isNull()
+            assertWithMessage(
+                    "Expected configuration to contain the default scrolling enabled value"
+                )
+                .that(configuration.embeddedCollapsedModeScrollingEnabled)
+                .isEqualTo(false)
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    fun testSessionSetsCollapsedModeScrollingnConfiguration() =
+        testScope.runTest {
+            val component = embeddedServiceComponentBuilder.build()
+            val entryPoint = EntryPoints.get(component, Session.EmbeddedEntryPoint::class.java)
+
+            // Create a session with the component and let it initialize.
+            getSessionUnderTest(component)
+            advanceTimeBy(100)
+
+            val featureInfo =
+                EmbeddedPhotoPickerFeatureInfo.Builder()
+                    .setCollapsedModeScrollingEnabled(true)
+                    .build()
+            entryPoint.configurationManager().get().setEmbeddedPhotopickerFeatureInfo(featureInfo)
+            advanceTimeBy(100)
+
+            val configuration = entryPoint.configurationManager().get().configuration.value
+            assertWithMessage("Expected configuration to contain the selection params value")
+                .that(configuration.embeddedCollapsedModeScrollingEnabled)
+                .isEqualTo(true)
         }
 
     @Test
