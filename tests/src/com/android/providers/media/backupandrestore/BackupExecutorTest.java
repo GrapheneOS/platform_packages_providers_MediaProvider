@@ -189,14 +189,13 @@ public final class BackupExecutorTest {
             stageNewFile(R.raw.large_xmp, file);
 
             mModern.scanDirectory(mDownloadsDir, REASON_UNKNOWN);
-            // Run idle maintenance to backup data
-            MediaStore.runIdleMaintenance(mIsolatedResolver);
+            triggerFullBackup();
 
             // Stage another file to test incremental backup
             file = new File(mDownloadsDir, "l_" + SystemClock.elapsedRealtimeNanos() + ".mp4");
             stageNewFile(R.raw.large_xmp, file);
-            // Run idle maintenance again for incremental backup
-            MediaStore.runIdleMaintenance(mIsolatedResolver);
+            mModern.scanDirectory(mDownloadsDir, REASON_UNKNOWN);
+            triggerFullBackup();
 
             Bundle bundle = new Bundle();
             bundle.putString(ContentResolver.QUERY_ARG_SQL_SELECTION,
@@ -261,8 +260,7 @@ public final class BackupExecutorTest {
 
             mModern.scanDirectory(mDownloadsDir, REASON_UNKNOWN);
 
-            // Run idle maintenance to backup data
-            MediaStore.runIdleMaintenance(mIsolatedResolver);
+            triggerFullBackup();
 
             LevelDBInstance levelDBInstance = LevelDBManager.getInstance(mLevelDbPath).get();
             assertThat(isLevelDbAtLatestVersion(levelDBInstance)).isTrue();
@@ -276,9 +274,9 @@ public final class BackupExecutorTest {
             updateDownloadUriValue(file.getAbsolutePath());
             updateAudioColumns(file.getAbsolutePath());
 
-            // run idle maintenance again. It should recreate leveldb instance with latest version
+            // trigger backup. It should recreate leveldb instance with latest version
             // and should have correct backed up value since level db is recreated.
-            MediaStore.runIdleMaintenance(mIsolatedResolver);
+            triggerFullBackup();
 
             levelDBInstance = LevelDBManager.getInstance(mLevelDbPath).get();
             assertThat(isLevelDbAtLatestVersion(levelDBInstance)).isTrue();
@@ -344,8 +342,7 @@ public final class BackupExecutorTest {
             stageNewFile(R.raw.test_image, file);
             mModern.scanDirectory(mDownloadsDir, REASON_UNKNOWN);
 
-            // Trigger backup via idle maintenance.
-            MediaStore.runIdleMaintenance(mIsolatedResolver);
+            triggerFullBackup();
 
             // Assert that the database was completely removed
             assertThat(LevelDBManager.isLevelDbPresentForPath(mLevelDbPath)).isFalse();
@@ -370,8 +367,7 @@ public final class BackupExecutorTest {
             stageNewFile(R.raw.test_image, file);
             mModern.scanDirectory(mDownloadsDir, REASON_UNKNOWN);
 
-            // Trigger backup via idle maintenance.
-            MediaStore.runIdleMaintenance(mIsolatedResolver);
+            triggerFullBackup();
 
             // Retrieve LevelDB instance and verify the file was actually backed up
             // by reading its serialized value back from the database.
@@ -503,5 +499,13 @@ public final class BackupExecutorTest {
         values.put(DOWNLOAD_URI, DUMMY_DOWNLOAD_URI);
 
         mIsolatedResolver.update(uri, values, selection, selectionArgs);
+    }
+
+    private void triggerFullBackup() {
+        try (ContentProviderClient cpc = mIsolatedResolver
+                .acquireContentProviderClient(MediaStore.AUTHORITY)) {
+            final MediaProvider provider = ((MediaProvider) cpc.getLocalContentProvider());
+            provider.triggerFullBackup();
+        }
     }
 }
