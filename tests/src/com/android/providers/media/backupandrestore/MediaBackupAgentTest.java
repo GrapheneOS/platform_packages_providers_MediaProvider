@@ -29,6 +29,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 import android.Manifest;
+import android.content.ContentProviderClient;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
@@ -47,6 +48,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 
 import com.android.providers.media.IsolatedContext;
+import com.android.providers.media.MediaProvider;
 import com.android.providers.media.R;
 import com.android.providers.media.TestConfigStore;
 import com.android.providers.media.flags.Flags;
@@ -235,6 +237,14 @@ public class MediaBackupAgentTest {
         }
     }
 
+    private void triggerFullBackup() {
+        try (ContentProviderClient cpc = mIsolatedResolver
+                .acquireContentProviderClient(MediaStore.AUTHORITY)) {
+            final MediaProvider provider = ((MediaProvider) cpc.getLocalContentProvider());
+            provider.triggerFullBackup();
+        }
+    }
+
     private void doRestorationAndAssertFileRestored(String path) {
         // run media scan, this will populate db and read value from backup
         mModern.scanDirectory(mDownloadsDir, REASON_UNKNOWN);
@@ -251,8 +261,8 @@ public class MediaBackupAgentTest {
         // set is_favorite value to 1. We will check this value later after restoration.
         updateFavoritesValue(path, 1);
 
-        // run idle maintenance, this will save file's metadata in leveldb with is_favorite = 1
-        MediaStore.runIdleMaintenance(mIsolatedResolver);
+        // trigger backup, this will save file's metadata in leveldb with is_favorite = 1
+        triggerFullBackup();
     }
 
     @NonNull
