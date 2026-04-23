@@ -43,8 +43,10 @@ class PhotopickerApplication : Hilt_PhotopickerApplication() {
             Room.databaseBuilder(this, PhotopickerDatabase::class.java, "photopicker")
                 .addMigrations(PhotopickerDatabase.MIGRATION_1_2)
                 .addMigrations(PhotopickerDatabase.MIGRATION_2_3)
+                .addMigrations(PhotopickerDatabase.MIGRATION_3_4)
                 .addMigrations(PhotopickerDatabase.MIGRATION_2_1)
                 .addMigrations(PhotopickerDatabase.MIGRATION_3_2)
+                .addMigrations(PhotopickerDatabase.MIGRATION_4_3)
                 .build()
     }
 }

@@ -18,6 +18,7 @@ package com.android.photopicker.core.database
 
 import com.android.photopicker.core.banners.BannerInteractionStateDao
 import com.android.photopicker.core.banners.BannerStateDao
+import com.android.photopicker.features.cloudmedia.UserCloudMediaProviderSelectionDao
 import org.mockito.Mockito.mock
 
 /**
@@ -28,6 +29,7 @@ class DatabaseManagerTestImpl() : DatabaseManager {
 
     val bannerState = mock(BannerStateDao::class.java)
     val bannerInteractionState = mock(BannerInteractionStateDao::class.java)
+    val userCloudMediaProviderSelection = mock(UserCloudMediaProviderSelectionDao::class.java)
 
     @Suppress("UNCHECKED_CAST")
     override fun <T> acquireDao(daoClass: Class<T>): T {
@@ -36,6 +38,8 @@ class DatabaseManagerTestImpl() : DatabaseManager {
                 isAssignableFrom(BannerStateDao::class.java) -> bannerState as T
                 isAssignableFrom(BannerInteractionStateDao::class.java) ->
                     bannerInteractionState as T
+                isAssignableFrom(UserCloudMediaProviderSelectionDao::class.java) ->
+                    userCloudMediaProviderSelection as T
                 else ->
                     throw IllegalArgumentException(
                         "Cannot acquire ${daoClass.simpleName} from DatabaseManagerImpl"

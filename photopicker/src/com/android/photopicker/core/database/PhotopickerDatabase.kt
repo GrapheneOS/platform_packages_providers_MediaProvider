@@ -19,16 +19,23 @@ package com.android.photopicker.core.database
 import android.util.Log
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.android.photopicker.core.banners.BannerDefinition
+import com.android.photopicker.core.banners.BannerDefinition.Companion.INVALID_APP_ID
+import com.android.photopicker.core.banners.BannerDefinition.Companion.getTargetAppId
+import com.android.photopicker.core.banners.BannerDefinition.Companion.getTargetAppName
 import com.android.photopicker.core.banners.BannerDefinitions
 import com.android.photopicker.core.banners.BannerInteractionState
 import com.android.photopicker.core.banners.BannerInteractionStateDao
 import com.android.photopicker.core.banners.BannerState
 import com.android.photopicker.core.banners.BannerStateDao
+import com.android.photopicker.core.configuration.PhotopickerConfiguration
+import com.android.photopicker.features.cloudmedia.UserCloudMediaProviderSelection
+import com.android.photopicker.features.cloudmedia.UserCloudMediaProviderSelectionDao
 
 /**
  * A [Room] database for persisting data.
@@ -41,12 +48,18 @@ import com.android.photopicker.core.banners.BannerStateDao
  * Photopicker is compiled, and be sure to commit any schema changes to source control for managing
  * migrations between versions.
  */
-@Database(entities = [BannerState::class, BannerInteractionState::class], version = 3)
+@Database(
+    entities =
+        [BannerState::class, BannerInteractionState::class, UserCloudMediaProviderSelection::class],
+    version = 4,
+)
 @TypeConverters(Converters::class)
 abstract class PhotopickerDatabase : RoomDatabase() {
     abstract fun bannerStateDao(): BannerStateDao
 
     abstract fun bannerInteractionStateDao(): BannerInteractionStateDao
+
+    abstract fun userCloudMediaProviderSelectionDao(): UserCloudMediaProviderSelectionDao
 
     companion object {
         private const val TAG = "PhotopickerDatabase"
@@ -182,6 +195,81 @@ abstract class PhotopickerDatabase : RoomDatabase() {
                     Log.i(TAG, "Executing empty MIGRATION_3_2. No data changes.")
                 }
             }
+
+        /**
+         * Database migration from version 3 to version 4 adds new table
+         * 'user_cloud_media_provider_selection'.
+         */
+        val MIGRATION_3_4 =
+            object : Migration(3, 4) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS " +
+                            "`user_cloud_media_provider_selection` " +
+                            "(`userId` INTEGER NOT NULL, `authority` TEXT, " +
+                            "PRIMARY KEY(`userId`))"
+                    )
+                }
+            }
+
+        /**
+         * Database migration from version 4 to version 3 drops the table
+         * 'user_cloud_media_provider_selection'.
+         */
+        val MIGRATION_4_3 =
+            object : Migration(4, 3) {
+                override fun migrate(db: SupportSQLiteDatabase) {
+                    db.execSQL("DROP TABLE IF EXISTS `user_cloud_media_provider_selection`")
+                }
+            }
+    }
+
+    /**
+     * Updates the cached CMP authority and resets the dismissed state of the specified banners in a
+     * single transaction.
+     *
+     * @param userId The ID of the user profile making the change.
+     * @param newAuthority The new CMP authority to cache (can be null).
+     * @param configuration [PhotopickerConfiguration] object for the current picker session
+     * @param bannersToReset The list of banners whose dismiss state should be reset.
+     * @throws IllegalStateException if calling app info associated with banners to be reset is
+     *   invalid
+     */
+    @Transaction
+    open suspend fun resetBannersAndUpdateCloudAuthority(
+        userId: Int,
+        newAuthority: String?,
+        configuration: PhotopickerConfiguration,
+        bannersToReset: List<BannerDefinition>,
+    ) {
+        userCloudMediaProviderSelectionDao()
+            .setUserCloudMediaProviderSelection(
+                UserCloudMediaProviderSelection(userId = userId, authority = newAuthority)
+            )
+
+        // Reset the dismissable state of the provided banners
+        bannersToReset.forEach { bannerDef ->
+            val targetAppId = getTargetAppId(bannerDef, configuration.callingPackageUid)
+            val targetAppName = getTargetAppName(bannerDef, configuration.callingPackage)
+            if (targetAppName == null || targetAppId == INVALID_APP_ID) {
+                // If there is no calling app info set in configuration then
+                // dismissible state for the banner can't actually be updated.
+                Log.e(TAG, "Cannot mark " + bannerDef + " as dismissed. Invalid appInfo received.")
+                throw IllegalStateException(
+                    "Cannot reset banner " + bannerDef + " due to invalid app info."
+                )
+            }
+            bannerInteractionStateDao()
+                .setBannerInteractionState(
+                    BannerInteractionState(
+                        bannerId = bannerDef,
+                        appUid = targetAppId,
+                        packageName = targetAppName,
+                        isDismissed = false,
+                        shownCount = 0,
+                    )
+                )
+        }
     }
 }
 
