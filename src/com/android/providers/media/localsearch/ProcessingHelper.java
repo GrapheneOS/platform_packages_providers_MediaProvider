@@ -1014,7 +1014,7 @@ public class ProcessingHelper implements AutoCloseable {
         };
 
         long maxGen = lastGen;
-        try (Cursor c = db.query(/*distinct*/ true, MediaStore.Files.TABLE,
+        try (Cursor c = db.query(/*distinct*/ false, MediaStore.Files.TABLE,
                 new String[]{GENERATION_MODIFIED}, selection, selectionArgs, /*groupBy*/ null,
                 /*having*/ null, /*orderBy*/ GENERATION_MODIFIED, /*limit*/ String.valueOf(limit),
                 mCancellationSignal)) {
@@ -1091,7 +1091,7 @@ public class ProcessingHelper implements AutoCloseable {
         String[] selectionArgs = new String[]{String.valueOf(lastGenModified)};
 
         long maxGenModifiedToProcess = lastGenModified;
-        try (Cursor c = db.query(/*distinct*/ true, MEDIA_PROCESSING_STATUS_TABLE,
+        try (Cursor c = db.query(/*distinct*/ false, MEDIA_PROCESSING_STATUS_TABLE,
                 new String[]{GEN_MODIFIED}, selection, selectionArgs, /*groupBy*/ null,
                 /*having*/ null, /*orderBy*/ GEN_MODIFIED, /*limit*/ String.valueOf(limit),
                 mCancellationSignal)) {
@@ -1197,7 +1197,7 @@ public class ProcessingHelper implements AutoCloseable {
         String[] selectionArgs = new String[]{String.valueOf(lastGenModified)};
 
         long maxGenModifiedToProcess = lastGenModified;
-        try (Cursor c = db.query(/*distinct*/ true, MEDIA_PROCESSING_STATUS_TABLE,
+        try (Cursor c = db.query(/*distinct*/ false, MEDIA_PROCESSING_STATUS_TABLE,
                 new String[]{GEN_MODIFIED}, selection, selectionArgs, /*groupBy*/ null,
                 /*having*/ null, /*orderBy*/ GEN_MODIFIED, /*limit*/ String.valueOf(limit),
                 mCancellationSignal)) {
