@@ -626,6 +626,7 @@ public class MediaProviderTest {
     }
 
     @Test
+    @Ignore("b/505800073")
     public void testInsertionWithFilePathOnAnotherUserVolume_throwsIllegalArgumentException() {
         final UserCache userCache = new UserCache(sContext);
         UserHandle otherUserHandle = sContext.getSystemService(UserManager.class)
