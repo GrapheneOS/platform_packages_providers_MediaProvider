@@ -37,6 +37,8 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.android.modules.utils.build.SdkLevel;
+import com.android.providers.media.flags.Flags;
 import com.android.providers.media.photopicker.PickerSyncController;
 
 import java.util.ArrayList;
@@ -141,7 +143,11 @@ public class MediaInMediaSetsDatabaseUtil {
         final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
 
         try {
-            database.beginTransactionNonExclusive();
+            if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
+                database.beginTransactionReadOnly();
+            } else {
+                database.beginTransactionNonExclusive();
+            }
             Cursor pageData = database.rawQuery(
                     getSearchMediaInMediaSetsPageQuery(
                             mediaInMediaSetQuery,

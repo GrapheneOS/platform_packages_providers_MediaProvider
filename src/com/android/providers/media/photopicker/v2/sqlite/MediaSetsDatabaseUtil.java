@@ -32,6 +32,8 @@ import android.util.Pair;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.android.modules.utils.build.SdkLevel;
+import com.android.providers.media.flags.Flags;
 import com.android.providers.media.photopicker.v2.model.MediaSetsQuery;
 
 import java.util.ArrayList;
@@ -174,7 +176,11 @@ public class MediaSetsDatabaseUtil {
         requireNonNull(mediaSetsQuery);
 
         try {
-            database.beginTransactionNonExclusive();
+            if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
+                database.beginTransactionReadOnly();
+            } else {
+                database.beginTransactionNonExclusive();
+            }
 
             // Get the media sets metadata for the current page
             Cursor pageData = database.rawQuery(

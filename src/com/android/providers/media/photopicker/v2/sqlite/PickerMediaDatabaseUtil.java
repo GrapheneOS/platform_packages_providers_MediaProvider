@@ -35,7 +35,9 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.android.modules.utils.build.SdkLevel;
 import com.android.providers.media.R;
+import com.android.providers.media.flags.Flags;
 import com.android.providers.media.photopicker.PickerSyncController;
 import com.android.providers.media.photopicker.v2.model.AlbumMediaQuery;
 import com.android.providers.media.photopicker.v2.model.AlbumsCursorWrapper;
@@ -87,7 +89,11 @@ public class PickerMediaDatabaseUtil {
             final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
 
             try {
-                database.beginTransactionNonExclusive();
+                if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
+                    database.beginTransactionReadOnly();
+                } else {
+                    database.beginTransactionNonExclusive();
+                }
 
                 Cursor pageData = database.rawQuery(
                         getMediaPageQuery(
@@ -199,7 +205,11 @@ public class PickerMediaDatabaseUtil {
             final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
 
             try {
-                database.beginTransactionNonExclusive();
+                if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
+                    database.beginTransactionReadOnly();
+                } else {
+                    database.beginTransactionNonExclusive();
+                }
                 Cursor pageData = database.rawQuery(
                         getMediaPageQuery(
                                 appContext,
@@ -381,7 +391,11 @@ public class PickerMediaDatabaseUtil {
             final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
 
             try {
-                database.beginTransactionNonExclusive();
+                if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
+                    database.beginTransactionReadOnly();
+                } else {
+                    database.beginTransactionNonExclusive();
+                }
                 Cursor pageData = database.rawQuery(
                         getMediaPageQuery(
                                 appContext,
@@ -508,7 +522,11 @@ public class PickerMediaDatabaseUtil {
         }
 
         try {
-            database.beginTransactionNonExclusive();
+            if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
+                database.beginTransactionReadOnly();
+            } else {
+                database.beginTransactionNonExclusive();
+            }
             Cursor pickerDBResponse = database.rawQuery(
                     getMediaPageQuery(
                             appContext,
@@ -622,7 +640,11 @@ public class PickerMediaDatabaseUtil {
             final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
 
             try {
-                database.beginTransactionNonExclusive();
+                if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
+                    database.beginTransactionReadOnly();
+                } else {
+                    database.beginTransactionNonExclusive();
+                }
 
                 String queryString = getItemsPerMonthQuery(
                         appContext,
@@ -772,7 +794,11 @@ public class PickerMediaDatabaseUtil {
             final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
 
             try {
-                database.beginTransactionNonExclusive();
+                if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
+                    database.beginTransactionReadOnly();
+                } else {
+                    database.beginTransactionNonExclusive();
+                }
                 Cursor pageData = database.rawQuery(
                         Objects.requireNonNull(getMediaPageKeyQuery(
                                 appContext,
@@ -865,7 +891,11 @@ public class PickerMediaDatabaseUtil {
             final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
 
             try {
-                database.beginTransactionNonExclusive();
+                if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
+                    database.beginTransactionReadOnly();
+                } else {
+                    database.beginTransactionNonExclusive();
+                }
                 Cursor pageData = database.rawQuery(
                         Objects.requireNonNull(getMediaPageKeyQueryList(
                                 appContext,
