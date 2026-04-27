@@ -20,6 +20,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.signature.R
 import com.android.signature.data.Signature
 import com.android.signature.data.SignatureFont
 import com.android.signature.data.SignatureRepository
@@ -29,10 +30,14 @@ import com.android.signature.ui.util.scaleDownBitmap
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.ByteArrayOutputStream
 import javax.inject.Inject
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -62,6 +67,13 @@ class SignatureViewModel
 
         private val creationTime = System.currentTimeMillis()
 
+        private val _errorEvent =
+            MutableSharedFlow<Int>(
+                extraBufferCapacity = 1,
+                onBufferOverflow = BufferOverflow.DROP_OLDEST,
+            )
+        val errorEvent = _errorEvent.asSharedFlow()
+
         /**
          * A stateful flow that holds the current list of all saved signatures.
          * It is collected by the UI to display the signatures.
@@ -79,6 +91,12 @@ class SignatureViewModel
                             SignatureEventLogger.Screen.PICKER,
                         )
                     }
+                    if (it.any { sig -> sig.type == Signature.TYPE_UNKNOWN }) {
+                        _errorEvent.emit(R.string.error_load_signature)
+                    }
+                }.catch { e ->
+                    _errorEvent.emit(R.string.error_load_signature)
+                    emit(emptyList())
                 }.stateIn(
                     scope = viewModelScope,
                     // Keep the flow active for 5 seconds after the last collector disappears.

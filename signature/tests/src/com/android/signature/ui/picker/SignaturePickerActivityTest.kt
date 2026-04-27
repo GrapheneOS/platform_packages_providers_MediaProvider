@@ -38,6 +38,7 @@ import com.android.signature.data.SignatureRepository
 import com.android.signature.di.DatabaseModule
 import com.android.signature.flags.Flags
 import com.android.signature.test.TestUtils
+import com.android.signature.logging.SignatureEventLogger
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -50,6 +51,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 @HiltAndroidTest
@@ -68,17 +70,24 @@ class SignaturePickerActivityTest {
     val composeTestRule = createAndroidComposeRule<HiltTestActivity>()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val eventLogger: SignatureEventLogger = mock()
 
     // Use MutableStateFlow to allow updating data after activity launch
-    private val signaturesFlow = MutableStateFlow<List<Signature>>(emptyList())
+    private val signatureIdsFlow = MutableStateFlow<List<String>>(emptyList())
+    private val signaturesMap = mutableMapOf<String, Signature>()
 
     private val signatureDao: SignatureDao = Mockito.mock(SignatureDao::class.java).apply {
-        whenever(getAllSignatures()).thenReturn(signaturesFlow)
+        whenever(getAllSignatureIds()).thenReturn(signatureIdsFlow)
+        kotlinx.coroutines.runBlocking {
+            whenever(getSignatureById(Mockito.anyString())).thenAnswer { invocation ->
+                signaturesMap[invocation.arguments[0] as String]
+            }
+        }
     }
 
     @BindValue
     @JvmField
-    val repository: SignatureRepository = SignatureRepository(signatureDao)
+    val repository: SignatureRepository = SignatureRepository(signatureDao, eventLogger)
 
     @Before
     fun setup() {
@@ -144,7 +153,8 @@ class SignaturePickerActivityTest {
         launchPickerActivity()
 
         // Update the flow to emit the signature
-        signaturesFlow.update { listOf(signature) }
+        signaturesMap[signature.id] = signature
+        signatureIdsFlow.update { listOf(signature.id) }
 
         composeTestRule.onNodeWithText("Sig 1").performClick()
         composeTestRule.waitForIdle()

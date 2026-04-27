@@ -28,6 +28,9 @@ interface SignatureDao {
     @Query("SELECT * FROM signatures ORDER BY createdAt DESC")
     fun getAllSignatures(): Flow<List<Signature>>
 
+    @Query("SELECT id FROM signatures ORDER BY createdAt DESC")
+    fun getAllSignatureIds(): Flow<List<String>>
+
     // This synchronous method is needed for the ContentProvider.
     @Query("SELECT * FROM signatures WHERE id = :id")
     fun getSignatureById(id: Long): Signature?

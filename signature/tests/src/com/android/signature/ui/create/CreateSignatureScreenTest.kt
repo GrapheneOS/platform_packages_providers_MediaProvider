@@ -83,8 +83,8 @@ class CreateSignatureScreenTest {
     fun createSignatureScreen_displaysTabs() {
         val signatureDao = Mockito.mock(SignatureDao::class.java)
         whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(emptyList()))
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         composeTestRule.runOnUiThread {
@@ -102,9 +102,9 @@ class CreateSignatureScreenTest {
     fun createSignatureScreen_isScrollable() {
         val signatureDao = Mockito.mock(SignatureDao::class.java)
         whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(emptyList()))
-        val repository = SignatureRepository(signatureDao)
         val eventLogger =
                 Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         composeTestRule.runOnUiThread {
@@ -123,8 +123,8 @@ class CreateSignatureScreenTest {
     fun createSignatureScreen_switchesTabs() {
         val signatureDao = Mockito.mock(SignatureDao::class.java)
         whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(emptyList()))
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         composeTestRule.runOnUiThread {
@@ -151,8 +151,8 @@ class CreateSignatureScreenTest {
     fun createSignatureScreen_cancel_triggersCallback() {
         val signatureDao = Mockito.mock(SignatureDao::class.java)
         whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(emptyList()))
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
         var cancelClicked = false
 
@@ -179,8 +179,8 @@ class CreateSignatureScreenTest {
         runBlocking {
             whenever(signatureDao.insertSignature(any())).thenThrow(RuntimeException("Save failed"))
         }
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         composeTestRule.runOnUiThread {
@@ -208,8 +208,8 @@ class CreateSignatureScreenTest {
         runBlocking {
             whenever(signatureDao.insertSignature(any())).thenThrow(RuntimeException("Save failed"))
         }
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         composeTestRule.runOnUiThread {
@@ -242,8 +242,8 @@ class CreateSignatureScreenTest {
         runBlocking {
             whenever(signatureDao.insertSignature(any())).thenThrow(RuntimeException("Save failed"))
         }
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         // Create dummy image

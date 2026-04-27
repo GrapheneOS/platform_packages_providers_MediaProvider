@@ -81,8 +81,8 @@ class DrawTabTest {
     fun drawTab_initialState_showsPlaceholderAndDisabledAdd() {
         val signatureDao = Mockito.mock(SignatureDao::class.java)
         whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(emptyList()))
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         composeTestRule.runOnUiThread {
@@ -104,8 +104,8 @@ class DrawTabTest {
     fun drawTab_drawing_hidesPlaceholderAndEnablesAdd() {
         val signatureDao = Mockito.mock(SignatureDao::class.java)
         whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(emptyList()))
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         composeTestRule.runOnUiThread {
@@ -139,8 +139,8 @@ class DrawTabTest {
         runBlocking {
             whenever(signatureDao.getSignatureCount()).thenReturn(0)
         }
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         composeTestRule.runOnUiThread {
@@ -177,8 +177,8 @@ class DrawTabTest {
     fun drawTab_cancel_triggersCallback() {
         val signatureDao = Mockito.mock(SignatureDao::class.java)
         whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(emptyList()))
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
         var cancelClicked = false
 
@@ -200,8 +200,8 @@ class DrawTabTest {
     fun drawTab_canvasResize_handlesTransformRecalculationWithoutCrashing() {
         val signatureDao = Mockito.mock(SignatureDao::class.java)
         whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(emptyList()))
-        val repository = SignatureRepository(signatureDao)
         val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val repository = SignatureRepository(signatureDao, eventLogger)
         val viewModel = SignatureViewModel(repository, eventLogger)
 
         // Use a mutable state to simulate screen rotation/resizing

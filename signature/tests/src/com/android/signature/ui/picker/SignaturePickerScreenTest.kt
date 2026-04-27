@@ -36,13 +36,15 @@ import com.android.signature.R
 import com.android.signature.data.Signature
 import com.android.signature.data.SignatureDao
 import com.android.signature.data.SignatureRepository
+import com.android.signature.logging.SignatureEventLogger
 import com.android.signature.test.TestUtils
 import com.android.signature.ui.SignatureViewModel
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
@@ -62,13 +64,15 @@ class SignaturePickerScreenTest {
     val composeTestRule = createComposeRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
+    private val testDispatcher = StandardTestDispatcher()
 
     private val signatureDao: SignatureDao =
         Mockito.mock(SignatureDao::class.java).apply {
-            whenever(getAllSignatures()).thenReturn(flowOf(emptyList()))
+            whenever(getAllSignatureIds()).thenReturn(flowOf(emptyList()))
         }
 
-    private val repository: SignatureRepository = SignatureRepository(signatureDao)
+    private val eventLogger: SignatureEventLogger = Mockito.mock(SignatureEventLogger::class.java)
+    private val repository: SignatureRepository = SignatureRepository(signatureDao, eventLogger)
 
     @Before
     fun setup() {
@@ -86,31 +90,37 @@ class SignaturePickerScreenTest {
     }
 
     @Test
-    fun signaturePickerScreen_populatedList_displaysSignatures() {
-        val signature1 = Signature(id = "1", type = Signature.TYPE_TYPED, textData = "Sig 1")
-        val signature2 = Signature(id = "2", type = Signature.TYPE_TYPED, textData = "Sig 2")
-        whenever(signatureDao.getAllSignatures()).thenReturn(
-            flowOf(listOf(signature1, signature2)),
-        )
-        val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
-        val viewModel = SignatureViewModel(repository, eventLogger)
-
-        launchActivityAndSetContent {
-            SignaturePickerScreen(
-                viewModel = viewModel,
-                onAddSignature = {},
-                onSignatureSelected = { _, _ -> },
-                onCancel = {},
+    fun signaturePickerScreen_populatedList_displaysSignatures() =
+        runTest(testDispatcher) {
+            val signature1 = Signature(id = "1", type = Signature.TYPE_TYPED, textData = "Sig 1")
+            val signature2 = Signature(id = "2", type = Signature.TYPE_TYPED, textData = "Sig 2")
+            whenever(signatureDao.getAllSignatureIds()).thenReturn(
+                flowOf(listOf("1", "2")),
             )
-        }
+            whenever(signatureDao.getSignatureById("1")).thenReturn(signature1)
+            whenever(signatureDao.getSignatureById("2")).thenReturn(signature2)
+            val eventLogger =
+                Mockito.mock(SignatureEventLogger::class.java)
+            val viewModel = SignatureViewModel(repository, eventLogger)
 
-        composeTestRule.onNodeWithText("Sig 1").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Sig 2").assertIsDisplayed()
-    }
+            launchActivityAndSetContent {
+                SignaturePickerScreen(
+                    viewModel = viewModel,
+                    onAddSignature = {},
+                    onSignatureSelected = { _, _ -> },
+                    onCancel = {},
+                )
+            }
+
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithText("Sig 1").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Sig 2").assertIsDisplayed()
+        }
 
     @Test
     fun signaturePickerScreen_addNew_triggersCallback() {
-        val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
+        val eventLogger =
+            Mockito.mock(SignatureEventLogger::class.java)
         val viewModel = SignatureViewModel(repository, eventLogger)
         var addClicked = false
 
@@ -128,228 +138,280 @@ class SignaturePickerScreenTest {
     }
 
     @Test
-    fun signaturePickerScreen_selectSignature_triggersCallback() {
-        val signature = Signature(id = "1", type = Signature.TYPE_TYPED, textData = "Sig 1")
-        whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(listOf(signature)))
+    fun signaturePickerScreen_selectSignature_triggersCallback() =
+        runTest(testDispatcher) {
+            val signature = Signature(id = "1", type = Signature.TYPE_TYPED, textData = "Sig 1")
+            whenever(signatureDao.getAllSignatureIds()).thenReturn(flowOf(listOf("1")))
+            whenever(signatureDao.getSignatureById("1")).thenReturn(signature)
 
-        val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
-        val viewModel = SignatureViewModel(repository, eventLogger)
-        var selectedSignature: Signature? = null
+            val eventLogger =
+                Mockito.mock(SignatureEventLogger::class.java)
+            val viewModel = SignatureViewModel(repository, eventLogger)
+            var selectedSignature: Signature? = null
 
-        launchActivityAndSetContent {
-            SignaturePickerScreen(
-                viewModel = viewModel,
-                onAddSignature = {},
-                onSignatureSelected = { sig, _ -> selectedSignature = sig },
-                onCancel = {},
-            )
+            launchActivityAndSetContent {
+                SignaturePickerScreen(
+                    viewModel = viewModel,
+                    onAddSignature = {},
+                    onSignatureSelected = { sig, _ -> selectedSignature = sig },
+                    onCancel = {},
+                )
+            }
+
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithText("Sig 1").performClick()
+            assert(selectedSignature == signature)
         }
-
-        composeTestRule.onNodeWithText("Sig 1").performClick()
-        assert(selectedSignature == signature)
-    }
 
     @Test
-    fun signaturePickerScreen_deleteSignature_showsDialog() {
-        val signature = Signature(id = "1", type = Signature.TYPE_TYPED, textData = "Sig 1")
-        whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(listOf(signature)))
-        val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
-        val viewModel = SignatureViewModel(repository, eventLogger)
+    fun signaturePickerScreen_deleteSignature_showsDialog() =
+        runTest(testDispatcher) {
+            val signature = Signature(id = "1", type = Signature.TYPE_TYPED, textData = "Sig 1")
+            whenever(signatureDao.getAllSignatureIds()).thenReturn(flowOf(listOf("1")))
+            whenever(signatureDao.getSignatureById("1")).thenReturn(signature)
+            val eventLogger =
+                Mockito.mock(SignatureEventLogger::class.java)
+            val viewModel = SignatureViewModel(repository, eventLogger)
 
-        launchActivityAndSetContent {
-            SignaturePickerScreen(
-                viewModel = viewModel,
-                onAddSignature = {},
-                onSignatureSelected = { _, _ -> },
-                onCancel = {},
-            )
+            launchActivityAndSetContent {
+                SignaturePickerScreen(
+                    viewModel = viewModel,
+                    onAddSignature = {},
+                    onSignatureSelected = { _, _ -> },
+                    onCancel = {},
+                )
+            }
+
+            composeTestRule.waitForIdle()
+            // Click delete icon
+            composeTestRule
+                .onNodeWithContentDescription(
+                    context.getString(R.string.delete_signature_content_description),
+                ).performClick()
+
+            // Verify dialog appears
+            composeTestRule
+                .onNodeWithText(context.getString(R.string.delete_signature_title))
+                .assertIsDisplayed()
+            composeTestRule
+                .onNodeWithText(context.getString(R.string.delete_signature_message))
+                .assertIsDisplayed()
         }
-
-        // Click delete icon
-        composeTestRule
-            .onNodeWithContentDescription(
-                context.getString(R.string.delete_signature_content_description),
-            ).performClick()
-
-        // Verify dialog appears
-        composeTestRule
-            .onNodeWithText(context.getString(R.string.delete_signature_title))
-            .assertIsDisplayed()
-        composeTestRule
-            .onNodeWithText(context.getString(R.string.delete_signature_message))
-            .assertIsDisplayed()
-    }
 
     @Test
-    fun signaturePickerScreen_confirmDelete_deletesSignature() {
-        val signature = Signature(id = "1", type = Signature.TYPE_TYPED, textData = "Sig 1")
-        whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(listOf(signature)))
-        val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
-        val viewModel = SignatureViewModel(repository, eventLogger)
+    fun signaturePickerScreen_confirmDelete_deletesSignature() =
+        runTest(testDispatcher) {
+            val signature = Signature(id = "1", type = Signature.TYPE_TYPED, textData = "Sig 1")
+            whenever(signatureDao.getAllSignatureIds()).thenReturn(flowOf(listOf("1")))
+            whenever(signatureDao.getSignatureById("1")).thenReturn(signature)
+            val eventLogger =
+                Mockito.mock(SignatureEventLogger::class.java)
+            val viewModel = SignatureViewModel(repository, eventLogger)
 
-        launchActivityAndSetContent {
-            SignaturePickerScreen(
-                viewModel = viewModel,
-                onAddSignature = {},
-                onSignatureSelected = { _, _ -> },
-                onCancel = {},
-            )
-        }
+            launchActivityAndSetContent {
+                SignaturePickerScreen(
+                    viewModel = viewModel,
+                    onAddSignature = {},
+                    onSignatureSelected = { _, _ -> },
+                    onCancel = {},
+                )
+            }
 
-        // Click delete icon
-        composeTestRule
-            .onNodeWithContentDescription(
-                context.getString(R.string.delete_signature_content_description),
-            ).performClick()
+            composeTestRule.waitForIdle()
+            // Click delete icon
+            composeTestRule
+                .onNodeWithContentDescription(
+                    context.getString(R.string.delete_signature_content_description),
+                ).performClick()
 
-        // Click Delete in dialog
-        composeTestRule.onNodeWithText(context.getString(R.string.delete_action)).performClick()
+            // Click Delete in dialog
+            composeTestRule.onNodeWithText(context.getString(R.string.delete_action)).performClick()
 
-        // Verify delete called
-        runBlocking {
+            // Verify delete called
             verify(signatureDao).deleteSignature(signature)
-        }
 
-        // Verify dialog dismissed
-        composeTestRule
-            .onNodeWithText(context.getString(R.string.delete_signature_title))
-            .assertIsNotDisplayed()
-    }
+            // Verify dialog dismissed
+            composeTestRule
+                .onNodeWithText(context.getString(R.string.delete_signature_title))
+                .assertIsNotDisplayed()
+        }
 
     @Test
-    fun signaturePickerScreen_dismissDelete_hidesDialog() {
-        val signature = Signature(id = "1", type = Signature.TYPE_TYPED, textData = "Sig 1")
-        whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(listOf(signature)))
-        val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
-        val viewModel = SignatureViewModel(repository, eventLogger)
+    fun signaturePickerScreen_dismissDelete_hidesDialog() =
+        runTest(testDispatcher) {
+            val signature = Signature(id = "1", type = Signature.TYPE_TYPED, textData = "Sig 1")
+            whenever(signatureDao.getAllSignatureIds()).thenReturn(flowOf(listOf("1")))
+            whenever(signatureDao.getSignatureById("1")).thenReturn(signature)
+            val eventLogger =
+                Mockito.mock(SignatureEventLogger::class.java)
+            val viewModel = SignatureViewModel(repository, eventLogger)
 
-        launchActivityAndSetContent {
-            SignaturePickerScreen(
-                viewModel = viewModel,
-                onAddSignature = {},
-                onSignatureSelected = { _, _ -> },
-                onCancel = {},
-            )
-        }
+            launchActivityAndSetContent {
+                SignaturePickerScreen(
+                    viewModel = viewModel,
+                    onAddSignature = {},
+                    onSignatureSelected = { _, _ -> },
+                    onCancel = {},
+                )
+            }
 
-        // Click delete icon
-        composeTestRule
-            .onNodeWithContentDescription(
-                context.getString(R.string.delete_signature_content_description),
-            ).performClick()
+            composeTestRule.waitForIdle()
+            // Click delete icon
+            composeTestRule
+                .onNodeWithContentDescription(
+                    context.getString(R.string.delete_signature_content_description),
+                ).performClick()
 
-        // Click Cancel in dialog
-        composeTestRule.onNodeWithText(context.getString(R.string.cancel_action)).performClick()
+            // Click Cancel in dialog
+            composeTestRule.onNodeWithText(context.getString(R.string.cancel_action)).performClick()
 
-        // Verify delete NOT called
-        runBlocking {
+            // Verify delete NOT called
             verify(signatureDao, Mockito.never()).deleteSignature(signature)
+
+            // Verify dialog dismissed
+            composeTestRule
+                .onNodeWithText(context.getString(R.string.delete_signature_title))
+                .assertIsNotDisplayed()
         }
 
-        // Verify dialog dismissed
-        composeTestRule
-            .onNodeWithText(context.getString(R.string.delete_signature_title))
-            .assertIsNotDisplayed()
-    }
-
     @Test
-    fun signaturePickerScreen_drawnSignature_displaysImage() {
-        // Create dummy bitmap data
-        val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
-        val stream = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
-        val imageData = stream.toByteArray()
+    fun signaturePickerScreen_drawnSignature_displaysImage() =
+        runTest(testDispatcher) {
+            // Create dummy bitmap data
+            val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+            val stream = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+            val imageData = stream.toByteArray()
 
-        val signature = Signature(id = "1", type = Signature.TYPE_DRAWN, imageData = imageData)
-        whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(listOf(signature)))
-        val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
-        val viewModel = SignatureViewModel(repository, eventLogger)
+            val signature = Signature(id = "1", type = Signature.TYPE_DRAWN, imageData = imageData)
+            whenever(signatureDao.getAllSignatureIds()).thenReturn(flowOf(listOf("1")))
+            whenever(signatureDao.getSignatureById("1")).thenReturn(signature)
+            val eventLogger =
+                Mockito.mock(SignatureEventLogger::class.java)
+            val viewModel = SignatureViewModel(repository, eventLogger)
 
-        launchActivityAndSetContent {
-            SignaturePickerScreen(
-                viewModel = viewModel,
-                onAddSignature = {},
-                onSignatureSelected = { _, _ -> },
-                onCancel = {},
-            )
-        }
-
-        // Verify image content description is displayed
-        composeTestRule
-            .onNodeWithContentDescription(
-                context.getString(R.string.drawn_signature_content_description),
-            ).assertIsDisplayed()
-    }
-
-    @Test
-    fun signaturePickerScreen_scrollableList() {
-        // Create enough signatures to overflow the screen
-        val signatures =
-            List(20) { i ->
-                Signature(id = "$i", type = Signature.TYPE_TYPED, textData = "Signature $i")
+            launchActivityAndSetContent {
+                SignaturePickerScreen(
+                    viewModel = viewModel,
+                    onAddSignature = {},
+                    onSignatureSelected = { _, _ -> },
+                    onCancel = {},
+                )
             }
-        whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(signatures))
-        val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
-        val viewModel = SignatureViewModel(repository, eventLogger)
 
-        launchActivityAndSetContent {
-            SignaturePickerScreen(
-                viewModel = viewModel,
-                onAddSignature = {},
-                onSignatureSelected = { _, _ -> },
-                onCancel = {},
-            )
+            composeTestRule.waitForIdle()
+            // Verify image content description is displayed
+            composeTestRule
+                .onNodeWithContentDescription(
+                    context.getString(R.string.drawn_signature_content_description),
+                ).assertIsDisplayed()
         }
-
-        // Verify first item is displayed
-        composeTestRule.onNodeWithText("Signature 0").assertIsDisplayed()
-
-        // Scroll to the last item using the list's test tag
-        composeTestRule
-            .onNodeWithTag("SignaturePickerList")
-            .performScrollToNode(hasText("Signature 19"))
-
-        // Verify last item is displayed
-        composeTestRule.onNodeWithText("Signature 19").assertIsDisplayed()
-    }
 
     @Test
-    fun signaturePickerScreen_newSignature_scrollsToItem() {
-        val signatures =
-            List(20) { i ->
-                Signature(id = "$i", type = Signature.TYPE_TYPED, textData = "Signature $i")
+    fun signaturePickerScreen_scrollableList() =
+        runTest(testDispatcher) {
+            // Create enough signatures to overflow the screen
+            val signatures =
+                List(20) { i ->
+                    Signature(id = "$i", type = Signature.TYPE_TYPED, textData = "Signature $i")
+                }
+            whenever(signatureDao.getAllSignatureIds()).thenReturn(flowOf(signatures.map { it.id }))
+            signatures.forEach {
+                whenever(signatureDao.getSignatureById(it.id)).thenReturn(it)
             }
-        whenever(signatureDao.getAllSignatures()).thenReturn(flowOf(signatures))
-        val eventLogger = Mockito.mock(com.android.signature.logging.SignatureEventLogger::class.java)
-        val viewModel = SignatureViewModel(repository, eventLogger)
+            val eventLogger =
+                Mockito.mock(SignatureEventLogger::class.java)
+            val viewModel = SignatureViewModel(repository, eventLogger)
 
-        launchActivityAndSetContent {
-            SignaturePickerScreen(
-                viewModel = viewModel,
-                onAddSignature = {},
-                onSignatureSelected = { _, _ -> },
-                onCancel = {},
-            )
+            launchActivityAndSetContent {
+                SignaturePickerScreen(
+                    viewModel = viewModel,
+                    onAddSignature = {},
+                    onSignatureSelected = { _, _ -> },
+                    onCancel = {},
+                )
+            }
+
+            composeTestRule.waitForIdle()
+            // Verify first item is displayed
+            composeTestRule.onNodeWithText("Signature 0").assertIsDisplayed()
+
+            // Scroll to the last item using the list's test tag
+            composeTestRule
+                .onNodeWithTag("SignaturePickerList")
+                .performScrollToNode(hasText("Signature 19"))
+
+            // Verify last item is displayed
+            composeTestRule.onNodeWithText("Signature 19").assertIsDisplayed()
         }
 
-        // Ensure list is populated
-        composeTestRule.onNodeWithText("Signature 0").assertIsDisplayed()
+    @Test
+    fun signaturePickerScreen_newSignature_scrollsToItem() =
+        runTest(testDispatcher) {
+            val signatures =
+                List(20) { i ->
+                    Signature(id = "$i", type = Signature.TYPE_TYPED, textData = "Signature $i")
+                }
+            whenever(signatureDao.getAllSignatureIds()).thenReturn(flowOf(signatures.map { it.id }))
+            signatures.forEach {
+                whenever(signatureDao.getSignatureById(it.id)).thenReturn(it)
+            }
+            val eventLogger =
+                Mockito.mock(SignatureEventLogger::class.java)
+            val viewModel = SignatureViewModel(repository, eventLogger)
 
-        // Set new signature ID to the last item
-        viewModel.setNewSignatureId("19")
+            launchActivityAndSetContent {
+                SignaturePickerScreen(
+                    viewModel = viewModel,
+                    onAddSignature = {},
+                    onSignatureSelected = { _, _ -> },
+                    onCancel = {},
+                )
+            }
 
-        // Use mainClock to advance time for animation
-        composeTestRule.mainClock.autoAdvance = false
-        // Advance time enough for scroll animation to complete
-        composeTestRule.mainClock.advanceTimeBy(200)
-        composeTestRule.mainClock.autoAdvance = true
+            composeTestRule.waitForIdle()
+            // Ensure list is populated
+            composeTestRule.onNodeWithText("Signature 0").assertIsDisplayed()
 
-        composeTestRule.waitForIdle()
+            // Set new signature ID to the last item
+            viewModel.setNewSignatureId("19")
 
-        // Verify last item is displayed
-        composeTestRule.onNodeWithText("Signature 19").assertIsDisplayed()
+            // Use mainClock to advance time for animation
+            composeTestRule.mainClock.autoAdvance = false
+            // Advance time enough for scroll animation to complete
+            composeTestRule.mainClock.advanceTimeBy(200)
+            composeTestRule.mainClock.autoAdvance = true
 
-        // Verify ID is reset
-        assertNull(viewModel.newSignatureId.value)
-    }
+            composeTestRule.waitForIdle()
+
+            // Verify last item is displayed
+            composeTestRule.onNodeWithText("Signature 19").assertIsDisplayed()
+
+            // Verify ID is reset
+            assertNull(viewModel.newSignatureId.value)
+        }
+
+    @Test
+    fun signaturePickerScreen_unknownSignature_displaysErrorIndicator() =
+        runTest(testDispatcher) {
+            val signature = Signature(id = "1", type = Signature.TYPE_UNKNOWN)
+            whenever(signatureDao.getAllSignatureIds()).thenReturn(flowOf(listOf("1")))
+            whenever(signatureDao.getSignatureById("1")).thenReturn(signature)
+            val eventLogger =
+                Mockito.mock(SignatureEventLogger::class.java)
+            val viewModel = SignatureViewModel(repository, eventLogger)
+
+            launchActivityAndSetContent {
+                SignaturePickerScreen(
+                    viewModel = viewModel,
+                    onAddSignature = {},
+                    onSignatureSelected = { _, _ -> },
+                    onCancel = {},
+                )
+            }
+
+            composeTestRule.waitForIdle()
+            // Verify the error text is displayed
+            composeTestRule.onNodeWithTag("Snackbar").assertIsDisplayed()
+        }
 }

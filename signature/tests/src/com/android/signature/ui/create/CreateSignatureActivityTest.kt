@@ -37,6 +37,7 @@ import com.android.signature.data.SignatureRepository
 import com.android.signature.di.DatabaseModule
 import com.android.signature.flags.Flags
 import com.android.signature.test.TestUtils
+import com.android.signature.logging.SignatureEventLogger
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -52,6 +53,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito
 import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 @HiltAndroidTest
@@ -68,6 +70,7 @@ class CreateSignatureActivityTest {
     val composeTestRule = createComposeRule()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val eventLogger: SignatureEventLogger = mock()
 
     private val signatureDao: SignatureDao =
         Mockito.mock(SignatureDao::class.java).apply {
@@ -80,7 +83,7 @@ class CreateSignatureActivityTest {
 
     @BindValue
     @JvmField
-    val repository: SignatureRepository = SignatureRepository(signatureDao)
+    val repository: SignatureRepository = SignatureRepository(signatureDao, eventLogger)
 
     @Before
     fun setup() {

@@ -32,10 +32,16 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Icon
 import com.android.signature.R
 import com.android.signature.data.Signature
 import com.android.signature.data.composeFontFamily
@@ -104,6 +110,17 @@ fun PreviewDeleteSignatureDialog() {
     }
 }
 
+@Preview
+@Composable
+fun PreviewSignatureContentUnknown() {
+    SignatureTheme {
+        SignatureContent(
+            signature = Signature(type = Signature.TYPE_UNKNOWN),
+            textStyle = TextStyle()
+        )
+    }
+}
+
 /**
  * Reusable composable that renders a signature's content based on its type.
  *
@@ -169,6 +186,24 @@ fun SignatureContent(
                         fontFamily = signature.composeFontFamily,
                         // Ensure text color also adapts to light/dark themes
                         color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+
+            else -> {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small))
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = stringResource(R.string.error_load_signature),
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                    Text(
+                        text = stringResource(R.string.error_load_signature),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
                     )
                 }
             }

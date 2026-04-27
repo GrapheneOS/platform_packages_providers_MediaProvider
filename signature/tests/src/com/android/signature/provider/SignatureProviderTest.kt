@@ -69,11 +69,11 @@ class SignatureProviderTest {
 
     @BindValue
     @JvmField
-    val repository: SignatureRepository = SignatureRepository(signatureDao)
+    val eventLogger: SignatureEventLogger = Mockito.mock(SignatureEventLogger::class.java)
 
     @BindValue
     @JvmField
-    val eventLogger: SignatureEventLogger = Mockito.mock(SignatureEventLogger::class.java)
+    val repository: SignatureRepository = SignatureRepository(signatureDao, eventLogger)
 
     @Before
     fun setup() {
