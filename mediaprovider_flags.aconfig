@@ -619,3 +619,11 @@ flag {
     description: "This flag enables semantic description and embedding processing for media files"
     bug: "428140364"
 }
+
+flag {
+    name: "photopicker_latency_improvements_phase_one"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables the first phase of latency improvements in photopicker"
+    bug: "436181960"
+}
