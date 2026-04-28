@@ -49,9 +49,9 @@ import java.util.concurrent.TimeUnit;
 public class MediaProcessingWorkScheduler extends Worker {
     public static final String TAG = "MediaProcessingWorker";
     static final String PERIODIC_WORK_NAME = "MediaProcessingJob";
-    private static final int DEFAULT_WORK_INTERVAL_HOURS = 6;
-    private static final String MEDIA_PROCESSING_JOB_INTERVAL_PREF =
+    static final String MEDIA_PROCESSING_JOB_INTERVAL_PREF =
             "media_processing_job_interval_hours";
+    private static final int DEFAULT_WORK_INTERVAL_HOURS = 6;
     private Optional<ProcessingHelper> mProcessingHelper;
     private final Context mContext;
 
