@@ -64,9 +64,7 @@ import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 @RunWith(AndroidJUnit4.class)
@@ -152,19 +150,20 @@ public class AppSearchDbManagerTest {
         MediaItem video = getVideoDocument();
         indexDocuments(image, video);
 
-        Map<Long, AppSearchDbManager.UpdateSpec> updatesByFileId = new HashMap<>();
+        List<MediaItem> updatesByFileId = new ArrayList<>();
 
-        Map<String, Object> imageUpdates = new HashMap<>();
-        imageUpdates.put(MediaItem.PROPERTY_LABELS_EXTRACTED, "new cat label");
-        updatesByFileId.put(image.getFileId(),
-                new AppSearchDbManager.UpdateSpec(imageUpdates));
+        MediaItem imageToUpdate = new MediaItem(image.getFileId());
+        imageToUpdate.setLabelsExtracted("new cat label");
+        updatesByFileId.add(imageToUpdate);
 
-        Map<String, Object> videoUpdates = new HashMap<>();
-        videoUpdates.put(MediaItem.PROPERTY_LOCATION_EXTRACTED, "new york");
-        updatesByFileId.put(video.getFileId(),
-                new AppSearchDbManager.UpdateSpec(videoUpdates));
+        MediaItem videoToUpdate = new MediaItem(video.getFileId());
+        videoToUpdate.setLocationExtracted("new york");
+        updatesByFileId.add(videoToUpdate);
 
-        mAppSearchDbManager.updateDocuments(updatesByFileId);
+        MediaItem newItem = createDocumentWithDifferentLabels("new", 1, 501L);
+        updatesByFileId.add(newItem);
+
+        mAppSearchDbManager.upsertDocuments(updatesByFileId, /* updateOnly */ true);
 
         SearchSpec searchSpec = new SearchSpec.Builder()
                 .addFilterNamespaces(AppSearchDbManager.NAMESPACE)
@@ -172,25 +171,34 @@ public class AppSearchDbManagerTest {
                 .setListFilterQueryLanguageEnabled(true)
                 .addFilterSchemas(MediaItem.SCHEMA_TYPE)
                 .build();
+
+        // Image is updated
         List<GenericDocument> imageResults;
         try (SearchResults searchResults = mAppSearchDbManager.searchDocuments(
                 MediaItem.PROPERTY_FILE_ID + " == " + image.getFileId(), searchSpec)) {
             imageResults = convertSearchResultsToDocuments(searchResults);
         }
         assertEquals(1, imageResults.size());
-        GenericDocument updatedImage = imageResults.get(0);
+        GenericDocument updatedImageDoc = imageResults.get(0);
         assertEquals("new cat label",
-                updatedImage.getPropertyString(MediaItem.PROPERTY_LABELS_EXTRACTED));
+                updatedImageDoc.getPropertyString(MediaItem.PROPERTY_LABELS_EXTRACTED));
 
+        // Video is updated
         List<GenericDocument> videoResults;
         try (SearchResults searchResults = mAppSearchDbManager.searchDocuments(
                 MediaItem.PROPERTY_FILE_ID + " == " + video.getFileId(), searchSpec)) {
             videoResults = convertSearchResultsToDocuments(searchResults);
         }
         assertEquals(1, videoResults.size());
-        GenericDocument updatedVideo = videoResults.get(0);
+        GenericDocument updatedVideoDoc = videoResults.get(0);
         assertEquals("new york",
-                updatedVideo.getPropertyString(MediaItem.PROPERTY_LOCATION_EXTRACTED));
+                updatedVideoDoc.getPropertyString(MediaItem.PROPERTY_LOCATION_EXTRACTED));
+
+        // New item is not added to AppSearchDb
+        try (SearchResults searchResults = mAppSearchDbManager.searchDocuments(
+                MediaItem.PROPERTY_FILE_ID + " == " + newItem.getFileId(), searchSpec)) {
+            assertTrue(searchResults.getNextPageAsync().get().isEmpty());
+        }
     }
 
     @Test
@@ -395,7 +403,7 @@ public class AppSearchDbManagerTest {
             fileId++;
         }
 
-        mAppSearchDbManager.insertDocuments(documents);
+        mAppSearchDbManager.upsertDocuments(documents, /* updateOnly */ false);
 
         SearchSpec searchSpec = new SearchSpec.Builder()
                 .addFilterNamespaces(AppSearchDbManager.NAMESPACE)
@@ -467,7 +475,7 @@ public class AppSearchDbManagerTest {
         String description = "a beautiful sunset over the mountains";
         item.setMediaDescription(description);
         item.setLabelsExtracted("sunset");
-        mAppSearchDbManager.insertDocuments(List.of(item));
+        mAppSearchDbManager.upsertDocuments(List.of(item), /* updateOnly */ false);
 
         SearchSpec searchSpec = new SearchSpec.Builder()
                 .addFilterNamespaces(AppSearchDbManager.NAMESPACE)
@@ -499,7 +507,7 @@ public class AppSearchDbManagerTest {
         List<MediaItem> documents = new ArrayList<>();
         documents.add(image);
         documents.add(video);
-        mAppSearchDbManager.insertDocuments(documents);
+        mAppSearchDbManager.upsertDocuments(documents, /* updateOnly */ false);
     }
 
     private void verifyHybridSearch() throws Exception {
@@ -660,7 +668,7 @@ public class AppSearchDbManagerTest {
         // Test with document having no embeddings
         MediaItem audioNoEmbedding = new MediaItem(103, MEDIA_TYPE_AUDIO, 30000,
                 VOLUME_EXTERNAL_PRIMARY);
-        mAppSearchDbManager.insertDocuments(List.of(audioNoEmbedding));
+        mAppSearchDbManager.upsertDocuments(List.of(audioNoEmbedding), /* updateOnly */ false);
         assertTrue(mAppSearchDbManager.getModelSignatureForEmbeddings(
                 List.of(MEDIA_TYPE_AUDIO)).isEmpty());
     }

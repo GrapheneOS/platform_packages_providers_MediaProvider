@@ -8890,7 +8890,6 @@ public class MediaProvider extends ContentProvider {
                     bundle.getLong(MediaItem.PROPERTY_DATE_TAKEN),
                     bundle.getString(MediaItem.PROPERTY_VOLUME_NAME)
             );
-            item.setNamespace(bundle.getString(MediaItem.PROPERTY_NAMESPACE));
             item.setMetadataExtracted(bundle.getString(MediaItem.PROPERTY_METADATA_EXTRACTED));
             documents.add(item);
         }
@@ -8900,7 +8899,7 @@ public class MediaProvider extends ContentProvider {
         AppSearchDbManager appSearchDbManager = null;
         try {
             appSearchDbManager = new AppSearchDbManager(getContext());
-            appSearchDbManager.insertDocuments(documents);
+            appSearchDbManager.upsertDocuments(documents, /* updateOnly */ false);
         } catch (Exception e) {
             throw new RuntimeException("Failed to create documents in appsearch db", e);
         } finally {

@@ -333,7 +333,7 @@ public class DefaultSearchMediaServiceTest {
         for (int i = 0; i < 5; i++) {
             documents.add(createMediaItem("monkey", 1, fileId++));
         }
-        mAppSearchDbManager.insertDocuments(documents);
+        mAppSearchDbManager.upsertDocuments(documents, /* updateOnly */ false);
     }
 
     private List<SearchMediaResult> makeSearchMediaCall(Bundle extras, int expectedSearchResults)
@@ -364,7 +364,7 @@ public class DefaultSearchMediaServiceTest {
             documents.add(createMediaItem("dog", i, fileId++));
         }
 
-        mAppSearchDbManager.insertDocuments(documents);
+        mAppSearchDbManager.upsertDocuments(documents, /* updateOnly */ false);
     }
 
     private void indexDocumentsForSortByRelevance() throws Exception {
@@ -411,7 +411,7 @@ public class DefaultSearchMediaServiceTest {
             metadata.append(" bar");
         }
 
-        mAppSearchDbManager.insertDocuments(documents);
+        mAppSearchDbManager.upsertDocuments(documents, /* updateOnly */ false);
     }
 
     @NonNull
