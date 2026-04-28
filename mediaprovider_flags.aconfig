@@ -566,7 +566,7 @@ flag {
 
 flag {
     name: "enable_embedded_picker_v2_apis"
-    is_exported: false
+    is_exported: true
     namespace: "mediaprovider"
     description: "This flag exposes the apis for embedded picker v2."
     bug: "492382057"

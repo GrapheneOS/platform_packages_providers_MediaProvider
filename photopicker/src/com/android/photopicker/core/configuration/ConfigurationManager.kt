@@ -213,6 +213,13 @@ class ConfigurationManager(
                 null
             }
 
+        val embeddedCollapsedModeScrollingEnabled =
+            if (Flags.enableEmbeddedPickerV2Apis()) {
+                featureInfo.isCollapsedModeScrollingEnabled
+            } else {
+                false
+            }
+
         // Use updateAndGet to ensure that the values are set before this method returns so that
         // the new configuration is immediately available to the new subscribers.
         _configuration.updateAndGet {
@@ -228,6 +235,7 @@ class ConfigurationManager(
                 locationMetadataAccessRequested = locationMetadataAccessRequested,
                 selectionParams = selectionParams,
                 uiCustomizationParams = uiCustomizationParams,
+                embeddedCollapsedModeScrollingEnabled = embeddedCollapsedModeScrollingEnabled,
             )
         }
     }
