@@ -28,7 +28,6 @@ import android.os.Trace;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.appsearch.app.AppSearchBatchResult;
 import androidx.appsearch.app.AppSearchSession;
@@ -47,11 +46,9 @@ import com.android.modules.utils.build.SdkLevel;
 import com.android.providers.media.flags.Flags;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
@@ -181,64 +178,80 @@ public final class AppSearchDbManager {
     }
 
     /**
-     * Inserts documents in a thread safe manner.
+     * Inserts or updates documents in a thread-safe manner.
+     * <p>
+     * This method performs a read-before-write to merge incoming updates with existing
+     * documents in AppSearch.
      *
-     * @param documents The list of documents to insert. The size of this list should not exceed
-     *                  {@link #MAX_BULK_OPERATIONS_SIZE}.
+     * @param documents  The list of {@link MediaItem} documents to insert or update. The size
+     *                   of this list should not exceed {@link #MAX_BULK_OPERATIONS_SIZE}.
+     * @param updateOnly If {@code true}, only documents that already exist in the database
+     *                   will be updated. Any new documents in the list will be ignored and
+     *                   not inserted. If {@code false}, new documents are inserted and existing
+     *                   ones are updated.
      * @throws IllegalArgumentException if the list size exceeds {@link #MAX_BULK_OPERATIONS_SIZE}
      *                                  or if any {@link MediaItem} in the list contains invalid
      *                                  field values according to the validation checks in
      *                                  {@code validateMediaItemList}.
      */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    public void insertDocuments(@NonNull List<MediaItem> documents) throws Exception {
+    public void upsertDocuments(@NonNull List<MediaItem> documents, boolean updateOnly)
+            throws Exception {
         if (documents.size() > MAX_BULK_OPERATIONS_SIZE) {
             throw new IllegalArgumentException("Document list size exceeds the limit of "
                     + MAX_BULK_OPERATIONS_SIZE);
         }
-        validateMediaItemList(documents);
+
         final long startTimeMillis = SystemClock.elapsedRealtime();
         sReadWriteLock.writeLock().lock();
         try {
-            Trace.beginSection("AppSearchDbManager.insertDocuments");
+            Trace.beginSection("AppSearchDbManager.upsertDocuments");
             ensureAppSearchDbConnected();
-            AppSearchBatchResult<String, Void> result = putDocuments(documents);
 
-            Log.v(TAG, "Insert documents complete. Requested: " + documents.size()
+            Map<Long, MediaItem> fileIdToMediaItemMap = documents.stream().collect(
+                    Collectors.toMap(MediaItem::getFileId, item -> item,
+                            (existing, replacement) -> replacement));
+            List<GenericDocument> existingDocs = getDocumentsByFileIds(
+                    new ArrayList<>(fileIdToMediaItemMap.keySet()));
+            Map<Long, GenericDocument> existingDocsMap = existingDocs.stream().collect(
+                    Collectors.toMap(doc -> doc.getPropertyLong(MediaItem.PROPERTY_FILE_ID),
+                            doc -> doc));
+
+            if (updateOnly) {
+                // Remove media items from map if they don't exist in AppSearch db.
+                fileIdToMediaItemMap.keySet().removeIf(
+                        fileId -> !existingDocsMap.containsKey(fileId));
+            }
+
+            if (fileIdToMediaItemMap.isEmpty()) {
+                Log.d(TAG, "No media items to upsert in AppSearch db.");
+                return;
+            }
+
+            updateMediaItemForExistingDocs(fileIdToMediaItemMap, existingDocsMap);
+
+            List<MediaItem> itemsToUpsert = new ArrayList<>(fileIdToMediaItemMap.values());
+
+            AppSearchBatchResult<String, Void> result = putDocuments(itemsToUpsert);
+            Log.v(TAG, "Upsert documents complete. Requested: " + fileIdToMediaItemMap.size()
                     + ", Success: " + result.getSuccesses().size()
                     + ", Failures: " + result.getFailures().size());
         } finally {
-            sReadWriteLock.writeLock().unlock();
             Trace.endSection();
-            Log.d(TAG, "insertDocuments() took " + (SystemClock.elapsedRealtime()
+            sReadWriteLock.writeLock().unlock();
+            Log.d(TAG, "upsertDocuments() took " + (SystemClock.elapsedRealtime()
                     - startTimeMillis) + " ms");
         }
     }
 
-    private void validateMediaItemList(@NonNull List<MediaItem> mediaItems) {
-        for (MediaItem mediaItem : mediaItems) {
-            List<String> invalidFields = new ArrayList<>();
-
-            if (mediaItem.getFileId() <= 0) {
-                invalidFields.add("fileId (must be > 0)");
-            }
-            if (mediaItem.getDateTaken() <= 0) {
-                invalidFields.add("dateTaken (must be > 0)");
-            }
-            if (mediaItem.getVolumeName() == null) {
-                invalidFields.add("volumeName (cannot be null)");
-            }
-            if (mediaItem.getId() == null) {
-                invalidFields.add("id (cannot be null)");
-            }
-            if (mediaItem.getNamespace() == null) {
-                invalidFields.add("namespace (cannot be null)");
-            }
-
-            if (!invalidFields.isEmpty()) {
-                throw new IllegalArgumentException("Invalid MediaItem found. Issues: "
-                        + invalidFields + ". MediaItem: " + mediaItem);
-            }
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private void updateMediaItemForExistingDocs(Map<Long, MediaItem> fileIdToMediaItemMap,
+            Map<Long, GenericDocument> existingDocsMap) {
+        for (Map.Entry<Long, GenericDocument> doc : existingDocsMap.entrySet()) {
+            GenericDocument existingDoc = doc.getValue();
+            MediaItem mediaItem = new MediaItem(existingDoc);
+            mediaItem.updateMediaItemFields(fileIdToMediaItemMap.get(doc.getKey()));
+            fileIdToMediaItemMap.put(doc.getKey(), mediaItem);
         }
     }
 
@@ -252,90 +265,6 @@ public final class AppSearchDbManager {
         putRequestBuilder.addGenericDocuments(docs);
 
         return mAppSearchSession.putAsync(putRequestBuilder.build()).get();
-    }
-
-    /**
-     * Updates existing documents in a thread-safe manner.
-     *
-     * @param updatesByFileId A map where the key is the fileId of the document to update,
-     *                        and the value is an {@link UpdateSpec} containing the properties
-     *                        to change. The size of this map should not exceed
-     *                        {@link #MAX_BULK_OPERATIONS_SIZE}.
-     * @throws IllegalArgumentException if the map size exceeds {@link #MAX_BULK_OPERATIONS_SIZE}
-     *                                  or if any {@link MediaItem} to be updated results in an
-     *                                  invalid state according to the validation checks in
-     *                                  {@code validateMediaItemList}.
-     */
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    public void updateDocuments(@NonNull Map<Long, UpdateSpec> updatesByFileId) throws Exception {
-        if (updatesByFileId.size() > MAX_BULK_OPERATIONS_SIZE) {
-            throw new IllegalArgumentException("Updates map size exceeds the limit of "
-                    + MAX_BULK_OPERATIONS_SIZE);
-        }
-        final long startTimeMillis = SystemClock.elapsedRealtime();
-        ensureAppSearchDbConnected();
-        sReadWriteLock.writeLock().lock();
-        try {
-            Trace.beginSection("AppSearchDbManager.updateDocuments");
-            List<Long> fileIds = new ArrayList<>(updatesByFileId.keySet());
-            List<GenericDocument> documents = getDocumentsByFileIds(fileIds);
-            List<MediaItem> docsToUpdate = new ArrayList<>();
-
-            for (GenericDocument genericDocument : documents) {
-                long fileId = genericDocument.getPropertyLong(MediaItem.PROPERTY_FILE_ID);
-                UpdateSpec spec = updatesByFileId.get(fileId);
-                if (spec == null) {
-                    continue;
-                }
-
-                MediaItem mediaItem = convertGenericDocumentToMediaItem(genericDocument);
-                if (mediaItem == null) {
-                    continue;
-                }
-
-                for (Map.Entry<String, Object> entry : spec.getPropertiesToUpdate().entrySet()) {
-                    String property = entry.getKey();
-                    Object value = entry.getValue();
-
-                    try {
-                        switch (property) {
-                            case MediaItem.PROPERTY_METADATA_EXTRACTED ->
-                                    mediaItem.setMetadataExtracted((String) value);
-                            case MediaItem.PROPERTY_LOCATION_EXTRACTED ->
-                                    mediaItem.setLocationExtracted((String) value);
-                            case MediaItem.PROPERTY_LABELS_EXTRACTED ->
-                                    mediaItem.setLabelsExtracted((String) value);
-                            case MediaItem.PROPERTY_MEDIA_DESCRIPTION ->
-                                    mediaItem.setMediaDescription((String) value);
-                            case MediaItem.PROPERTY_DIRTY -> mediaItem.setDirty((boolean) value);
-                            case MediaItem.PROPERTY_EMBEDDINGS -> {
-                                @SuppressWarnings("unchecked")
-                                List<EmbeddingVector> embeddingList = (List<EmbeddingVector>) value;
-                                mediaItem.setEmbeddings(embeddingList);
-                            }
-                            default -> Log.w(TAG, "Attempted to update unknown property: "
-                                    + property);
-                        }
-                    } catch (ClassCastException e) {
-                        Log.w(TAG, "Invalid value type for property: " + property, e);
-                    }
-                }
-                docsToUpdate.add(mediaItem);
-            }
-
-            if (!docsToUpdate.isEmpty()) {
-                validateMediaItemList(docsToUpdate);
-                AppSearchBatchResult<String, Void> result = putDocuments(docsToUpdate);
-                Log.v(TAG, "Update documents complete. Requested: " + documents.size()
-                        + ", Success: " + result.getSuccesses().size()
-                        + ", Failures: " + result.getFailures().size());
-            }
-        } finally {
-            sReadWriteLock.writeLock().unlock();
-            Trace.endSection();
-            Log.d(TAG, "updateDocuments() took " + (SystemClock.elapsedRealtime()
-                    - startTimeMillis) + " ms");
-        }
     }
 
     /**
@@ -622,49 +551,4 @@ public final class AppSearchDbManager {
             throw new IllegalStateException("AppSearch session is not initialized.");
         }
     }
-
-    /**
-     * Converts a {@link GenericDocument} to a {@link MediaItem}.
-     *
-     * @param doc The {@link GenericDocument} to convert.
-     * @return The converted {@link MediaItem}, or {@code null} if the input is null.
-     */
-    @Nullable
-    private MediaItem convertGenericDocumentToMediaItem(@Nullable GenericDocument doc) {
-        if (doc == null) {
-            return null;
-        }
-
-        MediaItem item = new MediaItem(doc.getPropertyLong(MediaItem.PROPERTY_FILE_ID),
-                doc.getPropertyLong(MediaItem.PROPERTY_MEDIA_TYPE),
-                doc.getPropertyLong(MediaItem.PROPERTY_DATE_TAKEN),
-                doc.getPropertyString(MediaItem.PROPERTY_VOLUME_NAME));
-        item.setDirty(doc.getPropertyLong(MediaItem.PROPERTY_DIRTY) == 1L);
-        item.setMetadataExtracted(doc.getPropertyString(MediaItem.PROPERTY_METADATA_EXTRACTED));
-        item.setLocationExtracted(doc.getPropertyString(MediaItem.PROPERTY_LOCATION_EXTRACTED));
-        item.setLabelsExtracted(doc.getPropertyString(MediaItem.PROPERTY_LABELS_EXTRACTED));
-        item.setMediaDescription(doc.getPropertyString(MediaItem.PROPERTY_MEDIA_DESCRIPTION));
-        EmbeddingVector[] embeddings = doc.getPropertyEmbeddingArray(MediaItem.PROPERTY_EMBEDDINGS);
-        if (embeddings != null) {
-            item.setEmbeddings(Arrays.asList(embeddings));
-        }
-        return item;
-    }
-
-    /**
-     * A data class to encapsulate the information needed for a single document update.
-     */
-    public static final class UpdateSpec {
-        private final Map<String, Object> mPropertiesToUpdate;
-
-        public UpdateSpec(@NonNull Map<String, Object> propertiesToUpdate) {
-            this.mPropertiesToUpdate = Objects.requireNonNull(propertiesToUpdate);
-        }
-
-        @NonNull
-        public Map<String, Object> getPropertiesToUpdate() {
-            return mPropertiesToUpdate;
-        }
-    }
-
 }

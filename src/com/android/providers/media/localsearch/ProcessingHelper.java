@@ -76,7 +76,6 @@ import com.android.providers.media.DatabaseHelper;
 import com.android.providers.media.MediaBackgroundThread;
 import com.android.providers.media.R;
 import com.android.providers.media.appsearch.AppSearchDbManager;
-import com.android.providers.media.appsearch.AppSearchDbManager.UpdateSpec;
 import com.android.providers.media.appsearch.MediaItem;
 import com.android.providers.media.flags.Flags;
 import com.android.providers.media.localsearch.MediaLocationResolver.LocationLabelInfo;
@@ -636,7 +635,8 @@ public class ProcessingHelper implements AutoCloseable {
 
                         // 5. Insert documents in AppSearchDb
                         try {
-                            mAppSearchDbManager.insertDocuments(mediaItemsToInsert);
+                            mAppSearchDbManager.upsertDocuments(mediaItemsToInsert,
+                                    /* updateOnly */ false);
                             Log.d(TAG, "Processed metadata labels for " + mediaItemsToInsert.size()
                                     + " files");
                         } catch (Exception e) {
@@ -794,7 +794,7 @@ public class ProcessingHelper implements AutoCloseable {
                 long lastProcessedGenModifiedForLocation = mExternalDatabase.runWithTransaction(
                         (db) -> {
                             long updatedGenModified = 0;
-                            Map<Long, UpdateSpec> fileIdToUpdateSpecMap = new HashMap<>();
+                            List<MediaItem> mediaItemsToUpsert = new ArrayList<>();
 
                             for (Long fileId : fileIdToLocationLabelInfoMap.keySet()) {
                                 LocationLabelInfo locationLabel =
@@ -804,13 +804,10 @@ public class ProcessingHelper implements AutoCloseable {
                                     continue;
                                 }
 
-                                Map<String, Object> propertyNameToValueMap = new HashMap<>();
-                                propertyNameToValueMap.put(MediaItem.PROPERTY_LOCATION_EXTRACTED,
-                                        locationLabel.label.get());
-                                UpdateSpec updateSpec = new UpdateSpec(propertyNameToValueMap);
-
                                 if (updateLocationLabelStatus(db, fileId, /* isSuccess */ true)) {
-                                    fileIdToUpdateSpecMap.put(fileId, updateSpec);
+                                    MediaItem item = new MediaItem(fileId);
+                                    item.setLocationExtracted(locationLabel.label.get());
+                                    mediaItemsToUpsert.add(item);
                                     updatedGenModified = Math.max(updatedGenModified,
                                             locationLabel.genModified);
                                 }
@@ -826,14 +823,15 @@ public class ProcessingHelper implements AutoCloseable {
                                     return 0L;
                                 }
 
-                                mAppSearchDbManager.updateDocuments(fileIdToUpdateSpecMap);
+                                mAppSearchDbManager.upsertDocuments(mediaItemsToUpsert,
+                                        /* updateOnly */ true);
                             } catch (Exception e) {
                                 Log.e(TAG, "Failed to update documents in AppSearchDb", e);
                                 throw new RuntimeException(e);
                             }
 
                             Log.v(TAG, "Processed location labels for "
-                                    + fileIdToUpdateSpecMap.size() + " files");
+                                    + mediaItemsToUpsert.size() + " files");
                             return updatedGenModified;
                         });
 
@@ -923,7 +921,7 @@ public class ProcessingHelper implements AutoCloseable {
 
                 Map<Long, Long> fileIdToGenModifiedMap =
                         fetchCurrentGenModifiedForBatch(db, mediaProcessingRequests);
-                Map<Long, UpdateSpec> fileIdToUpdateSpecMap = new HashMap<>();
+                List<MediaItem> mediaItemsToUpsert = new ArrayList<>();
 
                 for (MediaProcessingResponse response : responses) {
                     mCancellationSignal.throwIfCanceled();
@@ -949,9 +947,9 @@ public class ProcessingHelper implements AutoCloseable {
                         continue;
                     }
 
-                    Map<String, Object> propertyNameToValueMap = new HashMap<>();
-                    propertyNameToValueMap.put(MediaItem.PROPERTY_EMBEDDINGS, appSearchEmbeddings);
-                    fileIdToUpdateSpecMap.put(fileId, new UpdateSpec(propertyNameToValueMap));
+                    MediaItem item = new MediaItem(fileId);
+                    item.setEmbeddings(appSearchEmbeddings);
+                    mediaItemsToUpsert.add(item);
 
                     updateMediaLabelStatus(db, fileId, /* isSuccess */ true);
 
@@ -960,7 +958,7 @@ public class ProcessingHelper implements AutoCloseable {
                 }
 
                 try {
-                    mAppSearchDbManager.updateDocuments(fileIdToUpdateSpecMap);
+                    mAppSearchDbManager.upsertDocuments(mediaItemsToUpsert, /* updateOnly */ true);
                 } catch (Exception e) {
                     Log.e(TAG, "Failed to update AppSearch", e);
                     throw new OperationCanceledException(e.getMessage());

@@ -42,7 +42,7 @@ public class MediaItem {
     /**
      * The namespace of the document. This is required for AppSearch documents.
      */
-    String namespace;
+    final String namespace;
 
     /**
      * The unique identifier for the document.
@@ -57,12 +57,12 @@ public class MediaItem {
     /**
      * The date taken of the media item.
      */
-    final long dateTaken;
+    Long dateTaken;
 
     /**
      * The media type of the media item.
      */
-    final long mediaType;
+    Long mediaType;
 
     /**
      * Metadata labels extracted from file metadata.
@@ -90,12 +90,12 @@ public class MediaItem {
      * Whether the media item is dirty.
      * This value is stored as long values (0L/1L) in appsearch.
      */
-    boolean dirty;
+    Boolean dirty;
 
     /**
      * The volume to which the media item belongs to.
      */
-    final String volumeName;
+    String volumeName;
 
     /**
      * These are machine-generated embeddings. They are used for semantic search.
@@ -109,33 +109,42 @@ public class MediaItem {
      *                                  (less than or equal to 0).
      */
     public MediaItem(long fileId, long mediaType, long dateTaken, @NonNull String volumeName) {
-        validateArgs(fileId, dateTaken);
         this.fileId = fileId;
         this.id = String.valueOf(fileId);
         this.namespace = AppSearchDbManager.NAMESPACE;
         this.mediaType = mediaType;
         this.dateTaken = dateTaken;
         this.volumeName = volumeName;
+        this.dirty = false;
     }
 
-    private void validateArgs(long fileId, long dateTaken) {
-        if (fileId <= 0) {
-            throw new IllegalArgumentException(
-                    "Invalid media item. FileId must be > 0. Actual : " + fileId);
-        }
+    public MediaItem(long fileId) {
+        this.fileId = fileId;
+        this.id = String.valueOf(fileId);
+        this.namespace = AppSearchDbManager.NAMESPACE;
+    }
 
-        if (dateTaken <= 0) {
-            throw new IllegalArgumentException(
-                    "Invalid media item. Date taken must be > 0. Actual : " + dateTaken);
+    public MediaItem(@NonNull GenericDocument doc) {
+        this.fileId = doc.getPropertyLong(MediaItem.PROPERTY_FILE_ID);
+        this.id = doc.getId();
+        this.namespace = doc.getNamespace();
+        this.mediaType = doc.getPropertyLong(MediaItem.PROPERTY_MEDIA_TYPE);
+        this.dateTaken = doc.getPropertyLong(MediaItem.PROPERTY_DATE_TAKEN);
+        this.volumeName = doc.getPropertyString(MediaItem.PROPERTY_VOLUME_NAME);
+        this.metadataExtracted = doc.getPropertyString(MediaItem.PROPERTY_METADATA_EXTRACTED);
+        this.locationExtracted = doc.getPropertyString(MediaItem.PROPERTY_LOCATION_EXTRACTED);
+        this.labelsExtracted = doc.getPropertyString(MediaItem.PROPERTY_LABELS_EXTRACTED);
+        this.mediaDescription = doc.getPropertyString(MediaItem.PROPERTY_MEDIA_DESCRIPTION);
+        this.dirty = doc.getPropertyLong(MediaItem.PROPERTY_DIRTY) == 1L;
+
+        EmbeddingVector[] embeddings = doc.getPropertyEmbeddingArray(MediaItem.PROPERTY_EMBEDDINGS);
+        if (embeddings != null) {
+            this.embeddings = Arrays.asList(embeddings);
         }
     }
 
     public String getNamespace() {
         return namespace;
-    }
-
-    public void setNamespace(String namespace) {
-        this.namespace = namespace;
     }
 
     public String getId() {
@@ -146,11 +155,11 @@ public class MediaItem {
         return fileId;
     }
 
-    public long getDateTaken() {
+    public Long getDateTaken() {
         return dateTaken;
     }
 
-    public long getMediaType() {
+    public Long getMediaType() {
         return mediaType;
     }
 
@@ -186,11 +195,11 @@ public class MediaItem {
         this.mediaDescription = mediaDescription;
     }
 
-    public boolean isDirty() {
+    public Boolean isDirty() {
         return dirty;
     }
 
-    public void setDirty(boolean dirty) {
+    public void setDirty(Boolean dirty) {
         this.dirty = dirty;
     }
 
@@ -243,12 +252,15 @@ public class MediaItem {
      * @return The {@link GenericDocument} representation of this media item.
      */
     public GenericDocument toGenericDocument() {
+        validateMediaItem();
+
         GenericDocument.Builder<?> builder =
                 new GenericDocument.Builder<>(namespace, id, SCHEMA_TYPE)
-                .setPropertyLong(PROPERTY_FILE_ID, fileId)
-                .setPropertyLong(PROPERTY_DATE_TAKEN, dateTaken)
-                .setPropertyLong(PROPERTY_MEDIA_TYPE, mediaType)
-                .setPropertyLong(PROPERTY_DIRTY, dirty ? 1L : 0L);
+                        .setPropertyLong(PROPERTY_FILE_ID, fileId)
+                        .setPropertyLong(PROPERTY_DATE_TAKEN, dateTaken)
+                        .setPropertyLong(PROPERTY_MEDIA_TYPE, mediaType)
+                        .setPropertyLong(PROPERTY_DIRTY, dirty ? 1L : 0L)
+                        .setPropertyString(PROPERTY_VOLUME_NAME, volumeName);
 
         if (metadataExtracted != null) {
             builder.setPropertyString(PROPERTY_METADATA_EXTRACTED, metadataExtracted);
@@ -262,14 +274,62 @@ public class MediaItem {
         if (mediaDescription != null) {
             builder.setPropertyString(PROPERTY_MEDIA_DESCRIPTION, mediaDescription);
         }
-        if (volumeName != null) {
-            builder.setPropertyString(PROPERTY_VOLUME_NAME, volumeName);
-        }
         if (embeddings != null && !embeddings.isEmpty()) {
             builder.setPropertyEmbedding(PROPERTY_EMBEDDINGS,
                     embeddings.toArray(new EmbeddingVector[0]));
         }
 
         return builder.build();
+    }
+
+    private void validateMediaItem() {
+        List<String> invalidFields = new ArrayList<>();
+
+        if (this.fileId <= 0) {
+            invalidFields.add("fileId (must be > 0)");
+        }
+        if (this.dateTaken == null || this.dateTaken <= 0) {
+            invalidFields.add("dateTaken (must be > 0)");
+        }
+        if (this.mediaType == null) {
+            invalidFields.add("mediaType (cannot be null)");
+        }
+        if (this.volumeName == null) {
+            invalidFields.add("volumeName (cannot be null)");
+        }
+        if (this.id == null) {
+            invalidFields.add("id (cannot be null)");
+        }
+        if (this.namespace == null) {
+            invalidFields.add("namespace (cannot be null)");
+        }
+        if (this.dirty == null) {
+            invalidFields.add("dirty (cannot be null)");
+        }
+
+        if (!invalidFields.isEmpty()) {
+            throw new IllegalArgumentException("Invalid MediaItem found. Issues: " + invalidFields);
+        }
+    }
+
+    public void updateMediaItemFields(MediaItem itemToUpdate) {
+        if (itemToUpdate.getMetadataExtracted() != null) {
+            this.metadataExtracted = itemToUpdate.getMetadataExtracted();
+        }
+        if (itemToUpdate.getLocationExtracted() != null) {
+            this.locationExtracted = itemToUpdate.getLocationExtracted();
+        }
+        if (itemToUpdate.getLabelsExtracted() != null) {
+            this.labelsExtracted = itemToUpdate.getLabelsExtracted();
+        }
+        if (itemToUpdate.getMediaDescription() != null) {
+            this.mediaDescription = itemToUpdate.getMediaDescription();
+        }
+        if (itemToUpdate.isDirty() != null) {
+            this.dirty = itemToUpdate.isDirty();
+        }
+        if (itemToUpdate.getEmbeddings() != null) {
+            this.embeddings = itemToUpdate.getEmbeddings();
+        }
     }
 }

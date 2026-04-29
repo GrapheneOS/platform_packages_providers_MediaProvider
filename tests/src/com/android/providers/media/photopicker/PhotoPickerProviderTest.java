@@ -190,19 +190,18 @@ public class PhotoPickerProviderTest {
 
             MediaItem item = new MediaItem(fileId, /* mediaType */ 1, dateTaken,
                     MediaStore.VOLUME_EXTERNAL_PRIMARY);
-            item.setNamespace(AppSearchDbManager.NAMESPACE);
             item.setMetadataExtracted("This is test item " + i);
             item.setDirty(false);
 
             mediaItems.add(item);
 
             if (mediaItems.size() >= MAX_BULK_OPERATIONS_SIZE) {
-                mAppSearchDbManager.insertDocuments(mediaItems);
+                mAppSearchDbManager.upsertDocuments(mediaItems, /* updateOnly */ false);
                 mediaItems.clear();
             }
         }
         if (!mediaItems.isEmpty()) {
-            mAppSearchDbManager.insertDocuments(mediaItems);
+            mAppSearchDbManager.upsertDocuments(mediaItems, /* updateOnly */ false);
         }
     }
 
