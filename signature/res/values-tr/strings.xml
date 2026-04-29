@@ -34,6 +34,8 @@
     <string name="settings_item_title_format" msgid="264810772050965877">"Kayıtlı imza %1$d"</string>
     <string name="picker_title" msgid="5513714008007561495">"İmzalar"</string>
     <string name="picker_add_new" msgid="2590444102822678954">"İmza ekleyin"</string>
+    <!-- no translation found for error_load_signature (29050103605867160) -->
+    <skip />
     <string name="picker_no_signatures" msgid="7560452872095947936">"İmza bulunamadı.\nBaşlamak için yeni bir imza ekleyin."</string>
     <string name="create_signature_title" msgid="7616494023737147010">"İmza ekleyin"</string>
     <string name="tab_draw" msgid="4258715769815399593">"Çiz"</string>
