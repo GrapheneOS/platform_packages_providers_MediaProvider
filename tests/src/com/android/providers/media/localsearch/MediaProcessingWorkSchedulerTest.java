@@ -16,6 +16,8 @@
 
 package com.android.providers.media.localsearch;
 
+import static com.android.providers.media.MediaProvider.MEDIAPROVIDER_PREFS;
+import static com.android.providers.media.localsearch.MediaProcessingWorkScheduler.MEDIA_PROCESSING_JOB_INTERVAL_PREF;
 import static com.android.providers.media.localsearch.MediaProcessingWorkScheduler.PERIODIC_WORK_NAME;
 
 import static com.google.common.truth.Truth.assertThat;
@@ -69,6 +71,8 @@ public class MediaProcessingWorkSchedulerTest {
     public void setUp() {
         mContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
         mIsolatedContext = new IsolatedContext(mContext, "test", false);
+        mIsolatedContext.getSharedPreferences(MEDIAPROVIDER_PREFS, Context.MODE_PRIVATE)
+                .edit().remove(MEDIA_PROCESSING_JOB_INTERVAL_PREF).apply();
         mScheduler = TestWorkerBuilder.from(mIsolatedContext,
                 MediaProcessingWorkScheduler.class).build();
 

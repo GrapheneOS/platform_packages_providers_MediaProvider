@@ -16,6 +16,8 @@
 
 package com.android.providers.media.localsearch;
 
+import static com.android.providers.media.localsearch.ProcessingHelper.isNetworkAvailable;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
@@ -113,6 +115,8 @@ public class MediaLocationResolverTest {
      */
     @Test
     public void testGenerateLabels_callbackInvoked() {
+        assumeTrue(isNetworkAvailable(mContext));
+
         Runnable runnable = mock(Runnable.class);
         TestCallback callback = new TestCallback(runnable);
 
@@ -132,10 +136,9 @@ public class MediaLocationResolverTest {
             assertTrue(callback.resultMap.containsKey(TEST_URI_ID));
             LocationLabelInfo labelInfo = callback.resultMap.get(TEST_URI_ID);
             assertEquals(TEST_GEN_MODIFIED, labelInfo.genModified);
-            assertTrue(labelInfo.label.isPresent());
-            String locationLabel = labelInfo.label.get();
-            // Geocoder API can return an empty string due to any network error.
-            if (!locationLabel.isEmpty()) {
+            // Geocoder API can return an empty string or NULL value due to any network error.
+            if (labelInfo.label.isPresent() && !labelInfo.label.get().isEmpty()) {
+                String locationLabel = labelInfo.label.get();
                 assertTrue(locationLabel.contains("mountain view")); // Locality
                 assertTrue(locationLabel.contains("california")); // Admin Area
                 assertTrue(locationLabel.contains("united states")); // Country Name
