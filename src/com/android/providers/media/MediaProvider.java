@@ -116,6 +116,7 @@ import static com.android.providers.media.LocalUriMatcher.AUDIO_PLAYLISTS_ID;
 import static com.android.providers.media.LocalUriMatcher.AUDIO_PLAYLISTS_ID_MEMBERS;
 import static com.android.providers.media.LocalUriMatcher.AUDIO_PLAYLISTS_ID_MEMBERS_ID;
 import static com.android.providers.media.LocalUriMatcher.CLI;
+import static com.android.providers.media.LocalUriMatcher.DELETED_FILES;
 import static com.android.providers.media.LocalUriMatcher.DOWNLOADS;
 import static com.android.providers.media.LocalUriMatcher.DOWNLOADS_ID;
 import static com.android.providers.media.LocalUriMatcher.FILES;
@@ -144,6 +145,7 @@ import static com.android.providers.media.PickerUriResolver.PICKER_GET_CONTENT_S
 import static com.android.providers.media.PickerUriResolver.PICKER_SEGMENT;
 import static com.android.providers.media.PickerUriResolver.PICKER_TRANSCODED_SEGMENT;
 import static com.android.providers.media.PickerUriResolver.getMediaUri;
+import static com.android.providers.media.flags.Flags.enableDeletedFilesApi;
 import static com.android.providers.media.flags.Flags.enableSpecialFormatColumn;
 import static com.android.providers.media.flags.Flags.indexMediaLatitudeLongitude;
 import static com.android.providers.media.flags.Flags.versionLockdown;
@@ -1140,7 +1142,7 @@ public class MediaProvider extends ContentProvider {
                 return;
             }
 
-            handleInsertedRowForFuse(insertedRow.getId());
+            handleInsertedRowForFuse(helper, insertedRow);
             acceptWithExpansion(helper::notifyInsert, insertedRow.getVolumeName(),
                     insertedRow.getId(), insertedRow.getMediaType(), insertedRow.isDownload());
 
@@ -1184,8 +1186,7 @@ public class MediaProvider extends ContentProvider {
             final boolean isDownload = oldRow.isDownload() || newRow.isDownload();
             final Uri fileUri = MediaStore.Files.getContentUri(oldRow.getVolumeName(),
                     oldRow.getId());
-            handleUpdatedRowForFuse(oldRow.getPath(), oldRow.getOwnerPackageName(), oldRow.getId(),
-                    newRow.getId());
+            handleUpdatedRowForFuse(helper, oldRow, newRow);
             handleOwnerPackageNameChange(oldRow.getPath(), oldRow.getOwnerPackageName(),
                     newRow.getOwnerPackageName());
             acceptWithExpansion(helper::notifyUpdate, oldRow.getVolumeName(), oldRow.getId(),
@@ -1269,6 +1270,9 @@ public class MediaProvider extends ContentProvider {
 
             handleDeletedRowForFuse(deletedRow.getPath(), deletedRow.getOwnerPackageName(),
                     deletedRow.getId());
+            if (enableDeletedFilesApi()) {
+                DeletedFilesHelper.onFileDeleted(helper, deletedRow);
+            }
             acceptWithExpansion(helper::notifyDelete, deletedRow.getVolumeName(),
                     deletedRow.getId(), deletedRow.getMediaType(), deletedRow.isDownload());
 
@@ -4339,6 +4343,11 @@ public class MediaProvider extends ContentProvider {
         }
 
         final DatabaseHelper helper = getDatabaseForUri(uri);
+        if (table == DELETED_FILES) {
+            return DeletedFilesHelper.query(helper, projection, queryArgs, signal,
+                    mCallingIdentity.get());
+        }
+
         final SQLiteQueryBuilder qb = getQueryBuilder(TYPE_QUERY, table, uri, queryArgs,
                 honoredArgs::add, /* includedDefaultDirectoriesOptional */ Optional.empty());
         // Allowing hidden column _user_id for this query to support Cloned Profile use case.
@@ -6038,6 +6047,10 @@ public class MediaProvider extends ContentProvider {
         final boolean allowHidden = isCallingPackageAllowedHidden();
         final int match = matchUri(uri, allowHidden);
 
+        if (match == DELETED_FILES) {
+            throw new UnsupportedOperationException("Insert not supported for deleted files");
+        }
+
         final String resolvedVolumeName = resolveVolumeName(uri);
 
         // handle MEDIA_SCANNER before calling getDatabaseForUri()
@@ -7181,6 +7194,10 @@ public class MediaProvider extends ContentProvider {
         uri = safeUncanonicalize(uri);
         final boolean allowHidden = isCallingPackageAllowedHidden();
         final int match = mUriMatcher.matchUri(uri, allowHidden, isCallerPhotoPicker());
+
+        if (match == DELETED_FILES) {
+            throw new UnsupportedOperationException("Delete not supported for deleted files");
+        }
 
         switch (match) {
             case PICKER_INTERNAL_V2:
@@ -9675,6 +9692,11 @@ public class MediaProvider extends ContentProvider {
 
         final boolean allowHidden = isCallingPackageAllowedHidden();
         final int match = matchUri(uri, allowHidden);
+
+        if (match == DELETED_FILES) {
+            throw new UnsupportedOperationException("Update not supported for deleted files");
+        }
+
         final DatabaseHelper helper = getDatabaseForUri(uri);
 
         switch (match) {
@@ -10967,23 +10989,29 @@ public class MediaProvider extends ContentProvider {
         values.put(MediaColumns.HEIGHT, bitmapOpts.outHeight);
     }
 
-    private void handleInsertedRowForFuse(long rowId) {
+    private void handleInsertedRowForFuse(@NonNull DatabaseHelper helper,
+            @NonNull FileRow insertedRow) {
         if (isFuseThread()) {
             // Removes restored row ID saved list.
-            mCallingIdentity.get().removeDeletedRowId(rowId);
+            if (mCallingIdentity.get().removeDeletedRowId(insertedRow.getId())) {
+                if (enableDeletedFilesApi()) {
+                    // Clean up the deleted_files table as this ID is being reused.
+                    DeletedFilesHelper.onFileInserted(helper, insertedRow);
+                }
+            }
         }
     }
 
-    private void handleUpdatedRowForFuse(@NonNull String oldPath, @NonNull String ownerPackage,
-            long oldRowId, long newRowId) {
-        if (oldRowId == newRowId) {
+    private void handleUpdatedRowForFuse(@NonNull DatabaseHelper helper, @NonNull FileRow oldRow,
+            @NonNull FileRow newRow) {
+        if (oldRow.getId() == newRow.getId()) {
             // Update didn't delete or add row ID. We don't need to save row ID or remove saved
             // deleted ID.
             return;
         }
 
-        handleDeletedRowForFuse(oldPath, ownerPackage, oldRowId);
-        handleInsertedRowForFuse(newRowId);
+        handleDeletedRowForFuse(oldRow.getPath(), oldRow.getOwnerPackageName(), oldRow.getId());
+        handleInsertedRowForFuse(helper, newRow);
     }
 
     private void handleDeletedRowForFuse(@NonNull String path, @NonNull String ownerPackage,

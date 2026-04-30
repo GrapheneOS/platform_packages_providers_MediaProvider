@@ -801,6 +801,36 @@ public class DatabaseHelperTest {
         }
     }
 
+    @Test
+    public void testDeletedFilesTable() throws Exception {
+        try (DatabaseHelper helper = new DatabaseHelperC(sIsolatedContext, TEST_UPGRADE_DB)) {
+            SQLiteDatabase db = helper.getWritableDatabaseForTest();
+            final int testRowId = 123;
+            final String testVolume = VOLUME_EXTERNAL_PRIMARY;
+
+            // Insert a new row in the upgraded schema
+            final ContentValues values = new ContentValues();
+            values.put("_id", testRowId);
+            values.put("media_type", FileColumns.MEDIA_TYPE_IMAGE);
+            values.put("deleted_generation", 1);
+            values.put("volume_name", testVolume);
+            assertThat(db.insert("deleted_files", null, values)).isNotEqualTo(-1);
+
+            String selection = "_id=" + testRowId;
+            try (Cursor c = db.query("deleted_files", null, selection, null, null, null, null)) {
+                assertEquals(1, c.getCount());
+                c.moveToNext();
+                assertEquals(testRowId, c.getLong(c.getColumnIndexOrThrow("_id")));
+                assertEquals(FileColumns.MEDIA_TYPE_IMAGE,
+                        c.getInt(c.getColumnIndexOrThrow("media_type")));
+                assertEquals(1,
+                        c.getInt(c.getColumnIndexOrThrow("deleted_generation")));
+                assertEquals(testVolume,
+                        c.getString(c.getColumnIndexOrThrow("volume_name")));
+            }
+        }
+    }
+
     private static class DatabaseHelperR extends DatabaseHelper {
         public DatabaseHelperR(Context context, String name) {
             super(context, name, DatabaseHelper.VERSION_R, false, false, sProjectionHelper, null,

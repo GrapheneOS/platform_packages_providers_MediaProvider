@@ -67,8 +67,10 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Class responsible for performing all access checks (read/write access states for calling package)
@@ -76,6 +78,7 @@ import java.util.Optional;
  */
 public class AccessChecker {
     private static final String NO_ACCESS_SQL = "0";
+
 
     /**
      * Returns {@code true} if given {@code callingIdentity} has full access to the given collection
@@ -350,17 +353,10 @@ public class AccessChecker {
 
                 // Allow access to media files if the app has corresponding read/write media
                 // permission
-                if (hasAccessToCollection(callingIdentity, AUDIO_MEDIA, forWrite)) {
-                    options.add(getWhereForMediaTypeMatch(MEDIA_TYPE_AUDIO));
-                    options.add(getWhereForMediaTypeMatch(MEDIA_TYPE_PLAYLIST));
-                    options.add(getWhereForMediaTypeMatch(MEDIA_TYPE_SUBTITLE));
-                }
-                if (hasAccessToCollection(callingIdentity, VIDEO_MEDIA, forWrite)) {
-                    options.add(getWhereForMediaTypeMatch(MEDIA_TYPE_VIDEO));
-                    options.add(getWhereForMediaTypeMatch(MEDIA_TYPE_SUBTITLE));
-                }
-                if (hasAccessToCollection(callingIdentity, IMAGES_MEDIA, forWrite)) {
-                    options.add(getWhereForMediaTypeMatch(MEDIA_TYPE_IMAGE));
+                final Set<Integer> allowedMediaTypes = getFilteringMediaType(callingIdentity,
+                        forWrite);
+                for (int mediaType : allowedMediaTypes) {
+                    options.add(getWhereForMediaTypeMatch(mediaType));
                 }
 
                 // Allow access to file in directories. This si particularly used only for
@@ -379,6 +375,30 @@ public class AccessChecker {
                 throw new UnsupportedOperationException(
                         "Unknown or unsupported type: " + uriType);
         }
+    }
+
+    /**
+     * Returns a list of {@link FileColumns#MEDIA_TYPE} that the given {@code callingIdentity}
+     * has read or write access to, depending on the {@code forWrite} parameter.
+     */
+    @NonNull
+    public static Set<Integer> getFilteringMediaType(@NonNull LocalCallingIdentity callingIdentity,
+            boolean forWrite) {
+        final Set<Integer> allowedMediaTypesSet = new LinkedHashSet<>();
+        if (hasAccessToCollection(callingIdentity, AUDIO_MEDIA, forWrite)) {
+            allowedMediaTypesSet.add(MEDIA_TYPE_AUDIO);
+            allowedMediaTypesSet.add(MEDIA_TYPE_PLAYLIST);
+            allowedMediaTypesSet.add(MEDIA_TYPE_SUBTITLE);
+        }
+        if (hasAccessToCollection(callingIdentity, VIDEO_MEDIA, forWrite)) {
+            allowedMediaTypesSet.add(MEDIA_TYPE_VIDEO);
+            allowedMediaTypesSet.add(MEDIA_TYPE_SUBTITLE);
+        }
+        if (hasAccessToCollection(callingIdentity, IMAGES_MEDIA, forWrite)) {
+            allowedMediaTypesSet.add(MEDIA_TYPE_IMAGE);
+        }
+
+        return allowedMediaTypesSet;
     }
 
     private static boolean shouldAllowLegacyWrite(LocalCallingIdentity callingIdentity,

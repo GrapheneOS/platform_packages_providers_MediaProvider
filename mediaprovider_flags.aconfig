@@ -627,3 +627,11 @@ flag {
     description: "This flag enables the first phase of latency improvements in photopicker"
     bug: "436181960"
 }
+
+flag {
+    name: "enable_deleted_files_api"
+    is_exported: true
+    namespace: "mediaprovider"
+    description: "Enables the MediaStore API for recently deleted files"
+    bug: "445622662"
+}

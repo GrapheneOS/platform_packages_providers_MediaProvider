@@ -1187,6 +1187,7 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
             updateAddMediaGrantsTable(db);
             createMediaProcessingStatusTable(db);
             createSearchIndexProcessingStatusTable(db);
+            createDeletedFilesTable(db);
         }
 
         createLatestViews(db);
@@ -2058,6 +2059,16 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
         db.execSQL("ALTER TABLE files ADD COLUMN has_gain_map INTEGER DEFAULT 0;");
     }
 
+    private void createDeletedFilesTable(SQLiteDatabase db) {
+        if (!isExternal()) {
+            return;
+        }
+
+        db.execSQL("CREATE TABLE IF NOT EXISTS deleted_files (_id INTEGER PRIMARY KEY,"
+                + "media_type INTEGER, deleted_generation INTEGER, "
+                + "volume_name TEXT)");
+    }
+
     private static void recomputeDataValues(SQLiteDatabase db) {
         try (Cursor c = db.query("files", new String[] { FileColumns._ID, FileColumns.DATA },
                 null, null, null, null, null, null)) {
@@ -2117,7 +2128,7 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
     static final int VERSION_U = 1409;
     static final int VERSION_V = 1506;
     static final int VERSION_B = 1604;
-    static final int VERSION_C = 1700;
+    static final int VERSION_C = 1701;
     public static final int VERSION_LATEST = VERSION_C;
 
     /**
@@ -2385,6 +2396,10 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
 
             if (fromVersion < 1700) {
                 updateAddHasGainMap(db);
+            }
+
+            if (fromVersion < 1701) {
+                createDeletedFilesTable(db);
             }
 
             // If this is the legacy database, it's not worth recomputing data
