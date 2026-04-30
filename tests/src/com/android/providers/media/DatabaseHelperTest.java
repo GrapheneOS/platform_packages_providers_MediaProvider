@@ -36,6 +36,7 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import android.mtp.MtpConstants;
 import android.os.UserHandle;
 import android.provider.Column;
 import android.provider.ExportedSince;
@@ -50,6 +51,7 @@ import androidx.collection.ArraySet;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.android.providers.media.dao.FileRow;
 import com.android.providers.media.localsearch.MediaProcessingStatus;
 import com.android.providers.media.stableuris.dao.BackupIdRow;
 import com.android.providers.media.util.FileUtils;
@@ -828,6 +830,82 @@ public class DatabaseHelperTest {
                 assertEquals(testVolume,
                         c.getString(c.getColumnIndexOrThrow("volume_name")));
             }
+        }
+    }
+
+    /**
+     * Verifies that the {@link DatabaseHelper.OnFilesChangeListener#onDelete} callback
+     * receives the correct {@code format} value from the {@code files_delete} trigger.
+     * This is crucial for distinguishing between file and folder deletions.
+     */
+    @Test
+    public void testOnDeleteCallbackIncludesFormat() throws Exception {
+        final ArraySet<FileRow> deletedRows = new ArraySet<>();
+        DatabaseHelper.OnFilesChangeListener listener = new DatabaseHelper.OnFilesChangeListener() {
+            @Override
+            public void onInsert(@NonNull DatabaseHelper helper, @NonNull FileRow insertedRow) {
+            }
+
+            @Override
+            public void onUpdate(@NonNull DatabaseHelper helper, @NonNull FileRow oldRow,
+                    @NonNull FileRow newRow) {
+            }
+
+            @Override
+            public void onDelete(@NonNull DatabaseHelper helper, @NonNull FileRow deletedRow) {
+                deletedRows.add(deletedRow);
+            }
+        };
+
+        try (DatabaseHelper helper = new DatabaseHelper(sIsolatedContext, TEST_CLEAN_DB,
+                DatabaseHelper.VERSION_C, false, false, sProjectionHelper, null, listener,
+                MediaProvider.MIGRATION_LISTENER, null, false,
+                new TestDatabaseBackupAndRecovery(new TestConfigStore(),
+                        new VolumeCache(sIsolatedContext, new UserCache(sIsolatedContext))))) {
+            SQLiteDatabase db = helper.getWritableDatabaseForTest();
+
+            File testDir = new File(sIsolatedContext.getFilesDir(), "test_dir");
+            File testFile = new File(sIsolatedContext.getFilesDir(), "test_file.txt");
+
+            // Insert a folder
+            ContentValues folderValues = new ContentValues();
+            folderValues.put(FileColumns.DATA, testDir.getAbsolutePath());
+            folderValues.put(FileColumns.FORMAT, MtpConstants.FORMAT_ASSOCIATION);
+            folderValues.put(FileColumns.VOLUME_NAME, VOLUME_EXTERNAL_PRIMARY);
+            long folderId = db.insert(MediaStore.Files.TABLE, /* nullColumnHack= */ null,
+                    folderValues);
+            assertThat(folderId).isNotEqualTo(-1);
+
+            // Insert a file
+            ContentValues fileValues = new ContentValues();
+            fileValues.put(FileColumns.DATA, testFile.getAbsolutePath());
+            fileValues.put(FileColumns.FORMAT, MtpConstants.FORMAT_TEXT);
+            fileValues.put(FileColumns.VOLUME_NAME, VOLUME_EXTERNAL_PRIMARY);
+            long fileId = db.insert(MediaStore.Files.TABLE, /* nullColumnHack= */ null, fileValues);
+            assertThat(fileId).isNotEqualTo(-1);
+
+            // Delete them
+            db.delete(MediaStore.Files.TABLE, "_id=?", new String[]{String.valueOf(folderId)});
+            db.delete(MediaStore.Files.TABLE, "_id=?", new String[]{String.valueOf(fileId)});
+
+            // Verify callback received correct format
+            assertThat(deletedRows).hasSize(2);
+
+            FileRow folderRow = null;
+            FileRow fileRow = null;
+            for (FileRow row : deletedRows) {
+                if (row.getId() == folderId) {
+                    folderRow = row;
+                } else if (row.getId() == fileId) {
+                    fileRow = row;
+                }
+            }
+
+            assertThat(folderRow).isNotNull();
+            assertThat(folderRow.getFormat()).isEqualTo(MtpConstants.FORMAT_ASSOCIATION);
+
+            assertThat(fileRow).isNotNull();
+            assertThat(fileRow.getFormat()).isEqualTo(MtpConstants.FORMAT_TEXT);
         }
     }
 

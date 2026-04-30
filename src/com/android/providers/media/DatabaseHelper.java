@@ -486,13 +486,14 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
         db.setCustomScalarFunction("_DELETE", (arg) -> {
             if (arg != null && mFilesListener != null
                     && !mSchemaLock.isWriteLockedByCurrentThread()) {
-                final String[] split = arg.split(":", 6);
+                final String[] split = arg.split(":", 7);
                 final String volumeName = split[0];
                 final long id = Long.parseLong(split[1]);
                 final int mediaType = Integer.parseInt(split[2]);
                 final boolean isDownload = Integer.parseInt(split[3]) != 0;
                 final String ownerPackage = split[4];
-                final String path = split[5];
+                final int format = Integer.parseInt(split[5]);
+                final String path = split[6];
 
                 FileRow deletedRow = FileRow.newBuilder(id)
                         .setVolumeName(volumeName)
@@ -500,6 +501,7 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
                         .setIsDownload(isDownload)
                         .setOwnerPackageName(ownerPackage)
                         .setPath(path)
+                        .setFormat(format)
                         .build();
                 Trace.beginSection(traceSectionName("_DELETE"));
                 try {
@@ -1720,7 +1722,8 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
                         + "||':'||old._data";
         final String deleteArg =
                 "old.volume_name||':'||old._id||':'||ifnull(old.media_type,0)||':'||old.is_download"
-                        + "||':'||ifnull(old.owner_package_name,'null')||':'||old._data";
+                        + "||':'||ifnull(old.owner_package_name,'null')||':'||ifnull(old.format,0)"
+                        + "||':'||old._data";
 
         db.execSQL("CREATE TRIGGER files_insert AFTER INSERT ON files"
                 + " BEGIN SELECT _INSERT(" + insertArg + "); END");
@@ -2128,7 +2131,7 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
     static final int VERSION_U = 1409;
     static final int VERSION_V = 1506;
     static final int VERSION_B = 1604;
-    static final int VERSION_C = 1701;
+    static final int VERSION_C = 1702;
     public static final int VERSION_LATEST = VERSION_C;
 
     /**
@@ -2400,6 +2403,10 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
 
             if (fromVersion < 1701) {
                 createDeletedFilesTable(db);
+            }
+
+            if (fromVersion < 1702) {
+                // Empty version bump to ensure triggers are recreated
             }
 
             // If this is the legacy database, it's not worth recomputing data

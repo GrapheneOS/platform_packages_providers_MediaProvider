@@ -1270,7 +1270,9 @@ public class MediaProvider extends ContentProvider {
 
             handleDeletedRowForFuse(deletedRow.getPath(), deletedRow.getOwnerPackageName(),
                     deletedRow.getId());
-            if (enableDeletedFilesApi()) {
+            // Only add entry to the deleted_files table if it's not a folder
+            if (enableDeletedFilesApi()
+                    && deletedRow.getFormat() != MtpConstants.FORMAT_ASSOCIATION) {
                 DeletedFilesHelper.onFileDeleted(helper, deletedRow);
             }
             acceptWithExpansion(helper::notifyDelete, deletedRow.getVolumeName(),
