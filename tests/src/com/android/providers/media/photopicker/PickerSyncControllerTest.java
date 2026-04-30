@@ -2447,4 +2447,41 @@ public class PickerSyncControllerTest {
             mNotificationUri = null;
         }
     }
+
+    @Test
+    public void testSyncResume_callsFirstPageCallback() {
+        mLocalMediaGenerator.setMediaCollectionId(COLLECTION_1);
+        addMedia(mLocalMediaGenerator, LOCAL_ONLY_1);
+
+        SharedPreferences prefs = mContext.getSharedPreferences(
+                PickerSyncController.PICKER_SYNC_PREFS_FILE_NAME, Context.MODE_PRIVATE);
+        final String key = PickerSyncController.getPrefsKey(true,
+                PickerSyncController.PREFS_KEY_OPERATION_MEDIA_ADD_PREFIX
+                        + PickerSyncController.PREFS_KEY_RESUME);
+        prefs.edit().putString(key, "test_token").commit();
+
+        final CountDownLatch latch = new CountDownLatch(1);
+        Runnable callback = latch::countDown;
+
+        // Execute sync with the callback
+        mController.syncAllMediaFromLocalProvider(/* cancellationSignal= */ null, callback);
+
+        // Verify that the callback was executed immediately because the sync is resuming.
+        assertThat(latch.getCount()).isEqualTo(0);
+    }
+
+    @Test
+    public void testEmptySync_callsFirstPageCallback() {
+        // Clear media to ensure provider returns empty
+        mLocalMediaGenerator.resetAll();
+
+        final CountDownLatch latch = new CountDownLatch(1);
+        Runnable callback = latch::countDown;
+
+        // Execute sync with the callback
+        mController.syncAllMediaFromLocalProvider(/* cancellationSignal= */ null, callback);
+
+        // Verify that the callback was executed even when no media is present
+        assertThat(latch.getCount()).isEqualTo(0);
+    }
 }

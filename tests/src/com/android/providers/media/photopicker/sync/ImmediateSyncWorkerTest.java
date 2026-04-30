@@ -27,6 +27,8 @@ import static com.android.providers.media.photopicker.sync.SyncWorkerTestUtils.i
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeast;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -55,6 +57,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 
 import java.util.concurrent.ExecutionException;
@@ -72,6 +75,8 @@ public class ImmediateSyncWorkerTest {
     private SyncTracker mMockLocalSyncTracker;
     @Mock
     private SyncTracker mMockCloudSyncTracker;
+    @Mock
+    private SyncTracker mMockLocalFirstPageSyncTracker;
     private Context mContext;
 
     @Before
@@ -81,6 +86,7 @@ public class ImmediateSyncWorkerTest {
         // Inject mock trackers
         SyncTrackerRegistry.setLocalSyncTracker(mMockLocalSyncTracker);
         SyncTrackerRegistry.setCloudSyncTracker(mMockCloudSyncTracker);
+        SyncTrackerRegistry.setLocalFirstPageSyncTracker(mMockLocalFirstPageSyncTracker);
 
         mContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
         initializeTestWorkManager(mContext);
@@ -91,6 +97,7 @@ public class ImmediateSyncWorkerTest {
         // Reset mock trackers
         SyncTrackerRegistry.setLocalSyncTracker(new SyncTracker());
         SyncTrackerRegistry.setCloudSyncTracker(new SyncTracker());
+        SyncTrackerRegistry.setLocalFirstPageSyncTracker(new SyncTracker());
     }
 
     @Test
@@ -112,7 +119,7 @@ public class ImmediateSyncWorkerTest {
         assertThat(workInfo.getState()).isEqualTo(WorkInfo.State.SUCCEEDED);
 
         verify(mMockPickerSyncController, times(/* wantedNumberOfInvocations */ 1))
-                .syncAllMediaFromLocalProvider(any(CancellationSignal.class));
+                .syncAllMediaFromLocalProvider(any(CancellationSignal.class), any(Runnable.class));
         verify(mMockPickerSyncController, times(/* wantedNumberOfInvocations */ 0))
                 .syncAllMediaFromCloudProvider(any(CancellationSignal.class));
 
@@ -145,7 +152,7 @@ public class ImmediateSyncWorkerTest {
         assertThat(workInfo.getState()).isEqualTo(WorkInfo.State.SUCCEEDED);
 
         verify(mMockPickerSyncController, times(/* wantedNumberOfInvocations */ 0))
-                .syncAllMediaFromLocalProvider(any(CancellationSignal.class));
+                .syncAllMediaFromLocalProvider(any(CancellationSignal.class), any(Runnable.class));
         verify(mMockPickerSyncController, times(/* wantedNumberOfInvocations */ 1))
                 .syncAllMediaFromCloudProvider(any(CancellationSignal.class));
 
@@ -170,6 +177,10 @@ public class ImmediateSyncWorkerTest {
                         .setInputData(getLocalAndCloudSyncInputData())
                         .build();
 
+        doNothing()
+                .when(mMockPickerSyncController).syncAllMediaFromLocalProvider(any(), any());
+        when(mMockPickerSyncController.syncAllMediaFromCloudProvider(any())).thenReturn(true);
+
         // Test run
         final WorkManager workManager = WorkManager.getInstance(mContext);
         workManager.enqueue(request).getResult().get();
@@ -179,7 +190,7 @@ public class ImmediateSyncWorkerTest {
         assertThat(workInfo.getState()).isEqualTo(WorkInfo.State.SUCCEEDED);
 
         verify(mMockPickerSyncController, times(/* wantedNumberOfInvocations */ 1))
-                .syncAllMediaFromLocalProvider(any(CancellationSignal.class));
+                .syncAllMediaFromLocalProvider(any(CancellationSignal.class), any(Runnable.class));
         verify(mMockPickerSyncController, times(/* wantedNumberOfInvocations */ 1))
                 .syncAllMediaFromCloudProvider(any(CancellationSignal.class));
 
@@ -191,6 +202,42 @@ public class ImmediateSyncWorkerTest {
         verify(mMockCloudSyncTracker, times(/* wantedNumberOfInvocations */ 0))
                 .createSyncFuture(any());
         verify(mMockCloudSyncTracker, times(/* wantedNumberOfInvocations */ 1))
+                .markSyncCompleted(any());
+    }
+
+    @Test
+    public void testLocalImmediateSyncFailure()
+            throws ExecutionException, InterruptedException, InvalidProviderSyncParamsException {
+        // Setup
+        PickerSyncController.setInstance(mMockPickerSyncController);
+        final OneTimeWorkRequest request  =
+                new OneTimeWorkRequest.Builder(ImmediateSyncWorker.class)
+                        .setInputData(getLocalSyncInputData())
+                        .build();
+
+        org.mockito.Mockito.doThrow(new IllegalStateException("Sync failed"))
+                .when(mMockPickerSyncController)
+                .syncAllMediaFromLocalProvider(any(CancellationSignal.class), any(Runnable.class));
+
+        // Test run
+        final WorkManager workManager = WorkManager.getInstance(mContext);
+        workManager.enqueue(request).getResult().get();
+
+        // Verify
+        final WorkInfo workInfo = workManager.getWorkInfoById(request.getId()).get();
+        assertThat(workInfo.getState()).isEqualTo(WorkInfo.State.FAILED);
+
+        verify(mMockPickerSyncController, times(/* wantedNumberOfInvocations */ 1))
+                .syncAllMediaFromLocalProvider(any(CancellationSignal.class), any(Runnable.class));
+
+        verify(mMockLocalSyncTracker, times(/* wantedNumberOfInvocations */ 0))
+                .createSyncFuture(any());
+        verify(mMockLocalSyncTracker, times(/* wantedNumberOfInvocations */ 1))
+                .markSyncCompleted(any());
+        verify(mMockLocalFirstPageSyncTracker, times(/* wantedNumberOfInvocations */ 1))
+                .markSyncCompleted(any());
+
+        verify(mMockCloudSyncTracker, times(/* wantedNumberOfInvocations */ 0))
                 .markSyncCompleted(any());
     }
 
@@ -213,13 +260,15 @@ public class ImmediateSyncWorkerTest {
         assertThat(workInfo.getState()).isEqualTo(WorkInfo.State.FAILED);
 
         verify(mMockPickerSyncController, times(/* wantedNumberOfInvocations */ 0))
-                .syncAllMediaFromLocalProvider(any(CancellationSignal.class));
+                .syncAllMediaFromLocalProvider(any(CancellationSignal.class), any(Runnable.class));
         verify(mMockPickerSyncController, times(/* wantedNumberOfInvocations */ 0))
                 .syncAllMediaFromCloudProvider(any(CancellationSignal.class));
 
         verify(mMockLocalSyncTracker, times(/* wantedNumberOfInvocations */ 0))
                 .createSyncFuture(any());
         verify(mMockLocalSyncTracker, times(/* wantedNumberOfInvocations */ 1))
+                .markSyncCompleted(any());
+        verify(mMockLocalFirstPageSyncTracker, times(/* wantedNumberOfInvocations */ 1))
                 .markSyncCompleted(any());
 
         verify(mMockCloudSyncTracker, times(/* wantedNumberOfInvocations */ 0))
@@ -343,7 +392,7 @@ public class ImmediateSyncWorkerTest {
         verify(mMockPickerSyncController, times(/* wantedNumberOfInvocations */ 0))
                 .syncAllMediaFromCloudProvider(any(CancellationSignal.class));
         verify(mMockPickerSyncController, times(/* wantedNumberOfInvocations */ 1))
-                .syncAllMediaFromLocalProvider(any(CancellationSignal.class));
+                .syncAllMediaFromLocalProvider(any(CancellationSignal.class), any(Runnable.class));
 
         // Fallback handler should not be called for local sync
         verify(mMockPickerSyncController, times(0)).maybeResetCurrentCloudProviderToNull();
@@ -351,5 +400,33 @@ public class ImmediateSyncWorkerTest {
         // Ensure trackers are still marked as complete
         verify(mMockLocalSyncTracker, times(1)).markSyncCompleted(any());
         verify(mMockCloudSyncTracker, times(0)).markSyncCompleted(any());
+    }
+
+    @Test
+    public void testWorkerRun_completesFirstPageSyncTracker()
+            throws Exception {
+        PickerSyncController.setInstance(mMockPickerSyncController);
+
+        // Capture the callback passed to the controller
+        ArgumentCaptor<Runnable> callbackCaptor =
+                ArgumentCaptor.forClass(Runnable.class);
+
+        final OneTimeWorkRequest request =
+                new OneTimeWorkRequest.Builder(ImmediateSyncWorker.class)
+                        .setInputData(getLocalSyncInputData())
+                        .build();
+
+        final WorkManager workManager = WorkManager.getInstance(mContext);
+        workManager.enqueue(request).getResult().get();
+
+        verify(mMockPickerSyncController)
+                .syncAllMediaFromLocalProvider(any(), callbackCaptor.capture());
+
+        // Simulate the controller calling the callback
+        callbackCaptor.getValue().run();
+
+        // Verify that the first page tracker is marked as complete
+        verify(mMockLocalFirstPageSyncTracker, atLeast(1))
+                .markSyncCompleted(request.getId());
     }
 }

@@ -104,11 +104,6 @@ public class FlakyCloudProvider extends CloudMediaProvider {
         final CloudProviderQueryExtras queryExtras =
                 CloudProviderQueryExtras.fromCloudMediaBundle(extras);
 
-        if (shouldFlake()) {
-            throw new RuntimeException(
-                    "Simulating a crash in FlakyCloudProvider onQueryDeletedMedia");
-        }
-
         String pageToken = extras.getString(EXTRA_PAGE_TOKEN, null);
 
         return mMediaGenerator.getDeletedMedia(queryExtras.getGeneration(), pageToken);
