@@ -40,7 +40,7 @@
     <string name="photopicker_search_suggestions_text" translation_description="Title in the search suggestions list">Suggestions</string>
 
     <!-- Search disabled hint message -->
-    <string name="photopicker_search_disabled_hint" translation_description="Hint message shown on search bar click when search state is not enabled">Search disabled.</string>
+    <string name="photopicker_search_disabled_hint" translation_description="Hint message shown on search bar click when search state is not enabled">Search disabled</string>
 
     <!-- Empty state search message to show for search when local provider is disabled and cloud search has no results -->
     <string name="photopicker_search_result_empty_state_message_when_local_search_disabled" translation_description="Message shown to the user when no search results are able to be shown underneath the primary message title informing only backed up items will be shown in search results">Try searching for similar words.\n\nOnly photos and videos that are backed up will appear in your search results.</string>
