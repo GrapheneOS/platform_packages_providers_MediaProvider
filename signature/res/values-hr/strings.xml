@@ -34,8 +34,7 @@
     <string name="settings_item_title_format" msgid="264810772050965877">"%1$d. spremljeni potpis"</string>
     <string name="picker_title" msgid="5513714008007561495">"Potpisi"</string>
     <string name="picker_add_new" msgid="2590444102822678954">"Dodajte potpis"</string>
-    <!-- no translation found for error_load_signature (29050103605867160) -->
-    <skip />
+    <string name="error_load_signature" msgid="29050103605867160">"Učitavanje stavke potpisa nije uspjelo"</string>
     <string name="picker_no_signatures" msgid="7560452872095947936">"Nije pronađen nijedan potpis.\nDodajte novi da biste započeli."</string>
     <string name="create_signature_title" msgid="7616494023737147010">"Dodajte potpis"</string>
     <string name="tab_draw" msgid="4258715769815399593">"Crtajte"</string>

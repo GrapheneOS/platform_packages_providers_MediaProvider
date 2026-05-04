@@ -34,8 +34,7 @@
     <string name="settings_item_title_format" msgid="264810772050965877">"保存済みの署名 %1$d"</string>
     <string name="picker_title" msgid="5513714008007561495">"署名"</string>
     <string name="picker_add_new" msgid="2590444102822678954">"署名を追加"</string>
-    <!-- no translation found for error_load_signature (29050103605867160) -->
-    <skip />
+    <string name="error_load_signature" msgid="29050103605867160">"署名アイテムを読み込めませんでした"</string>
     <string name="picker_no_signatures" msgid="7560452872095947936">"署名が見つかりません。\n開始するには、新しい署名を追加してください。"</string>
     <string name="create_signature_title" msgid="7616494023737147010">"署名を追加"</string>
     <string name="tab_draw" msgid="4258715769815399593">"描画"</string>

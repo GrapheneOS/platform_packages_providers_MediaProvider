@@ -34,8 +34,7 @@
     <string name="settings_item_title_format" msgid="264810772050965877">"‏التوقيع المحفوظ %1$d"</string>
     <string name="picker_title" msgid="5513714008007561495">"التوقيعات"</string>
     <string name="picker_add_new" msgid="2590444102822678954">"إضافة توقيع"</string>
-    <!-- no translation found for error_load_signature (29050103605867160) -->
-    <skip />
+    <string name="error_load_signature" msgid="29050103605867160">"تعذَّر تحميل عنصر التوقيع"</string>
     <string name="picker_no_signatures" msgid="7560452872095947936">"لم يتم العثور على أي توقيعات.\nيُرجى إضافة توقيع جديد للبدء."</string>
     <string name="create_signature_title" msgid="7616494023737147010">"إضافة توقيع"</string>
     <string name="tab_draw" msgid="4258715769815399593">"رسم"</string>
