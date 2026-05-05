@@ -25,6 +25,7 @@ import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_
 import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_CHECK_TIMEOUT_MILLIS;
 
 import android.app.ActivityManager;
+import android.app.ondeviceintelligence.OnDeviceIntelligenceException;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -239,6 +240,26 @@ public final class ProcessingUtils {
         }
 
         return appSearchEmbeddings;
+    }
+
+    /**
+     * Returns whether the provided ODIM error code is non-retryable (permanent failure).
+     */
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
+    public static boolean isNonRetryableError(int errorCode) {
+        return errorCode == OnDeviceIntelligenceException.PROCESSING_ERROR_BAD_DATA
+                || errorCode == OnDeviceIntelligenceException.PROCESSING_ERROR_BAD_REQUEST
+                || errorCode == OnDeviceIntelligenceException.PROCESSING_ERROR_REQUEST_TOO_LARGE;
+    }
+
+    /**
+     * Returns whether the provided ODIM error code is unsafe (permanent failure).
+     */
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
+    public static boolean isUnsafeError(int errorCode) {
+        return errorCode == OnDeviceIntelligenceException.PROCESSING_ERROR_REQUEST_NOT_SAFE
+                || errorCode == OnDeviceIntelligenceException.PROCESSING_ERROR_RESPONSE_NOT_SAFE
+                || errorCode == OnDeviceIntelligenceException.PROCESSING_ERROR_SAFETY_ERROR;
     }
 
     /**

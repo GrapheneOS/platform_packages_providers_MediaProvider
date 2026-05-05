@@ -283,7 +283,8 @@ public class ODIMWrapper {
      */
     @NonNull
     public Map<Uri, List<EmbeddingVector>> generateEmbeddingsForMedia(
-            Map<Uri, List<String>> uriToDescriptionMap, CancellationSignal signal) {
+            Map<Uri, List<String>> uriToDescriptionMap, Map<Uri, Integer> uriToErrorCodeMap,
+            CancellationSignal signal) {
         Optional<EmbeddingModel> model = getEmbeddingModel(signal);
         if (model.isEmpty()) {
             return new HashMap<>();
@@ -343,6 +344,7 @@ public class ODIMWrapper {
                                 public void onError(@NonNull OnDeviceIntelligenceException error) {
                                     Log.e(TAG, "Error generating embeddings for uri: " + uri,
                                             error);
+                                    uriToErrorCodeMap.put(uri, error.getErrorCode());
                                     responseLatch.countDown();
                                 }
                             });
@@ -581,7 +583,7 @@ public class ODIMWrapper {
      */
     @NonNull
     public Map<Uri, List<String>> generateImageDescriptionForMedia(
-            List<Uri> uris, CancellationSignal signal) {
+            List<Uri> uris, Map<Uri, Integer> uriToErrorCodeMap, CancellationSignal signal) {
         Optional<ImageDescriptionModel> model = getImageDescriptionModel(signal);
         if (model.isEmpty()) {
             return new HashMap<>();
@@ -655,6 +657,7 @@ public class ODIMWrapper {
                                 public void onError(@NonNull OnDeviceIntelligenceException error) {
                                     Log.e(TAG, "Error generating image description for uri: " + uri,
                                             error);
+                                    uriToErrorCodeMap.put(uri, error.getErrorCode());
                                     responseLatch.countDown();
                                 }
                             });
