@@ -63,6 +63,11 @@ class TestDataServiceImpl() : DataService {
     val _availableProviders = MutableStateFlow<List<Provider>>(emptyList())
     override val availableProviders: StateFlow<List<Provider>> = _availableProviders
 
+    val _userSelectedCloudProviderAuthority =
+        MutableStateFlow<String?>(DataService.UNKNOWN_PROVIDER_AUTHORITY)
+    override val userSelectedCloudProviderAuthority: StateFlow<String?> =
+        _userSelectedCloudProviderAuthority
+
     private var _providerToIconMap = MutableStateFlow<Map<Provider, Icon>>(emptyMap())
     override val providerToIconMap: StateFlow<Map<Provider, Icon>> = _providerToIconMap
 

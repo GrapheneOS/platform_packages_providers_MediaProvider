@@ -41,6 +41,11 @@ interface DataService {
 
     companion object {
         val TAG: String = "PhotopickerDataService"
+        /**
+         * Used to initialise the [userSelectedCloudProviderAuthority]. Initialising with null can
+         * result in unrequired actions during flow initialisation.
+         */
+        val UNKNOWN_PROVIDER_AUTHORITY = "-"
     }
 
     /** A [StateFlow] with the active content resolver. */
@@ -48,6 +53,15 @@ interface DataService {
 
     /** A [StateFlow] with a list of available [Provider]-s. */
     val availableProviders: StateFlow<List<Provider>>
+
+    /**
+     * A [StateFlow] reflecting the current cloud provider selected by the user. This is different
+     * from the [availableProviders] flow in the sense that it always reflects the cloud provider
+     * selection made by the user even if it might not be present in the [availableProviders] flow.
+     * This can be due to the provider's inability to serve the picker at that moment due to reasons
+     * such as its inability to make valid DB queries.
+     */
+    val userSelectedCloudProviderAuthority: StateFlow<String?>
 
     /** A [StateFlow] with a map of [Provider] to its [Icon]. */
     val providerToIconMap: StateFlow<Map<Provider, Icon>>

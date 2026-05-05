@@ -20,6 +20,7 @@ import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.os.CancellationSignal
+import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.SetFlagsRule
 import android.provider.MediaStore
 import androidx.paging.PagingSource.LoadResult
@@ -46,6 +47,7 @@ import com.android.photopicker.data.model.Provider
 import com.android.photopicker.features.search.model.SearchRequest
 import com.android.photopicker.features.search.model.SearchSuggestion
 import com.android.photopicker.features.search.model.SearchSuggestionType
+import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
@@ -73,6 +75,19 @@ class MediaProviderClientTest {
         for (index in availableProviders.indices) {
             assertThat(availableProviders[index]).isEqualTo(testContentProvider.providers[index])
         }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN)
+    fun testFetchProviderSelectedByUser() = runTest {
+        val mediaProviderClient = MediaProviderClient()
+
+        val providerSelectedByUser: String? =
+            mediaProviderClient.fetchCloudProviderSelectedByUser(
+                contentResolver = testContentResolver
+            )
+
+        assertThat(providerSelectedByUser).isEqualTo(testContentProvider.providerSelectedByUser)
     }
 
     @Test

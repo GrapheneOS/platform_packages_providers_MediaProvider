@@ -30,6 +30,7 @@ import android.os.Parcel
 import android.os.UserHandle
 import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
+import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.platform.test.flag.junit.SetFlagsRule
@@ -121,6 +122,8 @@ class DataServiceImplTest {
         private val mediaUpdateUri = Uri.parse("content://media/picker_internal/v2/media/update")
         private val availableProvidersUpdateUri =
             Uri.parse("content://media/picker_internal/v2/available_providers/update")
+        private val selectedProviderUpdateUri =
+            availableProvidersUpdateUri.buildUpon().appendPath("selected_cloud_provider").build()
         private val userProfilePrimary: UserProfile =
             UserProfile(handle = createUserHandle(0), profileType = UserProfile.ProfileType.PRIMARY)
         private val userProfileManaged: UserProfile =
@@ -213,6 +216,8 @@ class DataServiceImplTest {
     @Test
     fun testUpdateAvailableProviders() = runTest {
         val userStatusFlow: StateFlow<UserStatus> = MutableStateFlow(userStatus)
+        val userSelectedProviderAuthority = "com.test.user"
+        testContentProvider.providerSelectedByUser = userSelectedProviderAuthority
         events =
             Events(
                 scope = this.backgroundScope,
@@ -274,6 +279,9 @@ class DataServiceImplTest {
         advanceTimeBy(100)
 
         assertThat(emissions.count()).isEqualTo(1)
+        // Assert value after initialisation
+        assertThat(dataService.userSelectedCloudProviderAuthority.value)
+            .isEqualTo(userSelectedProviderAuthority)
 
         testContentProvider.providers =
             mutableListOf(
@@ -295,6 +303,11 @@ class DataServiceImplTest {
 
         advanceTimeBy(100)
 
+        // User selected cloud provider authority remains unchanged after the
+        // available providers update notification
+        assertThat(dataService.userSelectedCloudProviderAuthority.value)
+            .isEqualTo(userSelectedProviderAuthority)
+
         assertThat(emissions.count()).isEqualTo(2)
 
         // The first emission will happen once Media Provider responds with the result of
@@ -308,6 +321,10 @@ class DataServiceImplTest {
             .isEqualTo(testContentProvider.providers[0].authority)
         assertThat(emissions.get(1).get(1).authority)
             .isEqualTo(testContentProvider.providers[1].authority)
+
+        // Only during init
+        verify(mockMediaProviderClient, times(1))
+            .fetchCloudProviderSelectedByUser(dataService.activeContentResolver.value)
     }
 
     @Test
@@ -501,6 +518,216 @@ class DataServiceImplTest {
     }
 
     @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN)
+    fun testUserSelectedProviderAuthorityInitialisesCorrectly() = runTest {
+        val userStatusFlow: StateFlow<UserStatus> = MutableStateFlow(userStatus)
+        val userSelectedProviderAuthority = "com.test.user"
+        testContentProvider.providerSelectedByUser = userSelectedProviderAuthority
+
+        events =
+            Events(
+                scope = this.backgroundScope,
+                provideTestConfigurationFlow(this.backgroundScope),
+                testFeatureManager,
+            )
+
+        val dataService =
+            DataServiceImpl(
+                userStatus = userStatusFlow,
+                scope = this.backgroundScope,
+                notificationService = notificationService,
+                mediaProviderClient = mockMediaProviderClient,
+                dispatcher = StandardTestDispatcher(this.testScheduler),
+                config = provideTestConfigurationFlow(this.backgroundScope),
+                featureManager = testFeatureManager,
+                appContext = mockContext,
+                events = events,
+                processOwnerHandle = userProfilePrimary.handle,
+            )
+
+        // Allow flow collection
+        advanceTimeBy(100)
+
+        assertThat(dataService.userSelectedCloudProviderAuthority.value)
+            .isEqualTo(userSelectedProviderAuthority)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN)
+    fun testUserSelectedProviderAuthorityUpdatesOnNotification() = runTest {
+        val userStatusFlow: StateFlow<UserStatus> = MutableStateFlow(userStatus)
+        val userSelectedProviderAuthority = "com.test.user"
+        testContentProvider.providerSelectedByUser = userSelectedProviderAuthority
+        val availableProvidersList =
+            mutableListOf(
+                Provider(
+                    authority = "local_authority",
+                    mediaSource = MediaSource.LOCAL,
+                    uid = 0,
+                    displayName = "",
+                )
+            )
+        testContentProvider.providers = availableProvidersList
+
+        events =
+            Events(
+                scope = this.backgroundScope,
+                provideTestConfigurationFlow(this.backgroundScope),
+                testFeatureManager,
+            )
+        testFeatureManager =
+            FeatureManager(
+                provideTestConfigurationFlow(
+                    scope = this.backgroundScope,
+                    defaultConfiguration =
+                        PhotopickerConfiguration(
+                            action = "TEST_ACTION",
+                            sessionId = sessionId,
+                            flags =
+                                PhotopickerFlags(
+                                    CLOUD_MEDIA_ENABLED = true,
+                                    CLOUD_ALLOWED_PROVIDERS = arrayOf("cloud_authority"),
+                                ),
+                        ),
+                ),
+                this.backgroundScope,
+                TestPrefetchDataService(),
+                setOf(CloudMediaFeature.Registration),
+                setOf<RegisteredEventClass>(),
+                setOf<RegisteredEventClass>(),
+            )
+
+        val dataService =
+            DataServiceImpl(
+                userStatus = userStatusFlow,
+                scope = this.backgroundScope,
+                notificationService = notificationService,
+                mediaProviderClient = mediaProviderClient,
+                dispatcher = StandardTestDispatcher(this.testScheduler),
+                config =
+                    provideTestConfigurationFlow(
+                        this.backgroundScope,
+                        PhotopickerConfiguration(
+                            action = "TEST_ACTION",
+                            sessionId = sessionId,
+                            flags =
+                                PhotopickerFlags(
+                                    CLOUD_MEDIA_ENABLED = true,
+                                    CLOUD_ALLOWED_PROVIDERS = arrayOf("cloud_authority"),
+                                ),
+                        ),
+                    ),
+                featureManager = testFeatureManager,
+                appContext = mockContext,
+                events = events,
+                processOwnerHandle = userProfilePrimary.handle,
+            )
+        advanceTimeBy(100)
+
+        assertThat(dataService.userSelectedCloudProviderAuthority.value)
+            .isEqualTo(userSelectedProviderAuthority)
+        // Assert correct initialization of available providers
+        val emissions = mutableListOf<List<Provider>>()
+        this.backgroundScope.launch { dataService.availableProviders.toList(emissions) }
+        advanceTimeBy(100)
+        assertThat(emissions.count()).isEqualTo(1)
+        assertThat(dataService.availableProviders.value).isEqualTo(availableProvidersList)
+
+        val updatedAuthority = "com.test.updated"
+        testContentProvider.providerSelectedByUser = updatedAuthority
+        val updatedAvailableProviders =
+            mutableListOf(
+                Provider(
+                    authority = "local_authority",
+                    mediaSource = MediaSource.LOCAL,
+                    uid = 0,
+                    displayName = "",
+                ),
+                Provider(
+                    authority = "cloud_authority",
+                    mediaSource = MediaSource.REMOTE,
+                    uid = 0,
+                    displayName = "",
+                ),
+            )
+        testContentProvider.providers = updatedAvailableProviders
+
+        // Simulate the selected provider update notification
+        notificationService.dispatchChangeToObservers(selectedProviderUpdateUri)
+        advanceTimeBy(100)
+
+        // AvailableProviders should be updated on selectedProvider update notification.
+        assertThat(emissions.count()).isEqualTo(2)
+        assertThat(dataService.availableProviders.value).isEqualTo(updatedAvailableProviders)
+
+        assertThat(dataService.userSelectedCloudProviderAuthority.value).isEqualTo(updatedAuthority)
+        // Once on init and then on update notification received
+        verify(mockMediaProviderClient, times(2))
+            .fetchCloudProviderSelectedByUser(dataService.activeContentResolver.value)
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN)
+    fun testUserSelectedProviderAuthorityUpdatesOnUserChange() = runTest {
+        val userStatusFlow: MutableStateFlow<UserStatus> = MutableStateFlow(userStatus)
+        val userSelectedProviderAuthority = "com.test.user"
+        testContentProvider.providerSelectedByUser = userSelectedProviderAuthority
+
+        events =
+            Events(
+                scope = this.backgroundScope,
+                provideTestConfigurationFlow(this.backgroundScope),
+                testFeatureManager,
+            )
+
+        val dataService =
+            DataServiceImpl(
+                userStatus = userStatusFlow,
+                scope = this.backgroundScope,
+                notificationService = notificationService,
+                mediaProviderClient = mockMediaProviderClient,
+                dispatcher = StandardTestDispatcher(this.testScheduler),
+                config = provideTestConfigurationFlow(this.backgroundScope),
+                featureManager = testFeatureManager,
+                appContext = mockContext,
+                events = events,
+                processOwnerHandle = userProfilePrimary.handle,
+            )
+
+        // Allow flow collection
+        advanceTimeBy(100)
+
+        assertThat(dataService.userSelectedCloudProviderAuthority.value)
+            .isEqualTo(userSelectedProviderAuthority)
+
+        // A new user becomes active.
+        userStatusFlow.update {
+            it.copy(allProfiles = listOf(userProfilePrimary, userProfileManaged))
+        }
+
+        advanceTimeBy(100)
+
+        // The active user changes
+        val updatedContentProvider = TestMediaProvider()
+        val updatedContentResolver: ContentResolver = ContentResolver.wrap(updatedContentProvider)
+        val managedAuthority = "com.test.managed"
+        updatedContentProvider.providerSelectedByUser = managedAuthority
+
+        userStatusFlow.update {
+            it.copy(
+                activeUserProfile = userProfileManaged,
+                activeContentResolver = updatedContentResolver,
+            )
+        }
+
+        advanceTimeBy(100)
+        assertThat(dataService.userSelectedCloudProviderAuthority.value).isEqualTo(managedAuthority)
+        // Verify fetch was called with the new resolver
+        verify(mockMediaProviderClient, times(1))
+            .fetchCloudProviderSelectedByUser(updatedContentResolver)
+    }
+
+    @Test
     fun testContentObserverRegistrationWhenUserChanges() = runTest {
         val userStatusFlow: MutableStateFlow<UserStatus> = MutableStateFlow(userStatus)
         val mockNotificationService = mock(NotificationService::class.java)
@@ -537,11 +764,19 @@ class DataServiceImplTest {
                 override fun onChange(selfChange: Boolean, uri: Uri?) {}
             }
 
-        verify(mockNotificationService)
+        verify(mockNotificationService, times(1))
             .registerContentObserverCallback(
                 nonNullableEq(testContentResolver),
                 nonNullableEq(availableProvidersUpdateUri),
                 ArgumentMatchers.eq(true),
+                nonNullableAny(ContentObserver::class.java, defaultContentObserver),
+            )
+
+        verify(mockNotificationService, times(0))
+            .registerContentObserverCallback(
+                nonNullableEq(testContentResolver),
+                nonNullableEq(selectedProviderUpdateUri),
+                ArgumentMatchers.eq(false),
                 nonNullableAny(ContentObserver::class.java, defaultContentObserver),
             )
 
@@ -595,11 +830,19 @@ class DataServiceImplTest {
                 nonNullableAny(ContentObserver::class.java, defaultContentObserver),
             )
 
-        verify(mockNotificationService)
+        verify(mockNotificationService, times(1))
             .registerContentObserverCallback(
                 nonNullableEq(updatedContentResolver),
                 nonNullableEq(availableProvidersUpdateUri),
                 ArgumentMatchers.eq(true),
+                nonNullableAny(ContentObserver::class.java, defaultContentObserver),
+            )
+
+        verify(mockNotificationService, times(0))
+            .registerContentObserverCallback(
+                nonNullableEq(updatedContentResolver),
+                nonNullableEq(selectedProviderUpdateUri),
+                ArgumentMatchers.eq(false),
                 nonNullableAny(ContentObserver::class.java, defaultContentObserver),
             )
 
