@@ -34,8 +34,7 @@
     <string name="settings_item_title_format" msgid="264810772050965877">"Gestoorde handtekening %1$d"</string>
     <string name="picker_title" msgid="5513714008007561495">"Handtekeninge"</string>
     <string name="picker_add_new" msgid="2590444102822678954">"Voeg handtekening by"</string>
-    <!-- no translation found for error_load_signature (29050103605867160) -->
-    <skip />
+    <string name="error_load_signature" msgid="29050103605867160">"Kon nie handtekeningitem laai nie"</string>
     <string name="picker_no_signatures" msgid="7560452872095947936">"Geen handtekeninge is gevind nie.\nVoeg ’n nuwe een by om te begin."</string>
     <string name="create_signature_title" msgid="7616494023737147010">"Voeg handtekening by"</string>
     <string name="tab_draw" msgid="4258715769815399593">"Teken"</string>

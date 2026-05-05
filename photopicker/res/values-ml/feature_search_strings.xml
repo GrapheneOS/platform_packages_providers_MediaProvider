@@ -25,7 +25,8 @@
     <string name="photopicker_search_result_empty_state_title" msgid="5464851093908453867">"ഫലങ്ങളൊന്നും കണ്ടെത്തിയില്ല"</string>
     <string name="photopicker_search_result_empty_state_body" msgid="1732249539645056618">"സമാനമായ വാക്കുകൾ തിരഞ്ഞുനോക്കൂ"</string>
     <string name="photopicker_search_suggestions_text" msgid="1758802235973720586">"നിർദ്ദേശങ്ങൾ"</string>
-    <string name="photopicker_search_disabled_hint" msgid="4049451515025551462">"തിരയൽ പ്രവർത്തനരഹിതമാക്കി."</string>
+    <!-- no translation found for photopicker_search_disabled_hint (8129227115118600974) -->
+    <skip />
     <string name="photopicker_search_result_empty_state_message_when_local_search_disabled" msgid="6417755971601455474">"സമാനമായ വാക്കുകൾ തിരഞ്ഞുനോക്കൂ.\n\nബാക്കപ്പ് ചെയ്ത ഫോട്ടോകളും വീഡിയോകളും മാത്രമേ നിങ്ങളുടെ തിരയൽ ഫലങ്ങളിൽ ദൃശ്യമാകൂ."</string>
     <string name="photopicker_search_result_empty_state_message_when_local_search_enabled" msgid="5992947606525069374">"സമാനമായ വാക്കുകൾ തിരഞ്ഞുനോക്കൂ"</string>
     <string name="photopicker_search_provider_placeholder_text" msgid="1336430915166074865">"<xliff:g id="PROVIDER_NAME">%1$s</xliff:g> തിരയുക"</string>

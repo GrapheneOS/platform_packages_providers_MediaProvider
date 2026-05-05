@@ -34,8 +34,7 @@
     <string name="settings_item_title_format" msgid="264810772050965877">"Assinatura %1$d salva"</string>
     <string name="picker_title" msgid="5513714008007561495">"Assinaturas"</string>
     <string name="picker_add_new" msgid="2590444102822678954">"Adicionar assinatura"</string>
-    <!-- no translation found for error_load_signature (29050103605867160) -->
-    <skip />
+    <string name="error_load_signature" msgid="29050103605867160">"Falha ao carregar o item de assinatura"</string>
     <string name="picker_no_signatures" msgid="7560452872095947936">"Nenhuma assinatura encontrada.\nAdicione uma para começar."</string>
     <string name="create_signature_title" msgid="7616494023737147010">"Adicionar assinatura"</string>
     <string name="tab_draw" msgid="4258715769815399593">"Desenhar"</string>

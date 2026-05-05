@@ -25,7 +25,8 @@
     <string name="photopicker_search_result_empty_state_title" msgid="5464851093908453867">"Няма намерени резултати"</string>
     <string name="photopicker_search_result_empty_state_body" msgid="1732249539645056618">"Опитайте да потърсите подобни думи"</string>
     <string name="photopicker_search_suggestions_text" msgid="1758802235973720586">"Предложения"</string>
-    <string name="photopicker_search_disabled_hint" msgid="4049451515025551462">"Търсенето е деактивирано."</string>
+    <!-- no translation found for photopicker_search_disabled_hint (8129227115118600974) -->
+    <skip />
     <string name="photopicker_search_result_empty_state_message_when_local_search_disabled" msgid="6417755971601455474">"Опитайте да потърсите подобни думи.\n\nВ резултатите от търсенето ви ще се показват само снимките и видеоклиповете, за които е създадено резервно копие."</string>
     <string name="photopicker_search_result_empty_state_message_when_local_search_enabled" msgid="5992947606525069374">"Потърсете подобни думи"</string>
     <string name="photopicker_search_provider_placeholder_text" msgid="1336430915166074865">"Търсене в(ъв) <xliff:g id="PROVIDER_NAME">%1$s</xliff:g>"</string>

@@ -25,7 +25,8 @@
     <string name="photopicker_search_result_empty_state_title" msgid="5464851093908453867">"未找到任何结果"</string>
     <string name="photopicker_search_result_empty_state_body" msgid="1732249539645056618">"试试搜索类似字词"</string>
     <string name="photopicker_search_suggestions_text" msgid="1758802235973720586">"建议"</string>
-    <string name="photopicker_search_disabled_hint" msgid="4049451515025551462">"搜索功能已停用。"</string>
+    <!-- no translation found for photopicker_search_disabled_hint (8129227115118600974) -->
+    <skip />
     <string name="photopicker_search_result_empty_state_message_when_local_search_disabled" msgid="6417755971601455474">"试试搜索类似字词。\n\n只有已备份的照片和视频才会显示在搜索结果中。"</string>
     <string name="photopicker_search_result_empty_state_message_when_local_search_enabled" msgid="5992947606525069374">"试试搜索类似字词"</string>
     <string name="photopicker_search_provider_placeholder_text" msgid="1336430915166074865">"在“<xliff:g id="PROVIDER_NAME">%1$s</xliff:g>”中搜索"</string>

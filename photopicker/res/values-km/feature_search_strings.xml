@@ -25,7 +25,8 @@
     <string name="photopicker_search_result_empty_state_title" msgid="5464851093908453867">"រក​មិន​ឃើញ​លទ្ធផលទេ"</string>
     <string name="photopicker_search_result_empty_state_body" msgid="1732249539645056618">"សាកល្បងស្វែងរកពាក្យស្រដៀងគ្នា"</string>
     <string name="photopicker_search_suggestions_text" msgid="1758802235973720586">"ការណែនាំ"</string>
-    <string name="photopicker_search_disabled_hint" msgid="4049451515025551462">"បាន​បិទ​ការ​ស្វែងរក។"</string>
+    <!-- no translation found for photopicker_search_disabled_hint (8129227115118600974) -->
+    <skip />
     <string name="photopicker_search_result_empty_state_message_when_local_search_disabled" msgid="6417755971601455474">"សាកល្បងស្វែងរកពាក្យស្រដៀងគ្នា។\n\nមានតែរូបថត និងវីដេអូដែលត្រូវបានបម្រុងទុកប៉ុណ្ណោះដែលនឹងបង្ហាញនៅក្នុងលទ្ធផល​ស្វែងរករបស់អ្នក។"</string>
     <string name="photopicker_search_result_empty_state_message_when_local_search_enabled" msgid="5992947606525069374">"សាកល្បងស្វែងរកពាក្យស្រដៀងគ្នា"</string>
     <string name="photopicker_search_provider_placeholder_text" msgid="1336430915166074865">"ស្វែងរក <xliff:g id="PROVIDER_NAME">%1$s</xliff:g>"</string>
