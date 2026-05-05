@@ -16,8 +16,16 @@
 
 package com.android.providers.media.localsearch;
 
+import static com.android.providers.media.MediaProvider.MEDIAPROVIDER_PREFS;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_PROCESSING_STATUS_TABLE;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.METADATA_LABEL_STATUS;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_UNPROCESSED;
+import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_METADATA_LABEL;
+
 import android.app.ActivityManager;
+import android.content.ContentValues;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.provider.mediaprocessingservice.EmbeddingVector;
@@ -28,6 +36,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
 
+import com.android.providers.media.DatabaseHelper;
 import com.android.providers.media.R;
 import com.android.providers.media.flags.Flags;
 
@@ -177,5 +186,29 @@ public final class ProcessingUtils {
         }
 
         return appSearchEmbeddings;
+    }
+
+    /**
+     * Reset processing state for all media files in the media_processing_status table. This
+     * includes updating metadata label gen-modified tracker and processing status column. 
+     * This allows for metadata labels to be reprocessed on the next processing job run.
+     */
+    public static void resetProcessingStateOnLocaleChange(Context context,
+            DatabaseHelper externalDb) {
+        externalDb.runWithTransaction((db) -> {
+            ContentValues values = new ContentValues();
+            values.put(METADATA_LABEL_STATUS, STATUS_UNPROCESSED);
+
+            int rowsAffected = db.update(MEDIA_PROCESSING_STATUS_TABLE, values,
+                    /* whereClause */ null,  /* whereArgs */ null);
+
+            SharedPreferences prefs = context.getSharedPreferences(MEDIAPROVIDER_PREFS,
+                    Context.MODE_PRIVATE);
+            prefs.edit().putLong(LAST_GEN_MODIFIED_WITH_METADATA_LABEL, 0L).apply();
+
+            Log.d(TAG, "Reset processing state on device locale change. "
+                    + "Rows affected = " + rowsAffected);
+            return null;
+        });
     }
 }

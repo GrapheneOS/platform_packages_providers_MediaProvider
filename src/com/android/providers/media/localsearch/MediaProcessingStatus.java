@@ -67,7 +67,7 @@ public class MediaProcessingStatus {
      */
     public static final int RETRY_LIMIT = 3;
 
-
+    public static final int STATUS_UNPROCESSED = 0;
     /**
      * The status value indicating that processing is finished. This indicates either a successful
      * processing attempt or that the {@link #RETRY_LIMIT} was reached.
@@ -106,16 +106,19 @@ public class MediaProcessingStatus {
      * remain at their default (unprocessed) state.
      */
     public static void insertMetadataProcessedRowInStatusTable(SQLiteDatabase db, long mediaId,
-            long mediaType,
-            long genModified) {
+            long mediaType, long genModified) {
         final ContentValues values = new ContentValues();
         values.put(FILE_ID_COLUMN, mediaId);
         values.put(MEDIA_TYPE, mediaType);
         values.put(GEN_MODIFIED, genModified);
         values.put(METADATA_LABEL_STATUS, STATUS_COMPLETED);
 
-        db.insertWithOnConflict(MEDIA_PROCESSING_STATUS_TABLE, /* nullColumnHack */ null, values,
-                SQLiteDatabase.CONFLICT_REPLACE);
+        long rowId = db.insert(MEDIA_PROCESSING_STATUS_TABLE, /* nullColumnHack */ null, values);
+
+        if (rowId == -1) {
+            db.update(MEDIA_PROCESSING_STATUS_TABLE, values,
+                    FILE_ID_COLUMN + "=?", new String[]{String.valueOf(mediaId)});
+        }
     }
 
     /**

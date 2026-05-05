@@ -151,11 +151,12 @@ import static com.android.providers.media.flags.Flags.indexMediaLatitudeLongitud
 import static com.android.providers.media.flags.Flags.versionLockdown;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.FILE_ID_COLUMN;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_PROCESSING_STATUS_TABLE;
-import static com.android.providers.media.localsearch.ProcessingUtils.isDefaultSearchMediaServiceSupported;
-import static com.android.providers.media.localsearch.ProcessingUtils.isMediaProcessingRequired;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_LOCATION_LABEL;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_MEDIA_LABEL;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_METADATA_LABEL;
+import static com.android.providers.media.localsearch.ProcessingUtils.isDefaultSearchMediaServiceSupported;
+import static com.android.providers.media.localsearch.ProcessingUtils.isMediaProcessingRequired;
+import static com.android.providers.media.localsearch.ProcessingUtils.resetProcessingStateOnLocaleChange;
 import static com.android.providers.media.photopicker.data.ItemsProvider.EXTRA_MIME_TYPE_SELECTION;
 import static com.android.providers.media.scan.MediaScanner.REASON_DEMAND;
 import static com.android.providers.media.scan.MediaScanner.REASON_IDLE;
@@ -5693,6 +5694,9 @@ public class MediaProvider extends ContentProvider {
     }
 
     private void onLocaleChanged(boolean forceUpdate) {
+        boolean isSameLanguage =
+                mLastLocale.getLanguage().equalsIgnoreCase(Locale.getDefault().getLanguage());
+
         mInternalDatabase.runWithTransaction((db) -> {
             if (forceUpdate || !mLastLocale.equals(Locale.getDefault())) {
                 localizeTitles(db);
@@ -5700,6 +5704,10 @@ public class MediaProvider extends ContentProvider {
             }
             return null;
         });
+
+        if (!isSameLanguage) {
+            resetProcessingStateOnLocaleChange(getContext(), mExternalDatabase);
+        }
     }
 
     private void localizeTitles(@NonNull SQLiteDatabase db) {
