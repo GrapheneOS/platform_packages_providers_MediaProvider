@@ -25,6 +25,8 @@ import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDI
 import static com.android.providers.media.localsearch.MediaProcessingStatus.METADATA_LABEL_STATUS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_COMPLETED;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_UNPROCESSED;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_UNSAFE_MEDIA;
+import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHORS;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_LOCATION_LABEL;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_MEDIA_LABEL;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_METADATA_LABEL;
@@ -69,6 +71,7 @@ import org.junit.runner.RunWith;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Executor;
 
 @RunWith(AndroidJUnit4.class)
@@ -306,6 +309,37 @@ public class ProcessingHelperTest {
 
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    public void testMaybeInitializeSafetyAnchors() throws Exception {
+        // Mock the resolver to return an embedding for each anchor text
+        for (Map.Entry<Long, String> entry : SAFETY_ANCHORS.entrySet()) {
+            float[] vector = {0.1f};
+            mMediaLabelResolver.mockGenerateEmbeddingForText(entry.getValue(),
+                    List.of(new androidx.appsearch.app.EmbeddingVector(vector, MODEL_SIG)));
+        }
+
+        mProcessingHelper.maybeInitializeSafetyAnchors();
+
+        // Verify that all anchors were inserted into the AppSearch db
+        List<Long> anchorIds = new ArrayList<>(SAFETY_ANCHORS.keySet());
+        List<GenericDocument> results = mAppSearchDbManager.getDocumentsByFileIds(anchorIds);
+
+        assertThat(results).hasSize(SAFETY_ANCHORS.size());
+
+        // Verify content of one of the anchors
+        GenericDocument nsfwAnchor = results.stream()
+                .filter(doc -> doc.getId().equals("-1"))
+                .findFirst()
+                .orElse(null);
+
+        assertThat(nsfwAnchor).isNotNull();
+        androidx.appsearch.app.EmbeddingVector[] embeddings =
+                nsfwAnchor.getPropertyEmbeddingArray(MediaItem.PROPERTY_EMBEDDINGS);
+        assertThat(embeddings).hasLength(1);
+        assertThat(embeddings[0].getValues()).isEqualTo(new float[]{0.1f});
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     public void testProcessMediaLabels() throws Exception {
         // 1. Insert test image file
         long genModified = 300L;
@@ -479,6 +513,43 @@ public class ProcessingHelperTest {
         // Check database rows are STATUS_UNPROCESSED and shared preference is reset to 0
         verifyStatus(STATUS_UNPROCESSED);
         assertThat(prefs.getLong(LAST_GEN_MODIFIED_WITH_METADATA_LABEL, -1L)).isEqualTo(0L);
+    }
+
+    @Test
+    public void testResetProcessingStateOnLocaleChange_excludesUnsafeMedia() {
+        // Setup: Insert one COMPLETED row and one UNSAFE row
+        mDatabaseHelper.runWithTransaction((db) -> {
+            ContentValues values1 = new ContentValues();
+            values1.put(FILE_ID_COLUMN, 1L);
+            values1.put(GEN_MODIFIED, 50);
+            values1.put(METADATA_LABEL_STATUS, STATUS_COMPLETED);
+            db.insert(MEDIA_PROCESSING_STATUS_TABLE, null, values1);
+
+            ContentValues values2 = new ContentValues();
+            values2.put(FILE_ID_COLUMN, 2L);
+            values2.put(GEN_MODIFIED, 51);
+            values2.put(METADATA_LABEL_STATUS, STATUS_UNSAFE_MEDIA);
+            db.insert(MEDIA_PROCESSING_STATUS_TABLE, null, values2);
+            return null;
+        });
+
+        ProcessingUtils.resetProcessingStateOnLocaleChange(mIsolatedContext, mDatabaseHelper);
+
+        // Verify: Row 1 is reset to STATUS_UNPROCESSED, Row 2 remains STATUS_UNSAFE_MEDIA
+        mDatabaseHelper.runWithoutTransaction((db) -> {
+            try (Cursor c = db.query(MEDIA_PROCESSING_STATUS_TABLE,
+                    new String[]{FILE_ID_COLUMN, METADATA_LABEL_STATUS}, null,
+                    null, null, null, FILE_ID_COLUMN + " ASC")) {
+                assertThat(c.moveToFirst()).isTrue();
+                assertThat(c.getLong(0)).isEqualTo(1L);
+                assertThat(c.getInt(1)).isEqualTo(STATUS_UNPROCESSED);
+
+                assertThat(c.moveToNext()).isTrue();
+                assertThat(c.getLong(0)).isEqualTo(2L);
+                assertThat(c.getInt(1)).isEqualTo(STATUS_UNSAFE_MEDIA);
+            }
+            return null;
+        });
     }
 
     private void verifyStatus(int expectedStatus) {

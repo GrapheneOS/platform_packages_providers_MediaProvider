@@ -69,6 +69,14 @@ public class MediaProcessingStatus {
 
     public static final int STATUS_UNPROCESSED = 0;
     /**
+     * The status value indicates that the media file is unsafe for search and should not be
+     * indexed.
+     * <p> If a media file has status value STATUS_UNSAFE_MEDIA, it should not be queried for
+     * any further processing
+     */
+    public static final int STATUS_UNSAFE_MEDIA = 998;
+
+    /**
      * The status value indicating that processing is finished. This indicates either a successful
      * processing attempt or that the {@link #RETRY_LIMIT} was reached.
      */
@@ -166,6 +174,35 @@ public class MediaProcessingStatus {
                 selectionArgs);
 
         return (rowsUpdated == 1);
+    }
+
+    /**
+     * Updates all processing statuses for a media file to {@code STATUS_UNSAFE_MEDIA}.
+     * The status value indicates that the media file is unsafe for search and should not be
+     * indexed.
+     * <p> If a media file has status value STATUS_UNSAFE_MEDIA, it should not be queried for
+     * any further processing
+     */
+    public static boolean updateMediaStatusUnsafe(SQLiteDatabase db, List<Long> mediaIds) {
+        if (mediaIds == null || mediaIds.isEmpty()) {
+            return true;
+        }
+
+        String listOfIds = TextUtils.join(",", Collections.nCopies(mediaIds.size(), "?"));
+        final String selection = FILE_ID_COLUMN + " IN (" + listOfIds + ")";
+
+        final String[] selectionArgs = mediaIds.stream().map(String::valueOf).toArray(
+                String[]::new);
+
+        final ContentValues values = new ContentValues();
+        values.put(METADATA_LABEL_STATUS, STATUS_UNSAFE_MEDIA);
+        values.put(LOCATION_LABEL_STATUS, STATUS_UNSAFE_MEDIA);
+        values.put(MEDIA_LABEL_STATUS, STATUS_UNSAFE_MEDIA);
+
+        int rowsUpdated = db.update(MEDIA_PROCESSING_STATUS_TABLE, values, selection,
+                selectionArgs);
+
+        return (rowsUpdated == mediaIds.size());
     }
 
     /**

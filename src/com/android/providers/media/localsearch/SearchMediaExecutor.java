@@ -236,6 +236,19 @@ public class SearchMediaExecutor {
     private List<SearchMediaResult> performSearch(String searchText, Bundle searchParams,
             CancellationSignal signal) throws Exception {
         Optional<EmbeddingVector> embedding = getEmbeddingForSearchText(searchText, signal);
+
+        try {
+            if (embedding.isPresent() && !ProcessingUtils.isEmbeddingSafe(mAppSearchDbManager,
+                    List.of(embedding.get()))) {
+                Log.d(TAG, "Search query embedding resembles a safety anchor and is not safe, "
+                        + "returning empty results.");
+                return new ArrayList<>();
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to check if search query embedding is safe.", e);
+            embedding = Optional.empty();
+        }
+
         String queryString = SearchMediaExecutorHelper.createAppSearchQueryString(searchText,
                 searchParams, embedding);
         SearchSpec searchSpec = SearchMediaExecutorHelper.createAppSearchSpec(searchParams,
