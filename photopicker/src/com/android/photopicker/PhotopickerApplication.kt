@@ -17,6 +17,7 @@
 package com.android.photopicker
 
 import android.app.Application
+import android.content.pm.PackageItemInfo
 import androidx.room.Room
 import com.android.photopicker.core.database.PhotopickerDatabase
 import dagger.hilt.android.HiltAndroidApp
@@ -38,6 +39,9 @@ class PhotopickerApplication : Hilt_PhotopickerApplication() {
 
     override fun onCreate() {
         super.onCreate()
+
+        // Sanitize all app labels loaded in this process to prevent label injection
+        PackageItemInfo.forceSafeLabels()
 
         _database =
             Room.databaseBuilder(this, PhotopickerDatabase::class.java, "photopicker")

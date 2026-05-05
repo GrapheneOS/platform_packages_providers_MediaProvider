@@ -23,6 +23,7 @@ import android.annotation.SuppressLint;
 import android.app.Application;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.pm.PackageItemInfo;
 import android.content.pm.PackageManager;
 import android.util.Log;
 
@@ -100,6 +101,10 @@ public class MediaApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+
+        // Sanitize all app labels loaded in this process to prevent label injection
+        PackageItemInfo.forceSafeLabels();
+
         final ConfigStore configStore;
         synchronized (MediaApplication.class) {
             sInstance = this;
