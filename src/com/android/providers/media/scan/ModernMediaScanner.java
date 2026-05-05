@@ -755,6 +755,7 @@ public class ModernMediaScanner implements MediaScanner {
             Trace.beginSection("Scanner.clean");
             try {
                 for (int i = 0; i < mUnknownIds.size(); i++) {
+                    mSignal.throwIfCanceled();
                     final long id = mUnknownIds.get(i);
                     if (LOGV) Log.v(TAG, "Cleaning " + id);
                     final Uri uri = MediaStore.Files.getContentUri(mVolumeName, id).buildUpon()
@@ -933,6 +934,7 @@ public class ModernMediaScanner implements MediaScanner {
         @Override
         public FileVisitResult visitFile(Path file, BasicFileAttributes attrs)
                 throws IOException {
+            mSignal.throwIfCanceled();
             if (LOGV) Log.v(TAG, "Visiting " + file);
             mFileCount++;
 
@@ -1222,6 +1224,7 @@ public class ModernMediaScanner implements MediaScanner {
         }
 
         private void applyPending() {
+            mSignal.throwIfCanceled();
             // Bail early when nothing pending
             if (mPending.isEmpty()) return;
 
