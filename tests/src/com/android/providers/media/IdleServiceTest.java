@@ -45,6 +45,7 @@ import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
@@ -59,6 +60,8 @@ import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.MediaStore;
+import android.provider.MediaStore.DeletedFiles.DeletedFilesColumns;
+import android.provider.MediaStore.Files.FileColumns;
 import android.text.format.DateUtils;
 import android.util.Log;
 
@@ -246,6 +249,97 @@ public class IdleServiceTest {
         try (Cursor cursor = resolver.query(uri, projection, queryArgs,
                 null /* cancellationSignal */)) {
             assertThat(cursor.getCount()).isEqualTo(0);
+        }
+    }
+
+    @Test
+    public void testDeleteStaleVolumes() throws Exception {
+        final Context context = InstrumentationRegistry.getTargetContext();
+        final Context isolatedContext = new IsolatedContext(context, "modern", /*asFuseThread*/
+                false);
+        final ContentResolver resolver = isolatedContext.getContentResolver();
+
+        final String staleVolume = "stale_volume_" + System.nanoTime();
+
+        try (ContentProviderClient cpc = resolver.acquireContentProviderClient(
+                MediaStore.AUTHORITY)) {
+            MediaProvider mp = (MediaProvider) cpc.getLocalContentProvider();
+            DatabaseHelper helper = mp.getDatabaseForUriForTranscoding(
+                    MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL));
+            SQLiteDatabase db = helper.getWritableDatabaseForTest();
+
+            // Insert a file with stale volume into files table
+            ContentValues values = new ContentValues();
+            values.put(FileColumns.DATA, "/storage/" + staleVolume + "/test.mp3");
+            values.put(FileColumns.VOLUME_NAME, staleVolume);
+            long fileId = db.insert(MediaStore.Files.TABLE, null, values);
+            assertThat(fileId).isNotEqualTo(-1);
+
+            // Verify it is there
+            try (Cursor c = db.query(MediaStore.Files.TABLE, null, FileColumns.VOLUME_NAME + "=?",
+                    new String[]{staleVolume}, null, null, null)) {
+                assertThat(c.getCount()).isEqualTo(1);
+            }
+
+            // Trigger deleteStaleVolumes directly
+            mp.deleteStaleVolumes(new CancellationSignal());
+
+            // Verify it is gone
+            try (Cursor c = db.query(MediaStore.Files.TABLE, null, FileColumns.VOLUME_NAME + "=?",
+                    new String[]{staleVolume}, null, null, null)) {
+                assertThat(c.getCount()).isEqualTo(0);
+            }
+        }
+    }
+
+    @Test
+    public void testDeleteStaleVolumes_cleansDeletedFiles() throws Exception {
+        final Context context = InstrumentationRegistry.getTargetContext();
+        final Context isolatedContext = new IsolatedContext(context, "modern", /*asFuseThread*/
+                false);
+        final ContentResolver resolver = isolatedContext.getContentResolver();
+
+        final String staleVolume = "stale_volume_" + System.nanoTime();
+
+        try (ContentProviderClient cpc = resolver.acquireContentProviderClient(
+                MediaStore.AUTHORITY)) {
+            MediaProvider mp = (MediaProvider) cpc.getLocalContentProvider();
+            DatabaseHelper helper = mp.getDatabaseForUriForTranscoding(
+                    MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL));
+            SQLiteDatabase db = helper.getWritableDatabaseForTest();
+
+            // Insert a file with stale volume into files table to make it known as stale
+            ContentValues values = new ContentValues();
+            values.put(FileColumns.DATA, "/storage/" + staleVolume + "/test.mp3");
+            values.put(FileColumns.VOLUME_NAME, staleVolume);
+            long fileId = db.insert(MediaStore.Files.TABLE, null, values);
+            assertThat(fileId).isNotEqualTo(-1);
+
+            // Insert an entry into deleted_files table for the same stale volume
+            ContentValues deletedValues = new ContentValues();
+            deletedValues.put(DeletedFilesColumns._ID, 99999); // Fake ID
+            deletedValues.put(DeletedFilesColumns.VOLUME_NAME, staleVolume);
+            deletedValues.put(DeletedFilesColumns.MEDIA_TYPE, FileColumns.MEDIA_TYPE_AUDIO);
+            deletedValues.put(DeletedFilesColumns.DELETED_GENERATION, 1);
+            long deletedId = db.insert(MediaStore.DeletedFiles.TABLE, null, deletedValues);
+            assertThat(deletedId).isNotEqualTo(-1);
+
+            // Verify it is there
+            try (Cursor c = db.query(MediaStore.DeletedFiles.TABLE, null,
+                    DeletedFilesColumns.VOLUME_NAME + "=?", new String[]{staleVolume}, null, null,
+                    null)) {
+                assertThat(c.getCount()).isEqualTo(1);
+            }
+
+            // Trigger deleteStaleVolumes directly
+            mp.deleteStaleVolumes(new CancellationSignal());
+
+            // Verify it is gone from deleted_files
+            try (Cursor c = db.query(MediaStore.DeletedFiles.TABLE, null,
+                    DeletedFilesColumns.VOLUME_NAME + "=?", new String[]{staleVolume}, null, null,
+                    null)) {
+                assertThat(c.getCount()).isEqualTo(0);
+            }
         }
     }
 

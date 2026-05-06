@@ -1272,8 +1272,10 @@ public class MediaProvider extends ContentProvider {
             handleDeletedRowForFuse(deletedRow.getPath(), deletedRow.getOwnerPackageName(),
                     deletedRow.getId());
             // Only add entry to the deleted_files table if it's not a folder
+            // and the volume is currently attached.
             if (enableDeletedFilesApi()
-                    && deletedRow.getFormat() != MtpConstants.FORMAT_ASSOCIATION) {
+                    && deletedRow.getFormat() != MtpConstants.FORMAT_ASSOCIATION
+                    && isVolumeAttached(deletedRow.getVolumeName())) {
                 DeletedFilesHelper.onFileDeleted(helper, deletedRow);
             }
             acceptWithExpansion(helper::notifyDelete, deletedRow.getVolumeName(),
@@ -2113,7 +2115,8 @@ public class MediaProvider extends ContentProvider {
         Log.d(TAG, "Pruned " + stalePackages + " unknown packages");
     }
 
-    private void deleteStaleVolumes(CancellationSignal signal) {
+    @VisibleForTesting
+    void deleteStaleVolumes(CancellationSignal signal) {
         mExternalDatabase.runWithTransaction((db) -> {
             final Set<String> recentVolumeNames = MediaStore
                     .getRecentExternalVolumeNames(getContext());
@@ -2130,6 +2133,7 @@ public class MediaProvider extends ContentProvider {
             for (String staleVolumeName : staleVolumeNames) {
                 final int num = db.delete("files", FileColumns.VOLUME_NAME + "=?",
                         new String[] { staleVolumeName });
+                DeletedFilesHelper.removeDeletedFilesForVolume(db, staleVolumeName);
                 Log.d(TAG, "Forgot " + num + " stale items from " + staleVolumeName);
                 mDatabaseBackupAndRecovery.deleteBackupForVolume(staleVolumeName);
             }
@@ -13201,6 +13205,27 @@ public class MediaProvider extends ContentProvider {
         synchronized (mAttachedVolumes) {
             return mAttachedVolumes.contains(volume);
         }
+    }
+
+    /**
+     * Checks if a volume with the given name is currently attached.
+     *
+     * @param volumeName The name of the volume to check.
+     * @return {@code true} if the volume is attached, {@code false} otherwise.
+     */
+    public boolean isVolumeAttached(String volumeName) {
+        if (volumeName == null) {
+            return false;
+        }
+
+        synchronized (mAttachedVolumes) {
+            for (int i = 0; i < mAttachedVolumes.size(); i++) {
+                if (Objects.equals(mAttachedVolumes.valueAt(i).getName(), volumeName)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     public void detachVolume(MediaVolume volume) {

@@ -96,6 +96,18 @@ public class DeletedFilesHelper {
     }
 
     /**
+     * Removes all recorded deletions for a specific volume.
+     *
+     * @param db         The writable database.
+     * @param volumeName The name of the volume to remove entries for.
+     */
+    public static void removeDeletedFilesForVolume(@NonNull SQLiteDatabase db,
+            @NonNull String volumeName) {
+        db.delete(DeletedFiles.TABLE, DeletedFilesColumns.VOLUME_NAME + "=?",
+                new String[]{volumeName});
+    }
+
+    /**
      * Queries the deleted files table, applying permission and volume filters.
      *
      * @param helper          The DatabaseHelper for the volume.
