@@ -401,6 +401,12 @@ fun mediaGrid(
      * get the regular updates of bottom sheet current state inside [LazyVerticalGrid]
      */
     val isExpanded = rememberUpdatedState(LocalEmbeddedState.current?.isExpanded ?: false)
+    val embeddedCollapsedModeScrollingEnabled =
+        if (LocalPhotopickerConfiguration.current.flags.EMBEDDED_PICKER_V2_ENABLED) {
+            LocalPhotopickerConfiguration.current.embeddedCollapsedModeScrollingEnabled
+        } else {
+            false
+        }
 
     // PinchToZoom is handled above the Grid so that it can intercept touch events above the
     // LazyVerticalGrid in the "initial" touch event handling pass so that when handling pinch
@@ -432,6 +438,7 @@ fun mediaGrid(
                                 state.gridState,
                                 isExpanded,
                                 checkNotNull(host) { "surfaceHost cannot be null" },
+                                embeddedCollapsedModeScrollingEnabled,
                             )
                         },
                     )
