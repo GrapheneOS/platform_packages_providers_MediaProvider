@@ -56,6 +56,8 @@ public final class SearchMediaExecutorHelper {
     static final int BUFFER_SIZE = 1;
     /** The default upper bound for score. */
     static final double MAX_SCORE = Double.MAX_VALUE;
+    /** The default upper bound for file id. */
+    static final long MAX_FILE_ID = Long.MAX_VALUE;
     static final String SEPARATOR = "_";
 
     /** The default upper bound for date taken in milliseconds. */
@@ -112,8 +114,8 @@ public final class SearchMediaExecutorHelper {
      *   <li>EXTRA_SORT_BY_TIME:
      *       <pre>{@code
      *(cat OR semanticSearch(getEmbeddingParameter(0), 0.7, 1.0)) AND
-     *(dateTaken <= 10129) AND  (mediaType == 1 OR mediaType == 2) AND
-     *(dirty == 0)
+     *((dateTaken < 10129) OR (dateTaken == 10129 AND fileId <= 30465)) AND
+     *(mediaType == 1 OR mediaType == 2) AND (dirty == 0)
      *       }</pre>
      * </ul>
      */
@@ -149,16 +151,20 @@ public final class SearchMediaExecutorHelper {
         String pageToken = searchParams.getString(EXTRA_NEXT_PAGE_TOKEN, null);
 
         long maxDateTaken = MAX_DATE_TAKEN_MILLIS;
+        long maxFileId = MAX_FILE_ID;
         if (pageToken != null) {
             try {
-                maxDateTaken = Long.parseLong(pageToken);
-            } catch (NumberFormatException e) {
+                String[] parts = pageToken.split(SEPARATOR);
+                maxDateTaken = Long.parseLong(parts[0]);
+                maxFileId = Long.parseLong(parts[1]);
+            } catch (Exception e) {
                 throw new IllegalArgumentException("Invalid page token format: " + pageToken, e);
             }
         }
 
-        String queryExpression = "(" + MediaItem.PROPERTY_DATE_TAKEN + " <= " + maxDateTaken + ")";
-
+        String queryExpression = "((" + MediaItem.PROPERTY_DATE_TAKEN + " < " + maxDateTaken + ")"
+                + OR_CONNECTOR + "(" + MediaItem.PROPERTY_DATE_TAKEN + " == " + maxDateTaken
+                + AND_CONNECTOR + MediaItem.PROPERTY_FILE_ID + " <= " + maxFileId + "))";
         builder.append(AND_CONNECTOR);
         builder.append(queryExpression);
     }

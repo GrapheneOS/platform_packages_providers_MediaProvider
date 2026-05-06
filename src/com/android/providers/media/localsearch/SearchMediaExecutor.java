@@ -24,6 +24,7 @@ import static android.provider.SearchMediaService.EXTRA_SORT_BY_TIME;
 
 import static com.android.providers.media.localsearch.SearchMediaExecutorHelper.BUFFER_SIZE;
 import static com.android.providers.media.localsearch.SearchMediaExecutorHelper.DEFAULT_PAGE_SIZE;
+import static com.android.providers.media.localsearch.SearchMediaExecutorHelper.MAX_FILE_ID;
 import static com.android.providers.media.localsearch.SearchMediaExecutorHelper.MAX_SCORE;
 import static com.android.providers.media.localsearch.SearchMediaExecutorHelper.SEPARATOR;
 
@@ -278,26 +279,27 @@ public class SearchMediaExecutor {
         } else {
             String pageToken = searchParams.getString(EXTRA_NEXT_PAGE_TOKEN);
             double maxScore = MAX_SCORE;
+            long maxFileId = MAX_FILE_ID;
+
             if (pageToken != null) {
                 try {
-                    maxScore = Double.parseDouble(pageToken);
-                } catch (NumberFormatException e) {
+                    String[] parts = pageToken.split(SEPARATOR);
+                    maxScore = Double.parseDouble(parts[0]);
+                    maxFileId = Long.parseLong(parts[1]);
+                } catch (Exception e) {
                     throw new IllegalArgumentException("Invalid page token: " + pageToken, e);
                 }
             }
             long requestedPageSize = searchParams.getLong(EXTRA_SEARCH_RESULTS_PAGE_SIZE,
                     DEFAULT_PAGE_SIZE) + BUFFER_SIZE;
 
-            // There can be a edge case where score of multiple search results is same and
-            // these search results are split into multiple pages. In this case, the next page may
-            // have duplicate search results. We are not handling this edge case as the score of
-            // search result being same is rare and handling this edge case scenario would require
-            // additional sorting on search results which will make the search query relatively
-            // slower.
             List<SearchResult> page = searchResults.getNextPageAsync().get();
             while (page != null && !page.isEmpty() && results.size() < requestedPageSize) {
                 for (SearchResult result : page) {
-                    if (result.getRankingSignal() <= maxScore) {
+                    double score = result.getRankingSignal();
+                    if ((score < maxScore) || (score == maxScore
+                            && result.getGenericDocument().getPropertyLong(
+                                    MediaItem.PROPERTY_FILE_ID) <= maxFileId)) {
                         results.add(result);
                     }
                 }
@@ -339,9 +341,9 @@ public class SearchMediaExecutor {
                     EXTRA_SORT_BY_RELEVANCE);
             String token;
             if (sortOrder.equalsIgnoreCase(EXTRA_SORT_BY_TIME)) {
-                token = String.valueOf(extraResult.getDateTaken());
+                token = extraResult.getDateTaken() + SEPARATOR + extraResult.getId();
             } else {
-                token = String.valueOf(extraResult.getScore());
+                token = extraResult.getScore() + SEPARATOR + extraResult.getId();
             }
             extras.putString(EXTRA_NEXT_PAGE_TOKEN, token);
         }
