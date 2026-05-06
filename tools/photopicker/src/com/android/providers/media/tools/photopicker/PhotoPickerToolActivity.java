@@ -86,6 +86,7 @@ public class PhotoPickerToolActivity extends Activity {
     private CheckBox mAllowMultipleCheckBox;
     private CheckBox mGetContentCheckBox;
     private CheckBox mEmbeddedPhotoPickerCheckBox;
+    private CheckBox mEmbeddedPhotoPickerScrollCollapsedModeCheckBox;
 
     private CheckBox mOrderedSelectionCheckBox;
 
@@ -125,6 +126,8 @@ public class PhotoPickerToolActivity extends Activity {
         mSetVideoOnlyCheckBox = findViewById(R.id.cbx_set_video_only);
         mOrderedSelectionCheckBox = findViewById(R.id.cbx_ordered_selection);
         mEmbeddedPhotoPickerCheckBox = findViewById(R.id.cbx_embedded_photopicker);
+        mEmbeddedPhotoPickerScrollCollapsedModeCheckBox =
+                findViewById(R.id.cbx_embedded_photopicker_scroll);
         mEmbeddedThemeNightModeCheckBox = findViewById(R.id.cbx_set_theme_night_mode);
         mMaxCountText = findViewById(R.id.edittext_max_count);
         mMimeTypeText = findViewById(R.id.edittext_mime_type);
@@ -172,6 +175,7 @@ public class PhotoPickerToolActivity extends Activity {
     /** Enable checkbox and initialise bottom sheet to support Embedded PhotoPicker */
     private void enableEmbeddedPhotoPickerSupport() {
         mEmbeddedPhotoPickerCheckBox.setVisibility(View.VISIBLE);
+        mEmbeddedPhotoPickerScrollCollapsedModeCheckBox.setVisibility(View.VISIBLE);
         // Prepare Bottom Sheet
         View bottomSheet = findViewById(R.id.bottomSheet);
         mBottomSheetBehavior = BottomSheetBehavior.from(bottomSheet);
@@ -414,6 +418,10 @@ public class PhotoPickerToolActivity extends Activity {
                 logErrorAndShowToast(e.getMessage());
                 return;
             }
+        }
+
+        if (mEmbeddedPhotoPickerScrollCollapsedModeCheckBox.isChecked()) {
+            embeddedPhotoPickerFeatureInfoBuilder.setCollapsedModeScrollingEnabled(true);
         }
 
         // Set Embedded Picker Accent color

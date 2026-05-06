@@ -111,6 +111,13 @@
                 android:text="SET EMBEDDED PHOTOPICKER"
                 android:textSize="16sp"
                 android:visibility="gone"/>
+            <CheckBox
+                android:id="@+id/cbx_embedded_photopicker_scroll"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="SET EMBEDDED SCROLLING IN COLLAPSED MODE"
+                android:textSize="16sp"
+                android:visibility="gone"/>
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
