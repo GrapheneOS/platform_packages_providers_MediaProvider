@@ -424,6 +424,10 @@ class DataServiceImpl(
                                                     )
                                             _userSelectedCloudProviderAuthority.value =
                                                 newlySelectedAuthority
+                                            Log.d(
+                                                DataService.TAG,
+                                                "New authority is:$newlySelectedAuthority",
+                                            )
                                         }
                                 }
                             }

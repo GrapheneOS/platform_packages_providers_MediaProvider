@@ -18,8 +18,10 @@ package com.android.photopicker.core.database
 
 import android.content.Context
 import com.android.photopicker.PhotopickerApplication
+import com.android.photopicker.core.banners.BannerDefinition
 import com.android.photopicker.core.banners.BannerInteractionStateDao
 import com.android.photopicker.core.banners.BannerStateDao
+import com.android.photopicker.core.configuration.PhotopickerConfiguration
 import com.android.photopicker.features.cloudmedia.UserCloudMediaProviderSelectionDao
 import com.android.photopicker.features.locationmetadata.LocationButtonDefaultStateDao
 
@@ -63,5 +65,19 @@ class DatabaseManagerImpl(appContext: Context) : DatabaseManager {
                     )
             }
         }
+    }
+
+    override suspend fun resetBannersAndUpdateCloudAuthority(
+        userId: Int,
+        newAuthority: String?,
+        configuration: PhotopickerConfiguration,
+        bannersToReset: List<BannerDefinition>,
+    ) {
+        database.resetBannersAndUpdateCloudAuthority(
+            userId,
+            newAuthority,
+            configuration,
+            bannersToReset,
+        )
     }
 }

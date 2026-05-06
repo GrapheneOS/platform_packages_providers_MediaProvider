@@ -88,6 +88,10 @@ class TestDataServiceImpl() : DataService {
         _availableProviders.update { newProviders }
     }
 
+    fun setUserSelectedCloudProviderAuthority(authority: String?) {
+        _userSelectedCloudProviderAuthority.value = authority
+    }
+
     override val activeContentResolver: StateFlow<ContentResolver>
         get() = TODO("Not yet implemented")
 

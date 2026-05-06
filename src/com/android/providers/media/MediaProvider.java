@@ -8675,7 +8675,8 @@ public class MediaProvider extends ContentProvider {
     @NotNull
     private Bundle getResultForGetCloudProvider() {
         if (!checkPermissionShell(Binder.getCallingUid())
-                && !checkPermissionSelf(Binder.getCallingUid())) {
+                && !checkPermissionSelf(Binder.getCallingUid())
+                && !isCallerPhotoPicker()) {
             throw new SecurityException(
                     getSecurityExceptionMessage("Get cloud provider"));
         }
