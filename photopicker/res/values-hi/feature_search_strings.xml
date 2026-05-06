@@ -25,8 +25,7 @@
     <string name="photopicker_search_result_empty_state_title" msgid="5464851093908453867">"कोई नतीजा नहीं मिला"</string>
     <string name="photopicker_search_result_empty_state_body" msgid="1732249539645056618">"मिलते-जुलते शब्द खोजें"</string>
     <string name="photopicker_search_suggestions_text" msgid="1758802235973720586">"सुझाव"</string>
-    <!-- no translation found for photopicker_search_disabled_hint (8129227115118600974) -->
-    <skip />
+    <string name="photopicker_search_disabled_hint" msgid="8129227115118600974">"खोज करने की सुविधा बंद की गई है"</string>
     <string name="photopicker_search_result_empty_state_message_when_local_search_disabled" msgid="6417755971601455474">"मिलते-जुलते शब्द खोजें.\n\nखोज के नतीजों में सिर्फ़ वे फ़ोटो और वीडियो दिखेंगे जिनका बैक अप लिया गया है."</string>
     <string name="photopicker_search_result_empty_state_message_when_local_search_enabled" msgid="5992947606525069374">"मिलते-जुलते शब्द खोजें"</string>
     <string name="photopicker_search_provider_placeholder_text" msgid="1336430915166074865">"<xliff:g id="PROVIDER_NAME">%1$s</xliff:g> में खोजें"</string>
