@@ -73,7 +73,7 @@ public final class PhotoPickerUiCustomizationParams implements Parcelable {
      * within the Photo Picker's media grid. (e.g., {@link #ASPECT_RATIO_SQUARE_1_1}).
      *
      * <p>If the aspect ratio is not set by the caller app using
-     * {@link Builder#setAspectRatio(int)}, this method returns {@link #ASPECT_RATIO_SQUARE_1_1},
+     * {@link Builder#setAspectRatio(int)}, this method returns {@link #ASPECT_RATIO_UNDEFINED},
      * indicating that the photo picker will use its default 1:1 media grid aspect ratio.
      */
     @AspectRatio

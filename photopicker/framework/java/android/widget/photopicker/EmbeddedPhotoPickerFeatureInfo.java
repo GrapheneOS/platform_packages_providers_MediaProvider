@@ -61,6 +61,7 @@ import java.util.Locale;
  *      results from certain albums
  * <li> Location metadata request
  * <li> Selection options for media items
+ * <li> UI customization options for the embedded photo picker
  * </ul>
  *
  * <p> Callers should use {@link Builder} to set the desired features.
@@ -83,6 +84,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
     private final boolean mCollapsedModeScrollingEnabled;
     @Nullable private final PhotoPickerSelectionParams mSelectionParams;
     @Nullable private final PhotoPickerUiCustomizationParams mUiCustomizationParams;
+    @Nullable private final EmbeddedPhotoPickerUiCustomizationParams mEmbeddedUiCustomizationParams;
 
     private EmbeddedPhotoPickerFeatureInfo(
             List<String> mimeTypes,
@@ -98,7 +100,8 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
             boolean locationMetadataRequested,
             @Nullable PhotoPickerSelectionParams selectionParams,
             @Nullable PhotoPickerUiCustomizationParams uiCustomizationParams,
-            boolean collapsedModeScrollingEnabled
+            boolean collapsedModeScrollingEnabled,
+            @Nullable EmbeddedPhotoPickerUiCustomizationParams embeddedUiCustomizationParams
     ) {
         this.mMimeTypes = mimeTypes;
         this.mAccentColor = accentColor;
@@ -114,6 +117,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
         this.mSelectionParams = selectionParams;
         this.mUiCustomizationParams = uiCustomizationParams;
         this.mCollapsedModeScrollingEnabled = collapsedModeScrollingEnabled;
+        this.mEmbeddedUiCustomizationParams = embeddedUiCustomizationParams;
     }
     @NonNull
     public List<Uri> getPreSelectedUris() {
@@ -193,12 +197,13 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
     }
     /**
      * Returns the ui customization options set by the app.
-     *
+     * @deprecated Use {@link #getEmbeddedUiCustomizationParams()} instead.
      * @return The {@link PhotoPickerUiCustomizationParams} object containing the ui
      *         customization options, or {@code null} if no custom options are set.
      */
-    @FlaggedApi(Flags.FLAG_ENABLE_PHOTOPICKER_UI_CUSTOMIZATION_PARAMS_API)
     @Nullable
+    @FlaggedApi(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    @Deprecated
     public PhotoPickerUiCustomizationParams getUiCustomizationParams() {
         return mUiCustomizationParams;
     }
@@ -212,6 +217,18 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
     @FlaggedApi(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
     public boolean isCollapsedModeScrollingEnabled() {
         return mCollapsedModeScrollingEnabled;
+    }
+
+    /**
+     * Returns the embedded-specific UI customization options set by the app.
+     *
+     * @return The {@link EmbeddedPhotoPickerUiCustomizationParams} object,
+     * or {@code null} if no custom embedded options are set.
+     */
+    @FlaggedApi(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    @Nullable
+    public EmbeddedPhotoPickerUiCustomizationParams getEmbeddedUiCustomizationParams() {
+        return mEmbeddedUiCustomizationParams;
     }
 
     public static final class Builder {
@@ -238,6 +255,8 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
         private static final PhotoPickerUiCustomizationParams DEFAULT_UI_CUSTOMIZATION_PARAMS =
                 null;
         private static  final boolean DEFAULT_COLLAPSED_MODE_SCROLLING_ENABLED = false;
+        private static final EmbeddedPhotoPickerUiCustomizationParams
+                DEFAULT_EMBEDDED_UI_CUSTOMIZATION_PARAMS = null;
 
         private List<String> mMimeTypes = DEFAULT_MIME_TYPES;
         private long mAccentColor = DEFAULT_ACCENT_COLOR;
@@ -254,6 +273,9 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
         private PhotoPickerSelectionParams mSelectionParams = DEFAULT_SELECTION_PARAMS;
         private PhotoPickerUiCustomizationParams mUiCustomizationParams =
                 DEFAULT_UI_CUSTOMIZATION_PARAMS;
+        private EmbeddedPhotoPickerUiCustomizationParams mEmbeddedUiCustomizationParams =
+                DEFAULT_EMBEDDED_UI_CUSTOMIZATION_PARAMS;
+
 
         public Builder() {}
 
@@ -284,6 +306,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
             this.mSelectionParams = featureInfo.getSelectionParams();
             this.mUiCustomizationParams = featureInfo.getUiCustomizationParams();
             this.mCollapsedModeScrollingEnabled = featureInfo.isCollapsedModeScrollingEnabled();
+            this.mEmbeddedUiCustomizationParams = featureInfo.getEmbeddedUiCustomizationParams();
         }
 
         /**
@@ -487,18 +510,46 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
 
         /**
          * Sets the ui customization params to apply to the Photo Picker.
+         * @deprecated Use {@link #setEmbeddedUiCustomizationParams
+         * (EmbeddedPhotoPickerUiCustomizationParams)}
+         * to set all UI parameters, including embedded-specific ones.
          *
          * @param uiCustomizationParams The {@link PhotoPickerUiCustomizationParams} object
          *                               containing the ui customization params, or {@code null} to
          *                               clear any custom options.
          * @return This Builder object to allow for chaining of calls.
          */
-        @FlaggedApi(Flags.FLAG_ENABLE_PHOTOPICKER_UI_CUSTOMIZATION_PARAMS_API)
+        @FlaggedApi(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+        @Deprecated
         @NonNull
         public Builder setUiCustomizationParams(
                 @Nullable PhotoPickerUiCustomizationParams uiCustomizationParams
         ) {
             mUiCustomizationParams = uiCustomizationParams;
+            return this;
+        }
+
+        /**
+         * Sets the embedded-specific UI customization params for the Photo Picker.
+         * This includes options like controlling the selection bar visibility in expanded mode,
+         * and any base UI customizations.
+         *
+         * If both {@link #setUiCustomizationParams(PhotoPickerUiCustomizationParams)} and
+         * this method are called, the parameters set in
+         * {@link EmbeddedPhotoPickerUiCustomizationParams} will take precedence and the parameters
+         * set via {@link #setUiCustomizationParams(PhotoPickerUiCustomizationParams)} will be
+         * ignored.
+         *
+         * @param embeddedUiCustomizationParams The {@link EmbeddedPhotoPickerUiCustomizationParams}
+         * object containing the ui customization params, or {@code null} to clear any custom
+         * options.
+         * @return This Builder object to allow for chaining of calls.
+         */
+        @FlaggedApi(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+        @NonNull
+        public Builder setEmbeddedUiCustomizationParams(
+                @Nullable EmbeddedPhotoPickerUiCustomizationParams embeddedUiCustomizationParams) {
+            mEmbeddedUiCustomizationParams = embeddedUiCustomizationParams;
             return this;
         }
 
@@ -633,7 +684,8 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
                     mLocationMetadataRequested,
                     mSelectionParams,
                     mUiCustomizationParams,
-                    mCollapsedModeScrollingEnabled);
+                    mCollapsedModeScrollingEnabled,
+                    mEmbeddedUiCustomizationParams);
         }
     }
     private EmbeddedPhotoPickerFeatureInfo(Parcel in) {
@@ -661,6 +713,10 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
                 PhotoPickerUiCustomizationParams.class
         );
         this.mCollapsedModeScrollingEnabled = in.readBoolean();
+        this.mEmbeddedUiCustomizationParams = in.readParcelable(
+                EmbeddedPhotoPickerUiCustomizationParams.class.getClassLoader(),
+                EmbeddedPhotoPickerUiCustomizationParams.class
+        );
     }
 
     @Override
@@ -679,6 +735,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
         dest.writeParcelable(mSelectionParams, flags);
         dest.writeParcelable(mUiCustomizationParams, flags);
         dest.writeBoolean(mCollapsedModeScrollingEnabled);
+        dest.writeParcelable(mEmbeddedUiCustomizationParams, flags);
     }
 
     @Override
@@ -717,6 +774,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
                 + ", mSelectionParams=" + mSelectionParams
                 + ", mUiCustomizationOptions=" + mUiCustomizationParams
                 + ", mCollapsedModeScrollingEnabled" + mCollapsedModeScrollingEnabled
+                + ", mEmbeddedUiCustomizationParams=" + mEmbeddedUiCustomizationParams
                 + '}';
     }
 }

@@ -34,6 +34,7 @@ import android.provider.MediaStore
 import android.test.mock.MockContentResolver
 import android.view.SurfaceControlViewHost
 import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo
+import android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams
 import android.widget.photopicker.PhotoPickerSelectionParams
 import android.widget.photopicker.PhotoPickerUiCustomizationParams
 import androidx.compose.runtime.CompositionLocalProvider
@@ -2015,6 +2016,51 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
         }
 
     @Test
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER, Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    fun testPhotoGridWithDefaultAspectRatioDisplaysSquareThumbnail_withEmbeddedUiCustomizationParam() =
+        testScope.runTest {
+            val uiParams = EmbeddedPhotoPickerUiCustomizationParams.Builder().build()
+            val info =
+                EmbeddedPhotoPickerFeatureInfo.Builder()
+                    .setEmbeddedUiCustomizationParams(uiParams)
+                    .build()
+
+            configurationManager.get().setEmbeddedPhotopickerFeatureInfo(info)
+
+            composeTestRule.setContent {
+                CompositionLocalProvider(LocalEmbeddedState provides testEmbeddedStateExpanded) {
+                    callEmbeddedPhotopickerApp(
+                        embeddedLifecycle = embeddedLifecycle.get(),
+                        featureManager = featureManager.get(),
+                        selection = selection.get(),
+                        events = events.get(),
+                    )
+                }
+            }
+
+            advanceTimeBy(100)
+            composeTestRule.waitForIdle()
+
+            val mediaItem =
+                composeTestRule
+                    .onAllNodes(
+                        hasContentDescription(
+                            MEDIA_ITEM_CONTENT_DESCRIPTION_SUBSTRING,
+                            substring = true,
+                        )
+                    )
+                    .onFirst()
+            mediaItem.assertExists()
+
+            val size = mediaItem.fetchSemanticsNode().size
+            val ratio = size.width.toFloat() / size.height.toFloat()
+            assertWithMessage("Aspect ratio should be 1:1 when flag is disabled")
+                .that(ratio)
+                .isWithin(0.05f)
+                .of(1f)
+        }
+
+    @Test
     @EnableFlags(
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
         Flags.FLAG_ENABLE_PHOTOPICKER_UI_CUSTOMIZATION_PARAMS_API,
@@ -2028,6 +2074,56 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
                     .build()
             val info =
                 EmbeddedPhotoPickerFeatureInfo.Builder().setUiCustomizationParams(uiParams).build()
+
+            configurationManager.get().setEmbeddedPhotopickerFeatureInfo(info)
+
+            composeTestRule.setContent {
+                CompositionLocalProvider(LocalEmbeddedState provides testEmbeddedStateExpanded) {
+                    callEmbeddedPhotopickerApp(
+                        embeddedLifecycle = embeddedLifecycle.get(),
+                        featureManager = featureManager.get(),
+                        selection = selection.get(),
+                        events = events.get(),
+                    )
+                }
+            }
+
+            advanceTimeBy(100)
+            composeTestRule.waitForIdle()
+
+            val mediaItem =
+                composeTestRule
+                    .onAllNodes(
+                        hasContentDescription(
+                            MEDIA_ITEM_CONTENT_DESCRIPTION_SUBSTRING,
+                            substring = true,
+                        )
+                    )
+                    .onFirst()
+            mediaItem.assertExists()
+
+            val size = mediaItem.fetchSemanticsNode().size
+            val ratio = size.width.toFloat() / size.height.toFloat()
+            assertWithMessage("Aspect ratio should be 9:16")
+                .that(ratio)
+                .isWithin(0.05f)
+                .of(9f / 16f)
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER, Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    fun testPhotoGridWithCustomPortraitAspectRatioDisplaysPortraitThumbnail_withEmbeddedUiParam() =
+        testScope.runTest {
+            val uiParams =
+                EmbeddedPhotoPickerUiCustomizationParams.Builder()
+                    .setAspectRatio(
+                        EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16
+                    )
+                    .build()
+            val info =
+                EmbeddedPhotoPickerFeatureInfo.Builder()
+                    .setEmbeddedUiCustomizationParams(uiParams)
+                    .build()
 
             configurationManager.get().setEmbeddedPhotopickerFeatureInfo(info)
 
