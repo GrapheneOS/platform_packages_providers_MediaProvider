@@ -25,8 +25,7 @@
     <string name="photopicker_search_result_empty_state_title" msgid="5464851093908453867">"ไม่พบผลลัพธ์"</string>
     <string name="photopicker_search_result_empty_state_body" msgid="1732249539645056618">"ลองค้นหาคำที่คล้ายกัน"</string>
     <string name="photopicker_search_suggestions_text" msgid="1758802235973720586">"คำแนะนำ"</string>
-    <!-- no translation found for photopicker_search_disabled_hint (8129227115118600974) -->
-    <skip />
+    <string name="photopicker_search_disabled_hint" msgid="8129227115118600974">"การค้นหาปิดอยู่"</string>
     <string name="photopicker_search_result_empty_state_message_when_local_search_disabled" msgid="6417755971601455474">"ลองค้นหาคำที่คล้ายกัน\n\nเฉพาะรูปภาพและวิดีโอที่สำรองข้อมูลไว้เท่านั้นที่จะปรากฏในผลการค้นหา"</string>
     <string name="photopicker_search_result_empty_state_message_when_local_search_enabled" msgid="5992947606525069374">"ลองค้นหาคำที่คล้ายกัน"</string>
     <string name="photopicker_search_provider_placeholder_text" msgid="1336430915166074865">"ค้นหา <xliff:g id="PROVIDER_NAME">%1$s</xliff:g>"</string>
