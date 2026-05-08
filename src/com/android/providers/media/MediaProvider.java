@@ -9103,7 +9103,15 @@ public class MediaProvider extends ContentProvider {
         } catch (Exception e) {
             Log.e(TAG, "Failed to backup row in level db", e);
         }
-        mDatabaseBackupAndRecovery.saveVersionInLevelDb(volumeName, DEFAULT_LEVEL_DB_VERSION);
+        try {
+            String fuseFilePath = DatabaseBackupAndRecovery
+                    .getFuseFilePathFromVolumeName(volumeName);
+            FuseDaemon daemon = mDatabaseBackupAndRecovery.getFuseDaemonForFileWithWait(
+                    new File(fuseFilePath));
+            daemon.saveLevelDbVersion(volumeName, String.valueOf(DEFAULT_LEVEL_DB_VERSION));
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to force update leveldb version.", e);
+        }
 
         return null;
     }

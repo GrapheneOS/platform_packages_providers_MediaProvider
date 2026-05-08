@@ -1553,7 +1553,7 @@ public class DatabaseBackupAndRecovery {
         return MEDIA_PROVIDER_VOLUME_RECOVERY_REPORTED__VOLUME__PUBLIC;
     }
 
-    private static String getFuseFilePathFromVolumeName(String volumeName) {
+    static String getFuseFilePathFromVolumeName(String volumeName) {
         if (Strings.isNullOrEmpty(volumeName)) {
             // Returning EXTERNAL_PRIMARY_ROOT_PATH to avoid any regressions
             Log.e(TAG, "Trying to get a Fuse Daemon for volume name = " + volumeName);
