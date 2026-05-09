@@ -47,7 +47,7 @@ public class MediaProcessingRecoveryScheduler extends Worker {
     private static final String TAG = "ProcessingRecoveryJob";
     static final String PERIODIC_WORK_NAME = "MediaProcessingRecoveryJob";
     static final int WORK_INTERVAL_DAYS = 7;
-    private Optional<ProcessingHelper> mProcessingHelper;
+    private Optional<ProcessingHelper> mProcessingHelper = Optional.empty();
     private final Context mContext;
 
     public MediaProcessingRecoveryScheduler(@NonNull Context context,
