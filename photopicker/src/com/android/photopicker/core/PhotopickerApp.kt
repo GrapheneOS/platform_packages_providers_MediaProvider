@@ -54,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +72,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.android.modules.utils.build.SdkLevel
+import com.android.photopicker.core.components.SelectionBarAndLocationButtonWrapper
 import com.android.photopicker.core.configuration.LocalPhotopickerConfiguration
 import com.android.photopicker.core.configuration.PhotopickerRuntimeEnv
 import com.android.photopicker.core.embedded.LocalEmbeddedState
@@ -86,6 +88,7 @@ import com.android.photopicker.core.navigation.PhotopickerNavGraph
 import com.android.photopicker.core.selection.LocalSelection
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.extensions.transferTouchesToHostInEmbedded
+import com.android.photopicker.features.locationmetadata.LocationMetadataFeature
 import com.android.photopicker.features.preparemedia.PrepareMediaResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
@@ -247,13 +250,23 @@ fun PhotopickerAppWithBottomSheet(
                                 Location.SNACK_BAR,
                                 maxSlots = 1,
                             )
-                            LocalFeatureManager.current.composeLocation(
-                                Location.SELECTION_BAR,
-                                maxSlots = 1,
-                                modifier = Modifier.padding(SELECTION_BAR_PADDING),
-                                params =
-                                    LocationParams.WithClickAction { onMediaSelectionConfirmed() },
-                            )
+
+                            if (isLocationMetadataFeatureEnabled()) {
+                                SelectionBarAndLocationButtonWrapper(
+                                    onMediaSelectionConfirmed = onMediaSelectionConfirmed,
+                                    modifier = Modifier.padding(SELECTION_BAR_PADDING),
+                                )
+                            } else {
+                                LocalFeatureManager.current.composeLocation(
+                                    Location.SELECTION_BAR,
+                                    maxSlots = 1,
+                                    modifier = Modifier.padding(SELECTION_BAR_PADDING),
+                                    params =
+                                        LocationParams.WithClickAction {
+                                            onMediaSelectionConfirmed()
+                                        },
+                                )
+                            }
                         }
                     }
                     // If a [MEDIA_PREPARER] is configured in the current session, attach it
@@ -282,8 +295,8 @@ fun PhotopickerAppWithBottomSheet(
 
 /**
  * This is an entrypoint of the Photopicker Compose UI. This is called from the MainActivity and is
- * the top-most [@Composable] in the activity application. This should not be called except inside
- * an Activity's [setContent] block.
+ * the top-most @Composable in the activity application. This should not be called except inside an
+ * Activity's setContent block.
  *
  * This is only called when run on devices with the FEATURE_PC system feature, and renders the
  * regular activity Photopicker but outside of the bottomsheet, placed instead on a surface.
@@ -383,12 +396,20 @@ fun PhotopickerDesktop(
                             .fillMaxWidth()
                 ) {
                     LocalFeatureManager.current.composeLocation(Location.SNACK_BAR, maxSlots = 1)
-                    LocalFeatureManager.current.composeLocation(
-                        Location.SELECTION_BAR,
-                        maxSlots = 1,
-                        modifier = Modifier.padding(SELECTION_BAR_PADDING),
-                        params = LocationParams.WithClickAction { onMediaSelectionConfirmed() },
-                    )
+
+                    if (isLocationMetadataFeatureEnabled()) {
+                        SelectionBarAndLocationButtonWrapper(
+                            onMediaSelectionConfirmed = onMediaSelectionConfirmed,
+                            modifier = Modifier.padding(SELECTION_BAR_PADDING),
+                        )
+                    } else {
+                        LocalFeatureManager.current.composeLocation(
+                            Location.SELECTION_BAR,
+                            maxSlots = 1,
+                            modifier = Modifier.padding(SELECTION_BAR_PADDING),
+                            params = LocationParams.WithClickAction { onMediaSelectionConfirmed() },
+                        )
+                    }
                 }
             }
             // If a [MEDIA_PREPARER] is configured in the current session, attach it
@@ -413,8 +434,8 @@ fun PhotopickerDesktop(
 
 /**
  * This is an entry point of the Photopicker Compose UI. This is called from a hosting View and is
- * the top-most [@Composable] in the view based application. This should not be called by any
- * Activity code, and should only be called inside of the ComposeView [setContent] block.
+ * the top-most @Composable in the view based application. This should not be called by any Activity
+ * code, and should only be called inside of the ComposeView setContent block.
  *
  * @param disruptiveDataNotification The data disruption flow that emits when the underlying data
  *   the UI has been created with is invalid
@@ -462,13 +483,23 @@ fun PhotopickerApp(
                             maxSlots = 1,
                         )
                     }
-                    hideWhenState(StateSelector.EmbeddedAndCollapsed) {
-                        LocalFeatureManager.current.composeLocation(
-                            Location.SELECTION_BAR,
-                            maxSlots = 1,
+
+                    if (isLocationMetadataFeatureEnabled()) {
+                        SelectionBarAndLocationButtonWrapper(
+                            onMediaSelectionConfirmed = onMediaSelectionConfirmed,
                             modifier = Modifier.padding(SELECTION_BAR_PADDING),
-                            params = LocationParams.WithClickAction { onMediaSelectionConfirmed() },
+                            hideSelectionBarWhen = StateSelector.EmbeddedAndCollapsed,
                         )
+                    } else {
+                        hideWhenState(StateSelector.EmbeddedAndCollapsed) {
+                            LocalFeatureManager.current.composeLocation(
+                                Location.SELECTION_BAR,
+                                maxSlots = 1,
+                                modifier = Modifier.padding(SELECTION_BAR_PADDING),
+                                params =
+                                    LocationParams.WithClickAction { onMediaSelectionConfirmed() },
+                            )
+                        }
                     }
                 }
             }
@@ -655,5 +686,14 @@ private fun Scrim(
         Canvas(Modifier.fillMaxSize().then(dismissSheet)) {
             drawRect(color = color, alpha = alpha.coerceIn(0f, 1f))
         }
+    }
+}
+
+/** Shared helper method to determine if the LocationMetadataFeature is enabled. */
+@Composable
+fun isLocationMetadataFeatureEnabled(): Boolean {
+    val featureManager = LocalFeatureManager.current
+    return remember(featureManager) {
+        featureManager.isFeatureEnabled(LocationMetadataFeature::class.java)
     }
 }

@@ -75,7 +75,6 @@ import static com.android.providers.media.AccessChecker.getWhereForOwnerPackageM
 import static com.android.providers.media.AccessChecker.getWhereForUserSelectedAccess;
 import static com.android.providers.media.AccessChecker.hasAccessToCollection;
 import static com.android.providers.media.AccessChecker.hasUserSelectedAccess;
-import static com.android.providers.media.AccessChecker.isRedactionNeededForPickerUri;
 import static com.android.providers.media.DatabaseBackupAndRecovery.DEFAULT_LEVEL_DB_VERSION;
 import static com.android.providers.media.DatabaseHelper.EXTERNAL_DATABASE_NAME;
 import static com.android.providers.media.DatabaseHelper.INTERNAL_DATABASE_NAME;
@@ -141,8 +140,6 @@ import static com.android.providers.media.LocalUriMatcher.VIDEO_THUMBNAILS;
 import static com.android.providers.media.LocalUriMatcher.VIDEO_THUMBNAILS_ID;
 import static com.android.providers.media.LocalUriMatcher.VOLUMES;
 import static com.android.providers.media.LocalUriMatcher.VOLUMES_ID;
-import static com.android.providers.media.PickerUriResolver.PICKER_GET_CONTENT_SEGMENT;
-import static com.android.providers.media.PickerUriResolver.PICKER_SEGMENT;
 import static com.android.providers.media.PickerUriResolver.PICKER_TRANSCODED_SEGMENT;
 import static com.android.providers.media.PickerUriResolver.getMediaUri;
 import static com.android.providers.media.flags.Flags.enableDeletedFilesApi;
@@ -2846,15 +2843,20 @@ public class MediaProvider extends ContentProvider {
         switch (segmentCount) {
             case 1:
                 // .../picker or .../picker_get_content or .../picker_transcoded
-                if (lastSegment.equals(PICKER_SEGMENT)
-                        || lastSegment.equals(PICKER_GET_CONTENT_SEGMENT)
-                        || lastSegment.equals(PICKER_TRANSCODED_SEGMENT)) {
+                // If location metadata feature is enabled, lastSegment may have attributes
+                // like .../picker.location-true etc.
+                boolean isValidSegment = Flags.enablePhotopickerLocationMetadata()
+                        ? PickerUriResolver.isValidPickerUriSegment(lastSegment)
+                        : PickerUriResolver.isBasePickerSegment(lastSegment);
+
+                if (isValidSegment) {
                     result = file.exists() || file.mkdir();
                 }
                 break;
             case 2:
                 // .../picker/<user-id> or .../picker_get_content/<user-id> or
                 // .../picker_transcoded/<user-id>
+                // .../picker.location-true/<user-id> etc
                 try {
                     Integer.parseInt(lastSegment);
                     result = file.exists() || file.mkdir();
@@ -2867,12 +2869,14 @@ public class MediaProvider extends ContentProvider {
                 // .../picker/<user-id>/<authority> or
                 // .../picker_get_content/<user-id>/<authority> or
                 // .../picker_transcoded/<user-id>/<authority>
+                // .../picker.location-true/<user-id>/<authority> etc
                 result = preparePickerAuthorityPathSegment(file, lastSegment, uid);
                 break;
             case 4:
                 // .../picker/<user-id>/<authority>/media or
                 // .../picker_get_content/<user-id>/<authority>/media or
                 // .../picker_transcoded/<user-id>/<authority>/media
+                // .../picker.location-true/<user-id>/<authority>/media etc
                 if (lastSegment.equals("media")) {
                     result = file.exists() || file.mkdir();
                 }
@@ -2881,6 +2885,7 @@ public class MediaProvider extends ContentProvider {
                 // .../picker/<user-id>/<authority>/media/<media-id.extension> or
                 // .../picker_get_content/<user-id>/<authority>/media/<media-id.extension> or
                 // .../picker_transcoded/<user-id>/<authority>/media/<media-id.extension>
+                // .../picker.location-true/<user-id>/<authority>/media/<media-id.extension> etc
                 final String pickerSegmentType = syntheticRelativePathSegments.get(0);
                 final String fileUserId = syntheticRelativePathSegments.get(1);
                 final String authority = syntheticRelativePathSegments.get(2);
@@ -2904,9 +2909,9 @@ public class MediaProvider extends ContentProvider {
         }
 
         // ['', 'storage', 'emulated', '0', 'transforms', 'synthetic',
-        // 'picker' or 'picker_get_content' or 'picker_transcoded',
+        // 'picker' or 'picker_get_content' or 'picker_transcoded' or 'picker.location-true' etc,
         // '<user-id>', '<host>', 'media', '<fileName>']
-        final String pickerSegmentType = segments[6];
+        final String rawPickerSegment = segments[6];
         final String userId = segments[7];
         final String fileName = segments[10];
         final String host = segments[8];
@@ -2920,7 +2925,9 @@ public class MediaProvider extends ContentProvider {
 
         final String mediaId = fileName.substring(0, lastDotIndex);
         final ParcelFileDescriptor pfd;
-        if (pickerSegmentType.equalsIgnoreCase(PICKER_TRANSCODED_SEGMENT)) {
+        if (Flags.enablePhotopickerLocationMetadata()
+                ? PickerUriResolver.isPickerTranscodedSegment(rawPickerSegment)
+                : rawPickerSegment.equalsIgnoreCase(PICKER_TRANSCODED_SEGMENT)) {
             try {
                 pfd = mPhotoPickerTranscodeHelper.openTranscodedFile(host, mediaId);
             } catch (FileNotFoundException e) {
@@ -2963,15 +2970,12 @@ public class MediaProvider extends ContentProvider {
 
         try (FileInputStream fis = new FileInputStream(pfd.getFileDescriptor())) {
             final String mimeType = MimeUtils.resolveMimeType(new File(path));
-            // Picker segment indicates we need to force redact location metadata.
-            // Picker_get_content indicates that we need to check A_M_L permission to decide if the
-            // metadata needs to be redacted
             LocalCallingIdentity callingIdentityForOriginalUid = getCachedCallingIdentityForFuse(
                     uid);
-            final boolean isRedactionNeeded = pickerSegmentType.equalsIgnoreCase(PICKER_SEGMENT)
-                    || pickerSegmentType.equalsIgnoreCase(PICKER_TRANSCODED_SEGMENT)
-                    || callingIdentityForOriginalUid == null
-                    || isRedactionNeededForPickerUri(callingIdentityForOriginalUid);
+
+            final boolean isRedactionNeeded = PickerUriResolver.isPickerFileRedactionNeeded(
+                    rawPickerSegment, callingIdentityForOriginalUid);
+
             Log.v(TAG, "Redaction needed for file open: " + isRedactionNeeded);
             long[] redactionRanges = new long[0];
             if (isRedactionNeeded) {
@@ -2994,21 +2998,30 @@ public class MediaProvider extends ContentProvider {
         return false;
     }
 
-    private boolean preparePickerMediaIdPathSegment(File file, String pickerSegmentType,
+    private boolean preparePickerMediaIdPathSegment(File file, String rawPickerSegment,
             String authority, String fileName, String userId, int uid) {
         final String mediaId = extractFileName(fileName);
         final String[] projection = new String[]{MediaStore.PickerMediaColumns.SIZE};
 
-        final Uri uri = Uri.parse(
-                "content://media/" + pickerSegmentType + "/" + userId + "/" + authority + "/media/"
-                        + mediaId);
+        final Uri uri = new Uri.Builder()
+                .scheme("content")
+                .authority(MediaStore.AUTHORITY) // "media"
+                .appendPath(rawPickerSegment)
+                .appendPath(userId)
+                .appendPath(authority)
+                .appendPath("media")
+                .appendPath(mediaId)
+                .build();
+
         try (Cursor cursor = mPickerUriResolver.query(uri, projection, /* callingPid */0, uid,
                 mCallingIdentity.get().getPackageName())) {
             if (cursor != null && cursor.moveToFirst()) {
                 // For picker transcoded files, get their actual size, as ths value may differ from
                 // the source file. The code is put after the query operation to make sure that
                 // the app accessing the file have required permissions.
-                if (pickerSegmentType.equalsIgnoreCase(PICKER_TRANSCODED_SEGMENT)) {
+                if (Flags.enablePhotopickerLocationMetadata()
+                        ? PickerUriResolver.isPickerTranscodedSegment(rawPickerSegment)
+                        : rawPickerSegment.equalsIgnoreCase(PICKER_TRANSCODED_SEGMENT)) {
                     long size = mPhotoPickerTranscodeHelper.getTranscodedFileSize(authority,
                             mediaId);
                     if (size > 0) {

@@ -35,6 +35,8 @@ import com.android.photopicker.features.categorygrid.data.CategoryDataService
 import com.android.photopicker.features.datescrubber.DateScrubberViewModel
 import com.android.photopicker.features.datescrubber.data.DateScrubberDataService
 import com.android.photopicker.features.highlightmediaresults.HighlightMediaViewModel
+import com.android.photopicker.features.locationmetadata.LocationMetadataViewModel
+import com.android.photopicker.features.locationmetadata.LocationSharingManager
 import com.android.photopicker.features.photogrid.PhotoGridViewModel
 import com.android.photopicker.features.preparemedia.MediaPreparerViewModel
 import com.android.photopicker.features.preview.PreviewViewModel
@@ -78,6 +80,7 @@ class EmbeddedViewModelFactory(
     @Background val backgroundDispatcher: CoroutineDispatcher,
     val configurationManager: Lazy<ConfigurationManager>,
     val bannerManager: Lazy<BannerManager>,
+    val locationSharingManager: Lazy<LocationSharingManager>,
     val dataService: Lazy<DataService>,
     val searchDataService: Lazy<SearchDataService>,
     val categoryDataService: Lazy<CategoryDataService>,
@@ -160,6 +163,14 @@ class EmbeddedViewModelFactory(
                     DateScrubberViewModel(null, dateScrubberDataService.get()) as T
                 isAssignableFrom(CameraViewModel::class.java) ->
                     CameraViewModel(null, appContext, userMonitor.get()) as T
+                isAssignableFrom(LocationMetadataViewModel::class.java) ->
+                    LocationMetadataViewModel(
+                        null,
+                        backgroundDispatcher,
+                        configurationManager.get(),
+                        locationSharingManager.get(),
+                    )
+                        as T
                 else ->
                     throw IllegalArgumentException(
                         "Unknown ViewModel class: ${modelClass.simpleName}"

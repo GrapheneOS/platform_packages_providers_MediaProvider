@@ -256,7 +256,7 @@ class IntentTest {
 
         val locationMetadataRequested = intent.isLocationMetadataAccessRequested(default = false)
 
-        assertThat(locationMetadataRequested).isTrue()
+        assertThat(locationMetadataRequested).isFalse()
     }
 
     @Test

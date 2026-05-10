@@ -46,6 +46,8 @@ import com.android.photopicker.data.NotificationServiceImpl
 import com.android.photopicker.data.PrefetchDataService
 import com.android.photopicker.data.PrefetchDataServiceImpl
 import com.android.photopicker.data.model.Media
+import com.android.photopicker.features.locationmetadata.LocationSharingManager
+import com.android.photopicker.features.locationmetadata.LocationSharingManagerImpl
 import com.android.providers.media.flags.Flags
 import dagger.Module
 import dagger.Provides
@@ -81,6 +83,7 @@ class ActivityModule {
     // Avoid initialization until it's actually needed.
     private lateinit var backgroundScope: CoroutineScope
     private lateinit var bannerManager: BannerManager
+    private lateinit var locationSharingManager: LocationSharingManager
     private lateinit var configurationManager: ConfigurationManager
     private lateinit var databaseManager: DatabaseManager
     private lateinit var dataService: DataService
@@ -144,6 +147,23 @@ class ActivityModule {
                     processOwnerHandle,
                 )
             return bannerManager
+        }
+    }
+
+    /** Provider for an implementation of [LocationSharingManager]. */
+    @Provides
+    @ActivityRetainedScoped
+    fun provideLocationSharingManager(
+        databaseManager: DatabaseManager,
+        @Background backgroundDispatcher: CoroutineDispatcher,
+    ): LocationSharingManager {
+        if (::locationSharingManager.isInitialized) {
+            return locationSharingManager
+        } else {
+            Log.d(TAG, "LocationSharingManager requested and initializing.")
+            locationSharingManager =
+                LocationSharingManagerImpl(databaseManager, backgroundDispatcher)
+            return locationSharingManager
         }
     }
 

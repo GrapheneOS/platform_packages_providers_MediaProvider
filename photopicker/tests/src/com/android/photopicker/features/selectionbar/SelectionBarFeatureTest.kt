@@ -22,6 +22,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.UserManager
+import android.platform.test.annotations.EnableFlags
+import android.platform.test.flag.junit.CheckFlagsRule
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.platform.test.flag.junit.SetFlagsRule
 import android.provider.MediaStore
 import android.test.mock.MockContentResolver
 import androidx.compose.runtime.CompositionLocalProvider
@@ -30,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -69,6 +74,7 @@ import com.android.photopicker.features.simpleuifeature.SimpleUiFeature
 import com.android.photopicker.inject.PhotopickerTestModule
 import com.android.photopicker.tests.HiltTestActivity
 import com.android.photopicker.util.test.whenever
+import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertWithMessage
 import dagger.Lazy
 import dagger.Module
@@ -108,6 +114,9 @@ class SelectionBarFeatureTest : PhotopickerFeatureBaseTest() {
     @get:Rule(order = 1)
     val composeTestRule = createAndroidComposeRule(activityClass = HiltTestActivity::class.java)
     @get:Rule(order = 2) val glideRule = GlideTestRule()
+    @get:Rule(order = 3) var setFlagsRule = SetFlagsRule()
+    @get:Rule(order = 4)
+    val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     /* Setup dependencies for the UninstallModules for the test class. */
     @Module @InstallIn(SingletonComponent::class) class TestModule : PhotopickerTestModule()
@@ -491,4 +500,63 @@ class SelectionBarFeatureTest : PhotopickerFeatureBaseTest() {
                 .isEmpty()
         }
     }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    fun testSelectionBar_whenLocationButtonExpanded_hidesActionsAndDisablesClear() =
+        testScope.runTest {
+            val config = TestPhotopickerConfiguration.build { action("TEST_ACTION") }
+
+            // Pass expansion state as true down to SelectionBar
+            val params =
+                object :
+                    LocationParams.WithClickAction,
+                    LocationParams.WithLocationButtonExpansionState {
+                    override fun onClick() {}
+
+                    override val isLocationButtonExpanded = true
+                }
+
+            composeTestRule.setContent {
+                CompositionLocalProvider(
+                    LocalFeatureManager provides featureManager.get(),
+                    LocalSelection provides selection.get(),
+                    LocalEvents provides events.get(),
+                    LocalNavController provides createNavController(),
+                    LocalPhotopickerConfiguration provides config,
+                ) {
+                    PhotopickerTheme(isDarkTheme = false, config = config) {
+                        SelectionBar(
+                            modifier = Modifier.testTag(TEST_TAG_SELECTION_BAR),
+                            params = params,
+                        )
+                    }
+                }
+            }
+
+            // Add media so the selection bar renders visible
+            selection.get().add(MEDIA_ITEM)
+            advanceTimeBy(100)
+            composeTestRule.waitForIdle()
+
+            val clearDesc =
+                getTestableContext()
+                    .resources
+                    .getString(R.string.photopicker_clear_selection_button_description)
+            val doneLabel =
+                getTestableContext().resources.getString(R.string.photopicker_done_button_label)
+
+            // The Selection Bar container should still exist and be visible
+            composeTestRule.onNode(hasTestTag(TEST_TAG_SELECTION_BAR)).assertIsDisplayed()
+
+            // The Clear All 'X' button should be composed, but gracefully DISABLED to prevent
+            // interaction
+            composeTestRule
+                .onNode(hasContentDescription(clearDesc))
+                .assertExists()
+                .assertIsNotEnabled()
+
+            // The Done button and Secondary Actions should NOT exist in the hierarchy at all
+            composeTestRule.onNode(hasText(doneLabel)).assertDoesNotExist()
+        }
 }

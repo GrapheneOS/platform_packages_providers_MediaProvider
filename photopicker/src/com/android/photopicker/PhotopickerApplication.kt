@@ -47,6 +47,7 @@ class PhotopickerApplication : Hilt_PhotopickerApplication() {
                 .addMigrations(PhotopickerDatabase.MIGRATION_2_1)
                 .addMigrations(PhotopickerDatabase.MIGRATION_3_2)
                 .addMigrations(PhotopickerDatabase.MIGRATION_4_3)
+                .addMigrations(PhotopickerDatabase.MIGRATION_5_4)
                 .build()
     }
 }

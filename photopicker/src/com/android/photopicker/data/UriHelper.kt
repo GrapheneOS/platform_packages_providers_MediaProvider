@@ -40,6 +40,7 @@ const val MEDIA_SET_CONTENTS_PATH_SEGMENT = "media_set_contents"
 const val ITEMS_PER_MONTH_PATH_SEGMENT = "monthly_aggregate"
 
 const val PICKER_SEGMENT = "picker"
+const val PICKER_GET_CONTENT_SEGMENT = "picker_get_content"
 const val PICKER_TRANSCODED_SEGMENT = "picker_transcoded"
 const val SELECTED_CLOUD_PROVIDER_PATH_SEGMENT = "selected_cloud_provider"
 

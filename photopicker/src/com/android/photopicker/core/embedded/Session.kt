@@ -35,6 +35,7 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.RequiresApi
+import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.CompositionLocalProvider
@@ -71,12 +72,18 @@ import com.android.photopicker.core.user.UserMonitor
 import com.android.photopicker.data.DataService
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.extensions.requireSystemService
+import com.android.photopicker.features.locationmetadata.LocationAwarePickerUriUtils
+import com.android.photopicker.features.locationmetadata.LocationConsentDialogOverlay
+import com.android.photopicker.features.locationmetadata.LocationMetadataFeature
+import com.android.photopicker.features.locationmetadata.LocationMetadataViewModel
+import com.android.photopicker.features.locationmetadata.LocationSharingState
 import com.android.photopicker.util.LocalLocalizationHelper
 import com.android.photopicker.util.rememberLocalizationHelper
 import dagger.Lazy
 import dagger.hilt.EntryPoint
 import dagger.hilt.EntryPoints
 import dagger.hilt.InstallIn
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -183,6 +190,8 @@ open class Session(
         fun selection(): Lazy<Selection<Media>>
 
         fun userMonitor(): Lazy<UserMonitor>
+
+        fun viewModelFactory(): Lazy<EmbeddedViewModelFactory>
     }
 
     /** A set of Session specific dependencies that are only used by this session instance */
@@ -192,6 +201,16 @@ open class Session(
     private val _embeddedViewLifecycle: EmbeddedLifecycle = _dependencies.lifecycle()
     private val _main: CoroutineDispatcher = _dependencies.mainDispatcher()
     private val _backgroundScope: CoroutineScope = _dependencies.backgroundScope()
+
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+    lateinit var _locationMetadataViewModel: LocationMetadataViewModel
+
+    private val isLocationMetadataFeatureEnabled: Boolean
+        get() =
+            _dependencies
+                .featureManager()
+                .get()
+                .isFeatureEnabled(LocationMetadataFeature::class.java)
 
     // Wrap this in a lazy to prevent the [DataService] from getting initialized before the
     // ComposeView is started.
@@ -209,6 +228,11 @@ open class Session(
     private val _view: ComposeView
     private val _stateManager: EmbeddedStateManager
     private val _onBackInvokedCallback: OnBackInvokedCallback
+
+    // Map to track the EXACT URI string that was granted to the client.
+    // Key: The base mediaUri (e.g., content://media/picker/.../123)
+    // Value: The granted URI (e.g., content://media/picker.location-true/.../123)
+    private val grantedUrisMap = ConcurrentHashMap<Uri, Uri>()
 
     fun getView(): ComposeView = _view
 
@@ -267,6 +291,16 @@ open class Session(
         // NOTE: Do not update the configuration after this line, it will cause the UI to
         // re-initialize.
         Log.d(TAG, "EmbeddedConfiguration is stable, UI will now start.")
+
+        if (isLocationMetadataFeatureEnabled) {
+            _locationMetadataViewModel =
+                androidx.lifecycle
+                    .ViewModelProvider(
+                        _embeddedViewLifecycle,
+                        _dependencies.viewModelFactory().get(),
+                    )
+                    .get(LocationMetadataViewModel::class.java)
+        }
 
         // Picker event logger starts listening for events dispatched throughout the session
         startListeningToTelemetryEvents()
@@ -342,12 +376,27 @@ open class Session(
         // Closing this session, and it can never be reactivated.
         isActive.set(false)
 
+        if (isLocationMetadataFeatureEnabled) {
+            // Explicitly clear the URI tracking map to free memory
+            grantedUrisMap.clear()
+        }
+
         // Log the final state of the session
         reportSessionInfo()
 
         // Mark the [EmbeddedLifecycle] associated with the session as destroyed when this class is
         // closed. Block until the call is complete to ensure the lifecycle is marked as destroyed.
         runBlocking(_main) {
+            // Safely persist the user's location sharing choice before the underlying
+            // SurfaceControlViewHost and lifecycle are completely destroyed.
+            if (isLocationMetadataFeatureEnabled) {
+                try {
+                    _locationMetadataViewModel.persistLocationSharingChoice()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to persist location choice during session close", e)
+                }
+            }
+
             _view
                 .findOnBackInvokedDispatcher()
                 ?.unregisterOnBackInvokedCallback(_onBackInvokedCallback)
@@ -447,6 +496,24 @@ open class Session(
                                         _backgroundScope.launch { onMediaSelectionConfirmed() }
                                     },
                                 )
+
+                                /**
+                                 * Shows a user consent dialog when the calling app requests
+                                 * location metadata for the first time.
+                                 *
+                                 * This dialog is shown only once per app upon its first request for
+                                 * location metadata, asking the user for their location sharing
+                                 * preference. While this dialog is visible, and until the user
+                                 * makes a choice, all interactions with the underlying PhotoPicker
+                                 * surface are blocked.
+                                 *
+                                 * After the user makes their choice, the location button status is
+                                 * updated accordingly. The user can subsequently change their
+                                 * choice at any time using the location button on the PhotoPicker.
+                                 */
+                                if (isLocationMetadataFeatureEnabled) {
+                                    LocationConsentDialogOverlay(_locationMetadataViewModel)
+                                }
                             }
                         }
                     }
@@ -487,18 +554,44 @@ open class Session(
                     val grantedUris: MutableList<Uri> = mutableListOf()
                     val revokedUris: MutableList<Uri> = mutableListOf()
 
+                    val config = _dependencies.configurationManager().get().configuration.value
+
+                    val locationState =
+                        if (isLocationMetadataFeatureEnabled) {
+                            _locationMetadataViewModel.locationSharingState.value
+                        } else null
+
+                    // If the user's location sharing preference is not yet initialized
+                    // (Uninitialized), is still loading (Loading), or no user choice preference is
+                    // found yet (Crash/NoState), location sharing will default to false.
+                    val isLocationSharedByUser =
+                        (locationState as? LocationSharingState.Loaded)?.isLocationEnabled ?: false
+
+                    val shouldModifyUrisForLocation =
+                        isLocationMetadataFeatureEnabled &&
+                            config.locationMetadataAccessRequested &&
+                            isLocationSharedByUser
+
                     // Grant uri to newly selected media and notify client
                     newlySelectedMedia.iterator().forEach { item ->
-                        val result = grantUriPermission(clientPackageName, item.mediaUri)
+                        val uriToGrant =
+                            if (shouldModifyUrisForLocation)
+                                LocationAwarePickerUriUtils.modifyUriForLocation(item.mediaUri)
+                            else item.mediaUri
+
+                        val result = grantUriPermission(clientPackageName, uriToGrant)
                         if (result == EmbeddedService.GrantResult.SUCCESS) {
-                            grantedUris.add(item.mediaUri)
+                            grantedUris.add(uriToGrant)
+
+                            // Track the modified string!
+                            grantedUrisMap[item.mediaUri] = uriToGrant
 
                             // Report media item selected
                             reportMediaItemStatus(item, Telemetry.MediaStatus.SELECTED)
                         } else {
                             Log.w(
                                 TAG,
-                                "Error granting permission to uri ${item.mediaUri} " +
+                                "Error granting permission to uri $uriToGrant " +
                                     "for package $clientPackageName",
                             )
                         }
@@ -506,16 +599,23 @@ open class Session(
 
                     // Revoke uri to newly selected media and notify client
                     unselectedMedia.iterator().forEach { item ->
-                        val result = revokeUriPermission(clientPackageName, item.mediaUri)
+                        // Look up the exact modified URI we granted from the map.
+                        // Fallback to the base mediaUri if it isn't in the map.
+                        val uriToRevoke = grantedUrisMap[item.mediaUri] ?: item.mediaUri
+
+                        val result = revokeUriPermission(clientPackageName, uriToRevoke)
                         if (result == EmbeddedService.GrantResult.SUCCESS) {
-                            revokedUris.add(item.mediaUri)
+                            revokedUris.add(uriToRevoke)
+
+                            // Remove from tracking map
+                            grantedUrisMap.remove(item.mediaUri)
 
                             // Report media item unselected
                             reportMediaItemStatus(item, Telemetry.MediaStatus.UNSELECTED)
                         } else {
                             Log.w(
                                 TAG,
-                                "Error revoking permission to uri ${item.mediaUri} " +
+                                "Error revoking permission to uri $uriToRevoke " +
                                     "for package $clientPackageName",
                             )
                         }
@@ -646,7 +746,13 @@ open class Session(
         }
     }
 
-    private fun onMediaSelectionConfirmed() {
+    private suspend fun onMediaSelectionConfirmed() {
+        // Safely wait for the user's location preference to save to the database before
+        // notifying the host app that the session is complete.
+        if (isLocationMetadataFeatureEnabled) {
+            _locationMetadataViewModel.persistLocationSharingChoice()
+        }
+
         try {
             clientCallback.onSelectionComplete()
         } catch (e: RemoteException) {
@@ -663,6 +769,8 @@ open class Session(
         }
     }
 
+    // TODO(b/500261778): Ensure user's choice of location sharing is persisted
+    //  to the DB on back key press and clean grantedUrisMap in embedded mode
     private fun setupBackInvokedCallback(): OnBackInvokedCallback {
         val callback = OnBackInvokedCallback {
             try {

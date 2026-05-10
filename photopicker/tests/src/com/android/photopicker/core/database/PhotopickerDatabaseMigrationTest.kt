@@ -40,7 +40,8 @@ class PhotopickerDatabaseMigrationTest {
     val helper: MigrationTestHelper =
         MigrationTestHelper(
             InstrumentationRegistry.getInstrumentation(),
-            PhotopickerDatabase::class.java.canonicalName,
+            PhotopickerDatabase::class.java,
+            emptyList(),
             FrameworkSQLiteOpenHelperFactory(),
         )
 
@@ -62,6 +63,8 @@ class PhotopickerDatabaseMigrationTest {
                 PhotopickerDatabase.MIGRATION_1_2,
                 PhotopickerDatabase.MIGRATION_2_3,
                 PhotopickerDatabase.MIGRATION_3_4,
+                // Note: We don't need to add 4 to 5 here because it's an AutoMigration
+                // Room will automatically pick it up and apply it to get to version 5!
             )
             .build()
             .apply { openHelper.writableDatabase.close() }
@@ -379,5 +382,102 @@ class PhotopickerDatabaseMigrationTest {
         assertThat(tableCheckCursor.count).isEqualTo(0)
         tableCheckCursor.close()
         db.close()
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun testMigrate4To5() {
+        val uid = 10123
+        val packageName = "com.example.app"
+        val locationButtonStatus = 1
+
+        // Create the database in version 4
+        database =
+            helper.createDatabase(TEST_DB, 4).apply {
+                // Insert some data into the v4 table to ensure it survives the migration
+                execSQL(
+                    "INSERT INTO `user_cloud_media_provider_selection` " +
+                        "(userId, authority) VALUES (0, 'com.example.authority')"
+                )
+                close()
+            }
+
+        // Run the AutoMigration to version 5
+        database = helper.runMigrationsAndValidate(TEST_DB, 5, true)
+
+        // Verify the old data from v4 was preserved perfectly
+        val cursor = database.query("SELECT * FROM user_cloud_media_provider_selection")
+        assertThat(cursor.count).isEqualTo(1)
+
+        cursor.moveToFirst()
+        assertThat(cursor.getInt(cursor.getColumnIndexOrThrow("userId"))).isEqualTo(0)
+        assertThat(cursor.getString(cursor.getColumnIndexOrThrow("authority")))
+            .isEqualTo("com.example.authority")
+        cursor.close()
+
+        // Verify the new table was created and can be written to
+        // Note: SQLite stores Booleans as integers (1 = true, 0 = false)
+        database.execSQL(
+            "INSERT INTO location_button_default_state (uid, packageName, locationButtonStatus) " +
+                "VALUES ($uid, '$packageName', $locationButtonStatus)"
+        )
+        val locationCursor = database.query("SELECT * FROM location_button_default_state")
+        assertThat(locationCursor.count).isEqualTo(1)
+
+        locationCursor.moveToFirst()
+        assertThat(locationCursor.getInt(locationCursor.getColumnIndexOrThrow("uid")))
+            .isEqualTo(uid)
+        assertThat(locationCursor.getString(locationCursor.getColumnIndexOrThrow("packageName")))
+            .isEqualTo(packageName)
+        assertThat(
+                locationCursor.getInt(locationCursor.getColumnIndexOrThrow("locationButtonStatus"))
+            )
+            .isEqualTo(locationButtonStatus)
+        locationCursor.close()
+    }
+
+    @Test
+    @Throws(IOException::class)
+    fun testMigrateDowngrade5To4() {
+        val uid = 10456
+        val packageName = "com.example.app2"
+        val locationButtonStatus = 0
+
+        // Create the database in version 5
+        database =
+            helper.createDatabase(TEST_DB, 5).apply {
+                // Insert data into both v4 and v5 tables
+                execSQL(
+                    "INSERT INTO `user_cloud_media_provider_selection` " +
+                        "(userId, authority) VALUES (0, 'com.example.authority')"
+                )
+                execSQL(
+                    "INSERT INTO location_button_default_state (uid, packageName, locationButtonStatus) " +
+                        "VALUES ($uid, '$packageName', $locationButtonStatus)"
+                )
+                close()
+            }
+
+        // Run the manual downgrade migration to version 4
+        database =
+            helper.runMigrationsAndValidate(TEST_DB, 4, true, PhotopickerDatabase.MIGRATION_5_4)
+
+        // Verify the old data (from v4) is still preserved
+        val cursor = database.query("SELECT * FROM user_cloud_media_provider_selection")
+        assertThat(cursor.count).isEqualTo(1)
+
+        cursor.moveToFirst()
+        assertThat(cursor.getInt(cursor.getColumnIndexOrThrow("userId"))).isEqualTo(0)
+        assertThat(cursor.getString(cursor.getColumnIndexOrThrow("authority")))
+            .isEqualTo("com.example.authority")
+        cursor.close()
+
+        // Verify the new table (v5) was successfully dropped to prevent crashes
+        val tableCheckCursor =
+            database.query(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name='location_button_default_state'"
+            )
+        assertThat(tableCheckCursor.count).isEqualTo(0)
+        tableCheckCursor.close()
     }
 }
