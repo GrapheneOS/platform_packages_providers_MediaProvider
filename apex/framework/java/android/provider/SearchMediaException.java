@@ -28,7 +28,6 @@ import java.lang.annotation.RetentionPolicy;
 
 /**
  * Represents a failure that occurred during a media search.
- * @hide
  */
 @FlaggedApi(com.android.providers.media.flags.Flags.FLAG_ENABLE_MEDIA_SEARCH)
 @SystemApi

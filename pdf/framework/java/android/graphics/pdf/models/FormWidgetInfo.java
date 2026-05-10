@@ -490,8 +490,6 @@ public final class FormWidgetInfo implements Parcelable {
          * <p>This API is intended exclusively for debugging and testing purposes.
          * It is restricted to test environments because the widget name is a metadata value defined
          * within the PDF document that should not be mutated by external developers.
-         *
-         * @hide
          */
         @TestApi
         @NonNull

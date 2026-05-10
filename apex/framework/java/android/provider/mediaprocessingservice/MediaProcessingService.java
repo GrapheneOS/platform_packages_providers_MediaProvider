@@ -65,8 +65,6 @@ import java.util.Map;
  * The overlayable subset which has this resource is {@code MediaProviderConfig}
  *
  * If no OEM implementation is defined, the default MediaProcessingService implementation is used.
- *
- * @hide
  */
 @SystemApi
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)

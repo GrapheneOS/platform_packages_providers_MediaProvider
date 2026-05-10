@@ -133,14 +133,12 @@ public final class MediaStore {
      * migrations. Interactions that would normally interact with
      * {@link #AUTHORITY} can be redirected to work with the legacy instance
      * using {@link #rewriteToLegacy(Uri)}.
-     *
-     * @hide
      */
     @SystemApi
     public static final String AUTHORITY_LEGACY = "media_legacy";
+
     /**
      * @see #AUTHORITY_LEGACY
-     * @hide
      */
     @SystemApi
     public static final @NonNull Uri AUTHORITY_LEGACY_URI =
@@ -1067,8 +1065,6 @@ public final class MediaStore {
      *
      * <p><strong>NOTE:</strong> You should probably not use this. This action requires the {@link
      * Manifest.permission#GRANT_RUNTIME_PERMISSIONS } permission.
-     *
-     * @hide
      */
     @SystemApi
     public static final String ACTION_USER_SELECT_IMAGES_FOR_APP =
@@ -1638,8 +1634,6 @@ public final class MediaStore {
      * Note that when this flag is set, the published file will not appear in
      * default query until the deferred scan is complete.
      * Most apps shouldn't set this flag.
-     *
-     * @hide
      */
     @SystemApi
     public static final String QUERY_ARG_DEFER_SCAN = "android:query-arg-defer-scan";
@@ -1768,8 +1762,6 @@ public final class MediaStore {
 
     /**
      * Permission that grants ability to trigger update of {@link MediaColumns#OEM_METADATA}.
-     *
-     * @hide
      */
     @FlaggedApi(Flags.FLAG_ENABLE_OEM_METADATA_UPDATE)
     @SystemApi
@@ -1904,7 +1896,6 @@ public final class MediaStore {
      * {@link MediaStore#AUTHORITY_LEGACY}.
      *
      * @see #AUTHORITY_LEGACY
-     * @hide
      */
     @SystemApi
     public static @NonNull Uri rewriteToLegacy(@NonNull Uri uri) {
@@ -6218,8 +6209,6 @@ public final class MediaStore {
     /**
      * Block until any pending operations have finished, such as
      * {@link #scanFile} or {@link #scanVolume} requests.
-     *
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -6230,8 +6219,6 @@ public final class MediaStore {
     /**
      * Perform a blocking scan of the given {@link File}, returning the
      * {@link Uri} of the scanned file.
-     *
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -6243,8 +6230,6 @@ public final class MediaStore {
 
     /**
      * Perform a blocking scan of the given storage volume.
-     *
-     * @hide
      */
     @SystemApi
     @WorkerThread
@@ -6447,8 +6432,6 @@ public final class MediaStore {
      * the latest values in the next scan.
      * Caller can enforce file/volume scan after this to update MediaStore with the latest OEM
      * metadata. If not done, next scan by MediaStore will fetch and update the latest data.
-     *
-     * @hide
      */
     @FlaggedApi(Flags.FLAG_ENABLE_OEM_METADATA_UPDATE)
     @SystemApi

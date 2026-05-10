@@ -49,8 +49,6 @@ import java.util.Objects;
  * and deserialized on the receiving side only when {@link #getEmbeddingVectorList()} is first
  * accessed.
  * </p>
- *
- * @hide
  */
 @SystemApi
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)

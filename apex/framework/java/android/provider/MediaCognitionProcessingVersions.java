@@ -35,8 +35,6 @@ import java.util.Arrays;
  *
  * This will be sent by the implementation of MediaCognitionService in response of
  * {@link MediaCognitionService#onGetProcessingVersions}.
- *
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_MEDIA_COGNITION_SERVICE)

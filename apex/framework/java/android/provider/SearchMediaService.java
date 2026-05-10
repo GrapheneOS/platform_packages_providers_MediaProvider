@@ -71,7 +71,6 @@ import com.android.providers.media.flags.Flags;
  * The overlayable subset which has this resource is {@code MediaProviderConfig}
  *
  * <p> Usage of this class is only supported on devices running Android T (API 33) or higher.
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_ENABLE_MEDIA_SEARCH)

@@ -32,8 +32,6 @@ import com.android.providers.media.flags.Flags;
 /**
  * This is a request made by MediaProvider to the implementation of {@link MediaCognitionService}.
  * This contains request for a single media.
- *
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_MEDIA_COGNITION_SERVICE)

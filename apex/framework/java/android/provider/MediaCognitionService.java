@@ -69,8 +69,6 @@ import java.util.List;
  * OEMs can specify the default MediaCognitionService through runtime resource overlay,
  * by setting value of the resource {@code config_default_media_cognition_service_package}.
  * The overlayable subset which has this resource is {@code MediaProviderConfig}
- *
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_MEDIA_COGNITION_SERVICE)

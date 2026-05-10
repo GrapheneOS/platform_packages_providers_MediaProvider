@@ -34,8 +34,6 @@ import java.util.Objects;
 
 /**
  * Represents a request to process a single media file received by a {@link MediaProcessingService}.
- *
- * @hide
  */
 @SystemApi
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)

@@ -29,8 +29,6 @@ import java.util.List;
  * <p> A callback interface passed to {@link MediaCognitionService} functions which will be
  * used to return results for the methods
  * {@link MediaCognitionService#onProcessMedia(List, android.os.CancellationSignal, MediaCognitionProcessingCallback)}. </p>
- *
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_MEDIA_COGNITION_SERVICE)

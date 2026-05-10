@@ -35,7 +35,6 @@ import java.util.Objects;
 /**
  * Represents an error message from the media processing service, indicating
  * whether the operation is suitable for a retry.
- * @hide
  */
 
 @SystemApi

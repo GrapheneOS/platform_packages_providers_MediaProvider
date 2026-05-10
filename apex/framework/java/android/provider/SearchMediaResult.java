@@ -30,8 +30,6 @@ import java.util.Objects;
 /**
  * Represents a single media item returned from a search query via
  * {@link SearchMediaService}.
- *
- * @hide
  */
 @FlaggedApi(Flags.FLAG_ENABLE_MEDIA_SEARCH)
 @SystemApi

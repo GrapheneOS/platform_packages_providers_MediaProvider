@@ -37,8 +37,6 @@ import java.util.Objects;
 
 /**
  * Utility class to serialize and deserialize a list of EmbeddingVector objects.
- *
- * @hide
  */
 @SystemApi
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)

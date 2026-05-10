@@ -35,8 +35,6 @@ import java.util.Objects;
  * <p>
  * This class contains the original search query and the resulting
  * {@link EmbeddingVector} generated from it.
- *
- * @hide
  */
 @SystemApi
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)

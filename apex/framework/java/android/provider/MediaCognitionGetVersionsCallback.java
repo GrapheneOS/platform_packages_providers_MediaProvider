@@ -26,8 +26,6 @@ import com.android.providers.media.flags.Flags;
  * <p> A callback interface passed to {@link MediaCognitionService} functions which will be
  * used to return results of the method
  * {@link MediaCognitionService#onGetProcessingVersions(MediaCognitionGetVersionsCallback)}. </p>
- *
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_MEDIA_COGNITION_SERVICE)

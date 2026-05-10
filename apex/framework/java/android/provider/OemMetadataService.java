@@ -65,8 +65,6 @@ import java.util.Set;
  * OEMs can specify the default behavior through runtime resource overlay,
  * by setting value of the resource {@code config_default_media_oem_metadata_service_package}.
  * The overlayable subset which has this resource is {@code MediaProviderConfig}
- *
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_ENABLE_OEM_METADATA)
