@@ -17,12 +17,14 @@
 package com.android.providers.media.localsearch;
 
 import static android.provider.BaseColumns._ID;
+import static android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_NONE;
 import static android.provider.MediaStore.Images.ImageColumns.LATITUDE;
 import static android.provider.MediaStore.Images.ImageColumns.LONGITUDE;
 import static android.provider.MediaStore.MediaColumns.GENERATION_MODIFIED;
 import static android.provider.mediaprocessingservice.MediaProcessingService.ProcessingType;
 
 import static com.android.providers.media.MediaProvider.MEDIAPROVIDER_PREFS;
+import static com.android.providers.media.appsearch.MediaItem.PROPERTY_FILE_ID;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.FILE_ID_COLUMN;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.GEN_MODIFIED;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.LOCATION_LABEL_STATUS;
@@ -33,6 +35,10 @@ import static com.android.providers.media.localsearch.MediaProcessingStatus.bulk
 import static com.android.providers.media.localsearch.MediaProcessingStatus.insertMetadataProcessedRowInStatusTable;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.updateLocationLabelStatus;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.updateMediaLabelStatus;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.updateMediaStatusUnsafe;
+import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHORS;
+import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHORS_DATE_TAKEN;
+import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHOR_VOLUME;
 import static com.android.providers.media.localsearch.ProcessingUtils.createAppSearchEmbeddingFromResponse;
 
 import android.content.ComponentName;
@@ -68,6 +74,8 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
+import androidx.appsearch.app.EmbeddingVector;
+import androidx.appsearch.app.GenericDocument;
 import androidx.appsearch.app.SearchResult;
 import androidx.appsearch.app.SearchResults;
 import androidx.appsearch.app.SearchSpec;
@@ -141,6 +149,7 @@ public class ProcessingHelper implements AutoCloseable {
             "maxOrDefault(getScorableProperty(\"" + MediaItem.SCHEMA_TYPE + "\", \""
                     + MediaItem.PROPERTY_DATE_TAKEN + "\"), 0.0)";
 
+    public static volatile boolean sSafetyAnchorsInitialised = false;
 
     final Map<Integer, Integer> mProcessingRequestedPerMediaType;
     final DatabaseHelper mExternalDatabase;
@@ -374,7 +383,7 @@ public class ProcessingHelper implements AutoCloseable {
                 .addFilterSchemas(MediaItem.SCHEMA_TYPE)
                 .setRankingStrategy(EXPR_RANKING_DATE_TAKEN)
                 .setOrder(SearchSpec.ORDER_ASCENDING)
-                .addProjection(MediaItem.SCHEMA_TYPE, List.of(MediaItem.PROPERTY_FILE_ID))
+                .addProjection(MediaItem.SCHEMA_TYPE, List.of(PROPERTY_FILE_ID))
                 .setResultCountPerPage(AppSearchDbManager.MAX_BULK_OPERATIONS_SIZE)
                 .setScorablePropertyRankingEnabled(true)
                 .build();
@@ -389,7 +398,7 @@ public class ProcessingHelper implements AutoCloseable {
 
                 for (SearchResult result : page) {
                     idsToDelete.add(result.getGenericDocument().getPropertyLong(
-                            MediaItem.PROPERTY_FILE_ID));
+                            PROPERTY_FILE_ID));
                     if (idsToDelete.size() == numDocsToDelete) {
                         break;
                     }
@@ -851,6 +860,7 @@ public class ProcessingHelper implements AutoCloseable {
     public void runProcessMediaEmbeddings() {
         Trace.beginSection("MediaProcessing.processMediaEmbeddings");
         try {
+            maybeInitializeSafetyAnchors();
             processMediaEmbeddings();
         } catch (OperationCanceledException e) {
             Log.e(TAG, "Media label processing cancelled", e);
@@ -858,6 +868,65 @@ public class ProcessingHelper implements AutoCloseable {
             Trace.endSection();
         }
     }
+
+    @VisibleForTesting
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
+    void maybeInitializeSafetyAnchors() throws OperationCanceledException {
+        try {
+            if (sSafetyAnchorsInitialised) {
+                return;
+            }
+
+            List<GenericDocument> anchorDocs = mAppSearchDbManager.getDocumentsByFileIds(
+                    new ArrayList<>(SAFETY_ANCHORS.keySet()));
+            if (anchorDocs.size() == SAFETY_ANCHORS.size()) {
+                sSafetyAnchorsInitialised = true;
+                return;
+            }
+
+            Set<Long> existingAnchorIds = anchorDocs.stream()
+                    .map(doc -> doc.getPropertyLong(PROPERTY_FILE_ID)).collect(Collectors.toSet());
+
+            DefaultMediaLabelResolver resolver = getMediaLabelResolver();
+            if (resolver == null) {
+                return;
+            }
+
+            List<MediaItem> newAnchors = new ArrayList<>();
+            boolean anchorGenerationSuccessful = true;
+            for (Map.Entry<Long, String> entry : SAFETY_ANCHORS.entrySet()) {
+                long id = entry.getKey();
+                if (existingAnchorIds.contains(id)) {
+                    continue;
+                }
+
+                String text = entry.getValue();
+                List<EmbeddingVector> embeddings =
+                        resolver.generateEmbeddingForText(text);
+                if (embeddings != null && !embeddings.isEmpty()) {
+                    MediaItem anchorItem = new MediaItem(id, MEDIA_TYPE_NONE,
+                            SAFETY_ANCHORS_DATE_TAKEN, SAFETY_ANCHOR_VOLUME);
+                    anchorItem.setEmbeddings(embeddings);
+                    newAnchors.add(anchorItem);
+                } else {
+                    anchorGenerationSuccessful = false;
+                }
+            }
+
+            if (!newAnchors.isEmpty()) {
+                mAppSearchDbManager.upsertDocuments(newAnchors, /* updateOnly */ false);
+            }
+
+            if (anchorGenerationSuccessful
+                    && (newAnchors.size() + existingAnchorIds.size()) == SAFETY_ANCHORS.size()) {
+                sSafetyAnchorsInitialised = true;
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to initialize safety anchors", e);
+            throw new OperationCanceledException("Failed to initialize safety anchors");
+        }
+    }
+
 
     @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
     private void processMediaEmbeddings() throws OperationCanceledException {
@@ -922,6 +991,7 @@ public class ProcessingHelper implements AutoCloseable {
                 Map<Long, Long> fileIdToGenModifiedMap =
                         fetchCurrentGenModifiedForBatch(db, mediaProcessingRequests);
                 List<MediaItem> mediaItemsToUpsert = new ArrayList<>();
+                List<Long> fileIdsToDelete = new ArrayList<>();
 
                 for (MediaProcessingResponse response : responses) {
                     mCancellationSignal.throwIfCanceled();
@@ -937,10 +1007,27 @@ public class ProcessingHelper implements AutoCloseable {
                         continue;
                     }
 
-                    List<androidx.appsearch.app.EmbeddingVector> appSearchEmbeddings =
+                    List<EmbeddingVector> appSearchEmbeddings =
                             createAppSearchEmbeddingFromResponse(response);
 
                     if (appSearchEmbeddings.isEmpty()) {
+                        updateMediaLabelStatus(db, fileId, /* isSuccess */ false);
+                        updatedGenModified = Math.max(updatedGenModified,
+                                response.getProcessingGenerationNumber());
+                        continue;
+                    }
+
+                    try {
+                        if (!ProcessingUtils.isEmbeddingSafe(mAppSearchDbManager,
+                                appSearchEmbeddings)) {
+                            fileIdsToDelete.add(fileId);
+                            updatedGenModified = Math.max(updatedGenModified,
+                                    response.getProcessingGenerationNumber());
+                            continue;
+                        }
+                    } catch (Exception e) {
+                        Log.e(TAG, "Failed to check if generated embedding is safe. "
+                                + "Retry processing", e);
                         updateMediaLabelStatus(db, fileId, /* isSuccess */ false);
                         updatedGenModified = Math.max(updatedGenModified,
                                 response.getProcessingGenerationNumber());
@@ -958,6 +1045,11 @@ public class ProcessingHelper implements AutoCloseable {
                 }
 
                 try {
+                    if (!fileIdsToDelete.isEmpty()) {
+                        updateMediaStatusUnsafe(db, fileIdsToDelete);
+                        mAppSearchDbManager.deleteDocumentsByFileIds(fileIdsToDelete);
+                    }
+
                     mAppSearchDbManager.upsertDocuments(mediaItemsToUpsert, /* updateOnly */ true);
                 } catch (Exception e) {
                     Log.e(TAG, "Failed to update AppSearch", e);

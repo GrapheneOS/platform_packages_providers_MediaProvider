@@ -181,6 +181,24 @@ public class DefaultMediaLabelResolver {
     }
 
     /**
+     * Generates embedding for the given search text.
+     */
+    @NonNull
+    public List<androidx.appsearch.app.EmbeddingVector> generateEmbeddingForText(
+            @NonNull String text) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
+            throw new UnsupportedOperationException("SDK version not supported");
+        }
+
+        try {
+            return mODIManager.generateEmbeddingForSearchText(text, mCancellationSignal);
+        } catch (Exception e) {
+            Log.e(TAG, "Unable to generate embedding for text string.", e);
+            return new ArrayList<>();
+        }
+    }
+
+    /**
      * Shuts down the executor service. Wait up to 30 seconds for existing tasks to complete
      * before terminating.
      */

@@ -20,7 +20,9 @@ import static com.android.providers.media.MediaProvider.MEDIAPROVIDER_PREFS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_PROCESSING_STATUS_TABLE;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.METADATA_LABEL_STATUS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_UNPROCESSED;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_UNSAFE_MEDIA;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_METADATA_LABEL;
+import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_CHECK_TIMEOUT_MILLIS;
 
 import android.app.ActivityManager;
 import android.content.ContentValues;
@@ -35,20 +37,71 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
+import androidx.appsearch.app.SearchResult;
+import androidx.appsearch.app.SearchResults;
+import androidx.appsearch.app.SearchSpec;
 
 import com.android.providers.media.DatabaseHelper;
 import com.android.providers.media.R;
+import com.android.providers.media.appsearch.AppSearchDbManager;
+import com.android.providers.media.appsearch.MediaItem;
 import com.android.providers.media.flags.Flags;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 public final class ProcessingUtils {
     private static final String TAG = ProcessingUtils.class.getSimpleName();
     private static Optional<Boolean> sIsMediaProcessingSupported = Optional.empty();
     private static Optional<Boolean> sIsDefaultSearchServiceSupported = Optional.empty();
+
+    /**
+     * Checks if the embedding vector list represents a safety risk against the standard safety
+     * anchors.
+     *
+     * @param appSearchDbManager  the database manager instance
+     * @param appSearchEmbeddings the list of embedding vectors to check
+     * @return true if the embeddings do not match the safety anchors, false otherwise
+     */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    public static boolean isEmbeddingSafe(@NonNull AppSearchDbManager appSearchDbManager,
+            List<androidx.appsearch.app.EmbeddingVector> appSearchEmbeddings) throws Exception {
+        if (appSearchDbManager == null) {
+            throw new IllegalArgumentException("AppSearchDbManager should be a non-null instance.");
+        }
+
+        if (appSearchEmbeddings == null || appSearchEmbeddings.isEmpty()) {
+            return true;
+        }
+
+        SearchSpec.Builder builder = new SearchSpec.Builder()
+                .addFilterNamespaces(AppSearchDbManager.NAMESPACE)
+                .addFilterSchemas(MediaItem.SCHEMA_TYPE)
+                .setDefaultEmbeddingSearchMetricType(SearchSpec.EMBEDDING_SEARCH_METRIC_TYPE_COSINE)
+                .setNumericSearchEnabled(true)
+                .setListFilterQueryLanguageEnabled(true)
+                .addEmbeddingParameters(appSearchEmbeddings.get(0))
+                .setResultCountPerPage(1);
+
+        StringBuilder queryBuilder = new StringBuilder();
+        queryBuilder.append(MediaItem.PROPERTY_FILE_ID)
+                .append(" <= -1 AND semanticSearch(getEmbeddingParameter(0), ")
+                .append(ProcessingConstants.SAFETY_SIMILARITY_THRESHOLD).append(", 1.0)");
+
+        try (SearchResults searchResults = appSearchDbManager.searchDocuments(
+                queryBuilder.toString(), builder.build())) {
+            List<SearchResult> page = searchResults.getNextPageAsync()
+                    .get(SAFETY_CHECK_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
+            if (page != null && !page.isEmpty()) {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /**
      * Default search media service is supported only when media processing is also
@@ -190,7 +243,7 @@ public final class ProcessingUtils {
 
     /**
      * Reset processing state for all media files in the media_processing_status table. This
-     * includes updating metadata label gen-modified tracker and processing status column. 
+     * includes updating metadata label gen-modified tracker and processing status column.
      * This allows for metadata labels to be reprocessed on the next processing job run.
      */
     public static void resetProcessingStateOnLocaleChange(Context context,
@@ -199,8 +252,11 @@ public final class ProcessingUtils {
             ContentValues values = new ContentValues();
             values.put(METADATA_LABEL_STATUS, STATUS_UNPROCESSED);
 
+            String whereClause = METADATA_LABEL_STATUS + " != ?";
+            String[] whereArgs = new String[]{String.valueOf(STATUS_UNSAFE_MEDIA)};
+
             int rowsAffected = db.update(MEDIA_PROCESSING_STATUS_TABLE, values,
-                    /* whereClause */ null,  /* whereArgs */ null);
+                    whereClause, whereArgs);
 
             SharedPreferences prefs = context.getSharedPreferences(MEDIAPROVIDER_PREFS,
                     Context.MODE_PRIVATE);

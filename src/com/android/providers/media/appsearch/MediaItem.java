@@ -16,6 +16,12 @@
 
 package com.android.providers.media.appsearch;
 
+import static android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_NONE;
+
+import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHORS;
+import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHORS_DATE_TAKEN;
+import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHOR_VOLUME;
+
 import androidx.annotation.NonNull;
 import androidx.appsearch.app.EmbeddingVector;
 import androidx.appsearch.app.GenericDocument;
@@ -283,6 +289,10 @@ public class MediaItem {
     }
 
     private void validateMediaItem() {
+        if (isSafetyAnchorItem()) {
+            return;
+        }
+
         List<String> invalidFields = new ArrayList<>();
 
         if (this.fileId <= 0) {
@@ -310,6 +320,12 @@ public class MediaItem {
         if (!invalidFields.isEmpty()) {
             throw new IllegalArgumentException("Invalid MediaItem found. Issues: " + invalidFields);
         }
+    }
+
+    private boolean isSafetyAnchorItem() {
+        return SAFETY_ANCHORS.containsKey(this.fileId) && this.mediaType == MEDIA_TYPE_NONE
+                && this.dateTaken == SAFETY_ANCHORS_DATE_TAKEN
+                && SAFETY_ANCHOR_VOLUME.equals(this.volumeName);
     }
 
     public void updateMediaItemFields(MediaItem itemToUpdate) {
