@@ -1359,16 +1359,23 @@ public class PickerDataLayerV2 {
     }
 
     /**
-     * Returns a cursor containing a default empty album response.
+     * Returns a default empty album cursor for a given album ID.
+     * The returned cursor conforms to the standard album response projection
+     * with localized display name.
+     *
+     * @param context The application context.
+     * @param albumId The unique ID of the album.
+     * @return A cursor representing the empty album.
      */
-    public static Cursor getDefaultEmptyAlbum(@NonNull String albumId) {
+    public static Cursor getDefaultEmptyAlbum(@NonNull Context context, @NonNull String albumId) {
         // Conform to the album response projection. Temporary code, this will change once we start
         // caching album metadata.
         final MatrixCursor result = new MatrixCursor(AlbumColumns.ALL_PROJECTION);
         final String[] projectionValue = new String[]{
                 /* albumId */ albumId,
                 /* dateTakenMillis */ Long.toString(Long.MAX_VALUE),
-                /* displayName */ albumId,
+                /* displayName */ PickerMediaDatabaseUtil.getLocalizedDisplayName(
+                        albumId, context, albumId),
                 /* mediaId */ EMPTY_MEDIA_ID,
                 /* count */ "0", // This value is not used anymore
                 /* authority */ null, // Authority is populated in AlbumsCursorWrapper
@@ -1454,7 +1461,7 @@ public class PickerDataLayerV2 {
             localAlbumsMap.put(
                     AlbumColumns.ALBUM_ID_CAMERA,
                     new AlbumsCursorWrapper(
-                            getDefaultEmptyAlbum(AlbumColumns.ALBUM_ID_CAMERA),
+                            getDefaultEmptyAlbum(appContext, AlbumColumns.ALBUM_ID_CAMERA),
                             /* albumAuthority */ localAuthority,
                             /* localAuthority */ localAuthority)
             );
