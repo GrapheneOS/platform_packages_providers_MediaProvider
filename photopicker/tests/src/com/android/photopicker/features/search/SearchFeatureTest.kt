@@ -50,7 +50,10 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.net.toUri
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import com.android.photopicker.R
 import com.android.photopicker.core.ActivityModule
 import com.android.photopicker.core.ApplicationModule
@@ -1692,5 +1695,97 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 )
 
             assertSnackbarIsShown(expectedMessage, composeTestRule)
+        }
+
+    @Test
+    fun testBackPress_searchSuggestions_clearsAndCollapseSearchBar() =
+        testScope.runTest {
+            composeTestRule.setContent {
+                callPhotopickerMain(
+                    featureManager = featureManager,
+                    selection = selection,
+                    events = events,
+                )
+            }
+            composeTestRule.waitForIdle()
+            advanceTimeBy(100)
+
+            val resources = getTestableContext().getResources()
+
+            // Find search bar and click it to focus
+            val searchPlaceholder =
+                resources.getString(R.string.photopicker_search_placeholder_text)
+            composeTestRule.onNodeWithText(searchPlaceholder).performClick()
+            composeTestRule.waitForIdle()
+            advanceTimeBy(100)
+
+            // Type query
+            val searchQuery = "cat"
+            val searchPlaceholderFocused =
+                resources.getString(R.string.photopicker_search_photos_placeholder_text)
+            composeTestRule.onNodeWithText(searchPlaceholderFocused).performTextInput(searchQuery)
+            composeTestRule.waitForIdle()
+            advanceTimeBy(100)
+            closeSoftKeyboard()
+            composeTestRule.waitForIdle()
+
+            // Verify entered searchQuery is in the input
+            composeTestRule.onNodeWithText(searchQuery).assertExists()
+
+            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
+            // Press back should clear query text and collapse search
+            device.pressBack()
+            composeTestRule.waitForIdle()
+            advanceTimeBy(100)
+
+            // Verify search query is cleared with search collapsed (normal placeholder shown,
+            // focused placeholder gone)
+            composeTestRule.onNodeWithText(searchQuery).assertDoesNotExist()
+            composeTestRule.onNodeWithText(searchPlaceholderFocused).assertDoesNotExist()
+            composeTestRule.onNodeWithText(searchPlaceholder).assertExists()
+        }
+
+    @Test
+    fun testBackPress_searchResults_clearsAndCollapseSearchBar() =
+        testScope.runTest {
+            composeTestRule.setContent {
+                callPhotopickerMain(
+                    featureManager = featureManager,
+                    selection = selection,
+                    events = events,
+                )
+            }
+            composeTestRule.waitForIdle()
+            advanceTimeBy(100)
+
+            val resources = getTestableContext().getResources()
+
+            // Click search bar to focus
+            val searchPlaceholder =
+                resources.getString(R.string.photopicker_search_placeholder_text)
+            composeTestRule.onNodeWithText(searchPlaceholder).performClick()
+            composeTestRule.waitForIdle()
+            advanceTimeBy(100)
+
+            // We need to perform a search by clicking a suggestion.
+            // "France" is one of the default suggestions in TestSearchDataServiceImpl
+            val defaultSearchSuggestion = "France"
+            composeTestRule.onNodeWithText(defaultSearchSuggestion).performClick()
+            composeTestRule.waitForIdle()
+            advanceTimeBy(100)
+
+            composeTestRule.onNodeWithText(defaultSearchSuggestion).assertExists()
+
+            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
+            // Press back should clear query and collapse search taking back to the main grid.
+            device.pressBack()
+            composeTestRule.waitForIdle()
+            advanceTimeBy(100)
+
+            // Verify query is cleared, and search is collapsed
+            composeTestRule.onNodeWithText(defaultSearchSuggestion).assertDoesNotExist()
+            composeTestRule.onNodeWithText(searchPlaceholder).assertExists()
         }
 }

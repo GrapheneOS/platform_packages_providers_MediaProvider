@@ -444,6 +444,7 @@ fun PhotopickerDesktop(
  *   the UI has been created with is invalid
  * @param onMediaSelectionConfirmed A callback to pass to the [Location.SELECTION_BAR] to indicate
  *   the user has indicated the media selection is final.
+ * @param navController The [NavHostController] to be used for navigation within the Photopicker.
  */
 @Composable
 fun PhotopickerApp(
