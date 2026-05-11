@@ -52,7 +52,7 @@ public class MediaProcessingWorkScheduler extends Worker {
     static final String MEDIA_PROCESSING_JOB_INTERVAL_PREF =
             "media_processing_job_interval_hours";
     private static final int DEFAULT_WORK_INTERVAL_HOURS = 6;
-    private Optional<ProcessingHelper> mProcessingHelper;
+    private Optional<ProcessingHelper> mProcessingHelper = Optional.empty();
     private final Context mContext;
 
     public MediaProcessingWorkScheduler(@NonNull Context context,
