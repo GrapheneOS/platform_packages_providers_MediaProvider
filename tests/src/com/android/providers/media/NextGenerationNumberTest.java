@@ -63,6 +63,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeoutException;
 
 @RunWith(AndroidJUnit4.class)
 @RequiresFlagsEnabled({Flags.FLAG_ENABLE_NEXT_GENERATION_NUMBER,
@@ -164,7 +165,18 @@ public class NextGenerationNumberTest {
             // New entries will be created in files table
             mUiDevice.executeShellCommand("pm clear --user " + mContext.getUserId() + " "
                     + getMediaProviderPackageName());
-            SystemClock.sleep(20_000); // wait for media provider to come up
+            long startTime = System.currentTimeMillis();
+            long timeout = 40_000; // 40 seconds
+            while (!Environment.getExternalStorageState().equals(Environment.MEDIA_MOUNTED)) {
+                if (System.currentTimeMillis() - startTime > timeout) {
+                    throw new TimeoutException(
+                            "Timed out waiting for external storage to be mounted");
+                }
+                SystemClock.sleep(1000); // Poll every second
+            }
+            MediaStore.scanVolume(mContext.getContentResolver(), VOLUME_EXTERNAL_PRIMARY);
+            MediaStore.waitForIdle(mContext.getContentResolver());
+
 
             for (int i = 0; i < 3; i++) {
                 File f = files.get(i);
