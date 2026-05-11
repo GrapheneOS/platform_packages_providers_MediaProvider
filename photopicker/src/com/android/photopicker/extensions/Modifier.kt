@@ -127,9 +127,15 @@ fun Modifier.transferScrollableTouchesToHostInEmbedded(
     state: ScrollableState,
     isExpanded: State<Boolean>,
     host: SurfaceControlViewHost,
+    isEmbeddedScrollingInCollapsedEnabled: Boolean = false,
 ): Modifier {
     return this then
-        transferTouchesToSurfaceControlViewHost(state = state, isExpanded = isExpanded, host = host)
+        transferTouchesToSurfaceControlViewHost(
+            state = state,
+            isExpanded = isExpanded,
+            host = host,
+            isEmbeddedScrollingInCollapsedEnabled = isEmbeddedScrollingInCollapsedEnabled,
+        )
 }
 
 /**
@@ -193,6 +199,7 @@ private fun Modifier.transferTouchesToSurfaceControlViewHost(
     isExpanded: State<Boolean>?,
     host: SurfaceControlViewHost,
     pass: PointerEventPass = PointerEventPass.Initial,
+    isEmbeddedScrollingInCollapsedEnabled: Boolean = false,
 ): Modifier {
 
     val pointerInputModifier =
@@ -274,7 +281,7 @@ private fun Modifier.transferTouchesToSurfaceControlViewHost(
 
                                 // If the scrollable object is collapsed and vertical touchSlop has
                                 // been passed, touches should be transferred.
-                                isGridCollapsed -> true
+                                isGridCollapsed && !isEmbeddedScrollingInCollapsedEnabled -> true
 
                                 // If the scrollable object isExpanded, scrolled to the first item
                                 // and the gesture direction was up (to collapse the Photopicker)

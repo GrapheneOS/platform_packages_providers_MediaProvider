@@ -22,6 +22,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.platform.test.annotations.DisableFlags
+import android.platform.test.annotations.EnableFlags
+import android.platform.test.flag.junit.SetFlagsRule
 import android.provider.MediaStore
 import android.view.SurfaceControlViewHost
 import androidx.compose.foundation.clickable
@@ -100,6 +103,7 @@ import com.android.photopicker.extensions.toMediaGridItemFromMedia
 import com.android.photopicker.inject.PhotopickerTestModule
 import com.android.photopicker.util.test.MockContentProviderWrapper
 import com.android.photopicker.util.test.whenever
+import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import dagger.Module
@@ -159,6 +163,7 @@ class MediaGridTest {
     @get:Rule(order = 0) var hiltRule = HiltAndroidRule(this)
     @get:Rule(order = 1) val composeTestRule = createComposeRule()
     @get:Rule(order = 2) val glideRule = GlideTestRule()
+    @get:Rule(order = 3) var setFlagsRule = SetFlagsRule()
 
     private val START_DESTINATION_TEXT = "Start Destination"
     private val PREVIEW_SCREEN_TEXT_PREFIX = "Preview Screen for "
@@ -1428,6 +1433,7 @@ class MediaGridTest {
 
     /** Ensures that touches are transferring for embedded when swipe up in collapsed mode */
     @Test
+    @DisableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS, Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     fun testTouchesAreTransferringToHostInEmbedded_CollapsedMode_SwipeUp() = runTest {
         val selection =
@@ -1469,6 +1475,7 @@ class MediaGridTest {
 
     /** Ensures that touches are transferring for embedded when swipe down in collapsed mode */
     @Test
+    @DisableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS, Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2)
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     fun testTouchesAreTransferringToHostInEmbedded_CollapsedMode_SwipeDown() = runTest {
         val selection =
@@ -1784,6 +1791,158 @@ class MediaGridTest {
             )
             .that(areItemsInSameRow("pinch_media_2", "pinch_media_3"))
             .isFalse()
+    }
+
+    /** Ensures that touches are not transferring for embedded when swipe up in collapsed mode */
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS, Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun doesNotTransferTouch_onSwipeUp_whenEmbeddedCollapsedAndScrollEnabled() = runTest {
+        val selection =
+            SelectionImpl<Media>(
+                scope = backgroundScope,
+                configuration = provideTestConfigurationFlow(scope = backgroundScope),
+                preSelectedMedia = TestDataServiceImpl().preSelectionMediaData,
+            )
+        val photopickerConfiguration: PhotopickerConfiguration =
+            TestPhotopickerConfiguration.build {
+                runtimeEnv(PhotopickerRuntimeEnv.EMBEDDED)
+                embeddedCollapsedModeScrollingEnabled(true)
+            }
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalPhotopickerConfiguration provides photopickerConfiguration,
+                LocalEmbeddedState provides testEmbeddedStateWithHostInCollapsedState,
+            ) {
+                PhotopickerTheme(isDarkTheme = false, config = photopickerConfiguration) {
+                    grid(/* selection= */ selection, /* onItemClick= */ {})
+                }
+            }
+        }
+
+        val mediaGrid = composeTestRule.onNode(hasTestTag(MEDIA_GRID_TEST_TAG))
+
+        mediaGrid.performTouchInput { swipeUp() }
+        composeTestRule.waitForIdle()
+        mediaGrid.assertIsDisplayed()
+        // Verify whether the method to transfer touch events is not invoked during testing
+        @Suppress("DEPRECATION")
+        verify(mockSurfaceControlViewHost, never()).transferTouchGestureToHost()
+    }
+
+    /** Ensures that touches are not transferring for embedded when swipe down in collapsed mode */
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS, Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun doesNotTransferTouch_onSwipeDown_whenEmbeddedCollapsedAndScrollEnabled() = runTest {
+        val selection =
+            SelectionImpl<Media>(
+                scope = backgroundScope,
+                configuration = provideTestConfigurationFlow(scope = backgroundScope),
+                preSelectedMedia = TestDataServiceImpl().preSelectionMediaData,
+            )
+        val photopickerConfiguration: PhotopickerConfiguration =
+            TestPhotopickerConfiguration.build {
+                runtimeEnv(PhotopickerRuntimeEnv.EMBEDDED)
+                embeddedCollapsedModeScrollingEnabled(true)
+            }
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalPhotopickerConfiguration provides photopickerConfiguration,
+                LocalEmbeddedState provides testEmbeddedStateWithHostInCollapsedState,
+            ) {
+                PhotopickerTheme(isDarkTheme = false, config = photopickerConfiguration) {
+                    grid(/* selection= */ selection, /* onItemClick= */ {})
+                }
+            }
+        }
+
+        val mediaGrid = composeTestRule.onNode(hasTestTag(MEDIA_GRID_TEST_TAG))
+
+        mediaGrid.performTouchInput { swipeDown() }
+        composeTestRule.waitForIdle()
+        mediaGrid.assertIsDisplayed()
+        // Verify whether the method to transfer touch events is not invoked during testing
+        @Suppress("DEPRECATION")
+        verify(mockSurfaceControlViewHost, never()).transferTouchGestureToHost()
+    }
+
+    /** Ensures that touches are transferring for embedded when swipe up in collapsed mode */
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS, Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun transfersTouchToHost_onSwipeUp_whenEmbeddedCollapsedAndScrollDisabled() = runTest {
+        val selection =
+            SelectionImpl<Media>(
+                scope = backgroundScope,
+                configuration = provideTestConfigurationFlow(scope = backgroundScope),
+                preSelectedMedia = TestDataServiceImpl().preSelectionMediaData,
+            )
+        val photopickerConfiguration: PhotopickerConfiguration =
+            TestPhotopickerConfiguration.build {
+                runtimeEnv(PhotopickerRuntimeEnv.EMBEDDED)
+                embeddedCollapsedModeScrollingEnabled(false)
+            }
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalPhotopickerConfiguration provides photopickerConfiguration,
+                LocalEmbeddedState provides testEmbeddedStateWithHostInCollapsedState,
+            ) {
+                PhotopickerTheme(isDarkTheme = false, config = photopickerConfiguration) {
+                    grid(/* selection= */ selection, /* onItemClick= */ {})
+                }
+            }
+        }
+
+        val mediaGrid = composeTestRule.onNode(hasTestTag(MEDIA_GRID_TEST_TAG))
+
+        mediaGrid.performTouchInput { swipeUp() }
+        composeTestRule.waitForIdle()
+        mediaGrid.assertIsDisplayed()
+        // Verify whether the method to transfer touch events is not invoked during testing
+        @Suppress("DEPRECATION")
+        verify(mockSurfaceControlViewHost, atLeast(1)).transferTouchGestureToHost()
+    }
+
+    /** Ensures that touches are transferring for embedded when swipe down in collapsed mode */
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS, Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun transfersTouchToHost_onSwipeDown_whenEmbeddedCollapsedAndScrollDisabled() = runTest {
+        val selection =
+            SelectionImpl<Media>(
+                scope = backgroundScope,
+                configuration = provideTestConfigurationFlow(scope = backgroundScope),
+                preSelectedMedia = TestDataServiceImpl().preSelectionMediaData,
+            )
+        val photopickerConfiguration: PhotopickerConfiguration =
+            TestPhotopickerConfiguration.build {
+                runtimeEnv(PhotopickerRuntimeEnv.EMBEDDED)
+                embeddedCollapsedModeScrollingEnabled(false)
+            }
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalPhotopickerConfiguration provides photopickerConfiguration,
+                LocalEmbeddedState provides testEmbeddedStateWithHostInCollapsedState,
+            ) {
+                PhotopickerTheme(isDarkTheme = false, config = photopickerConfiguration) {
+                    grid(/* selection= */ selection, /* onItemClick= */ {})
+                }
+            }
+        }
+
+        val mediaGrid = composeTestRule.onNode(hasTestTag(MEDIA_GRID_TEST_TAG))
+
+        mediaGrid.performTouchInput { swipeDown() }
+        composeTestRule.waitForIdle()
+        mediaGrid.assertIsDisplayed()
+        // Verify whether the method to transfer touch events is not invoked during testing
+        @Suppress("DEPRECATION")
+        verify(mockSurfaceControlViewHost, atLeast(1)).transferTouchGestureToHost()
     }
 
     @Test

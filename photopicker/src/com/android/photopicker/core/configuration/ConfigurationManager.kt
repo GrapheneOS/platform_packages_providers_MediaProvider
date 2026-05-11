@@ -475,6 +475,8 @@ class ConfigurationManager(
             PICKER_SELECTION_PARAMS_ENABLED =
                 Flags.enablePhotopickerSelectionParamsApi() &&
                     Flags.enablePhotopickerSelectionParamsUsage(),
+            EMBEDDED_PICKER_V2_ENABLED =
+                Flags.enableEmbeddedPickerV2Apis() && Flags.enableEmbeddedPickerV2(),
         )
     }
 
