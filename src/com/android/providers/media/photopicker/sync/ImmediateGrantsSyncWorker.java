@@ -72,11 +72,13 @@ public class ImmediateGrantsSyncWorker extends Worker {
             final String[] mimeTypes = getInputData().getStringArray(EXTRA_MIME_TYPES);
             checkIsWorkerStopped();
             if (callingPackageUid != -1) {
+                // executeGrantsSync will clear grants unconditionally, and only sync if
+                // shouldSyncGrants is true.
                 PickerSyncController.getInstanceOrThrow().executeGrantsSync(
                         shouldSyncGrants,
                         callingPackageUid,
                         mimeTypes);
-                Log.i(TAG, "Completed immediate picker grants sync from external database. ");
+                Log.i(TAG, "Completed immediate picker grants sync from external database.");
             } else {
                 // Having package uid is a must to execute sync for grants.
                 return Result.failure();
