@@ -183,18 +183,34 @@ class ConfigurationManager(
          * object
          */
         var highlightQueryResultsParams = getEmbeddedHighlightQueryResultsParams(featureInfo)
-        // Accommodate opening directly to album media page. We don't need to validate the album
-        // here since it's already done when the highlight params are extracted.
-        val startDestination =
-            if (
+
+        fun getDefaultOrHighlightDestination(): PhotopickerDestinations {
+            return if (
                 highlightQueryResultsParams.queryResultsHighlightType ==
                     QueryResultsHighlightType.HIGHLIGHT_MEDIA_RESULTS &&
                     highlightQueryResultsParams.queryResultsHighlightQuery is HighlightQuery.Album
             ) {
                 PhotopickerDestinations.HIGHLIGHT_ALBUM_MEDIA_GRID
             } else {
-                PhotopickerDestinations.DEFAULT
+                if (Flags.enableEmbeddedPickerV2Apis()) {
+                    PhotopickerDestinations.PHOTO_GRID
+                } else {
+                    PhotopickerDestinations.DEFAULT
+                }
             }
+        }
+
+        val startDestination =
+            if (Flags.enableEmbeddedPickerV2Apis()) {
+                when (featureInfo.launchTab) {
+                    EmbeddedPhotoPickerFeatureInfo.TAB_ALBUMS -> PhotopickerDestinations.ALBUM_GRID
+                    EmbeddedPhotoPickerFeatureInfo.TAB_IMAGES -> PhotopickerDestinations.PHOTO_GRID
+                    else -> getDefaultOrHighlightDestination()
+                }
+            } else {
+                getDefaultOrHighlightDestination()
+            }
+
         val launchedInExpandedState = featureInfo.isPickerLaunchedInExpandedState
 
         // Check if calling app is requesting access to metadata

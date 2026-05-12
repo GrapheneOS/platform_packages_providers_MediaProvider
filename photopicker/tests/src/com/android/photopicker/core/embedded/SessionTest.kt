@@ -76,6 +76,7 @@ import com.android.photopicker.core.ViewModelModule
 import com.android.photopicker.core.configuration.ConfigurationManager
 import com.android.photopicker.core.configuration.PhotopickerRuntimeEnv
 import com.android.photopicker.core.glide.GlideTestRule
+import com.android.photopicker.core.navigation.PhotopickerDestinations
 import com.android.photopicker.core.selection.Selection
 import com.android.photopicker.data.DataService
 import com.android.photopicker.data.TestDataServiceImpl
@@ -616,6 +617,9 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
                 )
                 .that(configuration.embeddedUiCustomizationParams)
                 .isNull()
+            assertWithMessage("Expected configuration to contain default start destination")
+                .that(configuration.startDestination)
+                .isEqualTo(PhotopickerDestinations.PHOTO_GRID)
         }
 
     @Test
@@ -672,6 +676,32 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
                 .isEqualTo(PhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16)
         }
     }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    fun testSessionSetsStartDestinationInConfiguration() =
+        testScope.runTest {
+            val component = embeddedServiceComponentBuilder.build()
+            val entryPoint = EntryPoints.get(component, Session.EmbeddedEntryPoint::class.java)
+
+            // Create a session with the component and let it initialize.
+            getSessionUnderTest(component)
+            advanceTimeBy(100)
+
+            val featureInfo =
+                EmbeddedPhotoPickerFeatureInfo.Builder()
+                    .setLaunchTab(EmbeddedPhotoPickerFeatureInfo.TAB_ALBUMS)
+                    .build()
+            entryPoint.configurationManager().get().setEmbeddedPhotopickerFeatureInfo(featureInfo)
+            advanceTimeBy(100)
+
+            val configuration = entryPoint.configurationManager().get().configuration.value
+            assertWithMessage(
+                    "Expected configuration to contain the selected destination params value"
+                )
+                .that(configuration.startDestination)
+                .isEqualTo(PhotopickerDestinations.ALBUM_GRID)
+        }
 
     @Test
     @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_API)

@@ -17,6 +17,7 @@ package android.widget.photopicker {
     method @FlaggedApi("com.android.providers.media.flags.enable_picker_highlight_search_results_apis") @NonNull public String getHighlightAlbumId();
     method @FlaggedApi("com.android.providers.media.flags.enable_picker_highlight_search_results_apis") @NonNull public String getHighlightSearchMediaTextQuery();
     method @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_expanded_highlight_type_api") public int getHighlightType();
+    method @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_v2_apis") public int getLaunchTab();
     method public int getMaxSelectionLimit();
     method @NonNull public java.util.List<String> getMimeTypes();
     method @NonNull public java.util.List<android.net.Uri> getPreSelectedUris();
@@ -29,6 +30,9 @@ package android.widget.photopicker {
     method @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_expanded_highlight_type_api") public boolean isPickerLaunchedInExpandedState();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo> CREATOR;
+    field @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_v2_apis") public static final int TAB_ALBUMS = 0; // 0x0
+    field @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_v2_apis") public static final int TAB_IMAGES = 1; // 0x1
+    field @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_v2_apis") public static final int TAB_UNSET = -1; // 0xffffffff
   }
 
   @FlaggedApi("com.android.providers.media.flags.enable_embedded_photopicker") public static final class EmbeddedPhotoPickerFeatureInfo.Builder {
@@ -41,6 +45,7 @@ package android.widget.photopicker {
     method @FlaggedApi("com.android.providers.media.flags.enable_picker_highlight_search_results_apis") @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setHighlightAlbumId(@NonNull String);
     method @FlaggedApi("com.android.providers.media.flags.enable_picker_highlight_search_results_apis") @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setHighlightSearchMediaTextQuery(@NonNull String);
     method @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_expanded_highlight_type_api") @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setHighlightType(int);
+    method @FlaggedApi("com.android.providers.media.flags.enable_embedded_picker_v2_apis") @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setLaunchTab(int);
     method @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setMaxSelectionLimit(@IntRange(from=1) int);
     method @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setMimeTypes(@NonNull java.util.List<String>);
     method @NonNull public android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.Builder setOrderedSelection(boolean);
