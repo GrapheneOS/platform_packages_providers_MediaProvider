@@ -21,6 +21,7 @@ import static android.app.ondeviceintelligence.embedding.EmbeddingModel.MODALITY
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doAnswer;
 
 import android.app.ondeviceintelligence.Feature;
 import android.app.ondeviceintelligence.embedding.EmbeddingModel;
@@ -80,8 +81,19 @@ public class TestDefaultMediaLabelResolver extends DefaultMediaLabelResolver {
      */
     public void mockGenerateEmbeddingsForMedia(Uri testUri,
             List<EmbeddingVector> testEmbeddingResponse) {
-        when(mODIMWrapper.generateEmbeddingsForMedia(any(), any())).thenReturn(
+        when(mODIMWrapper.generateEmbeddingsForMedia(any(), any(), any())).thenReturn(
                 Map.of(testUri, testEmbeddingResponse));
+    }
+
+    /**
+     * Mocks the embedding generation failure for a specific media URI with an error code.
+     */
+    public void mockGenerateEmbeddingsForMediaFailure(Uri testUri, int errorCode) {
+        doAnswer(invocation -> {
+            Map<Uri, Integer> errorCodes = invocation.getArgument(1);
+            errorCodes.put(testUri, errorCode);
+            return Map.of();
+        }).when(mODIMWrapper).generateEmbeddingsForMedia(any(), any(), any());
     }
 
     /**
@@ -92,7 +104,7 @@ public class TestDefaultMediaLabelResolver extends DefaultMediaLabelResolver {
      */
     public void mockGenerateImageDescriptionForMedia(Uri testUri,
             List<String> descriptionResponse) {
-        when(mODIMWrapper.generateImageDescriptionForMedia(any(), any())).thenReturn(
+        when(mODIMWrapper.generateImageDescriptionForMedia(any(), any(), any())).thenReturn(
                 Map.of(testUri, descriptionResponse));
     }
 
@@ -105,5 +117,16 @@ public class TestDefaultMediaLabelResolver extends DefaultMediaLabelResolver {
     public void mockGenerateEmbeddingForText(String text,
             List<androidx.appsearch.app.EmbeddingVector> embeddings) {
         when(mODIMWrapper.generateEmbeddingForSearchText(eq(text), any())).thenReturn(embeddings);
+    }
+
+    /**
+     * Mocks the image description generation failure for a specific media URI with an error code.
+     */
+    public void mockGenerateImageDescriptionForMediaFailure(Uri testUri, int errorCode) {
+        doAnswer(invocation -> {
+            Map<Uri, Integer> errorCodes = invocation.getArgument(1);
+            errorCodes.put(testUri, errorCode);
+            return Map.of();
+        }).when(mODIMWrapper).generateImageDescriptionForMedia(any(), any(), any());
     }
 }

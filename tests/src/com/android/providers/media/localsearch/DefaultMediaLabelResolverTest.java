@@ -16,6 +16,7 @@
 
 package com.android.providers.media.localsearch;
 
+import static android.app.ondeviceintelligence.OnDeviceIntelligenceException.PROCESSING_ERROR_BAD_DATA;
 import static android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE;
 
 import static com.android.providers.media.MediaProvider.MEDIAPROVIDER_PREFS;
@@ -57,7 +58,9 @@ import org.junit.runner.RunWith;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @RunWith(AndroidJUnit4.class)
 @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
@@ -124,7 +127,7 @@ public class DefaultMediaLabelResolverTest {
         MediaProcessingRequest request = new MediaProcessingRequest(testUri, MEDIA_TYPE_IMAGE,
                 100L);
         List<MediaProcessingResponse> responses = mMediaLabelResolver.generateEmbeddingsForMedia(
-                List.of(request));
+                List.of(request), /* failedUriToErrorCodeMap */ new HashMap<>());
         assertThat(responses).hasSize(1);
 
         MediaProcessingResponse response = responses.get(0);
@@ -137,9 +140,33 @@ public class DefaultMediaLabelResolverTest {
     }
 
     @Test
+    public void testGenerateEmbeddingsForMedia_failure() throws Exception {
+        Uri testUri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY, 12345L);
+
+        // Mock ImageDescription generation
+        String testDescription = "A test image description";
+        mMediaLabelResolver.mockGenerateImageDescriptionForMedia(testUri, List.of(testDescription));
+
+        // Mock Embedding generation permanent failure
+        mMediaLabelResolver.mockGenerateEmbeddingsForMediaFailure(testUri,
+                PROCESSING_ERROR_BAD_DATA);
+
+        MediaProcessingRequest request = new MediaProcessingRequest(testUri, MEDIA_TYPE_IMAGE,
+                100L);
+        Map<Uri, Integer> failedUriToErrorCodeMap = new HashMap<>();
+        List<MediaProcessingResponse> responses = mMediaLabelResolver.generateEmbeddingsForMedia(
+                List.of(request), failedUriToErrorCodeMap);
+
+        // DefaultMediaLabelResolver only returns successful responses
+        assertThat(responses).isEmpty();
+        assertThat(failedUriToErrorCodeMap.getOrDefault(testUri, 0))
+                .isEqualTo(PROCESSING_ERROR_BAD_DATA);
+    }
+
+    @Test
     public void testGenerateEmbeddingsForMedia_emptyRequests() {
         List<MediaProcessingResponse> responses = mMediaLabelResolver.generateEmbeddingsForMedia(
-                Collections.emptyList());
+                Collections.emptyList(),  /* failedUriToErrorCodeMap */ new HashMap<>());
         assertThat(responses).isEmpty();
     }
 

@@ -68,6 +68,14 @@ public class MediaProcessingStatus {
     public static final int RETRY_LIMIT = 3;
 
     public static final int STATUS_UNPROCESSED = 0;
+
+    /**
+     * The status value indicates that the media file failed processing with a permanent error.
+     * <p> If a media file has status value STATUS_NON_RETRYABLE, it should not be tried again for
+     * that processing type.
+     */
+    public static final int STATUS_NON_RETRYABLE = 997;
+
     /**
      * The status value indicates that the media file is unsafe for search and should not be
      * indexed.
@@ -183,9 +191,9 @@ public class MediaProcessingStatus {
      * <p> If a media file has status value STATUS_UNSAFE_MEDIA, it should not be queried for
      * any further processing
      */
-    public static boolean updateMediaStatusUnsafe(SQLiteDatabase db, List<Long> mediaIds) {
+    public static void updateMediaStatusUnsafe(SQLiteDatabase db, List<Long> mediaIds) {
         if (mediaIds == null || mediaIds.isEmpty()) {
-            return true;
+            return;
         }
 
         String listOfIds = TextUtils.join(",", Collections.nCopies(mediaIds.size(), "?"));
@@ -199,10 +207,32 @@ public class MediaProcessingStatus {
         values.put(LOCATION_LABEL_STATUS, STATUS_UNSAFE_MEDIA);
         values.put(MEDIA_LABEL_STATUS, STATUS_UNSAFE_MEDIA);
 
-        int rowsUpdated = db.update(MEDIA_PROCESSING_STATUS_TABLE, values, selection,
-                selectionArgs);
+        db.update(MEDIA_PROCESSING_STATUS_TABLE, values, selection, selectionArgs);
+    }
 
-        return (rowsUpdated == mediaIds.size());
+    /**
+     * Updates all processing statuses for a media file to {@code STATUS_NON_RETRYABLE}.
+     * The status value indicates that the media file failed processing with a permanent error.
+     *
+     * <p> If a media file has status value STATUS_NON_RETRYABLE, it should not be tried again for
+     * that processing type.
+     */
+    public static void updateLabelStatusNonRetryable(SQLiteDatabase db, List<Long> mediaIds,
+            String statusColumn) {
+        if (mediaIds == null || mediaIds.isEmpty()) {
+            return;
+        }
+
+        String listOfIds = TextUtils.join(",", Collections.nCopies(mediaIds.size(), "?"));
+        final String selection = FILE_ID_COLUMN + " IN (" + listOfIds + ")";
+
+        final String[] selectionArgs = mediaIds.stream().map(String::valueOf).toArray(
+                String[]::new);
+
+        final ContentValues values = new ContentValues();
+        values.put(statusColumn, STATUS_NON_RETRYABLE);
+
+        db.update(MEDIA_PROCESSING_STATUS_TABLE, values, selection, selectionArgs);
     }
 
     /**

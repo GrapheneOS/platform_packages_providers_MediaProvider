@@ -24,6 +24,7 @@ import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDI
 import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_PROCESSING_STATUS_TABLE;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.METADATA_LABEL_STATUS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_COMPLETED;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_NON_RETRYABLE;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_UNPROCESSED;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_UNSAFE_MEDIA;
 import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHORS;
@@ -42,6 +43,7 @@ import static org.junit.Assume.assumeNotNull;
 import static org.junit.Assume.assumeTrue;
 import static org.mockito.Mockito.mock;
 
+import android.app.ondeviceintelligence.OnDeviceIntelligenceException;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -392,6 +394,88 @@ public class ProcessingHelperTest {
         // 8. Verify SharedPreferences updated
         long lastGen = mProcessingHelper.mPrefs.getLong(LAST_GEN_MODIFIED_WITH_MEDIA_LABEL, -1);
         assertEquals(genModified, lastGen);
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    public void testProcessMediaEmbeddings_nonRetryableError() throws Exception {
+        // 1. Insert test image file
+        long genModified = 300L;
+        String fileName = "media_label_test_err" + System.currentTimeMillis() + ".jpg";
+        long fileId = insertFile(FileColumns.MEDIA_TYPE_IMAGE, fileName,
+                "/storage/emulated/0/DCIM/" + fileName, genModified, null, null);
+        Uri uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY, fileId);
+
+        // 2. Insert status row
+        mProcessingHelper.runProcessMetadataLabels();
+
+        // 3. Mock resolver to fail with permanent error
+        mMediaLabelResolver.mockGenerateImageDescriptionForMedia(uri, List.of("description"));
+        mMediaLabelResolver.mockGenerateEmbeddingsForMediaFailure(uri,
+                OnDeviceIntelligenceException.PROCESSING_ERROR_BAD_DATA);
+
+        // 4. Run processing
+        mProcessingHelper.runProcessMediaEmbeddings();
+
+        // 5. Verify status updated to Unretryable
+        mDatabaseHelper.runWithoutTransaction((db) -> {
+            try (Cursor c = db.query(MEDIA_PROCESSING_STATUS_TABLE,
+                    new String[]{MEDIA_LABEL_STATUS}, FILE_ID_COLUMN + "=?",
+                    new String[]{String.valueOf(fileId)}, null, null, null)) {
+                assertThat(c.moveToFirst()).isTrue();
+                assertThat(c.getInt(0)).isEqualTo(STATUS_NON_RETRYABLE);
+            }
+            return null;
+        });
+
+        // 6. Verify AppSearch was NOT updated (no embeddings)
+        List<GenericDocument> results = mAppSearchDbManager.getDocumentsByFileIds(List.of(fileId));
+        assertThat(results).hasSize(1);
+        GenericDocument doc = results.get(0);
+        androidx.appsearch.app.EmbeddingVector[] embeddings = doc.getPropertyEmbeddingArray(
+                MediaItem.PROPERTY_EMBEDDINGS);
+        assertThat(embeddings).isNull();
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    public void testProcessMediaEmbeddings_retryableError() throws Exception {
+        // 1. Insert test image file
+        long genModified = 300L;
+        String fileName = "media_label_test_retry" + System.currentTimeMillis() + ".jpg";
+        long fileId = insertFile(FileColumns.MEDIA_TYPE_IMAGE, fileName,
+                "/storage/emulated/0/DCIM/" + fileName, genModified, null, null);
+        Uri uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY, fileId);
+
+        // 2. Insert status row
+        mProcessingHelper.runProcessMetadataLabels();
+
+        // 3. Mock resolver to fail with retryable error
+        mMediaLabelResolver.mockGenerateImageDescriptionForMedia(uri, List.of("description"));
+        mMediaLabelResolver.mockGenerateEmbeddingsForMediaFailure(uri,
+                OnDeviceIntelligenceException.PROCESSING_ERROR_BUSY);
+
+        // 4. Run processing
+        mProcessingHelper.runProcessMediaEmbeddings();
+
+        // 5. Verify status updated to 1 (failed once, retryable)
+        mDatabaseHelper.runWithoutTransaction((db) -> {
+            try (Cursor c = db.query(MEDIA_PROCESSING_STATUS_TABLE,
+                    new String[]{MEDIA_LABEL_STATUS}, FILE_ID_COLUMN + "=?",
+                    new String[]{String.valueOf(fileId)}, null, null, null)) {
+                assertThat(c.moveToFirst()).isTrue();
+                assertThat(c.getInt(0)).isEqualTo(1); // Retry count incremented to 1
+            }
+            return null;
+        });
+
+        // 6. Verify AppSearch was NOT updated
+        List<GenericDocument> results = mAppSearchDbManager.getDocumentsByFileIds(List.of(fileId));
+        assertThat(results).hasSize(1);
+        GenericDocument doc = results.get(0);
+        androidx.appsearch.app.EmbeddingVector[] embeddings = doc.getPropertyEmbeddingArray(
+                MediaItem.PROPERTY_EMBEDDINGS);
+        assertThat(embeddings).isNull();
     }
 
     @Test

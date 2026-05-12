@@ -135,7 +135,8 @@ public class DefaultMediaLabelResolver {
      */
     @NonNull
     public List<MediaProcessingResponse> generateEmbeddingsForMedia(
-            @NonNull List<MediaProcessingRequest> requests) {
+            @NonNull List<MediaProcessingRequest> requests,
+            @NonNull Map<Uri, Integer> failedUriToErrorCodeMap) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
             throw new UnsupportedOperationException("SDK version not supported");
         }
@@ -157,11 +158,11 @@ public class DefaultMediaLabelResolver {
 
             Map<Uri, List<String>> uriToDescriptionMap =
                     mODIManager.generateImageDescriptionForMedia(requestedUris,
-                            mCancellationSignal);
+                            failedUriToErrorCodeMap, mCancellationSignal);
 
             Map<Uri, List<EmbeddingVector>> uriToEmbeddingVectorMap =
                     mODIManager.generateEmbeddingsForMedia(uriToDescriptionMap,
-                            mCancellationSignal);
+                            failedUriToErrorCodeMap, mCancellationSignal);
 
             List<MediaProcessingResponse> responses = new ArrayList<>();
 

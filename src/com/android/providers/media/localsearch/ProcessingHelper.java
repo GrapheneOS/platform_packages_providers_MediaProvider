@@ -28,11 +28,13 @@ import static com.android.providers.media.appsearch.MediaItem.PROPERTY_FILE_ID;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.FILE_ID_COLUMN;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.GEN_MODIFIED;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.LOCATION_LABEL_STATUS;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_LABEL_STATUS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_PROCESSING_STATUS_TABLE;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_TYPE;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.RETRY_LIMIT;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.bulkUpdateLabelStatusAsSuccess;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.insertMetadataProcessedRowInStatusTable;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.updateLabelStatusNonRetryable;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.updateLocationLabelStatus;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.updateMediaLabelStatus;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.updateMediaStatusUnsafe;
@@ -100,6 +102,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
@@ -975,13 +978,14 @@ public class ProcessingHelper implements AutoCloseable {
         }
 
         Set<Long> processedIds = new HashSet<>();
+        Map<Uri, Integer> failedUriToErrorCodeMap = new ConcurrentHashMap<>();
 
         int startIndex = 0;
         while (mediaProcessingRequests.size() > startIndex) {
             int toIndex = Math.min(startIndex + limit, mediaProcessingRequests.size());
 
             final List<MediaProcessingResponse> responses = getResponsesFromMediaProcessingService(
-                    mediaProcessingRequests.subList(startIndex, toIndex));
+                    mediaProcessingRequests.subList(startIndex, toIndex), failedUriToErrorCodeMap);
 
             mCancellationSignal.throwIfCanceled();
 
@@ -1071,11 +1075,33 @@ public class ProcessingHelper implements AutoCloseable {
 
         // Handle failures for mediaProcessingRequests that didn't get a response
         mExternalDatabase.runWithTransaction((db) -> {
+            List<Long> unsafeIds = new ArrayList<>();
+            List<Long> nonRetryableIds = new ArrayList<>();
+
             for (MediaProcessingRequest request : mediaProcessingRequests) {
                 long id = Long.parseLong(request.getUri().getLastPathSegment());
                 if (!processedIds.contains(id)) {
-                    updateMediaLabelStatus(db, id, /* isSuccess */ false);
+                    int errorCode = failedUriToErrorCodeMap.getOrDefault(request.getUri(), 0);
+                    if (ProcessingUtils.isNonRetryableError(errorCode)) {
+                        nonRetryableIds.add(id);
+                    } else if (ProcessingUtils.isUnsafeError(errorCode)) {
+                        unsafeIds.add(id);
+                    } else {
+                        updateMediaLabelStatus(db, id, /* isSuccess */ false);
+                    }
                 }
+            }
+
+            try {
+                if (!unsafeIds.isEmpty()) {
+                    updateMediaStatusUnsafe(db, unsafeIds);
+                    mAppSearchDbManager.deleteDocumentsByFileIds(unsafeIds);
+                }
+
+                updateLabelStatusNonRetryable(db, nonRetryableIds, MEDIA_LABEL_STATUS);
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to update AppSearch", e);
+                throw new OperationCanceledException(e.getMessage());
             }
 
             return null;
@@ -1338,13 +1364,14 @@ public class ProcessingHelper implements AutoCloseable {
 
     @NonNull
     private List<MediaProcessingResponse> getResponsesFromMediaProcessingService(
-            List<MediaProcessingRequest> requests) {
+            List<MediaProcessingRequest> requests, Map<Uri, Integer> failedUriToErrorCodeMap) {
         try {
             if (mMediaProcessingServicePackage.isEmpty()) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
                     DefaultMediaLabelResolver resolver = getMediaLabelResolver();
                     if (resolver != null) {
-                        return resolver.generateEmbeddingsForMedia(requests);
+                        return resolver.generateEmbeddingsForMedia(requests,
+                                failedUriToErrorCodeMap);
                     }
                     Log.w(TAG, "Failed to initialise default MediaLabelResolver");
                 } else {
