@@ -18,17 +18,15 @@ package com.android.signature.ui.picker
 
 import android.content.Context
 import android.graphics.Bitmap
-import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.signature.HiltTestActivity
@@ -61,7 +59,7 @@ class SignaturePickerScreenTest {
     val hiltRule = HiltAndroidRule(this)
 
     @get:Rule(order = 1)
-    val composeTestRule = createComposeRule()
+    val composeTestRule = createAndroidComposeRule<HiltTestActivity>()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val testDispatcher = StandardTestDispatcher()
@@ -78,14 +76,10 @@ class SignaturePickerScreenTest {
     fun setup() {
         hiltRule.inject()
         TestUtils.wakeUpDevice()
-    }
-
-    private fun launchActivityAndSetContent(content: @androidx.compose.runtime.Composable () -> Unit) {
-        ActivityScenario.launch(HiltTestActivity::class.java).onActivity { activity ->
+        composeTestRule.activityRule.scenario.onActivity { activity ->
             activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             activity.setShowWhenLocked(true)
             activity.setTurnScreenOn(true)
-            activity.setContent(content = content)
         }
     }
 
@@ -103,7 +97,7 @@ class SignaturePickerScreenTest {
                 Mockito.mock(SignatureEventLogger::class.java)
             val viewModel = SignatureViewModel(repository, eventLogger)
 
-            launchActivityAndSetContent {
+            composeTestRule.setContent {
                 SignaturePickerScreen(
                     viewModel = viewModel,
                     onAddSignature = {},
@@ -124,7 +118,7 @@ class SignaturePickerScreenTest {
         val viewModel = SignatureViewModel(repository, eventLogger)
         var addClicked = false
 
-        launchActivityAndSetContent {
+        composeTestRule.setContent {
             SignaturePickerScreen(
                 viewModel = viewModel,
                 onAddSignature = { addClicked = true },
@@ -149,7 +143,7 @@ class SignaturePickerScreenTest {
             val viewModel = SignatureViewModel(repository, eventLogger)
             var selectedSignature: Signature? = null
 
-            launchActivityAndSetContent {
+            composeTestRule.setContent {
                 SignaturePickerScreen(
                     viewModel = viewModel,
                     onAddSignature = {},
@@ -173,7 +167,7 @@ class SignaturePickerScreenTest {
                 Mockito.mock(SignatureEventLogger::class.java)
             val viewModel = SignatureViewModel(repository, eventLogger)
 
-            launchActivityAndSetContent {
+            composeTestRule.setContent {
                 SignaturePickerScreen(
                     viewModel = viewModel,
                     onAddSignature = {},
@@ -208,7 +202,7 @@ class SignaturePickerScreenTest {
                 Mockito.mock(SignatureEventLogger::class.java)
             val viewModel = SignatureViewModel(repository, eventLogger)
 
-            launchActivityAndSetContent {
+            composeTestRule.setContent {
                 SignaturePickerScreen(
                     viewModel = viewModel,
                     onAddSignature = {},
@@ -246,7 +240,7 @@ class SignaturePickerScreenTest {
                 Mockito.mock(SignatureEventLogger::class.java)
             val viewModel = SignatureViewModel(repository, eventLogger)
 
-            launchActivityAndSetContent {
+            composeTestRule.setContent {
                 SignaturePickerScreen(
                     viewModel = viewModel,
                     onAddSignature = {},
@@ -290,7 +284,7 @@ class SignaturePickerScreenTest {
                 Mockito.mock(SignatureEventLogger::class.java)
             val viewModel = SignatureViewModel(repository, eventLogger)
 
-            launchActivityAndSetContent {
+            composeTestRule.setContent {
                 SignaturePickerScreen(
                     viewModel = viewModel,
                     onAddSignature = {},
@@ -323,7 +317,7 @@ class SignaturePickerScreenTest {
                 Mockito.mock(SignatureEventLogger::class.java)
             val viewModel = SignatureViewModel(repository, eventLogger)
 
-            launchActivityAndSetContent {
+            composeTestRule.setContent {
                 SignaturePickerScreen(
                     viewModel = viewModel,
                     onAddSignature = {},
@@ -360,7 +354,7 @@ class SignaturePickerScreenTest {
                 Mockito.mock(SignatureEventLogger::class.java)
             val viewModel = SignatureViewModel(repository, eventLogger)
 
-            launchActivityAndSetContent {
+            composeTestRule.setContent {
                 SignaturePickerScreen(
                     viewModel = viewModel,
                     onAddSignature = {},
@@ -401,7 +395,7 @@ class SignaturePickerScreenTest {
                 Mockito.mock(SignatureEventLogger::class.java)
             val viewModel = SignatureViewModel(repository, eventLogger)
 
-            launchActivityAndSetContent {
+            composeTestRule.setContent {
                 SignaturePickerScreen(
                     viewModel = viewModel,
                     onAddSignature = {},

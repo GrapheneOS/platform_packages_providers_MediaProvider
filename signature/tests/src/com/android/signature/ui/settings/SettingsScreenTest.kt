@@ -18,17 +18,15 @@ package com.android.signature.ui.settings
 
 import android.content.Context
 import android.graphics.Bitmap
-import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.android.signature.HiltTestActivity
@@ -59,7 +57,7 @@ class SettingsScreenTest {
     val hiltRule = HiltAndroidRule(this)
 
     @get:Rule(order = 1)
-    val composeTestRule = createComposeRule()
+    val composeTestRule = createAndroidComposeRule<HiltTestActivity>()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val testDispatcher = StandardTestDispatcher()
@@ -76,14 +74,10 @@ class SettingsScreenTest {
     fun setup() {
         hiltRule.inject()
         TestUtils.wakeUpDevice()
-    }
-
-    private fun launchActivityAndSetContent(content: @androidx.compose.runtime.Composable () -> Unit) {
-        ActivityScenario.launch(HiltTestActivity::class.java).onActivity { activity ->
+        composeTestRule.activityRule.scenario.onActivity { activity ->
             activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             activity.setShowWhenLocked(true)
             activity.setTurnScreenOn(true)
-            activity.setContent(content = content)
         }
     }
 
@@ -94,7 +88,7 @@ class SettingsScreenTest {
             val eventLogger = Mockito.mock(SignatureEventLogger::class.java)
             val viewModel = SettingsViewModel(repository, eventLogger)
 
-            launchActivityAndSetContent {
+            composeTestRule.setContent {
                 SettingsScreen(viewModel = viewModel, onNavigateUp = {})
             }
 
@@ -117,7 +111,7 @@ class SettingsScreenTest {
             val eventLogger = Mockito.mock(SignatureEventLogger::class.java)
             val viewModel = SettingsViewModel(repository, eventLogger)
 
-            launchActivityAndSetContent {
+            composeTestRule.setContent {
                 SettingsScreen(viewModel = viewModel, onNavigateUp = {})
             }
 
@@ -141,7 +135,7 @@ class SettingsScreenTest {
             val eventLogger = Mockito.mock(SignatureEventLogger::class.java)
             val viewModel = SettingsViewModel(repository, eventLogger)
 
-            launchActivityAndSetContent {
+            composeTestRule.setContent {
                 SettingsScreen(viewModel = viewModel, onNavigateUp = {})
             }
 
@@ -162,7 +156,7 @@ class SettingsScreenTest {
             val eventLogger = Mockito.mock(SignatureEventLogger::class.java)
             val viewModel = SettingsViewModel(repository, eventLogger)
 
-            launchActivityAndSetContent {
+            composeTestRule.setContent {
                 SettingsScreen(viewModel = viewModel, onNavigateUp = {})
             }
 
@@ -191,7 +185,7 @@ class SettingsScreenTest {
             val eventLogger = Mockito.mock(SignatureEventLogger::class.java)
             val viewModel = SettingsViewModel(repository, eventLogger)
 
-            launchActivityAndSetContent {
+            composeTestRule.setContent {
                 SettingsScreen(viewModel = viewModel, onNavigateUp = {})
             }
 
@@ -223,7 +217,7 @@ class SettingsScreenTest {
             val eventLogger = Mockito.mock(SignatureEventLogger::class.java)
             val viewModel = SettingsViewModel(repository, eventLogger)
 
-            launchActivityAndSetContent {
+            composeTestRule.setContent {
                 SettingsScreen(viewModel = viewModel, onNavigateUp = {})
             }
 
@@ -253,7 +247,7 @@ class SettingsScreenTest {
         val viewModel = SettingsViewModel(repository, eventLogger)
         var backClicked = false
 
-        launchActivityAndSetContent {
+        composeTestRule.setContent {
             SettingsScreen(viewModel = viewModel, onNavigateUp = { backClicked = true })
         }
 
@@ -279,7 +273,7 @@ class SettingsScreenTest {
             val eventLogger = Mockito.mock(SignatureEventLogger::class.java)
             val viewModel = SettingsViewModel(repository, eventLogger)
 
-            launchActivityAndSetContent {
+            composeTestRule.setContent {
                 SettingsScreen(viewModel = viewModel, onNavigateUp = {})
             }
 
@@ -303,12 +297,12 @@ class SettingsScreenTest {
             val eventLogger = Mockito.mock(SignatureEventLogger::class.java)
             val viewModel = SettingsViewModel(repository, eventLogger)
 
-            launchActivityAndSetContent {
+            composeTestRule.setContent {
                 SettingsScreen(viewModel = viewModel, onNavigateUp = {})
             }
 
             composeTestRule.waitForIdle()
-            // Verify the error text is displayedsss
+            // Verify the error text is displayed
             composeTestRule.onNodeWithTag("Snackbar").assertIsDisplayed()
         }
 }
