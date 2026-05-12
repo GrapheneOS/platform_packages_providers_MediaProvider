@@ -25,8 +25,7 @@
     <string name="photopicker_search_result_empty_state_title" msgid="5464851093908453867">"କୌଣସି ଫଳାଫଳ ମିଳିଲା ନାହିଁ"</string>
     <string name="photopicker_search_result_empty_state_body" msgid="1732249539645056618">"ସମାନ ଶବ୍ଦଗୁଡ଼ିକ ସର୍ଚ୍ଚ କରିବାକୁ ଚେଷ୍ଟା କରନ୍ତୁ"</string>
     <string name="photopicker_search_suggestions_text" msgid="1758802235973720586">"ପରାମର୍ଶ"</string>
-    <!-- no translation found for photopicker_search_disabled_hint (8129227115118600974) -->
-    <skip />
+    <string name="photopicker_search_disabled_hint" msgid="8129227115118600974">"ସର୍ଚ୍ଚକୁ ଅକ୍ଷମ କରାଯାଇଛି"</string>
     <string name="photopicker_search_result_empty_state_message_when_local_search_disabled" msgid="6417755971601455474">"ସମାନ ଶବ୍ଦଗୁଡ଼ିକ ସର୍ଚ୍ଚ କରିବାକୁ ଚେଷ୍ଟା କରନ୍ତୁ।\n\nକେବଳ ବେକଅପ ନିଆଯାଇଥିବା ଫଟୋ ଏବଂ ଭିଡିଓଗୁଡ଼ିକ ଆପଣଙ୍କ ସର୍ଚ୍ଚ ଫଳାଫଳରେ ଦେଖାଯିବ।"</string>
     <string name="photopicker_search_result_empty_state_message_when_local_search_enabled" msgid="5992947606525069374">"ସମାନ ଶବ୍ଦଗୁଡ଼ିକ ସର୍ଚ୍ଚ କରିବାକୁ ଚେଷ୍ଟା କରନ୍ତୁ"</string>
     <string name="photopicker_search_provider_placeholder_text" msgid="1336430915166074865">"<xliff:g id="PROVIDER_NAME">%1$s</xliff:g> ସର୍ଚ୍ଚ କରନ୍ତୁ"</string>
