@@ -640,6 +640,16 @@ public class PhotoPickerToolActivity extends Activity {
         embeddedPhotoPickerFeatureInfoBuilder.setUiCustomizationParams(
                 buildUiCustomizationParams());
 
+        if (mPickerLaunchTabCheckBox.isChecked()) {
+            int launchTab;
+            if (mAlbumsRadioButton.isChecked()) {
+                launchTab =  EmbeddedPhotoPickerFeatureInfo.TAB_ALBUMS;
+            } else {
+                launchTab =  EmbeddedPhotoPickerFeatureInfo.TAB_IMAGES;
+            }
+            embeddedPhotoPickerFeatureInfoBuilder.setLaunchTab(launchTab);
+        }
+
         // open a new embedded PhotoPicker session
         mEmbeddedPickerProvider.openSession(
                 mSurfaceView.getHostToken(),
