@@ -46,8 +46,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Process;
 import android.os.SystemClock;
-import android.os.UserHandle;
 import android.os.storage.StorageManager;
 import android.os.storage.StorageVolume;
 import android.provider.MediaStore;
@@ -191,7 +191,7 @@ public class MediaServiceV2Test {
         broadcastIntent.setAction(action);
         broadcastIntent.setData(
                 Uri.fromParts("content", mContext.getPackageName(), /*fragment*/ null));
-        broadcastIntent.putExtra(Intent.EXTRA_UID, UserHandle.myUserId());
+        broadcastIntent.putExtra(Intent.EXTRA_UID, Process.myUid());
 
         // create work for action
         Bundle extras = new Bundle();
