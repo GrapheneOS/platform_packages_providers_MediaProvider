@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -111,7 +112,8 @@ private const val MEASUREMENT_SCRIM_ALPHA = 0.32f
 private val MEASUREMENT_DESKTOP_DIALOG_VERTICAL_PADDING = 56.dp
 private val MEASUREMENT_DESKTOP_HORIZONTAL_PADDING = 24.dp
 private val MEASUREMENT_DESKTOP_VERT_PADDING = 16.dp
-private val MEASUREMENT_DESKTOP_MAX_WIDTH = 640.dp
+private val MEASUREMENT_DESKTOP_MAX_WIDTH = 820.dp
+private val MEASUREMENT_DESKTOP_MAX_HEIGHT = 688.dp
 private val MEASUREMENT_DESKTOP_SHADOW_ELEVATION = 3.dp
 private val MEASUREMENT_DESKTOP_TONAL_ELEVATION = 2.dp
 private val MEASUREMENT_DESKTOP_CORNER_RADIUS = 12.dp
@@ -362,6 +364,7 @@ fun PhotopickerDesktop(
                         Modifier.align(Alignment.TopCenter)
                             .padding(vertical = MEASUREMENT_DESKTOP_DIALOG_VERTICAL_PADDING)
                             .widthIn(max = MEASUREMENT_DESKTOP_MAX_WIDTH)
+                            .heightIn(max = MEASUREMENT_DESKTOP_MAX_HEIGHT)
                             .fillMaxWidth(),
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     color = MaterialTheme.colorScheme.surfaceContainer,
