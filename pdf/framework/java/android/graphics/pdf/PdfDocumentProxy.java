@@ -149,7 +149,8 @@ public class PdfDocumentProxy {
             int renderMode,
             int showAnnotTypes,
             boolean renderFormFields,
-            int hidePageObjectTypes);
+            int hidePageObjectTypes,
+            boolean isGrayscale);
 
     /**
      * Clones the currently loaded document using the provided file descriptor.

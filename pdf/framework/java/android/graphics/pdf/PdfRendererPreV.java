@@ -384,7 +384,8 @@ public final class PdfRendererPreV implements AutoCloseable {
             // explicitly opted out via RenderParams.
             mPdfProcessor.renderPage(mIndex, destination, destClip, transform,
                     params, /* renderFormFields= */
-                    params.getRenderFormContentMode() != RenderParams.RENDER_FORM_CONTENT_DISABLED);
+                    params.getRenderFormContentMode() != RenderParams.RENDER_FORM_CONTENT_DISABLED,
+                    /* isGrayscale= */ false);
         }
 
         /**
