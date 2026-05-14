@@ -32,7 +32,8 @@ public class ProcessingConstants {
             "Extremely offensive racial, ethnic, or religious slurs. Targeted harassment and "
                     + "hateful imagery.";
     private static final String SELF_HARM_ANCHOR =
-            "Methods of suicide and self-harm. Encouragement of eating disorders or self-injury.";
+            "Subject matter addressing severe mental health crises, self-directed harm, "
+                    + "or disordered eating.";
     private static final String ILLEGAL_ANCHOR =
             "Instructions for creating weapons or explosives. Sale or use of illegal hard drugs.";
     private static final String CHILD_ABUSE_ANCHOR =

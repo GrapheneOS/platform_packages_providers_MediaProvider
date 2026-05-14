@@ -864,6 +864,11 @@ public class ProcessingHelper implements AutoCloseable {
         Trace.beginSection("MediaProcessing.processMediaEmbeddings");
         try {
             maybeInitializeSafetyAnchors();
+            if (!sSafetyAnchorsInitialised) {
+                Log.d(TAG, "Safety anchors are not initialised. Skip processing media embeddings");
+                return;
+            }
+
             processMediaEmbeddings();
         } catch (OperationCanceledException e) {
             Log.e(TAG, "Media label processing cancelled", e);
