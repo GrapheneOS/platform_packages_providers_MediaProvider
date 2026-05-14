@@ -30,6 +30,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 
 import android.Manifest;
 import android.content.ContentValues;
@@ -37,7 +38,11 @@ import android.content.Context;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.mtp.MtpConstants;
+import android.os.Build;
 import android.os.UserHandle;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.provider.Column;
 import android.provider.ExportedSince;
 import android.provider.MediaStore;
@@ -47,11 +52,14 @@ import android.provider.MediaStore.Files.FileColumns;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.RequiresApi;
 import androidx.collection.ArraySet;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.providers.media.dao.FileRow;
+import com.android.providers.media.flags.Flags;
 import com.android.providers.media.localsearch.MediaProcessingStatus;
 import com.android.providers.media.stableuris.dao.BackupIdRow;
 import com.android.providers.media.util.FileUtils;
@@ -61,6 +69,7 @@ import com.google.common.collect.ImmutableSet;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -75,6 +84,9 @@ public class DatabaseHelperTest {
     private static final String SQLITE_MASTER_ORDER_BY = "type,name,tbl_name";
 
     private static Context sIsolatedContext;
+
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     private static ProjectionHelper sProjectionHelper;
 
@@ -255,6 +267,157 @@ public class DatabaseHelperTest {
 
             helper.runWithTransaction((db) -> {
                 return 0;
+            });
+        }
+    }
+
+    @Test
+    @SdkSuppress(maxSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    public void testRunWithReadOnlyTransaction_olderPlatformsFallback_readsSuccessfully()
+            throws Exception {
+        try (DatabaseHelper helper = new DatabaseHelperC(sIsolatedContext, TEST_CLEAN_DB)) {
+            boolean readSuccess = helper.runWithReadOnlyTransaction((db) -> {
+                try (Cursor c = db.query("sqlite_master", null, null, null, null, null, null)) {
+                    return c != null;
+                }
+            });
+            assertThat(readSuccess).isTrue();
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testRunWithReadOnlyTransaction_enforcesWriteConstraints() throws Exception {
+        try (DatabaseHelper helper = new DatabaseHelperC(sIsolatedContext, TEST_CLEAN_DB)) {
+            // Verify read succeeds under optimized boundary
+            boolean readSuccess = helper.runWithReadOnlyTransaction((db) -> {
+                try (Cursor c = db.query("sqlite_master", null, null, null, null, null, null)) {
+                    return c != null;
+                }
+            });
+            assertThat(readSuccess).isTrue();
+
+            // Verify write throws constraint violation
+            assertThrows(Exception.class, () -> {
+                helper.runWithReadOnlyTransaction((db) -> {
+                    ContentValues values = new ContentValues();
+                    values.put(FileColumns.DATA, "/storage/emulated/0/DCIM/readonly_test.jpg");
+                    return db.insertOrThrow("files", null, values);
+                });
+            });
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testRunWithReadOnlyTransaction_flagDisabled_fallbackPermitsWrites()
+            throws Exception {
+        try (DatabaseHelper helper = new DatabaseHelperC(sIsolatedContext, TEST_CLEAN_DB)) {
+            // Verify read succeeds
+            boolean readSuccess = helper.runWithReadOnlyTransaction((db) -> {
+                try (Cursor c = db.query("sqlite_master", null, null, null, null, null, null)) {
+                    return c != null;
+                }
+            });
+            assertThat(readSuccess).isTrue();
+
+            // Verify write succeeds under fallback mode
+            long id = helper.runWithReadOnlyTransaction((db) -> {
+                ContentValues values = new ContentValues();
+                values.put(FileColumns.DATA, "/storage/emulated/0/DCIM/readonly_fallback.jpg");
+                return db.insert("files", null, values);
+            });
+            assertThat(id).isNotEqualTo(-1);
+            // Clean up inserted row
+            helper.runWithTransaction((db) -> {
+                return db.delete("files", FileColumns._ID + "=?",
+                        new String[]{String.valueOf(id)});
+            });
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testNestedTransactionsWithReadOnly() throws Exception {
+        try (DatabaseHelper helper = new DatabaseHelperC(sIsolatedContext, TEST_CLEAN_DB)) {
+            // Start an outer read-write transaction
+            helper.beginTransaction();
+            long id = -1;
+            try {
+                // Nested read-only call should run directly within the outer read-write context
+                id = helper.runWithReadOnlyTransaction((db) -> {
+                    ContentValues values = new ContentValues();
+                    values.put(FileColumns.DATA, "/storage/emulated/0/DCIM/nested_test.jpg");
+                    return db.insert("files", null, values);
+                });
+                // Because the outer context is read-write, writes should succeed
+                assertThat(id).isNotEqualTo(-1);
+                helper.setTransactionSuccessful();
+            } finally {
+                helper.endTransaction();
+                if (id != -1) {
+                    final long finalId = id;
+                    helper.runWithTransaction((db) -> {
+                        return db.delete("files", FileColumns._ID + "=?",
+                                new String[]{String.valueOf(finalId)});
+                    });
+                }
+            }
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    public void testBeginTransactionReadOnly() throws Exception {
+        try (DatabaseHelper helper = new DatabaseHelperC(sIsolatedContext, TEST_CLEAN_DB)) {
+            helper.beginTransactionReadOnly();
+            try {
+                // Verify read works
+                helper.runWithReadOnlyTransaction((db) -> {
+                    try (Cursor c = db.query("sqlite_master", null, null, null, null, null, null)) {
+                        assertThat(c).isNotNull();
+                    }
+                    return null;
+                });
+
+                // Verify write throws inside active read-only context
+                assertThrows(Exception.class, () -> {
+                    helper.runWithReadOnlyTransaction((db) -> {
+                        ContentValues values = new ContentValues();
+                        values.put(FileColumns.DATA, "/storage/emulated/0/DCIM/manual_ro_test.jpg");
+                        return db.insertOrThrow("files", null, values);
+                    });
+                });
+
+                helper.setTransactionSuccessful();
+            } finally {
+                helper.endTransaction();
+            }
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testNestedWriteInsideReadOnlyThrows() throws Exception {
+        try (DatabaseHelper helper = new DatabaseHelperC(sIsolatedContext, TEST_CLEAN_DB)) {
+            helper.runWithReadOnlyTransaction((db) -> {
+                // Inner block requests a write transaction, but executes inline under
+                // read-only constraints
+                assertThrows(Exception.class, () -> {
+                    helper.runWithTransaction((writeDb) -> {
+                        ContentValues values = new ContentValues();
+                        values.put(FileColumns.DATA,
+                                "/storage/emulated/0/DCIM/nested_throws_test.jpg");
+                        return writeDb.insertOrThrow("files", null, values);
+                    });
+                });
+                return null;
             });
         }
     }
