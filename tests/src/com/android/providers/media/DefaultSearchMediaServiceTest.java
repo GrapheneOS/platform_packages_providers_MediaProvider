@@ -25,6 +25,7 @@ import static android.provider.SearchMediaService.EXTRA_SORT_BY_TIME;
 import static com.android.providers.media.localsearch.ProcessingUtils.isDefaultSearchMediaServiceSupported;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -311,6 +312,93 @@ public class DefaultSearchMediaServiceTest {
         assertNotNull(callback.getSearchMediaException());
         assertEquals(SearchMediaException.ERROR_INVALID_ARGUMENTS,
                 callback.getSearchMediaException().getErrorCode());
+    }
+
+    @Test
+    public void testDefaultSearchServiceWithMultiWordQuery() throws Exception {
+        List<MediaItem> documents = new ArrayList<>();
+
+        // Document 1: Matches semantically (dog embedding matches query "happy dog")
+        // but not textually
+        MediaItem item1 = new MediaItem(
+                /* fileId */ 600,
+                /* mediaType */ 1,
+                /* dateTaken */ 20000,
+                /* volumeName */ MediaStore.VOLUME_EXTERNAL);
+        item1.setMetadataExtracted("dog");
+        item1.setEmbeddings(List.of(getEmbeddingForText("dog")));
+        documents.add(item1);
+
+        // Document 2: Matches textually (non-contiguous words "happy" and "dog")
+        // but not semantically
+        MediaItem item2 = new MediaItem(
+                /* fileId */ 700,
+                /* mediaType */ 1,
+                /* dateTaken */ 21000,
+                /* volumeName */ MediaStore.VOLUME_EXTERNAL);
+        item2.setMetadataExtracted("happy healthy dog");
+        item2.setEmbeddings(List.of(getEmbeddingForText("unrelated")));
+        documents.add(item2);
+
+        // Document 3: Should NOT match (metadata lacks "happy", embedding is unrelated)
+        MediaItem item3 = new MediaItem(
+                /* fileId */ 800,
+                /* mediaType */ 1,
+                /* dateTaken */ 22000,
+                /* volumeName */ MediaStore.VOLUME_EXTERNAL);
+        item3.setMetadataExtracted("sad dog");
+        item3.setEmbeddings(List.of(getEmbeddingForText("unrelated")));
+        documents.add(item3);
+
+        // Document 4: Matches semantically (dog embedding matches query "happy dog")
+        // but not textually
+        MediaItem item4 = new MediaItem(
+                /* fileId */ 900,
+                /* mediaType */ 1,
+                /* dateTaken */ 23000,
+                /* volumeName */ MediaStore.VOLUME_EXTERNAL);
+        item4.setMetadataExtracted("sad dog");
+        item4.setEmbeddings(List.of(getEmbeddingForText("dog")));
+        documents.add(item4);
+
+        // Document 5: Matches textually (order-independent words "dog" and "happy")
+        // but not semantically
+        MediaItem item5 = new MediaItem(
+                /* fileId */ 1000,
+                /* mediaType */ 1,
+                /* dateTaken */ 24000,
+                /* volumeName */ MediaStore.VOLUME_EXTERNAL);
+        item5.setMetadataExtracted("dog happy");
+        item5.setEmbeddings(List.of(getEmbeddingForText("unrelated")));
+        documents.add(item5);
+
+        // Document 6: Should NOT match (metadata lacks "happy", embedding is unrelated)
+        MediaItem item6 = new MediaItem(
+                /* fileId */ 1100,
+                /* mediaType */ 1,
+                /* dateTaken */ 25000,
+                /* volumeName */ MediaStore.VOLUME_EXTERNAL);
+        item6.setMetadataExtracted("dog");
+        item6.setEmbeddings(List.of(getEmbeddingForText("unrelated")));
+        documents.add(item6);
+
+        mAppSearchDbManager.upsertDocuments(documents, /* updateOnly */ false);
+
+        List<SearchMediaResult> results = performSearch(
+                /* searchText */ "happy dog",
+                /* searchId */ "multi_word_test");
+
+        assertNotNull(results);
+        // Expect exactly 4 matches (items 600, 700, 900, 1000) while items 800, 1100 are ignored
+        assertEquals(4, results.size());
+
+        List<Long> matchedIds = results.stream().map(SearchMediaResult::getId).toList();
+        assertTrue(matchedIds.contains(600L));
+        assertTrue(matchedIds.contains(700L));
+        assertTrue(matchedIds.contains(900L));
+        assertTrue(matchedIds.contains(1000L));
+        assertFalse(matchedIds.contains(800L));
+        assertFalse(matchedIds.contains(1100L));
     }
 
     private List<SearchMediaResult> performSearch(String searchText, String searchId)

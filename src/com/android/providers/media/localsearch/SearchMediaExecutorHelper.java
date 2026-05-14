@@ -108,12 +108,12 @@ public final class SearchMediaExecutorHelper {
      * <ul>
      *   <li>EXTRA_SORT_BY_RELEVANCE:
      *       <pre>{@code
-     *(cat OR semanticSearch(getEmbeddingParameter(0), 0.7, 1.0))
+     *((cat) OR semanticSearch(getEmbeddingParameter(0), 0.47, 1.0))
      *AND (mediaType == 1 OR mediaType == 2) AND (dirty == 0)
      *       }</pre>
      *   <li>EXTRA_SORT_BY_TIME:
      *       <pre>{@code
-     *(cat OR semanticSearch(getEmbeddingParameter(0), 0.7, 1.0)) AND
+     *((cat) OR semanticSearch(getEmbeddingParameter(0), 0.47, 1.0)) AND
      *((dateTaken < 10129) OR (dateTaken == 10129 AND fileId <= 30465)) AND
      *(mediaType == 1 OR mediaType == 2) AND (dirty == 0)
      *       }</pre>
@@ -123,8 +123,9 @@ public final class SearchMediaExecutorHelper {
     static String createAppSearchQueryString(@NonNull String searchText,
             @NonNull Bundle searchParams, Optional<EmbeddingVector> embeddingVector) {
         StringBuilder builder = new StringBuilder();
-        builder.append("(");
+        builder.append("((");
         builder.append(searchText);
+        builder.append(")");
 
         if (embeddingVector.isPresent()) {
             builder.append(OR_CONNECTOR);
