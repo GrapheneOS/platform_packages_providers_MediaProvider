@@ -224,6 +224,7 @@ android_test {
 
     static_libs: [
         "androidx.appcompat_appcompat",
+        "androidx.concurrent_concurrent-futures",
         "modules-utils-backgroundthread",
         "androidx.core_core",
         "androidx.test.rules",
