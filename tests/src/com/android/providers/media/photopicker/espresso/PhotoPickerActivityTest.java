@@ -174,8 +174,6 @@ public class PhotoPickerActivityTest extends PhotoPickerBaseTest {
 
         // Verify the overflow menu is not shown for PICK_IMAGES intent
         assertOverflowMenuNotShown();
-
-        // TODO(b/200513333): Check close icon
     }
 
     @Test
