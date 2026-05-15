@@ -71,6 +71,8 @@ data class PhotopickerFlags(
             Flags.enablePhotopickerSelectionParamsUsage(),
     val EMBEDDED_PICKER_V2_ENABLED: Boolean =
         Flags.enableEmbeddedPickerV2Apis() && Flags.enableEmbeddedPickerV2(),
+    val ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP: Boolean =
+        Flags.enableCmpImprovementsBannersResetFollowup(),
 ) {
     /**
      * Implement a custom equals method to correctly check the equality of the Array member
@@ -102,6 +104,11 @@ data class PhotopickerFlags(
         if (PICKER_UI_CUSTOMIZATION_ENABLED != other.PICKER_UI_CUSTOMIZATION_ENABLED) return false
         if (PICKER_SELECTION_PARAMS_ENABLED != other.PICKER_SELECTION_PARAMS_ENABLED) return false
         if (EMBEDDED_PICKER_V2_ENABLED != other.EMBEDDED_PICKER_V2_ENABLED) return false
+        if (
+            ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP !=
+                other.ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP
+        )
+            return false
         return true
     }
 
@@ -133,5 +140,6 @@ data class PhotopickerFlags(
             PICKER_UI_CUSTOMIZATION_ENABLED,
             PICKER_SELECTION_PARAMS_ENABLED,
             EMBEDDED_PICKER_V2_ENABLED,
+            ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP,
         )
 }

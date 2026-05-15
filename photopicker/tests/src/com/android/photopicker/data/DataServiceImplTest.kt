@@ -214,6 +214,7 @@ class DataServiceImplTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP)
     fun testUpdateAvailableProviders() = runTest {
         val userStatusFlow: StateFlow<UserStatus> = MutableStateFlow(userStatus)
         val userSelectedProviderAuthority = "com.test.user"
@@ -518,7 +519,7 @@ class DataServiceImplTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN)
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP)
     fun testUserSelectedProviderAuthorityInitialisesCorrectly() = runTest {
         val userStatusFlow: StateFlow<UserStatus> = MutableStateFlow(userStatus)
         val userSelectedProviderAuthority = "com.test.user"
@@ -553,7 +554,7 @@ class DataServiceImplTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN)
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP)
     fun testUserSelectedProviderAuthorityUpdatesOnNotification() = runTest {
         val userStatusFlow: StateFlow<UserStatus> = MutableStateFlow(userStatus)
         val userSelectedProviderAuthority = "com.test.user"
@@ -667,7 +668,7 @@ class DataServiceImplTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN)
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP)
     fun testUserSelectedProviderAuthorityUpdatesOnUserChange() = runTest {
         val userStatusFlow: MutableStateFlow<UserStatus> = MutableStateFlow(userStatus)
         val userSelectedProviderAuthority = "com.test.user"

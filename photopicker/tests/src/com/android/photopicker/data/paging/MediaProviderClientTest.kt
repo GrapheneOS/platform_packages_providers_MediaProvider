@@ -78,7 +78,7 @@ class MediaProviderClientTest {
     }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN)
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP)
     fun testFetchProviderSelectedByUser() = runTest {
         val mediaProviderClient = MediaProviderClient()
 
