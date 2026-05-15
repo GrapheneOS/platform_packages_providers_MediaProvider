@@ -127,7 +127,10 @@ public class DefaultMediaLabelResolver {
     /**
      * Generates embeddings for the provided media requests using an on-device embedding model.
      *
-     * @param requests the list of media items for which embeddings are to be generated.
+     * @param requests                the list of media items for which embeddings
+     *                                are to be generated.
+     * @param failedUriToErrorCodeMap a map populated with error codes for URIs that
+     *                                fail processing.
      * @return a list of {@link MediaProcessingResponse} objects containing the results of the
      * embedding generation.
      * @throws UnsupportedOperationException if the device's SDK version is below
@@ -192,7 +195,8 @@ public class DefaultMediaLabelResolver {
         }
 
         try {
-            return mODIManager.generateEmbeddingForSearchText(text, mCancellationSignal);
+            return mODIManager.generateEmbeddingForSearchText(text, mCancellationSignal,
+                    /* isProcessingJob */ true);
         } catch (Exception e) {
             Log.e(TAG, "Unable to generate embedding for text string.", e);
             return new ArrayList<>();
