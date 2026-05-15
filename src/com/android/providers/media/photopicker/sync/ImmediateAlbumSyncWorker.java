@@ -21,6 +21,7 @@ import static com.android.providers.media.photopicker.sync.PickerSyncManager.SYN
 import static com.android.providers.media.photopicker.sync.PickerSyncManager.SYNC_LOCAL_ONLY;
 import static com.android.providers.media.photopicker.sync.PickerSyncManager.SYNC_WORKER_INPUT_ALBUM_ID;
 import static com.android.providers.media.photopicker.sync.PickerSyncManager.SYNC_WORKER_INPUT_SYNC_SOURCE;
+import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markAlbumMediaFirstPageSyncAsComplete;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markAlbumMediaSyncAsComplete;
 
 import android.content.Context;
@@ -85,12 +86,14 @@ public class ImmediateAlbumSyncWorker extends Worker {
             // For immediate syncs, the work request tracker is initiated before enqueueing the
             // request in WorkManager.
             checkIsWorkerStopped();
+            final Runnable callback =
+                    () -> markAlbumMediaFirstPageSyncAsComplete(syncSource, getId());
             if (syncSource == SYNC_LOCAL_ONLY) {
                 PickerSyncController.getInstanceOrThrow()
-                        .syncAlbumMediaFromLocalProvider(albumId, mCancellationSignal);
+                        .syncAlbumMediaFromLocalProvider(albumId, mCancellationSignal, callback);
             } else {
                 PickerSyncController.getInstanceOrThrow()
-                        .syncAlbumMediaFromCloudProvider(albumId, mCancellationSignal);
+                        .syncAlbumMediaFromCloudProvider(albumId, mCancellationSignal, callback);
             }
 
             Log.i(TAG, String.format(

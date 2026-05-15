@@ -5545,14 +5545,23 @@ public class PickerDataLayerV2Test {
         SyncTrackerRegistry.setLocalFirstPageSyncTracker(spyFirstPageTracker);
         SyncTrackerRegistry.setLocalSyncTracker(spyFullSyncTracker);
 
-        try (Cursor cr = PickerDataLayerV2.queryMedia(
-                mMockContext, getMediaQueryExtras(Long.MAX_VALUE, DATE_TAKEN_MS, /* pageSize */ 2,
-                        new ArrayList<>(Arrays.asList(LOCAL_PROVIDER))))) {
-            assertNotNull(cr);
-        }
+        try {
+            try (Cursor cr = PickerDataLayerV2.queryMedia(
+                    mMockContext,
+                    getMediaQueryExtras(
+                            Long.MAX_VALUE,
+                            DATE_TAKEN_MS,
+                            /* pageSize */ 2,
+                            new ArrayList<>(Arrays.asList(LOCAL_PROVIDER))))) {
+                assertNotNull(cr);
+            }
 
-        verify(spyFirstPageTracker, times(1)).pendingSyncFutures();
-        verify(spyFullSyncTracker, times(1)).pendingSyncFutures();
+            verify(spyFirstPageTracker, times(1)).pendingSyncFutures();
+            verify(spyFullSyncTracker, times(1)).pendingSyncFutures();
+        } finally {
+            SyncTrackerRegistry.setLocalFirstPageSyncTracker(new SyncTracker());
+            SyncTrackerRegistry.setLocalSyncTracker(new SyncTracker());
+        }
     }
 
     @Test
@@ -5563,13 +5572,80 @@ public class PickerDataLayerV2Test {
         SyncTrackerRegistry.setLocalFirstPageSyncTracker(spyFirstPageTracker);
         SyncTrackerRegistry.setLocalSyncTracker(spyFullSyncTracker);
 
-        try (Cursor cr = PickerDataLayerV2.queryMedia(
-                mMockContext, getMediaQueryExtras(Long.MAX_VALUE, DATE_TAKEN_MS, /* pageSize */ 2,
-                        new ArrayList<>(Arrays.asList(LOCAL_PROVIDER))))) {
-            assertNotNull(cr);
-        }
+        try {
+            try (Cursor cr = PickerDataLayerV2.queryMedia(
+                    mMockContext,
+                    getMediaQueryExtras(
+                            Long.MAX_VALUE,
+                            DATE_TAKEN_MS,
+                            /* pageSize */ 2,
+                            new ArrayList<>(Arrays.asList(LOCAL_PROVIDER))))) {
+                assertNotNull(cr);
+            }
 
-        verify(spyFirstPageTracker, times(0)).pendingSyncFutures();
-        verify(spyFullSyncTracker, times(1)).pendingSyncFutures();
+            verify(spyFirstPageTracker, times(0)).pendingSyncFutures();
+            verify(spyFullSyncTracker, times(1)).pendingSyncFutures();
+        } finally {
+            SyncTrackerRegistry.setLocalFirstPageSyncTracker(new SyncTracker());
+            SyncTrackerRegistry.setLocalSyncTracker(new SyncTracker());
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testQueryAlbumMedia_flagEnabled_usesFirstPageSyncTracker() {
+        SyncTracker spyFirstPageTracker = org.mockito.Mockito.spy(new SyncTracker());
+        SyncTracker spyFullSyncTracker = org.mockito.Mockito.spy(new SyncTracker());
+        SyncTrackerRegistry.setLocalAlbumFirstPageSyncTracker(spyFirstPageTracker);
+        SyncTrackerRegistry.setLocalAlbumFullSyncTracker(spyFullSyncTracker);
+
+        try {
+            try (Cursor cr = PickerDataLayerV2.queryAlbumMedia(
+                    mMockContext,
+                    getAlbumMediaQueryExtras(
+                            Long.MAX_VALUE,
+                            DATE_TAKEN_MS,
+                            /* pageSize */ 2,
+                            new ArrayList<>(Arrays.asList(LOCAL_PROVIDER)),
+                            LOCAL_PROVIDER),
+                    "albumId")) {
+                assertNotNull(cr);
+            }
+
+            verify(spyFirstPageTracker, times(1)).pendingSyncFutures();
+            verify(spyFullSyncTracker, times(0)).pendingSyncFutures();
+        } finally {
+            SyncTrackerRegistry.setLocalAlbumFirstPageSyncTracker(new SyncTracker());
+            SyncTrackerRegistry.setLocalAlbumFullSyncTracker(new SyncTracker());
+        }
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testQueryAlbumMedia_flagDisabled_usesFullSyncTracker() {
+        SyncTracker spyFirstPageTracker = org.mockito.Mockito.spy(new SyncTracker());
+        SyncTracker spyFullSyncTracker = org.mockito.Mockito.spy(new SyncTracker());
+        SyncTrackerRegistry.setLocalAlbumFirstPageSyncTracker(spyFirstPageTracker);
+        SyncTrackerRegistry.setLocalAlbumFullSyncTracker(spyFullSyncTracker);
+
+        try {
+            try (Cursor cr = PickerDataLayerV2.queryAlbumMedia(
+                    mMockContext,
+                    getAlbumMediaQueryExtras(
+                            Long.MAX_VALUE,
+                            DATE_TAKEN_MS,
+                            /* pageSize */ 2,
+                            new ArrayList<>(Arrays.asList(LOCAL_PROVIDER)),
+                            LOCAL_PROVIDER),
+                    "albumId")) {
+                assertNotNull(cr);
+            }
+
+            verify(spyFirstPageTracker, times(0)).pendingSyncFutures();
+            verify(spyFullSyncTracker, times(1)).pendingSyncFutures();
+        } finally {
+            SyncTrackerRegistry.setLocalAlbumFirstPageSyncTracker(new SyncTracker());
+            SyncTrackerRegistry.setLocalAlbumFullSyncTracker(new SyncTracker());
+        }
     }
 }

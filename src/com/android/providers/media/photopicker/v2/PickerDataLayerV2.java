@@ -76,6 +76,7 @@ import com.android.providers.media.photopicker.SearchState;
 import com.android.providers.media.photopicker.sync.PickerSearchProviderClient;
 import com.android.providers.media.photopicker.sync.PickerSyncManager;
 import com.android.providers.media.photopicker.sync.SyncCompletionWaiter;
+import com.android.providers.media.photopicker.sync.SyncTracker;
 import com.android.providers.media.photopicker.sync.SyncTrackerRegistry;
 import com.android.providers.media.photopicker.util.exceptions.InvalidProviderSyncParamsException;
 import com.android.providers.media.photopicker.util.exceptions.RequestObsoleteException;
@@ -1233,9 +1234,16 @@ public class PickerDataLayerV2 {
             @Nullable String localAuthority) {
         boolean isLocal = localAuthority != null
                 && localAuthority.equals(query.getAlbumAuthority());
-        SyncCompletionWaiter.waitForSyncWithTimeout(
-                SyncTrackerRegistry.getAlbumSyncTracker(isLocal),
-                /* timeoutInMillis */ 500);
+        if (Flags.photopickerLatencyImprovementsPhaseOne()) {
+            SyncCompletionWaiter.waitForSyncWithTimeout(
+                    SyncTrackerRegistry.getAlbumFirstPageSyncTracker(isLocal),
+                    /* timeoutInMillis */ 1500);
+        } else {
+            SyncTracker tracker = SyncTrackerRegistry.getAlbumFullSyncTracker(isLocal);
+            SyncCompletionWaiter.waitForSyncWithTimeout(
+                    tracker,
+                    /* timeoutInMillis */ 500);
+        }
     }
 
     /**
@@ -1350,6 +1358,9 @@ public class PickerDataLayerV2 {
         return packageSelection;
     }
 
+    /**
+     * Returns a cursor containing a default empty album response.
+     */
     public static Cursor getDefaultEmptyAlbum(@NonNull String albumId) {
         // Conform to the album response projection. Temporary code, this will change once we start
         // caching album metadata.
@@ -2105,7 +2116,7 @@ public class PickerDataLayerV2 {
      * @param appContext      Application context.
      * @param searchRequest   Search request for which search results need to be synced.
      * @param searchRequestId Identifier of the search request.
-     * @param extras          Bundle with input parameters.
+     * @param providers       Set of providers to sync search results with.
      * @param workManager     An instance of {@link WorkManager}
      */
     private static void scheduleSearchResultsSync(

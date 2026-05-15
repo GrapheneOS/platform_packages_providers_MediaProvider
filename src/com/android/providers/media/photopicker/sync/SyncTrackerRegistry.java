@@ -32,9 +32,11 @@ import java.util.UUID;
 public class SyncTrackerRegistry {
     private static SyncTracker sLocalSyncTracker = new SyncTracker();
     private static SyncTracker sLocalFirstPageSyncTracker = new SyncTracker();
-    private static SyncTracker sLocalAlbumSyncTracker = new SyncTracker();
+    private static SyncTracker sLocalAlbumFullSyncTracker = new SyncTracker();
+    private static SyncTracker sLocalAlbumFirstPageSyncTracker = new SyncTracker();
     private static SyncTracker sCloudSyncTracker = new SyncTracker();
-    private static SyncTracker sCloudAlbumSyncTracker = new SyncTracker();
+    private static SyncTracker sCloudAlbumFullSyncTracker = new SyncTracker();
+    private static SyncTracker sCloudAlbumFirstPageSyncTracker = new SyncTracker();
     private static SyncTracker sGrantsSyncTracker = new SyncTracker();
     private static SyncTracker sLocalSearchTracker = new SyncTracker();
     private static SyncTracker sCloudSearchTracker = new SyncTracker();
@@ -71,17 +73,27 @@ public class SyncTrackerRegistry {
         sLocalSyncTracker = syncTracker;
     }
 
-    public static SyncTracker getLocalAlbumSyncTracker() {
-        return sLocalAlbumSyncTracker;
+    public static SyncTracker getLocalAlbumFirstPageSyncTracker() {
+        return sLocalAlbumFirstPageSyncTracker;
+    }
+
+    public static SyncTracker getLocalAlbumFullSyncTracker() {
+        return sLocalAlbumFullSyncTracker;
     }
 
     /**
      * This setter is required to inject mock data for tests. Do not use this anywhere else.
      */
     @VisibleForTesting(otherwise = VisibleForTesting.NONE)
-    public static void setLocalAlbumSyncTracker(
-            SyncTracker localAlbumSyncTracker) {
-        sLocalAlbumSyncTracker = localAlbumSyncTracker;
+    public static void setLocalAlbumFirstPageSyncTracker(
+            SyncTracker localAlbumFirstPageSyncTracker) {
+        sLocalAlbumFirstPageSyncTracker = localAlbumFirstPageSyncTracker;
+    }
+
+    @VisibleForTesting(otherwise = VisibleForTesting.NONE)
+    public static void setLocalAlbumFullSyncTracker(
+            SyncTracker localAlbumFullSyncTracker) {
+        sLocalAlbumFullSyncTracker = localAlbumFullSyncTracker;
     }
 
     /**
@@ -106,17 +118,27 @@ public class SyncTrackerRegistry {
         sCloudSyncTracker = cloudSyncTracker;
     }
 
-    public static SyncTracker getCloudAlbumSyncTracker() {
-        return sCloudAlbumSyncTracker;
+    public static SyncTracker getCloudAlbumFirstPageSyncTracker() {
+        return sCloudAlbumFirstPageSyncTracker;
+    }
+
+    public static SyncTracker getCloudAlbumFullSyncTracker() {
+        return sCloudAlbumFullSyncTracker;
     }
 
     /**
      * This setter is required to inject mock data for tests. Do not use this anywhere else.
      */
     @VisibleForTesting(otherwise = VisibleForTesting.NONE)
-    public static void setCloudAlbumSyncTracker(
-            SyncTracker cloudAlbumSyncTracker) {
-        sCloudAlbumSyncTracker = cloudAlbumSyncTracker;
+    public static void setCloudAlbumFirstPageSyncTracker(
+            SyncTracker cloudAlbumFirstPageSyncTracker) {
+        sCloudAlbumFirstPageSyncTracker = cloudAlbumFirstPageSyncTracker;
+    }
+
+    @VisibleForTesting(otherwise = VisibleForTesting.NONE)
+    public static void setCloudAlbumFullSyncTracker(
+            SyncTracker cloudAlbumFullSyncTracker) {
+        sCloudAlbumFullSyncTracker = cloudAlbumFullSyncTracker;
     }
 
     public static SyncTracker getGrantsSyncTracker() {
@@ -221,11 +243,22 @@ public class SyncTrackerRegistry {
      *                sync with cloud provider.
      * @return the appropriate {@link SyncTracker} object.
      */
-    public static SyncTracker getAlbumSyncTracker(boolean isLocal) {
+    public static SyncTracker getAlbumFirstPageSyncTracker(boolean isLocal) {
         if (isLocal) {
-            return sLocalAlbumSyncTracker;
+            return sLocalAlbumFirstPageSyncTracker;
         } else {
-            return sCloudAlbumSyncTracker;
+            return sCloudAlbumFirstPageSyncTracker;
+        }
+    }
+
+    /**
+     * Return the appropriate full album sync tracker.
+     */
+    public static SyncTracker getAlbumFullSyncTracker(boolean isLocal) {
+        if (isLocal) {
+            return sLocalAlbumFullSyncTracker;
+        } else {
+            return sCloudAlbumFullSyncTracker;
         }
     }
 
@@ -256,10 +289,12 @@ public class SyncTrackerRegistry {
             @PickerSyncManager.SyncSource int syncSource,
             @NonNull UUID syncRequestId) {
         if (syncSource == SYNC_LOCAL_ONLY || syncSource == SYNC_LOCAL_AND_CLOUD) {
-            getLocalAlbumSyncTracker().createSyncFuture(syncRequestId);
+            getLocalAlbumFirstPageSyncTracker().createSyncFuture(syncRequestId);
+            getLocalAlbumFullSyncTracker().createSyncFuture(syncRequestId);
         }
         if (syncSource == SYNC_CLOUD_ONLY || syncSource == SYNC_LOCAL_AND_CLOUD) {
-            getCloudAlbumSyncTracker().createSyncFuture(syncRequestId);
+            getCloudAlbumFirstPageSyncTracker().createSyncFuture(syncRequestId);
+            getCloudAlbumFullSyncTracker().createSyncFuture(syncRequestId);
         }
     }
 
@@ -346,15 +381,39 @@ public class SyncTrackerRegistry {
     /**
      * Mark the required futures as complete for existing album media sync requests.
      */
-    public static void markAlbumMediaSyncAsComplete(
+    public static void markAlbumMediaFirstPageSyncAsComplete(
             @PickerSyncManager.SyncSource int syncSource,
             @NonNull UUID syncRequestId) {
         if (syncSource == SYNC_LOCAL_ONLY || syncSource == SYNC_LOCAL_AND_CLOUD) {
-            getLocalAlbumSyncTracker().markSyncCompleted(syncRequestId);
+            getLocalAlbumFirstPageSyncTracker().markSyncCompleted(syncRequestId);
         }
         if (syncSource == SYNC_CLOUD_ONLY || syncSource == SYNC_LOCAL_AND_CLOUD) {
-            getCloudAlbumSyncTracker().markSyncCompleted(syncRequestId);
+            getCloudAlbumFirstPageSyncTracker().markSyncCompleted(syncRequestId);
         }
+    }
+
+    /**
+     * Mark the required futures as complete for full album media sync requests.
+     */
+    public static void markAlbumMediaFullSyncAsComplete(
+            @PickerSyncManager.SyncSource int syncSource,
+            @NonNull UUID syncRequestId) {
+        if (syncSource == SYNC_LOCAL_ONLY || syncSource == SYNC_LOCAL_AND_CLOUD) {
+            getLocalAlbumFullSyncTracker().markSyncCompleted(syncRequestId);
+        }
+        if (syncSource == SYNC_CLOUD_ONLY || syncSource == SYNC_LOCAL_AND_CLOUD) {
+            getCloudAlbumFullSyncTracker().markSyncCompleted(syncRequestId);
+        }
+    }
+
+    /**
+     * Mark the required futures as complete for both first page and full album media sync.
+     */
+    public static void markAlbumMediaSyncAsComplete(
+            @PickerSyncManager.SyncSource int syncSource,
+            @NonNull UUID syncRequestId) {
+        markAlbumMediaFirstPageSyncAsComplete(syncSource, syncRequestId);
+        markAlbumMediaFullSyncAsComplete(syncSource, syncRequestId);
     }
 
     /**
