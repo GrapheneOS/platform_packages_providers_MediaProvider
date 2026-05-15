@@ -1185,9 +1185,9 @@ public class ProcessingHelper implements AutoCloseable {
         if (dateTaken <= 0) {
             // DATE_ADDED and DATE_MODIFIED properties are recorded in seconds.
             // Converting to millis for consistency with DATE_TAKEN
-            dateTaken = c.getLong(c.getColumnIndexOrThrow(FileColumns.DATE_ADDED)) * 1000;
+            dateTaken = c.getLong(c.getColumnIndexOrThrow(FileColumns.DATE_MODIFIED)) * 1000;
             if (dateTaken <= 0) {
-                dateTaken = c.getLong(c.getColumnIndexOrThrow(FileColumns.DATE_MODIFIED)) * 1000;
+                dateTaken = c.getLong(c.getColumnIndexOrThrow(FileColumns.DATE_ADDED)) * 1000;
             }
         }
 
