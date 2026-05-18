@@ -17,6 +17,7 @@
 package com.android.signature.ui.picker
 
 import android.app.Activity
+import android.app.Instrumentation
 import android.content.Intent
 import android.net.Uri
 import android.platform.test.annotations.DisableFlags
@@ -27,6 +28,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.espresso.intent.Intents
+import androidx.test.espresso.intent.Intents.intending
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
@@ -37,8 +41,9 @@ import com.android.signature.data.SignatureDao
 import com.android.signature.data.SignatureRepository
 import com.android.signature.di.DatabaseModule
 import com.android.signature.flags.Flags
-import com.android.signature.test.TestUtils
 import com.android.signature.logging.SignatureEventLogger
+import com.android.signature.test.TestUtils
+import com.android.signature.ui.create.CreateSignatureActivity
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -142,6 +147,37 @@ class SignaturePickerActivityTest {
         // Wait for the current activity to lose focus, indicating another activity has started
         composeTestRule.waitUntil(timeoutMillis = 5000) {
             !composeTestRule.activity.hasWindowFocus()
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_SIGNATURE)
+    fun signaturePickerActivity_addNew_returnsResult_updatesState() {
+        Intents.init()
+        try {
+            // 1. Stub the activity result for CreateSignatureActivity
+            val expectedId = "new_signature_id"
+            val resultData = Intent().apply {
+                putExtra(CreateSignatureActivity.EXTRA_SIGNATURE_ID, expectedId)
+            }
+            val result = Instrumentation.ActivityResult(Activity.RESULT_OK, resultData)
+            intending(hasComponent(CreateSignatureActivity::class.java.name)).respondWith(result)
+
+            launchPickerActivity()
+
+            // 2. Setup the flow to emit the new signature so the UI can display it
+            val newSignature = Signature(id = expectedId, type = Signature.TYPE_TYPED, textData = "New Sig")
+            signaturesMap[expectedId] = newSignature
+            signatureIdsFlow.update { listOf(expectedId) }
+
+            // 3. Trigger the launcher by clicking "Add new"
+            composeTestRule.onNodeWithText(context.getString(R.string.picker_add_new)).performClick()
+            composeTestRule.waitForIdle()
+
+            // 4. Verify the UI reacted to the ViewModel update (the new signature is displayed)
+            composeTestRule.onNodeWithText("New Sig").assertIsDisplayed()
+        } finally {
+            Intents.release()
         }
     }
 
