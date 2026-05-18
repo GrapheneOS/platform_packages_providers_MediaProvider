@@ -37,6 +37,7 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.mtp.MtpConstants;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.RemoteException;
@@ -63,6 +64,7 @@ import android.util.SparseArray;
 import androidx.annotation.GuardedBy;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
 
 import com.android.modules.utils.BackgroundThread;
@@ -850,6 +852,40 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
         db.execSQL("UPDATE local_metadata SET generation=generation+1;");
     }
 
+    /**
+     * Begins a transaction in read-only mode on Android V+ devices.
+     * <p>
+     * This starts a DEFERRED transaction at the SQLite engine level with read-only constraints,
+     * preventing database modifications while allowing temporary table schema changes.
+     * Like standard transactions, this sets up internal tracking state for post-transaction
+     * callbacks.
+     * <p>
+     * Note: Explicit nested transactions via manual begin calls are not supported and will throw
+     * an {@link IllegalStateException}.
+     */
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    public void beginTransactionReadOnly() {
+        Trace.beginSection(traceSectionName("transaction"));
+        Trace.beginSection(traceSectionName("beginTransactionReadOnly"));
+        try {
+            beginTransactionReadOnlyInternal();
+        } finally {
+            Trace.endSection();
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    private void beginTransactionReadOnlyInternal() {
+        if (mTransactionState.get() != null) {
+            throw new IllegalStateException("Nested transactions not supported");
+        }
+        mTransactionState.set(new TransactionState());
+
+        final SQLiteDatabase db = super.getWritableDatabase();
+        mSchemaLock.readLock().lock();
+        db.beginTransactionReadOnly();
+    }
+
     public void setTransactionSuccessful() {
         final TransactionState state = mTransactionState.get();
         if (state == null) {
@@ -907,9 +943,28 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
     }
 
     /**
-     * Execute the given operation inside a transaction. If the calling thread
-     * is not already in an active transaction, this method will wrap the given
-     * runnable inside a new transaction.
+     * Executes the given operation inside a standard read-write database transaction.
+     * <p>
+     * If the calling thread is not already operating within an active transaction, this method
+     * wraps the execution inside a new transaction block, acquiring necessary schema read locks
+     * and advancing metadata modification generations.
+     * <p>
+     * <b>Nested Transaction Optimization:</b> If the calling thread is already operating inside
+     * an active transaction boundary (established by an outer wrapper call or manual begin),
+     * this method optimizes execution by bypassing the creation of a new transaction block and
+     * executing the operation inline within the active context. Consequently:
+     * <ul>
+     * <li>If called inside an outer read-write transaction, operations run directly inline as
+     * intended.</li>
+     * <li>Conversely, if called inside an active read-only transaction boundary (e.g.
+     * established by {@link #runWithReadOnlyTransaction}), the operations execute inline under
+     * the established read-only constraints. Any attempt to execute database modifications
+     * inside the provided lambda will be caught and rejected by the underlying SQLite engine,
+     * throwing a runtime exception.</li>
+     * </ul>
+     *
+     * @param op The database operation to execute.
+     * @return The result returned by the operation.
      */
     public @NonNull <T> T runWithTransaction(@NonNull Function<SQLiteDatabase, T> op) {
         // We carefully acquire the database here so that any schema changes can
@@ -929,6 +984,46 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
             } finally {
                 endTransaction();
             }
+        }
+    }
+
+    /**
+     * Executes the given operation inside a read-only database transaction when running on
+     * Android V+ with the {@link Flags#photopickerLatencyImprovementsPhaseOne()} flag enabled,
+     * automatically falling back to a standard read-write transaction otherwise.
+     * <p>
+     * <b>Nested Transaction Optimization:</b> If the calling thread is already operating inside
+     * an active transaction boundary (established by an outer wrapper call or manual begin),
+     * this method optimizes execution by bypassing the creation of a new read-only transaction
+     * block and executing the operation inline. Consequently:
+     * <ul>
+     * <li>If called inside an outer read-write transaction, the inner lambda inherits write
+     * permissions without error.</li>
+     * <li>Conversely, if an outer boundary establishes read-only constraints, any nested
+     * attempts to execute modifications (even if wrapped in {@link #runWithTransaction}) will
+     * be blocked by the underlying SQLite engine, throwing a runtime exception.</li>
+     * </ul>
+     *
+     * @param op The database operation to execute.
+     * @return The result returned by the operation.
+     */
+    public @NonNull <T> T runWithReadOnlyTransaction(@NonNull Function<SQLiteDatabase, T> op) {
+        if (SdkLevel.isAtLeastV() && Flags.photopickerLatencyImprovementsPhaseOne()) {
+            final SQLiteDatabase db = super.getWritableDatabase();
+            if (mTransactionState.get() != null) {
+                return op.apply(db);
+            } else {
+                beginTransactionReadOnly();
+                try {
+                    final T res = op.apply(db);
+                    setTransactionSuccessful();
+                    return res;
+                } finally {
+                    endTransaction();
+                }
+            }
+        } else {
+            return runWithTransaction(op);
         }
     }
 
