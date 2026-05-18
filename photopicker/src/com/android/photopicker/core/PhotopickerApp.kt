@@ -162,6 +162,8 @@ fun PhotopickerAppWithBottomSheet(
         }
     }
 
+    // TODO(b/514245556): Migrate to rememberBottomSheetState
+    @Suppress("DEPRECATION")
     val state =
         rememberBottomSheetScaffoldState(
             bottomSheetState =
