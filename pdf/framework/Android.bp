@@ -20,10 +20,6 @@ package {
 java_sdk_library {
     name: "framework-pdf",
     defaults: ["framework-module-defaults"],
-    visibility: [
-        "//packages/providers/MediaProvider:__subpackages__",
-        "//frameworks/base/packages/PrintSpooler",
-    ],
     srcs: [
         ":framework-pdf-sources",
     ],
@@ -52,7 +48,6 @@ java_sdk_library {
     impl_library_visibility: [
         "//packages/providers/MediaProvider:__subpackages__",
         "//cts/tests/pdf:__subpackages__",
-        "//frameworks/base/packages/PrintSpooler",
     ],
     jarjar_rules: "jarjar-rules.txt",
     min_sdk_version: "31",

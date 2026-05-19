@@ -248,7 +248,7 @@ public class PdfProcessor {
      */
     @FlaggedApi(Flags.FLAG_ENABLE_PDF_VIEWER)
     public void renderPage(int pageNum, Bitmap bitmap, Rect destClip, Matrix transform,
-            RenderParams params, boolean renderFormFields, boolean isGrayscale) {
+            RenderParams params, boolean renderFormFields) {
         Preconditions.checkNotNull(bitmap, "Destination bitmap cannot be null");
         Preconditions.checkNotNull(params, "RenderParams cannot be null");
         Preconditions.checkArgument(bitmap.getConfig() == Bitmap.Config.ARGB_8888,
@@ -290,8 +290,7 @@ public class PdfProcessor {
                     renderMode,
                     params.getRenderAnnotations(),
                     renderFormFields,
-                    params.getRenderPageObjectFlags(),
-                    isGrayscale);
+                    params.getRenderPageObjectFlags());
         }
     }
 
