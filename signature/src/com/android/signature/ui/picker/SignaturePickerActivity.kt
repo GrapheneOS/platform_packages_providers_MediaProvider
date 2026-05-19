@@ -79,6 +79,8 @@ class SignaturePickerActivity : Hilt_SignaturePickerActivity() {
 
         setContent {
             SignatureTheme(dynamicColor = false) {
+                // TODO(b/514245556): Migrate to rememberBottomSheetState
+                @Suppress("DEPRECATION")
                 val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
                 val scope = rememberCoroutineScope()
 

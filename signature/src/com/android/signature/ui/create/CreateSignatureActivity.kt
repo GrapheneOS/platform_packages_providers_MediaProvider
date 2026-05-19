@@ -75,6 +75,8 @@ class CreateSignatureActivity : Hilt_CreateSignatureActivity() {
             SignatureTheme(dynamicColor = false) {
                 // Hilt will provide the ViewModel
                 val viewModel: SignatureViewModel = viewModel()
+                // TODO(b/514245556): Migrate to rememberBottomSheetState
+                @Suppress("DEPRECATION")
                 val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
                 val scope = rememberCoroutineScope()
 
