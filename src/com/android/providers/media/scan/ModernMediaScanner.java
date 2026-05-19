@@ -1164,6 +1164,7 @@ public class ModernMediaScanner implements MediaScanner {
         @Override
         public FileVisitResult visitFileFailed(Path file, IOException exc)
                 throws IOException {
+            mSignal.throwIfCanceled();
             Log.w(TAG, "Failed to visit " + file + ": " + exc);
             return FileVisitResult.CONTINUE;
         }
