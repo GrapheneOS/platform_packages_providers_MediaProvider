@@ -643,3 +643,11 @@ flag {
     description: "This flag enables the banner changes required as a follow-up for the added CloudMediaProvider implementation improvements."
     bug: "513563191"
 }
+
+flag {
+    name: "enable_photopicker_heif_image_transcoding"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag controls whether to enable HEIF to JPG transcoding feature in photopicker."
+    bug: "513580474"
+}
