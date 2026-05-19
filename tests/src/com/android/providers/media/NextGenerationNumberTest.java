@@ -172,8 +172,9 @@ public class NextGenerationNumberTest {
                     throw new TimeoutException(
                             "Timed out waiting for external storage to be mounted");
                 }
-                SystemClock.sleep(1000); // Poll every second
+                SystemClock.sleep(250); // Poll every 250ms
             }
+            MediaStore.waitForIdle(mContext.getContentResolver());
             MediaStore.scanVolume(mContext.getContentResolver(), VOLUME_EXTERNAL_PRIMARY);
             MediaStore.waitForIdle(mContext.getContentResolver());
 
