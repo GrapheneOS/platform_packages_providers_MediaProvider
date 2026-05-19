@@ -119,6 +119,8 @@ public class ProcessingHelperTest {
             assumeNoException("AppSearch features are not supported on this device", e);
         }
 
+        ProcessingHelper.sSafetyAnchorsInitialised = false;
+
         mProcessingHelper.mPrefs.edit().clear().apply();
 
         // Clean up any previous test data in AppSearch
@@ -133,6 +135,7 @@ public class ProcessingHelperTest {
 
         if (mAppSearchDbManager != null) {
             deleteAllAppSearchDocuments();
+            ProcessingHelper.sSafetyAnchorsInitialised = false;
             mAppSearchDbManager.disconnect();
         }
 
@@ -312,12 +315,7 @@ public class ProcessingHelperTest {
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     public void testMaybeInitializeSafetyAnchors() throws Exception {
-        // Mock the resolver to return an embedding for each anchor text
-        for (Map.Entry<Long, String> entry : SAFETY_ANCHORS.entrySet()) {
-            float[] vector = {0.1f};
-            mMediaLabelResolver.mockGenerateEmbeddingForText(entry.getValue(),
-                    List.of(new androidx.appsearch.app.EmbeddingVector(vector, MODEL_SIG)));
-        }
+        mockSafetyAnchors();
 
         mProcessingHelper.maybeInitializeSafetyAnchors();
 
@@ -360,6 +358,8 @@ public class ProcessingHelperTest {
         float[] vectorValues = {0.1f, 0.2f, 0.3f};
         EmbeddingVector testEmbedding = new EmbeddingVector(vectorValues, MODEL_SIG);
         mMediaLabelResolver.mockGenerateEmbeddingsForMedia(uri, List.of(testEmbedding));
+
+        mockSafetyAnchors();
 
         // 5. Run processing
         mProcessingHelper.runProcessMediaEmbeddings();
@@ -414,6 +414,8 @@ public class ProcessingHelperTest {
         mMediaLabelResolver.mockGenerateEmbeddingsForMediaFailure(uri,
                 OnDeviceIntelligenceException.PROCESSING_ERROR_BAD_DATA);
 
+        mockSafetyAnchors();
+
         // 4. Run processing
         mProcessingHelper.runProcessMediaEmbeddings();
 
@@ -454,6 +456,8 @@ public class ProcessingHelperTest {
         mMediaLabelResolver.mockGenerateImageDescriptionForMedia(uri, List.of("description"));
         mMediaLabelResolver.mockGenerateEmbeddingsForMediaFailure(uri,
                 OnDeviceIntelligenceException.PROCESSING_ERROR_BUSY);
+
+        mockSafetyAnchors();
 
         // 4. Run processing
         mProcessingHelper.runProcessMediaEmbeddings();
@@ -682,5 +686,14 @@ public class ProcessingHelperTest {
                 .addFilterNamespaces(AppSearchDbManager.NAMESPACE).build();
 
         mAppSearchDbManager.deleteDocuments(/* query */ "", searchSpec);
+    }
+
+    private void mockSafetyAnchors() {
+        // Mock the resolver to return an embedding for each anchor text
+        for (Map.Entry<Long, String> entry : SAFETY_ANCHORS.entrySet()) {
+            float[] vector = {0.1f};
+            mMediaLabelResolver.mockGenerateEmbeddingForText(entry.getValue(),
+                    List.of(new androidx.appsearch.app.EmbeddingVector(vector, MODEL_SIG)));
+        }
     }
 }
