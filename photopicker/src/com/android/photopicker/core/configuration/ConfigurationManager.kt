@@ -477,6 +477,8 @@ class ConfigurationManager(
                     Flags.enablePhotopickerSelectionParamsUsage(),
             EMBEDDED_PICKER_V2_ENABLED =
                 Flags.enableEmbeddedPickerV2Apis() && Flags.enableEmbeddedPickerV2(),
+            ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP =
+                Flags.enableCmpImprovementsBannersResetFollowup(),
         )
     }
 

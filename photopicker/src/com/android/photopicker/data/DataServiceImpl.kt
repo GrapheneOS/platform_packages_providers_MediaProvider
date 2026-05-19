@@ -396,7 +396,7 @@ class DataServiceImpl(
                             val providers = fetchAvailableProviders()
                             updateAvailableProviders(providers)
 
-                            if (Flags.enablePhotopickerBannerRedesign()) {
+                            if (Flags.enableCmpImprovementsBannersResetFollowup()) {
                                 // Fetch the selected CMP only on initial trigger and on its Uri
                                 // notification
                                 if (

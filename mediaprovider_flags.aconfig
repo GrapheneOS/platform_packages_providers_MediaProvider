@@ -635,3 +635,11 @@ flag {
     description: "Enables the MediaStore API for recently deleted files"
     bug: "445622662"
 }
+
+flag {
+    name: "enable_cmp_improvements_banners_reset_followup"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables the banner changes required as a follow-up for the added CloudMediaProvider implementation improvements."
+    bug: "513563191"
+}
