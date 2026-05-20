@@ -490,7 +490,7 @@ public class ExternalDbFacade {
      * Returns all items from the deleted_media table.
      */
     public Cursor queryDeletedMedia(long generation) {
-        final Cursor cursor = mDatabaseHelper.runWithTransaction(db -> {
+        final Cursor cursor = mDatabaseHelper.runWithoutTransaction(db -> {
             SQLiteQueryBuilder qb = createDeletedMediaQueryBuilder();
             String[] projection = new String[]{COLUMN_OLD_ID_AS_ID};
             String select = COLUMN_GENERATION_MODIFIED + " > ?";
@@ -516,7 +516,7 @@ public class ExternalDbFacade {
 
         Log.d(TAG, "Token received for queryMedia = " + pageToken);
 
-        final Cursor cursor = mDatabaseHelper.runWithTransaction(db -> {
+        final Cursor cursor = mDatabaseHelper.runWithoutTransaction(db -> {
             SQLiteQueryBuilder qb = createMediaQueryBuilder();
             qb.appendWhereStandalone(WHERE_GREATER_GENERATION);
             selectionArgs.add(String.valueOf(generation));
@@ -624,7 +624,7 @@ public class ExternalDbFacade {
                 MediaCollectionInfo.LAST_MEDIA_SYNC_GENERATION
         };
 
-        return mDatabaseHelper.runWithTransaction(db -> {
+        return mDatabaseHelper.runWithReadOnlyTransaction(db -> {
             SQLiteQueryBuilder qbMedia = createMediaQueryBuilder();
             qbMedia.appendWhereStandalone(WHERE_GREATER_GENERATION);
             SQLiteQueryBuilder qbDeletedMedia = createDeletedMediaQueryBuilder();
@@ -687,7 +687,7 @@ public class ExternalDbFacade {
             albumIds = COLLECTION_TAB_LOCAL_ALBUM_IDS;
         }
         for (String albumId : albumIds) {
-            Cursor cursor = mDatabaseHelper.runWithTransaction(db -> {
+            try (Cursor cursor = mDatabaseHelper.runWithoutTransaction(db -> {
                 final SQLiteQueryBuilder qb = createMediaQueryBuilder();
                 final List<String> selectionArgs = new ArrayList<>();
                 selectionArgs.addAll(appendWhere(qb, albumId, mimeTypes));
@@ -695,27 +695,27 @@ public class ExternalDbFacade {
                 return qb.query(db, PROJECTION_ALBUM_DB, /* selection */ null,
                         selectionArgs.toArray(new String[selectionArgs.size()]), /* groupBy */ null,
                         /* having */ null, /* orderBy */ null);
-            });
+            })) {
+                if (cursor == null || !cursor.moveToFirst()) {
+                    continue;
+                }
 
-            if (cursor == null || !cursor.moveToFirst()) {
-                continue;
+                long count = getCursorLong(cursor, AlbumColumns.MEDIA_COUNT);
+                if (count == 0) {
+                    continue;
+                }
+
+                final String[] projectionValue = new String[]{
+                        /* albumId */ albumId,
+                        getCursorString(cursor, AlbumColumns.DATE_TAKEN_MILLIS),
+                        /* displayName */ getLocalizedDisplayName(albumId, mContext),
+                        getCursorString(cursor, AlbumColumns.MEDIA_COVER_ID),
+                        String.valueOf(count),
+                        PickerSyncController.LOCAL_PICKER_PROVIDER_AUTHORITY
+                };
+
+                c.addRow(projectionValue);
             }
-
-            long count = getCursorLong(cursor, AlbumColumns.MEDIA_COUNT);
-            if (count == 0) {
-                continue;
-            }
-
-            final String[] projectionValue = new String[]{
-                    /* albumId */ albumId,
-                    getCursorString(cursor, AlbumColumns.DATE_TAKEN_MILLIS),
-                    /* displayName */ getLocalizedDisplayName(albumId, mContext),
-                    getCursorString(cursor, AlbumColumns.MEDIA_COVER_ID),
-                    String.valueOf(count),
-                    PickerSyncController.LOCAL_PICKER_PROVIDER_AUTHORITY
-            };
-
-            c.addRow(projectionValue);
         }
 
         return c;
@@ -1058,7 +1058,7 @@ public class ExternalDbFacade {
             return new MatrixCursor(PROJECTION_MEDIA_COLUMNS);
         }
 
-        final Cursor cursor = mDatabaseHelper.runWithTransaction(db -> {
+        final Cursor cursor = mDatabaseHelper.runWithoutTransaction(db -> {
             SQLiteQueryBuilder qb = createMediaQueryBuilder();
             if (configStore.isSdCardCategoryInPhotoPickerEnabled() && categoryType != null) {
                 qb = createMediaQueryBuilderForMediaSets(categoryType);
