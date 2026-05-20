@@ -1,10 +1,2 @@
 // Signature format: 6.0
 // - style=java
-package android.graphics.pdf {
-
-  public final class PdfRenderer.Page implements AutoCloseable {
-    method public void render(@NonNull android.graphics.Bitmap, @Nullable android.graphics.Rect, @Nullable android.graphics.Matrix, int, boolean);
-  }
-
-}
-

@@ -139,7 +139,7 @@ class Page : public ICoordinateConverter {
     // render mode as specified.
     void Render(FPDF_BITMAP bitmap, FS_MATRIX transform, int clip_left, int clip_top,
                 int clip_right, int clip_bottom, int render_mode, int show_annot_types,
-                bool render_form_fields, int hidePageObjectTypes, bool is_grayscale = false);
+                bool render_form_fields, int hidePageObjectTypes);
 
     // The page has a transform that must be applied to all characters and objects
     // on the page. This transforms from the page's internal co-ordinate system
