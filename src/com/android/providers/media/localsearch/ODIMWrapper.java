@@ -49,8 +49,13 @@ import android.util.Log;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
+import androidx.concurrent.futures.CallbackToFutureAdapter;
 
 import com.android.providers.media.appsearch.AppSearchDbManager;
+
+import com.google.common.util.concurrent.FutureCallback;
+import com.google.common.util.concurrent.Futures;
+import com.google.common.util.concurrent.ListenableFuture;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -449,35 +454,34 @@ public class ODIMWrapper {
             throw new UnsupportedOperationException("OnDeviceIntelligenceManager is not available");
         }
 
-        CompletableFuture<List<ImageDescriptionModel>> future = new CompletableFuture<>();
-        mIntelligenceManager.listImageDescriptionModels(mExecutor,
-                new OutcomeReceiver<List<ImageDescriptionModel>, OnDeviceIntelligenceException>() {
-                    @Override
-                    public void onResult(List<ImageDescriptionModel> result) {
-                        future.complete(result);
-                    }
+        ListenableFuture<ImageDescriptionModel> future =
+                CallbackToFutureAdapter.getFuture(completer -> {
+                    mIntelligenceManager.listImageDescriptionModels(
+                            mExecutor,
+                            new OutcomeReceiver<List<ImageDescriptionModel>,
+                                    OnDeviceIntelligenceException>() {
+                                @Override
+                                public void onResult(List<ImageDescriptionModel> result) {
+                                    if (result == null || result.isEmpty() || result.get(0)
+                                            == null) {
+                                        completer.setException(new UnsupportedOperationException(
+                                                "No image description models found"));
+                                        return;
+                                    }
 
-                    @Override
-                    public void onError(@NonNull OnDeviceIntelligenceException error) {
-                        future.completeExceptionally(error);
-                    }
+                                    completer.set(result.get(0));
+                                }
+
+                                @Override
+                                public void onError(OnDeviceIntelligenceException error) {
+                                    completer.setException(error);
+                                }
+                            });
+                    return "fetchImageDescriptionModel";
                 });
 
         try {
-            List<ImageDescriptionModel> descriptionModels = future.get(
-                    FETCH_IMAGE_DESCRIPTION_MODEL_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-
-            if (descriptionModels == null || descriptionModels.isEmpty()) {
-                throw new UnsupportedOperationException("No image description models found.");
-            }
-
-            ImageDescriptionModel model = descriptionModels.get(0);
-
-            if (model == null) {
-                throw new UnsupportedOperationException("No image description model found.");
-            }
-
-            return model;
+            return future.get(FETCH_IMAGE_DESCRIPTION_MODEL_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
             Log.e(TAG, "fetchImageDescriptionModel: Error getting image description model", e);
             throw new IllegalStateException(e);
@@ -492,22 +496,25 @@ public class ODIMWrapper {
      */
     @VisibleForTesting
     @NonNull
-    public Integer getImageDescriptionModelStatus(ImageDescriptionModel model) {
+    public Integer getImageDescriptionModelStatus(@NonNull ImageDescriptionModel model) {
         if (model == null) {
             throw new IllegalArgumentException("Image Description Model is null");
         }
 
-        CompletableFuture<Integer> future = new CompletableFuture<>();
-        model.getStatus(mExecutor, new OutcomeReceiver<Integer, OnDeviceIntelligenceException>() {
-            @Override
-            public void onResult(Integer result) {
-                future.complete(result);
-            }
+        ListenableFuture<Integer> future = CallbackToFutureAdapter.getFuture(completer -> {
+            model.getStatus(mExecutor,
+                    new OutcomeReceiver<Integer, OnDeviceIntelligenceException>() {
+                        @Override
+                        public void onResult(Integer result) {
+                            completer.set(result);
+                        }
 
-            @Override
-            public void onError(@NonNull OnDeviceIntelligenceException error) {
-                future.completeExceptionally(error);
-            }
+                        @Override
+                        public void onError(@NonNull OnDeviceIntelligenceException error) {
+                            completer.setException(error);
+                        }
+                    });
+            return "getImageDescriptionModelStatus: " + model.getModelSignature();
         });
 
         try {
@@ -527,50 +534,53 @@ public class ODIMWrapper {
      *
      * @param model  the image description model to be downloaded.
      * @param signal a cancellation signal to stop the download.
-     * @return a {@link CompletableFuture} that resolves to {@code true} if the download was
+     * @return a {@link ListenableFuture} that resolves to {@code true} if the download was
      * successful, {@code false} otherwise.
      */
-    private CompletableFuture<Boolean> downloadImageDescriptionModel(ImageDescriptionModel model,
+    private ListenableFuture<Boolean> downloadImageDescriptionModel(ImageDescriptionModel model,
             CancellationSignal signal) {
         if (model == null) {
-            throw new IllegalArgumentException("Image Description Model is null");
+            return Futures.immediateFailedFuture(
+                    new IllegalArgumentException("Image Description Model is null"));
         }
 
-        long downloadStartTime = SystemClock.elapsedRealtime();
+        final long downloadStartTime = SystemClock.elapsedRealtime();
 
-        CompletableFuture<Boolean> future = new CompletableFuture<>();
+        return CallbackToFutureAdapter.getFuture(completer -> {
+            model.download(signal, mExecutor, new ModelDownloadCallback() {
+                @Override
+                public void onDownloadStarted(long bytesToDownload) {
+                    Log.d(TAG, "Download started for " + model.getModelSignature() + ", Total "
+                            + "bytes to download: " + bytesToDownload);
+                }
 
-        model.download(signal, mExecutor, new ModelDownloadCallback() {
-            @Override
-            public void onDownloadStarted(long bytesToDownload) {
-                Log.d(TAG, "Download started for " + model.getModelSignature() + ", Total "
-                        + "bytes to download: " + bytesToDownload);
-            }
+                @Override
+                public void onDownloadProgress(long bytesDownloaded) {
+                    Log.d(TAG, "Download in progress for " + model.getModelSignature()
+                            + ", bytes downloaded: " + bytesDownloaded + " Time elapsed: " + (
+                            SystemClock.elapsedRealtime() - downloadStartTime) + "ms");
+                }
 
-            @Override
-            public void onDownloadProgress(long bytesDownloaded) {
-                Log.d(TAG, "Download in progress for " + model.getModelSignature()
-                        + ", bytes downloaded: " + bytesDownloaded + " Time elapsed: " + (
-                        SystemClock.elapsedRealtime() - downloadStartTime) + "ms");
-            }
+                @Override
+                public void onDownloadFailed(int failureStatus, @Nullable String errorMessage) {
+                    Log.d(TAG, "Download failed for " + model.getModelSignature()
+                            + ". Failure status: " + failureStatus
+                            + " Error: " + errorMessage + " Time elapsed: "
+                            + (SystemClock.elapsedRealtime() - downloadStartTime) + "ms");
+                    completer.set(false);
+                }
 
-            @Override
-            public void onDownloadFailed(int failureStatus, @Nullable String errorMessage) {
-                Log.d(TAG, "Download failed for " + model.getModelSignature() + ". Error: "
-                        + errorMessage + " Time elapsed: " + (SystemClock.elapsedRealtime()
-                        - downloadStartTime) + "ms");
-                future.complete(false);
-            }
+                @Override
+                public void onDownloadCompleted() {
+                    Log.d(TAG, "Download completed for " + model.getModelSignature()
+                            + " Time elapsed: "
+                            + (SystemClock.elapsedRealtime() - downloadStartTime) + "ms");
+                    completer.set(true);
+                }
+            });
 
-            @Override
-            public void onDownloadCompleted() {
-                Log.d(TAG, "Download completed for " + model.getModelSignature() + " Time elapsed: "
-                        + (SystemClock.elapsedRealtime() - downloadStartTime) + "ms");
-                future.complete(true);
-            }
+            return "downloadImageDescriptionModel: " + model.getModelSignature();
         });
-
-        return future;
     }
 
     /**
@@ -850,21 +860,20 @@ public class ODIMWrapper {
             return sImageDescriptionModel;
         }
 
-        if (sImageDescriptionModelStatus == ImageDescriptionModel.MODEL_STATUS_DOWNLOADING) {
-            Log.d(TAG, "Image Description Model download is in progress");
-            return Optional.empty();
-        }
-
         return loadImageDescriptionModel(signal);
     }
 
-    private synchronized Optional<ImageDescriptionModel> loadImageDescriptionModel(
-            CancellationSignal signal) {
+    private Optional<ImageDescriptionModel> loadImageDescriptionModel(CancellationSignal signal) {
         signal.throwIfCanceled();
-        if (sImageDescriptionModel.isEmpty()) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
-                throw new IllegalStateException(
-                        "SDK version " + Build.VERSION.SDK_INT + " is not supported");
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
+            throw new IllegalStateException(
+                    "SDK version " + Build.VERSION.SDK_INT + " is not supported");
+        }
+
+        synchronized (ODIMWrapper.class) {
+            if (sImageDescriptionModelStatus == ImageDescriptionModel.MODEL_STATUS_DOWNLOADING) {
+                Log.d(TAG, "Image Description Model download is in progress");
             }
 
             ImageDescriptionModel model = fetchImageDescriptionModel();
@@ -874,29 +883,39 @@ public class ODIMWrapper {
             if (sImageDescriptionModelStatus == ImageDescriptionModel.MODEL_STATUS_AVAILABLE) {
                 sImageDescriptionModel = Optional.of(model);
                 return sImageDescriptionModel;
-            } else if (
-                    sImageDescriptionModelStatus
-                            == ImageDescriptionModel.MODEL_STATUS_DOWNLOADABLE
-                            || sImageDescriptionModelStatus
-                            == ImageDescriptionModel.MODEL_STATUS_DOWNLOADING) {
+            } else if (sImageDescriptionModelStatus
+                    == ImageDescriptionModel.MODEL_STATUS_DOWNLOADABLE) {
                 signal.throwIfCanceled();
 
                 sImageDescriptionModelStatus = ImageDescriptionModel.MODEL_STATUS_DOWNLOADING;
-                downloadImageDescriptionModel(model, signal).thenAccept(success -> {
-                    if (success) {
-                        sImageDescriptionModel = Optional.of(model);
-                        sImageDescriptionModelStatus = ImageDescriptionModel.MODEL_STATUS_AVAILABLE;
-                        Log.i(TAG, "Successfully downloaded image description model.");
-                    } else {
-                        sImageDescriptionModelStatus =
-                                ImageDescriptionModel.MODEL_STATUS_UNAVAILABLE;
-                        Log.e(TAG, "Failed to download image description model.");
+
+                ListenableFuture<Boolean> future = downloadImageDescriptionModel(model, signal);
+                Futures.addCallback(future, new FutureCallback<Boolean>() {
+                    @Override
+                    public void onSuccess(Boolean success) {
+                        synchronized (ODIMWrapper.class) {
+                            if (success) {
+                                sImageDescriptionModel = Optional.of(model);
+                                sImageDescriptionModelStatus =
+                                        ImageDescriptionModel.MODEL_STATUS_AVAILABLE;
+                                Log.i(TAG, "Successfully downloaded image description model.");
+                            } else {
+                                sImageDescriptionModelStatus =
+                                        ImageDescriptionModel.MODEL_STATUS_UNAVAILABLE;
+                                Log.e(TAG, "Failed to download image description model.");
+                            }
+                        }
                     }
-                }).exceptionally(error -> {
-                    sImageDescriptionModelStatus = ImageDescriptionModel.MODEL_STATUS_UNAVAILABLE;
-                    Log.e(TAG, "Failed to download image description model.", error);
-                    return null;
-                });
+
+                    @Override
+                    public void onFailure(Throwable t) {
+                        synchronized (ODIMWrapper.class) {
+                            sImageDescriptionModelStatus =
+                                    ImageDescriptionModel.MODEL_STATUS_UNAVAILABLE;
+                            Log.e(TAG, "Failed to download image description model.", t);
+                        }
+                    }
+                }, mExecutor);
             }
         }
 

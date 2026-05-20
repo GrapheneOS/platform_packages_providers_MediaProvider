@@ -11,6 +11,7 @@ android_app {
     static_libs: [
         "modules-utils-backgroundthread",
         "androidx.appcompat_appcompat",
+        "androidx.concurrent_concurrent-futures",
         "androidx.core_core",
         "androidx.legacy_legacy-support-core-ui",
         "androidx.lifecycle_lifecycle-extensions",
