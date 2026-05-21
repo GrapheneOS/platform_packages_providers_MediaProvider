@@ -745,7 +745,14 @@ public class ModernMediaScanner implements MediaScanner {
                 // window size and a subsequent window refill fails due to concurrent modifications.
                 Log.e(TAG, "Encountered exception during reconciliation: ", e);
                 mUnknownIds.clear();
-                countPerMediaType = addUnknownIdsAndGetMediaTypeCount(queryArgs, scannedIds);
+                try {
+                    countPerMediaType = addUnknownIdsAndGetMediaTypeCount(
+                            queryArgs, scannedIds);
+                } catch (SQLiteBlobTooBigException | IllegalStateException retryException) {
+                    Log.e(TAG, "Encountered exception during reconciliation again: ",
+                            retryException);
+                    return;
+                }
             } finally {
                 Trace.endSection();
             }
