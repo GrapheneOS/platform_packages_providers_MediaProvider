@@ -1365,13 +1365,11 @@ public class MediaProvider extends ContentProvider {
             @NonNull FileRow newRow) {
         return VOLUME_EXTERNAL_PRIMARY.equals(oldRow.getVolumeName())
                 && !oldRow.isPending() && !oldRow.isTrashed()
-                && (oldRow.getGenerationModified() != newRow.getGenerationModified())
                 && isMediaProcessingRequired(getContext());
     }
 
     private boolean deleteProcessingStatusRowOnDelete(@NonNull FileRow deletedRow) {
         return VOLUME_EXTERNAL_PRIMARY.equals(deletedRow.getVolumeName())
-                && !deletedRow.isPending() && !deletedRow.isTrashed()
                 && isMediaProcessingRequired(getContext());
     }
 
