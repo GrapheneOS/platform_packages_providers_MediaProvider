@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,6 +71,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
@@ -99,9 +102,8 @@ private val MEASUREMENT_BOTTOM_SHEET_EDGE_PADDING = 12.dp
 private val MEASUREMENT_BANNER_PADDING =
     PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp)
 
-/* Spacing around the selection bar and the edges of the screen */
-private val SELECTION_BAR_PADDING =
-    PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 48.dp)
+private val SELECTION_BAR_MIN_BOTTOM_PADDING = 48.dp
+private val SELECTION_BAR_CUTOUT_GAP = 12.dp
 private val NAV_BAR_EMBEDDED_ENTER_ANIMATION =
     expandVertically(animationSpec = tween(durationMillis = 500)) +
         fadeIn(animationSpec = tween(durationMillis = 750))
@@ -258,13 +260,13 @@ fun PhotopickerAppWithBottomSheet(
                             if (isLocationMetadataFeatureEnabled()) {
                                 SelectionBarAndLocationButtonWrapper(
                                     onMediaSelectionConfirmed = onMediaSelectionConfirmed,
-                                    modifier = Modifier.padding(SELECTION_BAR_PADDING),
+                                    modifier = getSelectionBarModifier(),
                                 )
                             } else {
                                 LocalFeatureManager.current.composeLocation(
                                     Location.SELECTION_BAR,
                                     maxSlots = 1,
-                                    modifier = Modifier.padding(SELECTION_BAR_PADDING),
+                                    modifier = getSelectionBarModifier(),
                                     params =
                                         LocationParams.WithClickAction {
                                             onMediaSelectionConfirmed()
@@ -405,13 +407,13 @@ fun PhotopickerDesktop(
                     if (isLocationMetadataFeatureEnabled()) {
                         SelectionBarAndLocationButtonWrapper(
                             onMediaSelectionConfirmed = onMediaSelectionConfirmed,
-                            modifier = Modifier.padding(SELECTION_BAR_PADDING),
+                            modifier = getSelectionBarModifier(),
                         )
                     } else {
                         LocalFeatureManager.current.composeLocation(
                             Location.SELECTION_BAR,
                             maxSlots = 1,
-                            modifier = Modifier.padding(SELECTION_BAR_PADDING),
+                            modifier = getSelectionBarModifier(),
                             params = LocationParams.WithClickAction { onMediaSelectionConfirmed() },
                         )
                     }
@@ -492,7 +494,7 @@ fun PhotopickerApp(
                     if (isLocationMetadataFeatureEnabled()) {
                         SelectionBarAndLocationButtonWrapper(
                             onMediaSelectionConfirmed = onMediaSelectionConfirmed,
-                            modifier = Modifier.padding(SELECTION_BAR_PADDING),
+                            modifier = getSelectionBarModifier(),
                             hideSelectionBarWhen = StateSelector.EmbeddedAndCollapsed,
                         )
                     } else {
@@ -500,7 +502,7 @@ fun PhotopickerApp(
                             LocalFeatureManager.current.composeLocation(
                                 Location.SELECTION_BAR,
                                 maxSlots = 1,
-                                modifier = Modifier.padding(SELECTION_BAR_PADDING),
+                                modifier = getSelectionBarModifier(),
                                 params =
                                     LocationParams.WithClickAction { onMediaSelectionConfirmed() },
                             )
@@ -701,4 +703,26 @@ fun isLocationMetadataFeatureEnabled(): Boolean {
     return remember(featureManager) {
         featureManager.isFeatureEnabled(LocationMetadataFeature::class.java)
     }
+}
+
+/**
+ * Dynamically calculates the modifier for the Selection Bar to ensure it clears any physical OS
+ * bottom cutouts while maintaining standard visual padding.
+ *
+ * TODO(b/515305716): Investigate if the selection bar intercepts with the navigation bar and apply
+ *   the necessary WindowInsets and padding to prevent overlap
+ */
+@Composable
+private fun getSelectionBarModifier(): Modifier {
+    val bottomCutoutPadding = WindowInsets.displayCutout.asPaddingValues().calculateBottomPadding()
+    val dynamicBottomPadding =
+        max(SELECTION_BAR_MIN_BOTTOM_PADDING - bottomCutoutPadding, SELECTION_BAR_CUTOUT_GAP)
+
+    return Modifier
+        // Apply WindowInsets to the selection bar to prevent it
+        // from drawing over the bottom physical hardware cutout.
+        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Bottom))
+        .padding(
+            PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = dynamicBottomPadding)
+        )
 }
