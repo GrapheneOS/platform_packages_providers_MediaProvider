@@ -115,8 +115,8 @@ public class PickerSyncController {
     private static final String PREFS_KEY_CLOUD_PREFIX = "cloud_provider:";
     private static final String PREFS_KEY_LOCAL_PREFIX = "local_provider:";
 
-    private static final String PREFS_KEY_RESUME = "resume";
-    private static final String PREFS_KEY_OPERATION_MEDIA_ADD_PREFIX = "media_add:";
+    public static final String PREFS_KEY_RESUME = "resume";
+    public static final String PREFS_KEY_OPERATION_MEDIA_ADD_PREFIX = "media_add:";
     private static final String PREFS_KEY_OPERATION_MEDIA_REMOVE_PREFIX = "media_remove:";
     private static final String PREFS_KEY_OPERATION_ALBUM_ADD_PREFIX = "album_add:";
 
@@ -421,16 +421,34 @@ public class PickerSyncController {
     }
 
     /**
-     * Syncs the local media
+     * Syncs the local media.
+     *
+     * @param cancellationSignal used to signal cancellation of the ongoing sync operation
      */
     public void syncAllMediaFromLocalProvider(@Nullable CancellationSignal cancellationSignal) {
+        syncAllMediaFromLocalProvider(cancellationSignal, /* firstPageSyncCallback= */ null);
+    }
+
+    /**
+     * Syncs the local media.
+     *
+     * @param cancellationSignal used to signal cancellation of the ongoing sync operation
+     * @param firstPageSyncCallback optional callback executed as soon as the first page of media
+     *                              is synced. Useful for unblocking the UI early. In case there are
+     *                              no pages to sync, or an error is encountered, the callback will
+     *                              not run.
+     */
+    public void syncAllMediaFromLocalProvider(
+            @Nullable CancellationSignal cancellationSignal,
+            @Nullable Runnable firstPageSyncCallback) {
         // Picker sync and special format update can execute concurrently and run into a deadlock.
         // Acquiring a lock before execution of each flow to avoid this.
         sIdleMaintenanceSyncLock.lock();
         try {
             final InstanceId instanceId = NonUiEventLogger.generateInstanceId();
             syncAllMediaFromProvider(mLocalProvider, /* isLocal */ true, /* retryOnFailure */ true,
-                    /* enablePagedSync= */ true, instanceId, cancellationSignal);
+                    /* enablePagedSync= */ true, instanceId, cancellationSignal,
+                    firstPageSyncCallback);
         } catch (InvalidProviderSyncParamsException e) {
             Log.e(TAG, "Couldn't sync media with local provider due to " + e);
         } finally {
@@ -966,9 +984,14 @@ public class PickerSyncController {
     /**
      * Returns true if the sync was successful and the latest collection info was persisted.
      *
+     * @param authority Authority of the provider to sync.
+     * @param isLocal Whether the provider is local.
+     * @param retryOnFailure Whether to retry the sync on failure.
      * @param enablePagedSync Set to true if the data from the provider may be synced in batches.
      *                         If true, {@link CloudMediaProviderContract#EXTRA_PAGE_SIZE} is passed
      *                         during query to the provider.
+     * @param instanceId Picker session instance Id for logging.
+     * @param cancellationSignal CancellationSignal used to abort the sync.
      * @throws InvalidProviderSyncParamsException to indicate invalid sync params were returned by
      *         the current CMP.
      */
@@ -979,6 +1002,37 @@ public class PickerSyncController {
             boolean enablePagedSync,
             InstanceId instanceId,
             @Nullable CancellationSignal cancellationSignal)
+            throws InvalidProviderSyncParamsException {
+        return syncAllMediaFromProvider(authority, isLocal, retryOnFailure, enablePagedSync,
+                instanceId, cancellationSignal, /* firstPageSyncCallback= */ null);
+    }
+
+    /**
+     * Syncs media from the specified provider.
+     *
+     * @param authority Authority of the provider to sync.
+     * @param isLocal Whether the provider is local.
+     * @param retryOnFailure Whether to retry the sync on failure.
+     * @param enablePagedSync Set to true if the data from the provider may be synced in batches.
+     *                         If true, {@link CloudMediaProviderContract#EXTRA_PAGE_SIZE} is passed
+     *                         during query to the provider.
+     * @param instanceId Metrics related Picker session instance Id.
+     * @param cancellationSignal CancellationSignal used to abort the sync.
+     * @param firstPageSyncCallback optional callback executed as soon as the first page of media
+     *                              is synced. Useful for unblocking the UI early. In case there are
+     *                              no pages to sync, or an error is encountered, the callback will
+     *                              not run.
+     * @throws InvalidProviderSyncParamsException to indicate invalid sync params were returned by
+     * the current CMP.
+     */
+    private boolean syncAllMediaFromProvider(
+            @Nullable String authority,
+            boolean isLocal,
+            boolean retryOnFailure,
+            boolean enablePagedSync,
+            InstanceId instanceId,
+            @Nullable CancellationSignal cancellationSignal,
+            @Nullable Runnable firstPageSyncCallback)
             throws InvalidProviderSyncParamsException {
         Log.d(TAG, "syncAllMediaFromProvider() " + (isLocal ? "LOCAL" : "CLOUD")
                 + ", auth=" + authority
@@ -1025,7 +1079,7 @@ public class PickerSyncController {
                     // pagination
                     executeSyncAdd(authority, isLocal, params.getMediaCollectionId(),
                             /* isIncrementalSync */ false, fullSyncQueryArgs,
-                            instanceId, cancellationSignal);
+                            instanceId, cancellationSignal, firstPageSyncCallback);
 
                     // Commit sync position
                     return cacheMediaCollectionInfo(
@@ -1039,16 +1093,23 @@ public class PickerSyncController {
                         queryArgs.putInt(EXTRA_PAGE_SIZE, params.mPageSize);
                     }
 
+                    // Run deletion first in case of incremental syncs because we show partially
+                    // synced data on the UI for both local and cloud providers. Running deletion
+                    // first prioritizes the removal of stale data before anything is displayed on
+                    // the UI.
+                    executeSyncRemove(authority, isLocal, params.getMediaCollectionId(),
+                            new Bundle(queryArgs), instanceId, cancellationSignal);
+
                     executeSyncAdd(
                             authority,
                             isLocal,
                             params.getMediaCollectionId(),
                             /* isIncrementalSync */ true,
-                            queryArgs,
+                            new Bundle(queryArgs),
                             instanceId,
-                            cancellationSignal);
-                    executeSyncRemove(authority, isLocal, params.getMediaCollectionId(), queryArgs,
-                            instanceId, cancellationSignal);
+                            cancellationSignal,
+                            firstPageSyncCallback);
+
 
                     // Commit sync position
                     return cacheMediaCollectionInfo(
@@ -1189,6 +1250,10 @@ public class PickerSyncController {
      * @param queryArgs Query arguments to pass in query.
      * @param instanceId Metrics related Picker session instance Id.
      * @param cancellationSignal CancellationSignal used to abort the sync.
+     * @param firstPageSyncCallback optional callback executed as soon as the first page of media
+     *                              is synced. Useful for unblocking the UI early. In case there are
+     *                              no pages to sync, or an error is encountered, the callback will
+     *                              not run.
      * @throws RequestObsoleteException When the sync is interrupted due to the provider
      *     changing.
      */
@@ -1199,7 +1264,8 @@ public class PickerSyncController {
             boolean isIncrementalSync,
             Bundle queryArgs,
             InstanceId instanceId,
-            @Nullable CancellationSignal cancellationSignal)
+            @Nullable CancellationSignal cancellationSignal,
+            @Nullable Runnable firstPageSyncCallback)
             throws RequestObsoleteException, UnableToAcquireLockException, WorkCancelledException {
         final Uri uri = getMediaUri(authority);
         final List<String> expectedHonoredArgs = new ArrayList<>();
@@ -1223,7 +1289,9 @@ public class PickerSyncController {
                     OPERATION_ADD_MEDIA,
                     authority,
                     isLocal,
-                    cancellationSignal);
+                    /* albumId=*/ null,
+                    cancellationSignal,
+                    firstPageSyncCallback);
             NonUiEventLogger.logPickerAddMediaSyncCompletion(instanceId, MY_UID, authority,
                     syncedItems);
         } finally {
@@ -1274,7 +1342,8 @@ public class PickerSyncController {
                             authority,
                             isLocal,
                             albumId,
-                            /*cancellationSignal=*/ cancellationSignal);
+                            /* cancellationSignal= */ cancellationSignal,
+                            /* firstPageSyncCallback= */ null);
             NonUiEventLogger.logPickerAddAlbumMediaSyncCompletion(instanceId, MY_UID, authority,
                     syncedItems);
         } finally {
@@ -1935,7 +2004,8 @@ public class PickerSyncController {
                 authority,
                 isLocal,
                 /* albumId=*/ null,
-                cancellationSignal);
+                cancellationSignal,
+                /* firstPageSyncCallback= */ null);
     }
 
     /**
@@ -1954,6 +2024,10 @@ public class PickerSyncController {
      * @param authority The authority string of the provider to sync with.
      * @param albumId A {@link Nullable} albumId for album related operations.
      * @param cancellationSignal CancellationSignal used to abort the sync.
+     * @param firstPageSyncCallback optional callback executed as soon as the first page of media
+     *                              is synced. Useful for unblocking the UI early. In case there are
+     *                              no pages to sync, or an error is encountered, the callback will
+     *                              not run.
      * @throws RequestObsoleteException When the sync is interrupted due to the provider
      *     changing.
      * @return the total number of rows synced.
@@ -1968,7 +2042,8 @@ public class PickerSyncController {
             String authority,
             Boolean isLocal,
             @Nullable String albumId,
-            @Nullable CancellationSignal cancellationSignal)
+            @Nullable CancellationSignal cancellationSignal,
+            @Nullable Runnable firstPageSyncCallback)
             throws RequestObsoleteException, UnableToAcquireLockException, WorkCancelledException {
         Trace.beginSection(traceSectionName("executePagedSync"));
 
@@ -1978,12 +2053,25 @@ public class PickerSyncController {
             Set<String> tokens = new ArraySet<>();
 
             String nextPageToken = getPageTokenFromResumeKey(resumeKey);
+
+            // This tracker checks if we're syncing the first page or not. If yes, then it runs the
+            // firstPageSyncCallback when available.
+            boolean isFirstPage = true;
+
             if (nextPageToken != null) {
                 Log.i(
                         TAG,
                         String.format(
                                 "Resumable operation found for %s, resuming with page token %s",
                                 resumeKey, nextPageToken));
+
+                // Since we are resuming the sync, at least the first page is already synced in
+                // Picker database previously. Run the firstPageSyncCallback since the first page
+                // has been synced already.
+                isFirstPage = false;
+                if (firstPageSyncCallback != null) {
+                    firstPageSyncCallback.run();
+                }
             }
 
             do {
@@ -2025,6 +2113,11 @@ public class PickerSyncController {
 
                         operation.setSuccess();
                         totalRowcount += writeCount;
+
+                        if (isFirstPage && firstPageSyncCallback != null) {
+                            firstPageSyncCallback.run();
+                        }
+                        isFirstPage = false;
 
                         if (cursor.getCount() > 0) {
                             // Before the cursor is closed pull the date taken ms for the first row.

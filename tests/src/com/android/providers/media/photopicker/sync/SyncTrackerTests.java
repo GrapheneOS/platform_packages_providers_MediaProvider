@@ -79,6 +79,8 @@ public class SyncTrackerTests {
     public void getSyncTrackerFromRegistry() {
         assertThat(SyncTrackerRegistry.getGrantsSyncTracker())
                 .isNotNull();
+        assertThat(SyncTrackerRegistry.getLocalFirstPageSyncTracker())
+                .isNotNull();
         assertThat(SyncTrackerRegistry.getSyncTracker(/* isLocal */ true))
                 .isEqualTo(SyncTrackerRegistry.getLocalSyncTracker());
         assertThat(SyncTrackerRegistry.getSyncTracker(/* isLocal */ false))

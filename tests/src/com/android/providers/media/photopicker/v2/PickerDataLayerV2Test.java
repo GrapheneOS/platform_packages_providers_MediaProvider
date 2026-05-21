@@ -92,6 +92,7 @@ import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ProviderInfo;
+import android.content.res.Resources;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.database.MergeCursor;
@@ -136,6 +137,8 @@ import com.android.providers.media.photopicker.data.PickerDatabaseHelper;
 import com.android.providers.media.photopicker.data.PickerDbFacade;
 import com.android.providers.media.photopicker.data.model.UserId;
 import com.android.providers.media.photopicker.sync.PickerSyncLockManager;
+import com.android.providers.media.photopicker.sync.SyncTracker;
+import com.android.providers.media.photopicker.sync.SyncTrackerRegistry;
 import com.android.providers.media.photopicker.util.PickerDbTestUtils;
 import com.android.providers.media.photopicker.util.exceptions.RequestObsoleteException;
 import com.android.providers.media.photopicker.v2.model.MediaGroup;
@@ -266,9 +269,9 @@ public class PickerDataLayerV2Test {
         doReturn(mCategoriesState).when(mMockSyncController).getCategoriesState();
         doReturn(new PickerSyncLockManager()).when(mMockSyncController).getPickerSyncLockManager();
         doReturn(mMockContentResolver).when(mMockContext).getContentResolver();
-        doReturn(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
-                    .getTargetContext().getResources())
-                .when(mMockContext).getResources();
+        Resources resources = androidx.test.platform.app.InstrumentationRegistry
+                .getInstrumentation().getTargetContext().getResources();
+        doReturn(resources).when(mMockContext).getResources();
 
         mTestConfigStore = new TestConfigStore();
 
@@ -285,6 +288,7 @@ public class PickerDataLayerV2Test {
         if (mFacade != null) {
             mFacade.setCloudProvider(null);
         }
+        SyncTrackerRegistry.getLocalFirstPageSyncTracker().markAllSyncsCompleted();
     }
 
     @Test
@@ -2497,6 +2501,7 @@ public class PickerDataLayerV2Test {
         assertAddMediaOperation(mFacade, LOCAL_PROVIDER, cursor2, 1);
         assertAddMediaOperation(mFacade, CLOUD_PROVIDER, cursor3, 1);
 
+        doReturn(mFacade).when(mMockSyncController).getDbFacade();
         doReturn(true).when(mMockSyncController).shouldQueryCloudMedia(any());
         doReturn(true).when(mMockSyncController).shouldQueryCloudMedia(any(), any());
 
@@ -2687,6 +2692,8 @@ public class PickerDataLayerV2Test {
 
         doReturn(false).when(mMockSyncController).shouldQueryCloudMedia(any());
         doReturn(false).when(mMockSyncController).shouldQueryCloudMedia(any(), any());
+
+        doReturn(mFacade).when(mMockSyncController).getDbFacade();
 
         try (Cursor cr = PickerDataLayerV2.queryAlbums(
                 mMockContext, getMediaQueryExtras(Long.MAX_VALUE, Long.MAX_VALUE, /* pageSize */ 10,
@@ -5524,5 +5531,45 @@ public class PickerDataLayerV2Test {
         // insert a grant for the second item inserted in media.
         assertInsertGrantsOperation(mFacade, getMediaGrantsCursor(LOCAL_ID_2), /* writeCount */1);
         return testUid;
+    }
+
+
+
+
+
+    @Test
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testQueryMedia_flagEnabled_usesFirstPageSyncTracker() {
+        SyncTracker spyFirstPageTracker = org.mockito.Mockito.spy(new SyncTracker());
+        SyncTracker spyFullSyncTracker = org.mockito.Mockito.spy(new SyncTracker());
+        SyncTrackerRegistry.setLocalFirstPageSyncTracker(spyFirstPageTracker);
+        SyncTrackerRegistry.setLocalSyncTracker(spyFullSyncTracker);
+
+        try (Cursor cr = PickerDataLayerV2.queryMedia(
+                mMockContext, getMediaQueryExtras(Long.MAX_VALUE, DATE_TAKEN_MS, /* pageSize */ 2,
+                        new ArrayList<>(Arrays.asList(LOCAL_PROVIDER))))) {
+            assertNotNull(cr);
+        }
+
+        verify(spyFirstPageTracker, times(1)).pendingSyncFutures();
+        verify(spyFullSyncTracker, times(1)).pendingSyncFutures();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testQueryMedia_flagDisabled_usesFullSyncTracker() {
+        SyncTracker spyFirstPageTracker = org.mockito.Mockito.spy(new SyncTracker());
+        SyncTracker spyFullSyncTracker = org.mockito.Mockito.spy(new SyncTracker());
+        SyncTrackerRegistry.setLocalFirstPageSyncTracker(spyFirstPageTracker);
+        SyncTrackerRegistry.setLocalSyncTracker(spyFullSyncTracker);
+
+        try (Cursor cr = PickerDataLayerV2.queryMedia(
+                mMockContext, getMediaQueryExtras(Long.MAX_VALUE, DATE_TAKEN_MS, /* pageSize */ 2,
+                        new ArrayList<>(Arrays.asList(LOCAL_PROVIDER))))) {
+            assertNotNull(cr);
+        }
+
+        verify(spyFirstPageTracker, times(0)).pendingSyncFutures();
+        verify(spyFullSyncTracker, times(1)).pendingSyncFutures();
     }
 }

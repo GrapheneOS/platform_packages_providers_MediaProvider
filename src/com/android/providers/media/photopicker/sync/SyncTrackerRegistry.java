@@ -31,6 +31,7 @@ import java.util.UUID;
  */
 public class SyncTrackerRegistry {
     private static SyncTracker sLocalSyncTracker = new SyncTracker();
+    private static SyncTracker sLocalFirstPageSyncTracker = new SyncTracker();
     private static SyncTracker sLocalAlbumSyncTracker = new SyncTracker();
     private static SyncTracker sCloudSyncTracker = new SyncTracker();
     private static SyncTracker sCloudAlbumSyncTracker = new SyncTracker();
@@ -44,6 +45,22 @@ public class SyncTrackerRegistry {
 
     public static SyncTracker getLocalSyncTracker() {
         return sLocalSyncTracker;
+    }
+
+    /**
+     * @return the {@link SyncTracker} for the first page of a local media sync. This tracker
+     * is used to unblock the UI as soon as the first page of data is available.
+     */
+    public static SyncTracker getLocalFirstPageSyncTracker() {
+        return sLocalFirstPageSyncTracker;
+    }
+
+    /**
+     * This setter is required to inject mock data for tests. Do not use this anywhere else.
+     */
+    @VisibleForTesting(otherwise = VisibleForTesting.NONE)
+    public static void setLocalFirstPageSyncTracker(SyncTracker syncTracker) {
+        sLocalFirstPageSyncTracker = syncTracker;
     }
 
     /**
@@ -214,12 +231,14 @@ public class SyncTrackerRegistry {
 
     /**
      * Create the required completable futures for new media sync requests that need to be tracked.
+     * For local syncs, this includes tracking the full sync as well as the first page sync.
      */
     public static void trackNewSyncRequests(
             @PickerSyncManager.SyncSource int syncSource,
             @NonNull UUID syncRequestId) {
         if (syncSource == SYNC_LOCAL_ONLY || syncSource == SYNC_LOCAL_AND_CLOUD) {
             getLocalSyncTracker().createSyncFuture(syncRequestId);
+            getLocalFirstPageSyncTracker().createSyncFuture(syncRequestId);
         }
         if (syncSource == SYNC_CLOUD_ONLY || syncSource == SYNC_LOCAL_AND_CLOUD) {
             getCloudSyncTracker().createSyncFuture(syncRequestId);
@@ -307,12 +326,14 @@ public class SyncTrackerRegistry {
 
     /**
      * Mark the required futures as complete for existing media sync requests.
+     * For local syncs, this marks both the full sync and the first page sync as complete.
      */
     public static void markSyncAsComplete(
             @PickerSyncManager.SyncSource int syncSource,
             @NonNull UUID syncRequestId) {
         if (syncSource == SYNC_LOCAL_ONLY || syncSource == SYNC_LOCAL_AND_CLOUD) {
             getLocalSyncTracker().markSyncCompleted(syncRequestId);
+            getLocalFirstPageSyncTracker().markSyncCompleted(syncRequestId);
         }
         if (syncSource == SYNC_CLOUD_ONLY || syncSource == SYNC_LOCAL_AND_CLOUD) {
             getCloudSyncTracker().markSyncCompleted(syncRequestId);

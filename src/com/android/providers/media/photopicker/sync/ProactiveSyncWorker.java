@@ -21,6 +21,7 @@ import static com.android.providers.media.photopicker.sync.PickerSyncManager.SYN
 import static com.android.providers.media.photopicker.sync.PickerSyncManager.SYNC_LOCAL_ONLY;
 import static com.android.providers.media.photopicker.sync.PickerSyncManager.SYNC_WORKER_INPUT_SYNC_SOURCE;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.getCloudSyncTracker;
+import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.getLocalFirstPageSyncTracker;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.getLocalSyncTracker;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markSyncAsComplete;
 
@@ -87,7 +88,12 @@ public class ProactiveSyncWorker extends Worker {
                 // Complete sync and mark work tracker as finished.
                 checkIsWorkerStopped();
                 PickerSyncController.getInstanceOrThrow()
-                        .syncAllMediaFromLocalProvider(mCancellationSignal);
+                        .syncAllMediaFromLocalProvider(mCancellationSignal, () -> {
+                            getLocalFirstPageSyncTracker().markSyncCompleted(getId());
+                        });
+                // In case there were no pages to sync or a failure is encountered, ensure that the
+                // tracker is marked as complete.
+                getLocalFirstPageSyncTracker().markSyncCompleted(getId());
                 localSyncTracker.markSyncCompleted(getId());
                 Log.i(TAG, "Completed picker proactive sync complete from local provider.");
             }

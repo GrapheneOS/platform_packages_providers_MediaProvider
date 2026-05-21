@@ -132,7 +132,7 @@ import java.util.concurrent.TimeoutException;
  */
 public class PickerDataLayerV2 {
     private static final String TAG = "PickerDataLayerV2";
-    private static final int CLOUD_SYNC_TIMEOUT_MILLIS = 500;
+    private static final int TOTAL_MEDIA_SYNC_TIMEOUT_MILLIS = 500;
     private static final String MEDIA_TABLE = "media";
     private static final String MEDIA_LEFT_JOIN_MEDIA_GRANTS_TABLE =
             MEDIA_TABLE + " LEFT JOIN " + MEDIA_GRANTS_TABLE
@@ -284,7 +284,8 @@ public class PickerDataLayerV2 {
                         : null;
 
         waitForOngoingSync(appContext, effectiveLocalAuthority, effectiveCloudAuthority,
-                query.getIntentAction());
+                query.getIntentAction(),
+                /* waitForLocalSyncCompletion */ !Flags.photopickerLatencyImprovementsPhaseOne());
 
         return PickerMediaDatabaseUtil.queryMedia(
                 appContext,
@@ -324,7 +325,7 @@ public class PickerDataLayerV2 {
         }
 
         waitForOngoingSync(appContext, effectiveLocalAuthority, effectiveCloudAuthority,
-                query.getIntentAction());
+                query.getIntentAction(), /* waitForLocalSyncCompletion */ true);
 
         return PickerMediaDatabaseUtil.queryMedia(
                 appContext,
@@ -809,7 +810,9 @@ public class PickerDataLayerV2 {
 
         if (MERGED_ALBUMS.contains(albumId)) {
             waitForOngoingSync(appContext, effectiveLocalAuthority, effectiveCloudAuthority,
-                    query.getIntentAction());
+                    query.getIntentAction(),
+                    /* waitForLocalSyncCompletion */
+                    !Flags.photopickerLatencyImprovementsPhaseOne());
 
             return PickerMediaDatabaseUtil.queryMergedAlbumMedia(
                     albumId,
@@ -1076,7 +1079,8 @@ public class PickerDataLayerV2 {
         SQLiteQueryBuilder qb = new SQLiteQueryBuilder();
         if (isOwnedPhotosEnabled(packageUid)) {
             waitForOngoingSync(appContext, syncController.getLocalProvider(), null,
-                    MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP);
+                    MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP,
+                    /* waitForLocalSyncCompletion */ true);
 
             qb.setTables(MEDIA_LEFT_JOIN_MEDIA_GRANTS_TABLE);
 
@@ -1124,37 +1128,87 @@ public class PickerDataLayerV2 {
                 table).toString());
     }
 
+    /**
+     * Waits for any ongoing syncs with the local and cloud providers before serving queries.
+     *
+     * @param appContext The application context.
+     * @param localAuthority The effective local authority to wait for.
+     * @param cloudAuthority The effective cloud authority to wait for.
+     * @param intentAction The intent action used to launch Photopicker.
+     * @param waitForLocalSyncCompletion This will force this method to wait for the all pages to
+     *                                   sync with the local provider. If this is false, this method
+     *                                   will only wait for the first page to sync.
+     */
     private static void waitForOngoingSync(
             @NonNull Context appContext,
             @Nullable String localAuthority,
-            @Nullable String cloudAuthority, String intentAction) {
+            @Nullable String cloudAuthority,
+            String intentAction,
+            boolean waitForLocalSyncCompletion) {
+        final long startWaitTime = System.currentTimeMillis();
+
         // when the intent action is ACTION_USER_SELECT_IMAGES_FOR_APP, the flow should wait for
         // the sync of grants and since this is a localOnly session. It should not wait or check
         // cloud media.
         boolean isUserSelectAction = MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP.equals(
                 intentAction);
         if (localAuthority != null) {
-            SyncCompletionWaiter.waitForSync(
-                    getWorkManager(appContext),
-                    SyncTrackerRegistry.getLocalSyncTracker(),
-                    IMMEDIATE_LOCAL_SYNC_WORK_NAME
-            );
-            if (isUserSelectAction) {
+            if (waitForLocalSyncCompletion || isUserSelectAction) {
+                // Wait for full local sync to finish
                 SyncCompletionWaiter.waitForSync(
                         getWorkManager(appContext),
-                        SyncTrackerRegistry.getGrantsSyncTracker(),
-                        IMMEDIATE_GRANTS_SYNC_WORK_NAME
+                        SyncTrackerRegistry.getLocalSyncTracker(),
+                        IMMEDIATE_LOCAL_SYNC_WORK_NAME
                 );
+                if (isUserSelectAction) {
+                    SyncCompletionWaiter.waitForSync(
+                            getWorkManager(appContext),
+                            SyncTrackerRegistry.getGrantsSyncTracker(),
+                            IMMEDIATE_GRANTS_SYNC_WORK_NAME
+                    );
+                }
+                Log.d(TAG, "Finished waiting for complete local sync.");
+            } else {
+                // At the very least, wait for the first page to sync no matter how long it takes.
+                SyncCompletionWaiter.waitForSync(
+                        getWorkManager(appContext),
+                        SyncTrackerRegistry.getLocalFirstPageSyncTracker(),
+                        IMMEDIATE_LOCAL_SYNC_WORK_NAME
+                );
+
+                // To avoid burst notification to the UI in case local syncs are fast, if the sync
+                // is still pending, wait for some time for the local sync to finish with timeout.
+                final long firstPageSyncTimeElapsed = System.currentTimeMillis() - startWaitTime;
+                if (firstPageSyncTimeElapsed < TOTAL_MEDIA_SYNC_TIMEOUT_MILLIS) {
+                    SyncCompletionWaiter.waitForSyncWithTimeout(
+                            SyncTrackerRegistry.getLocalSyncTracker(),
+                            (int) (TOTAL_MEDIA_SYNC_TIMEOUT_MILLIS - firstPageSyncTimeElapsed)
+                    );
+                    Log.d(TAG, "Finished waiting for local sync.  "
+                            + "Total time spent waiting for local sync is "
+                            + (System.currentTimeMillis() - startWaitTime));
+                } else {
+                    Log.d(TAG, "Finished waiting for first page of local sync. Spent"
+                            + " no additional time waiting for local sync. Time elapsed: "
+                            + firstPageSyncTimeElapsed);
+                }
             }
         }
 
         if (cloudAuthority != null && !isUserSelectAction) {
-            boolean syncIsComplete = SyncCompletionWaiter.waitForSyncWithTimeout(
-                    SyncTrackerRegistry.getCloudSyncTracker(),
-                    CLOUD_SYNC_TIMEOUT_MILLIS);
-            Log.i(TAG, "Finished waiting for cloud sync.  Is cloud sync complete: "
-                    + syncIsComplete);
+            final long localSyncTimeElapsed = System.currentTimeMillis() - startWaitTime;
+            if (localSyncTimeElapsed < TOTAL_MEDIA_SYNC_TIMEOUT_MILLIS) {
+                boolean syncIsComplete = SyncCompletionWaiter.waitForSyncWithTimeout(
+                        SyncTrackerRegistry.getCloudSyncTracker(),
+                        (int) (TOTAL_MEDIA_SYNC_TIMEOUT_MILLIS - localSyncTimeElapsed));
+                Log.d(TAG, "Finished waiting for cloud sync.  Is cloud sync complete: "
+                        + syncIsComplete);
+            } else {
+                Log.d(TAG, "Spent no additional time waiting for cloud sync. Time elapsed: "
+                        + localSyncTimeElapsed);
+            }
         }
+
     }
 
     private static void waitForOngoingGrantsSync(
@@ -1659,7 +1713,7 @@ public class PickerDataLayerV2 {
                         ? cloudAuthority
                         : null;
         waitForOngoingSync(appContext, effectiveLocalAuthority, effectiveCloudAuthority,
-                query.getIntentAction());
+                query.getIntentAction(), /* waitForLocalSyncCompletion */ true);
 
         query.processUrisForSelection(query.getPreSelectionUris(), effectiveLocalAuthority,
                 effectiveCloudAuthority, effectiveCloudAuthority == null, appContext,
