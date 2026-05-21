@@ -22,6 +22,7 @@ import static android.provider.MediaStore.PICK_IMAGES_HIGHLIGHT_TYPE_EXPANDED;
 import static java.util.Objects.requireNonNull;
 
 import android.annotation.FlaggedApi;
+import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresApi;
@@ -39,6 +40,8 @@ import androidx.annotation.IntRange;
 
 import com.android.providers.media.flags.Flags;
 
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -70,6 +73,32 @@ import java.util.Locale;
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 @FlaggedApi(Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER)
 public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
+
+    /**
+     * Constant to indicate default tab when no tab has been set as the launch tab.
+     */
+    @FlaggedApi(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    public static final int TAB_UNSET = -1;
+
+    /**
+     * Constant to indicate the Albums tab as the launch tab.
+     */
+    @FlaggedApi(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    public static final int TAB_ALBUMS = 0;
+
+    /**
+     * Constant to indicate the Photos tab as the launch tab.
+     */
+    @FlaggedApi(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    public static final int TAB_IMAGES = 1;
+
+    /**
+     * @hide
+     */
+    @IntDef({TAB_UNSET, TAB_ALBUMS, TAB_IMAGES})
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface LaunchTab {}
+
     private final List<String> mMimeTypes;
     private final long mAccentColor;
     private final boolean mOrderedSelection;
@@ -85,6 +114,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
     @Nullable private final PhotoPickerSelectionParams mSelectionParams;
     @Nullable private final PhotoPickerUiCustomizationParams mUiCustomizationParams;
     @Nullable private final EmbeddedPhotoPickerUiCustomizationParams mEmbeddedUiCustomizationParams;
+    private final int mLaunchTab;
 
     private EmbeddedPhotoPickerFeatureInfo(
             List<String> mimeTypes,
@@ -101,7 +131,8 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
             @Nullable PhotoPickerSelectionParams selectionParams,
             @Nullable PhotoPickerUiCustomizationParams uiCustomizationParams,
             boolean collapsedModeScrollingEnabled,
-            @Nullable EmbeddedPhotoPickerUiCustomizationParams embeddedUiCustomizationParams
+            @Nullable EmbeddedPhotoPickerUiCustomizationParams embeddedUiCustomizationParams,
+            int launchTab
     ) {
         this.mMimeTypes = mimeTypes;
         this.mAccentColor = accentColor;
@@ -118,6 +149,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
         this.mUiCustomizationParams = uiCustomizationParams;
         this.mCollapsedModeScrollingEnabled = collapsedModeScrollingEnabled;
         this.mEmbeddedUiCustomizationParams = embeddedUiCustomizationParams;
+        this.mLaunchTab = launchTab;
     }
     @NonNull
     public List<Uri> getPreSelectedUris() {
@@ -231,6 +263,20 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
         return mEmbeddedUiCustomizationParams;
     }
 
+    /**
+     * Returns the launch tab set by the app.
+     *
+     * @return The launch tab for the embedded PhotoPicker, which is one of the
+     * {@link LaunchTab} values (e.g., {@link EmbeddedPhotoPickerFeatureInfo#TAB_IMAGES}
+     * or {@link EmbeddedPhotoPickerFeatureInfo#TAB_ALBUMS}). If no launch tab is set then
+     * {@link EmbeddedPhotoPickerFeatureInfo#TAB_UNSET} is the default value.
+     */
+    @FlaggedApi(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+    @LaunchTab
+    public int getLaunchTab() {
+        return mLaunchTab;
+    }
+
     public static final class Builder {
         //All mime-types are returned by default.
         @NonNull private static final List<String> DEFAULT_MIME_TYPES =
@@ -257,6 +303,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
         private static  final boolean DEFAULT_COLLAPSED_MODE_SCROLLING_ENABLED = false;
         private static final EmbeddedPhotoPickerUiCustomizationParams
                 DEFAULT_EMBEDDED_UI_CUSTOMIZATION_PARAMS = null;
+        private static final int DEFAULT_LAUNCH_TAB = TAB_UNSET;
 
         private List<String> mMimeTypes = DEFAULT_MIME_TYPES;
         private long mAccentColor = DEFAULT_ACCENT_COLOR;
@@ -275,7 +322,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
                 DEFAULT_UI_CUSTOMIZATION_PARAMS;
         private EmbeddedPhotoPickerUiCustomizationParams mEmbeddedUiCustomizationParams =
                 DEFAULT_EMBEDDED_UI_CUSTOMIZATION_PARAMS;
-
+        private int mLaunchTab = DEFAULT_LAUNCH_TAB;
 
         public Builder() {}
 
@@ -307,6 +354,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
             this.mUiCustomizationParams = featureInfo.getUiCustomizationParams();
             this.mCollapsedModeScrollingEnabled = featureInfo.isCollapsedModeScrollingEnabled();
             this.mEmbeddedUiCustomizationParams = featureInfo.getEmbeddedUiCustomizationParams();
+            this.mLaunchTab = featureInfo.getLaunchTab();
         }
 
         /**
@@ -554,6 +602,40 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
         }
 
         /**
+         * Specifies the default tab to display when the embedded PhotoPicker is first launched.
+         *
+         * The app can choose to launch to a specific tab in the embedded photopicker
+         * This can be the Photos tab (which will be the default tab if not specified by the app) or
+         * the Collections tab. In order to do so, the input value should be one of the
+         * {@link LaunchTab} values:
+         * {@link EmbeddedPhotoPickerFeatureInfo#TAB_IMAGES} for the Photos tab,
+         * {@link EmbeddedPhotoPickerFeatureInfo#TAB_ALBUMS} for the Collections tab.
+         * {@link EmbeddedPhotoPickerFeatureInfo#TAB_UNSET} for the default tab.
+         *
+         * <p> The value of this int param must be set in case the app wants to launch to a
+         * particular start destination.
+         *
+         * @param launchTab One of the above int params specifying the
+         *                           start destination for launching picker.
+         * @throws IllegalArgumentException if the provided launchTab is not a valid
+         *                                  {@link LaunchTab} value.
+         */
+        @NonNull
+        @FlaggedApi(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
+        public Builder setLaunchTab(@LaunchTab int launchTab) {
+            if (launchTab != TAB_IMAGES
+                    && launchTab != TAB_ALBUMS
+                    && launchTab != TAB_UNSET) {
+                throw new IllegalArgumentException("Invalid launch tab. Must be one of "
+                        + "EmbeddedPhotoPickerFeatureInfo.TAB_IMAGES or "
+                        + "EmbeddedPhotoPickerFeatureInfo.TAB_ALBUMS or "
+                + "EmbeddedPhotoPickerFeatureInfo.TAB_UNSET");
+            }
+            mLaunchTab = launchTab;
+            return this;
+        }
+
+        /**
          * Sets ordered selection of media items i.e. this allows user to view/receive items in
          * their selected order
          *
@@ -685,7 +767,8 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
                     mSelectionParams,
                     mUiCustomizationParams,
                     mCollapsedModeScrollingEnabled,
-                    mEmbeddedUiCustomizationParams);
+                    mEmbeddedUiCustomizationParams,
+                    mLaunchTab);
         }
     }
     private EmbeddedPhotoPickerFeatureInfo(Parcel in) {
@@ -717,6 +800,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
                 EmbeddedPhotoPickerUiCustomizationParams.class.getClassLoader(),
                 EmbeddedPhotoPickerUiCustomizationParams.class
         );
+        this.mLaunchTab = in.readInt();
     }
 
     @Override
@@ -736,6 +820,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
         dest.writeParcelable(mUiCustomizationParams, flags);
         dest.writeBoolean(mCollapsedModeScrollingEnabled);
         dest.writeParcelable(mEmbeddedUiCustomizationParams, flags);
+        dest.writeInt(mLaunchTab);
     }
 
     @Override
@@ -775,6 +860,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
                 + ", mUiCustomizationOptions=" + mUiCustomizationParams
                 + ", mCollapsedModeScrollingEnabled" + mCollapsedModeScrollingEnabled
                 + ", mEmbeddedUiCustomizationParams=" + mEmbeddedUiCustomizationParams
+                + ", mStartDestination=" + mLaunchTab
                 + '}';
     }
 }
