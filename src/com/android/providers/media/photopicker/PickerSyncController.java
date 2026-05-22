@@ -172,9 +172,9 @@ public class PickerSyncController {
 
     private CloudProviderInfo mCloudProviderInfo;
     @NonNull
-    private ProviderCollectionInfo mLatestLocalProviderCollectionInfo;
+    private ProviderCollectionInfo mLastKnownLocalProviderCollectionInfo;
     @NonNull
-    private ProviderCollectionInfo mLatestCloudProviderCollectionInfo;
+    private ProviderCollectionInfo mLastKnownCloudProviderCollectionInfo;
     @NonNull
     private SearchState mSearchState;
     @NonNull
@@ -584,7 +584,7 @@ public class PickerSyncController {
         Trace.beginSection(traceSectionName("resetAllMedia", isLocal));
         try {
             executeSyncReset(authority, isLocal);
-            return resetCachedMediaCollectionInfo(authority, isLocal);
+            return resetLastSyncedMediaCollectionInfo(authority, isLocal);
         } finally {
             Trace.endSection();
         }
@@ -781,61 +781,166 @@ public class PickerSyncController {
 
     /**
      * Returns the local provider's collection info.
+     *
+     * <p>This method first attempts to retrieve the collection info from the cache. If the cache is
+     * missing or stale, it fetches the latest collection info directly from the local provider
+     * and updates the cache before returning.
      */
     @Nullable
     public ProviderCollectionInfo getLocalProviderLatestCollectionInfo() {
-        return getLatestCollectionInfoLocked(/* isLocal */ true, mLocalProvider);
+        return getLatestCollectionInfoLockedOriginal(/* isLocal */ true, mLocalProvider);
     }
 
     /**
      * Returns the current cloud provider's collection info. First, attempt to get it from cache.
      * If the cache is not up to date, get it from the cloud provider directly.
+     *
+     * @throws UnableToAcquireLockException if the lock was not acquired within the timeout.
+     * @throws RequestObsoleteException if the cloud provider changed during the operation.
      */
     @Nullable
-    public ProviderCollectionInfo getCloudProviderLatestCollectionInfo() {
+    public ProviderCollectionInfo getCloudProviderLatestCollectionInfo()
+            throws UnableToAcquireLockException, RequestObsoleteException {
+        if (Flags.photopickerLatencyImprovementsPhaseOne()) {
+            return getCloudProviderLatestCollectionInfoOptimized();
+        } else {
+            return getCloudProviderLatestCollectionInfoOriginal();
+        }
+    }
+
+    /**
+     * Returns the latest collection info for the current cloud provider (original).
+     *
+     * <p>This method attempts to use the cached collection info first. If the cache is missing or
+     * stale, it fetches the latest collection info from the cloud provider.
+     *
+     * <p>Note: This method holds the {@link CLOUD_PROVIDER_LOCK} during the entire process,
+     * including the IPC to fetch the collection info from the provider.
+     *
+     * @throws UnableToAcquireLockException if the lock was not acquired within the timeout.
+     * @throws RequestObsoleteException if the cloud provider changed during the operation.
+     */
+    @Nullable
+    private ProviderCollectionInfo getCloudProviderLatestCollectionInfoOriginal()
+            throws UnableToAcquireLockException, RequestObsoleteException {
         try (CloseableReentrantLock ignored = mPickerSyncLockManager
                 .tryLock(PickerSyncLockManager.CLOUD_PROVIDER_LOCK)) {
             final String currentCloudProvider = getCloudProviderWithTimeout();
-            return getLatestCollectionInfoLocked(/* isLocal */ false, currentCloudProvider);
-        } catch (UnableToAcquireLockException e) {
-            Log.e(TAG, "Could not get latest collection info", e);
+            return getLatestCollectionInfoLockedOriginal(
+                    /* isLocal */ false, currentCloudProvider);
+        }
+    }
+
+    /**
+     * Returns the latest collection info for the current cloud provider (optimized).
+     *
+     * <p>This method attempts to use the cached collection info first. If the cache is missing or
+     * stale, it fetches the latest collection info from the cloud provider.
+     *
+     * <p>To reduce lock contention, the lock is NOT held while performing the potentially expensive
+     * IPC to fetch the collection info from the provider. The lock is only acquired briefly to
+     * check the cache and to update the cache after fetching.
+     *
+     * @throws UnableToAcquireLockException if the lock was not acquired within the timeout.
+     * @throws RequestObsoleteException if the cloud provider changed during the operation.
+     */
+    @Nullable
+    private ProviderCollectionInfo getCloudProviderLatestCollectionInfoOptimized()
+            throws UnableToAcquireLockException, RequestObsoleteException {
+        final String currentCloudProvider = getCloudProviderWithTimeout();
+
+        if (currentCloudProvider == null) {
             return null;
+        }
+
+        // 1. Check cache first under lock
+        try (CloseableReentrantLock ignored = mPickerSyncLockManager
+                .tryLock(PickerSyncLockManager.CLOUD_PROVIDER_LOCK)) {
+            final ProviderCollectionInfo cachedInfo =
+                    getLastKnownCollectionInfoLocked(/* isLocal */ false);
+            if (cachedInfo != null
+                    && TextUtils.equals(currentCloudProvider, cachedInfo.getAuthority())) {
+                return cachedInfo;
+            }
+        }
+
+        // 2. Fetch from provider UNLOCKED
+        final Bundle latestMediaCollectionInfoBundle =
+                getLatestMediaCollectionInfo(currentCloudProvider);
+
+        // 3. Update cache under lock
+        try (CloseableReentrantLock ignored = mPickerSyncLockManager
+                .tryLock(PickerSyncLockManager.CLOUD_PROVIDER_LOCK)) {
+            // Verify provider didn't change
+            if (TextUtils.equals(currentCloudProvider, mCloudProviderInfo.authority)) {
+                final ProviderCollectionInfo latestCollectionInfo =
+                        getProviderCollectionInfoFromBundle(
+                                currentCloudProvider, latestMediaCollectionInfoBundle);
+                if (latestCollectionInfo != null) {
+                    updateLastKnownCollectionInfoLocked(/* isLocal */ false, latestCollectionInfo);
+                    return (ProviderCollectionInfo) latestCollectionInfo.clone();
+                } else {
+                    return null;
+                }
+            } else {
+                throw new RequestObsoleteException("Cloud provider changed from "
+                        + currentCloudProvider + " to " + mCloudProviderInfo.authority
+                        + " while fetching latest collection info");
+            }
         }
     }
 
     @Nullable
-    private ProviderCollectionInfo getLatestCollectionInfoLocked(
+    private ProviderCollectionInfo getLatestCollectionInfoLockedOriginal(
             boolean isLocal,
             @Nullable String authority) {
-        final ProviderCollectionInfo latestCachedProviderCollectionInfo =
-                getLatestCollectionInfoLocked(isLocal);
-
-        if (latestCachedProviderCollectionInfo != null
-                && TextUtils.equals(authority, latestCachedProviderCollectionInfo.getAuthority())) {
-            Log.d(TAG, "Latest collection info up to date " + latestCachedProviderCollectionInfo);
-            return latestCachedProviderCollectionInfo;
-        } else {
-            final ProviderCollectionInfo latestCollectionInfo;
-            if (authority == null) {
-                return null;
-            } else {
-                Log.d(TAG, "Latest collection info up is NOT up to date. "
-                        + "Fetching the latest collection info from CMP.");
-                final Bundle latestMediaCollectionInfoBundle =
-                        getLatestMediaCollectionInfo(authority);
-                final String latestCollectionId =
-                        latestMediaCollectionInfoBundle.getString(MEDIA_COLLECTION_ID);
-                final String latestAccountName =
-                        latestMediaCollectionInfoBundle.getString(ACCOUNT_NAME);
-                final Intent latestAccountConfigurationIntent =
-                        getAccountConfigurationIntent(latestMediaCollectionInfoBundle);
-                latestCollectionInfo = new ProviderCollectionInfo(authority, latestCollectionId,
-                        latestAccountName, latestAccountConfigurationIntent);
-            }
-
-            updateLatestKnownCollectionInfoLocked(isLocal, latestCollectionInfo);
-            return (ProviderCollectionInfo) latestCollectionInfo.clone();
+        if (authority == null) {
+            return null;
         }
+        final ProviderCollectionInfo lastKnownProviderCollectionInfo =
+                getLastKnownCollectionInfoLocked(isLocal);
+
+        if (lastKnownProviderCollectionInfo != null
+                && TextUtils.equals(authority, lastKnownProviderCollectionInfo.getAuthority())) {
+            Log.d(TAG, "Latest collection info up to date " + lastKnownProviderCollectionInfo);
+            return lastKnownProviderCollectionInfo;
+        } else {
+            Log.d(TAG, "Latest collection info is NOT up to date. "
+                    + "Fetching the latest collection info from CMP.");
+            final Bundle latestMediaCollectionInfoBundle =
+                    getLatestMediaCollectionInfo(authority);
+            final ProviderCollectionInfo latestCollectionInfo =
+                    getProviderCollectionInfoFromBundle(
+                            authority, latestMediaCollectionInfoBundle);
+            if (latestCollectionInfo != null) {
+                updateLastKnownCollectionInfoLocked(isLocal, latestCollectionInfo);
+                return (ProviderCollectionInfo) latestCollectionInfo.clone();
+            } else {
+                return null;
+            }
+        }
+    }
+
+    /**
+     * Extracts collection info from the given bundle and returns it wrapped in a
+     * {@link ProviderCollectionInfo} object.
+     *
+     * @param authority The authority of the provider.
+     * @param bundle The bundle containing the collection info (specifically
+     *               {@link #MEDIA_COLLECTION_ID} and {@link #ACCOUNT_NAME}).
+     * @return A {@link ProviderCollectionInfo} object representing the collection info,
+     *         or {@code null} if either authority or bundle is null.
+     */
+    @Nullable
+    private ProviderCollectionInfo getProviderCollectionInfoFromBundle(
+            @Nullable String authority, @Nullable Bundle bundle) {
+        if (authority == null || bundle == null) {
+            return null;
+        }
+        final String collectionId = bundle.getString(MEDIA_COLLECTION_ID);
+        final String accountName = bundle.getString(ACCOUNT_NAME);
+        final Intent intent = getAccountConfigurationIntent(bundle);
+        return new ProviderCollectionInfo(authority, collectionId, accountName, intent);
     }
 
     @Nullable
@@ -847,16 +952,23 @@ public class PickerSyncController {
         }
     }
 
+    /**
+     * Returns the last known collection info for the specified provider from the in-memory cache.
+     *
+     * @param isLocal {@code true} for local provider, {@code false} for cloud provider.
+     * @return A {@link ProviderCollectionInfo} object representing the last known collection info,
+     *         or {@code null} if the cache is empty.
+     */
     @Nullable
-    private ProviderCollectionInfo getLatestCollectionInfoLocked(boolean isLocal) {
-        ProviderCollectionInfo latestCollectionInfo;
+    private ProviderCollectionInfo getLastKnownCollectionInfoLocked(boolean isLocal) {
+        ProviderCollectionInfo lastKnownCollectionInfo;
         if (isLocal) {
-            latestCollectionInfo = mLatestLocalProviderCollectionInfo;
+            lastKnownCollectionInfo = mLastKnownLocalProviderCollectionInfo;
         } else {
-            latestCollectionInfo = mLatestCloudProviderCollectionInfo;
+            lastKnownCollectionInfo = mLastKnownCloudProviderCollectionInfo;
         }
-        return latestCollectionInfo != null
-                ? (ProviderCollectionInfo) latestCollectionInfo.clone()
+        return lastKnownCollectionInfo != null
+                ? (ProviderCollectionInfo) lastKnownCollectionInfo.clone()
                 : null;
     }
 
@@ -1117,9 +1229,9 @@ public class PickerSyncController {
                         return false;
                     }
 
-                    // Cache collection id with default generation id to prevent DB reset if full
-                    // sync resumes the next time sync is triggered.
-                    cacheMediaCollectionInfo(
+                    // Set last synced collection id with default generation id to prevent DB
+                    // reset if full sync resumes the next time sync is triggered.
+                    setLastSyncedMediaCollectionInfo(
                             authority, isLocal,
                             getDefaultGenerationCollectionInfo(params.latestMediaCollectionInfo));
                     // Fall through to run full sync
@@ -1144,7 +1256,7 @@ public class PickerSyncController {
                             instanceId, cancellationSignal, firstPageSyncCallback);
 
                     // Commit sync position
-                    return cacheMediaCollectionInfo(
+                    return setLastSyncedMediaCollectionInfo(
                             authority, isLocal, params.latestMediaCollectionInfo);
                 case SYNC_TYPE_MEDIA_INCREMENTAL:
                     enablePickerCloudMediaQueries(authority, isLocal);
@@ -1174,7 +1286,7 @@ public class PickerSyncController {
 
 
                     // Commit sync position
-                    return cacheMediaCollectionInfo(
+                    return setLastSyncedMediaCollectionInfo(
                             authority, isLocal, params.latestMediaCollectionInfo);
                 case SYNC_TYPE_NONE:
                     enablePickerCloudMediaQueries(authority, isLocal);
@@ -1500,7 +1612,7 @@ public class PickerSyncController {
             Log.d(TAG, "Updated cloud provider to: " + authority);
 
             try {
-                resetCachedMediaCollectionInfo(info.authority, /* isLocal */ false);
+                resetLastSyncedMediaCollectionInfo(info.authority, /* isLocal */ false);
             } catch (UnableToAcquireLockException e) {
                 Log.wtf(TAG, "CLOUD_PROVIDER_LOCK is already held by this thread.");
             }
@@ -1511,7 +1623,7 @@ public class PickerSyncController {
 
             sendPickerUiRefreshNotification(/* isInitPending */ true);
 
-            updateLatestKnownCollectionInfoLocked(false, null);
+            updateLastKnownCollectionInfoLocked(false, null);
         }
     }
 
@@ -1575,18 +1687,18 @@ public class PickerSyncController {
     /**
      * Commit the latest media collection info when a sync operation is completed.
      */
-    public boolean cacheMediaCollectionInfo(@Nullable String authority, boolean isLocal,
+    public boolean setLastSyncedMediaCollectionInfo(@Nullable String authority, boolean isLocal,
             @Nullable Bundle bundle) throws UnableToAcquireLockException {
         if (authority == null) {
             Log.d(TAG, "Ignoring cache media info for null authority with bundle: " + bundle);
             return true;
         }
 
-        Trace.beginSection(traceSectionName("cacheMediaCollectionInfo", isLocal));
+        Trace.beginSection(traceSectionName("setLastSyncedMediaCollectionInfo", isLocal));
 
         try {
             if (isLocal) {
-                cacheMediaCollectionInfoInternal(isLocal, bundle);
+                setLastSyncedMediaCollectionInfoInternal(isLocal, bundle);
                 return true;
             } else {
                 try (CloseableReentrantLock ignored = mPickerSyncLockManager
@@ -1594,7 +1706,7 @@ public class PickerSyncController {
                     // Check if the media collection info belongs to the current cloud provider
                     // authority.
                     if (Objects.equals(authority, mCloudProviderInfo.authority)) {
-                        cacheMediaCollectionInfoInternal(isLocal, bundle);
+                        setLastSyncedMediaCollectionInfoInternal(isLocal, bundle);
                         return true;
                     } else {
                         Log.e(TAG, "Do not cache collection info for "
@@ -1609,7 +1721,7 @@ public class PickerSyncController {
         }
     }
 
-    private void cacheMediaCollectionInfoInternal(boolean isLocal,
+    private void setLastSyncedMediaCollectionInfoInternal(boolean isLocal,
             @Nullable Bundle bundle) {
         final SharedPreferences.Editor editor = mSyncPrefs.edit();
         if (bundle == null) {
@@ -1672,12 +1784,12 @@ public class PickerSyncController {
         }
     }
 
-    private boolean resetCachedMediaCollectionInfo(@Nullable String authority, boolean isLocal)
+    private boolean resetLastSyncedMediaCollectionInfo(@Nullable String authority, boolean isLocal)
             throws UnableToAcquireLockException {
-        return cacheMediaCollectionInfo(authority, isLocal, /* bundle */ null);
+        return setLastSyncedMediaCollectionInfo(authority, isLocal, /* bundle */ null);
     }
 
-    private Bundle getCachedMediaCollectionInfo(boolean isLocal) {
+    private Bundle getLastSyncedMediaCollectionInfo(boolean isLocal) {
         final Bundle bundle = new Bundle();
 
         final String collectionId = mSyncPrefs.getString(
@@ -1697,7 +1809,8 @@ public class PickerSyncController {
      * object is returned.
      */
     @NonNull
-    private Bundle getLatestMediaCollectionInfo(String authority) {
+    @VisibleForTesting
+    protected Bundle getLatestMediaCollectionInfo(String authority) {
         final InstanceId instanceId = NonUiEventLogger.generateInstanceId();
         NonUiEventLogger.logPickerGetMediaCollectionInfoStart(instanceId, MY_UID, authority);
         try (ContentProviderClient client = mContext
@@ -1742,42 +1855,65 @@ public class PickerSyncController {
      * @return true if full sync is pending for the CMP, else false.
      * @throws RequestObsoleteException if the input authority is different than the authority of
      * the current cloud provider.
+     * @throws UnableToAcquireLockException if the lock was not acquired within the timeout.
      */
     public boolean isFullSyncPending(@NonNull String authority, boolean isLocal)
-            throws RequestObsoleteException {
+            throws RequestObsoleteException, UnableToAcquireLockException {
         final ProviderCollectionInfo latestCollectionInfo = isLocal
                 ? getLocalProviderLatestCollectionInfo()
                 : getCloudProviderLatestCollectionInfo();
+
+        if (latestCollectionInfo == null) {
+            throw new RequestObsoleteException(
+                    "Could not get latest collection info for authority: " + authority);
+        }
 
         if (!authority.equals(latestCollectionInfo.getAuthority())) {
             throw new RequestObsoleteException(
                     "Authority has changed to " + latestCollectionInfo.getAuthority());
         }
 
-        final Bundle cachedPreviousCollectionInfo = getCachedMediaCollectionInfo(isLocal);
-        final String cachedPreviousCollectionId =
-                cachedPreviousCollectionInfo.getString(MEDIA_COLLECTION_ID);
-        final long cachedPreviousGeneration =
-                cachedPreviousCollectionInfo.getLong(LAST_MEDIA_SYNC_GENERATION);
+        final Bundle lastSyncedPreviousCollectionInfo = getLastSyncedMediaCollectionInfo(isLocal);
+        final String lastSyncedPreviousCollectionId =
+                lastSyncedPreviousCollectionInfo.getString(MEDIA_COLLECTION_ID);
+        final long lastSyncedPreviousGeneration =
+                lastSyncedPreviousCollectionInfo.getLong(LAST_MEDIA_SYNC_GENERATION);
 
         return isFullSyncRequired(
                 latestCollectionInfo.getCollectionId(),
-                cachedPreviousCollectionId,
-                cachedPreviousGeneration);
+                lastSyncedPreviousCollectionId,
+                lastSyncedPreviousGeneration);
     }
 
     @NonNull
     private SyncRequestParams getSyncRequestParams(@Nullable String authority,
             boolean isLocal) throws RequestObsoleteException, UnableToAcquireLockException,
             InvalidProviderSyncParamsException {
+        if (Flags.photopickerLatencyImprovementsPhaseOne()) {
+            return getSyncRequestParamsOptimized(authority, isLocal);
+        } else {
+            return getSyncRequestParamsOriginal(authority, isLocal);
+        }
+    }
+
+    /**
+     * Returns the sync request params (original).
+     *
+     * <p>This method acquires the CLOUD_PROVIDER_LOCK during the entire process, including the
+     * potentially expensive IPC to fetch the latest collection info from the provider.
+     */
+    @NonNull
+    private SyncRequestParams getSyncRequestParamsOriginal(@Nullable String authority,
+            boolean isLocal) throws RequestObsoleteException, UnableToAcquireLockException,
+            InvalidProviderSyncParamsException {
         if (isLocal) {
-            return getSyncRequestParamsLocked(authority, isLocal);
+            return getSyncRequestParamsLockedOriginal(authority, isLocal);
         } else {
             // Ensure that we are fetching sync request params for the current cloud provider.
             try (CloseableReentrantLock ignored = mPickerSyncLockManager
                     .tryLock(PickerSyncLockManager.CLOUD_PROVIDER_LOCK)) {
                 if (Objects.equals(mCloudProviderInfo.authority, authority)) {
-                    return getSyncRequestParamsLocked(authority, isLocal);
+                    return getSyncRequestParamsLockedOriginal(authority, isLocal);
                 } else {
                     throw new RequestObsoleteException("Attempt to fetch sync request params for an"
                             + " unknown cloud provider. Current provider: "
@@ -1787,8 +1923,60 @@ public class PickerSyncController {
         }
     }
 
+    /**
+     * Returns the sync request params (optimized).
+     *
+     * <p>To reduce lock contention, the lock is NOT held while performing the potentially expensive
+     * IPC to fetch the latest collection info from the provider. The lock is only acquired briefly
+     * to check and update the cache.
+     */
     @NonNull
-    private SyncRequestParams getSyncRequestParamsLocked(@Nullable String authority,
+    private SyncRequestParams getSyncRequestParamsOptimized(@Nullable String authority,
+            boolean isLocal) throws RequestObsoleteException, UnableToAcquireLockException,
+            InvalidProviderSyncParamsException {
+        Log.d(TAG, "getSyncRequestParams() " + (isLocal ? "LOCAL" : "CLOUD")
+                + ", auth=" + authority);
+        if (isLocal) {
+            if (authority == null || !mLocalProvider.equals(authority)) {
+                Log.e(TAG, "Invalid authority for local sync: " + authority);
+                return SyncRequestParams.forNone();
+            }
+            final Bundle latestMediaCollectionInfo = getLatestMediaCollectionInfo(authority);
+            return getSyncRequestParamsLockedOptimized(
+                    authority, isLocal, latestMediaCollectionInfo);
+        }
+
+        if (authority == null) {
+            try (CloseableReentrantLock ignored = mPickerSyncLockManager
+                    .tryLock(PickerSyncLockManager.CLOUD_PROVIDER_LOCK)) {
+                if (mCloudProviderInfo.authority == null) {
+                    return SyncRequestParams.forResetMedia();
+                } else {
+                    throw new RequestObsoleteException("Attempt to fetch sync request params for an"
+                            + " unknown cloud provider. Current provider: "
+                            + mCloudProviderInfo.authority + " Requested provider: null");
+                }
+            }
+        }
+
+        // Fetch latest media collection info unlocked for cloud
+        final Bundle latestMediaCollectionInfo = getLatestMediaCollectionInfo(authority);
+
+        try (CloseableReentrantLock ignored = mPickerSyncLockManager
+                .tryLock(PickerSyncLockManager.CLOUD_PROVIDER_LOCK)) {
+            if (Objects.equals(mCloudProviderInfo.authority, authority)) {
+                return getSyncRequestParamsLockedOptimized(
+                        authority, isLocal, latestMediaCollectionInfo);
+            } else {
+                throw new RequestObsoleteException("Attempt to fetch sync request params for an"
+                        + " unknown cloud provider. Current provider: "
+                        + mCloudProviderInfo.authority + " Requested provider: " + authority);
+            }
+        }
+    }
+
+    @NonNull
+    private SyncRequestParams getSyncRequestParamsLockedOriginal(@Nullable String authority,
             boolean isLocal) throws InvalidProviderSyncParamsException {
         Log.d(TAG, "getSyncRequestParams() " + (isLocal ? "LOCAL" : "CLOUD")
                 + ", auth=" + authority);
@@ -1801,55 +1989,77 @@ public class PickerSyncController {
             // Only cloud authority can be null
             result = SyncRequestParams.forResetMedia();
         } else {
-            final Bundle cachedMediaCollectionInfo = getCachedMediaCollectionInfo(isLocal);
+            final Bundle lastSyncedMediaCollectionInfo = getLastSyncedMediaCollectionInfo(isLocal);
             final Bundle latestMediaCollectionInfo = getLatestMediaCollectionInfo(authority);
-
-            final String latestCollectionId =
-                    latestMediaCollectionInfo.getString(MEDIA_COLLECTION_ID);
-            final long latestGeneration =
-                    latestMediaCollectionInfo.getLong(LAST_MEDIA_SYNC_GENERATION);
-            final String latestAccountName =
-                    latestMediaCollectionInfo.getString(ACCOUNT_NAME);
-            Log.d(TAG, "   Latest ID/Gen=" + latestCollectionId + "/" + latestGeneration);
-
-            final String cachedCollectionId =
-                    cachedMediaCollectionInfo.getString(MEDIA_COLLECTION_ID);
-            final long cachedGeneration =
-                    cachedMediaCollectionInfo.getLong(LAST_MEDIA_SYNC_GENERATION);
-            Log.d(TAG, "   Cached ID/Gen=" + cachedCollectionId + "/" + cachedGeneration);
-
-            boolean isCollectionIdEmpty = TextUtils.isEmpty(latestCollectionId);
-            if (isCollectionIdEmpty && TextUtils.isEmpty(latestAccountName)) {
-                throw new InvalidProviderSyncParamsException(
-                        "Unexpected Latest Media Collection Info: ID/Gen/AccountName="
-                                + latestCollectionId + "/" + latestGeneration + "/"
-                                + latestAccountName);
-            } else if (isCollectionIdEmpty || latestGeneration < 0) {
-                throw new IllegalStateException("Unexpected Latest Media Collection Info: "
-                        + "ID/Gen=" + latestCollectionId + "/" + latestGeneration);
-            }
-
-            if (isFullSyncWithResetRequired(latestCollectionId, cachedCollectionId)) {
-                result = SyncRequestParams.forFullMediaWithReset(latestMediaCollectionInfo);
-
-                // Update collection info cache.
-                final Intent latestAccountConfigurationIntent =
-                        getAccountConfigurationIntent(latestMediaCollectionInfo);
-                final ProviderCollectionInfo latestCollectionInfo =
-                        new ProviderCollectionInfo(authority, latestCollectionId, latestAccountName,
-                                latestAccountConfigurationIntent);
-                updateLatestKnownCollectionInfoLocked(isLocal, latestCollectionInfo);
-            } else if (isFullSyncWithoutResetRequired(
-                    latestCollectionId, cachedCollectionId, cachedGeneration)) {
-                result = SyncRequestParams.forFullMedia(latestMediaCollectionInfo);
-            } else if (cachedGeneration == latestGeneration) {
-                result = SyncRequestParams.forNone();
-            } else {
-                result = SyncRequestParams.forIncremental(
-                        cachedGeneration, latestMediaCollectionInfo);
-            }
+            result = getSyncRequestParamsInternal(
+                    authority, isLocal, latestMediaCollectionInfo, lastSyncedMediaCollectionInfo);
         }
         Log.d(TAG, "   RESULT=" + result);
+        return result;
+    }
+
+    @NonNull
+    private SyncRequestParams getSyncRequestParamsLockedOptimized(@NonNull String authority,
+            boolean isLocal, @NonNull Bundle latestMediaCollectionInfo)
+            throws InvalidProviderSyncParamsException {
+        final Bundle lastSyncedMediaCollectionInfo = getLastSyncedMediaCollectionInfo(isLocal);
+        final SyncRequestParams result = getSyncRequestParamsInternal(
+                authority, isLocal, latestMediaCollectionInfo, lastSyncedMediaCollectionInfo);
+        Log.d(TAG, "   RESULT=" + result);
+        return result;
+    }
+
+    private SyncRequestParams getSyncRequestParamsInternal(
+            String authority,
+            boolean isLocal,
+            Bundle latestMediaCollectionInfo,
+            Bundle lastSyncedMediaCollectionInfo) throws InvalidProviderSyncParamsException {
+        final String latestCollectionId =
+                latestMediaCollectionInfo.getString(MEDIA_COLLECTION_ID);
+        final long latestGeneration =
+                latestMediaCollectionInfo.getLong(LAST_MEDIA_SYNC_GENERATION);
+        final String latestAccountName =
+                latestMediaCollectionInfo.getString(ACCOUNT_NAME);
+        Log.d(TAG, "   Latest ID/Gen=" + latestCollectionId + "/" + latestGeneration);
+
+        final String lastSyncedCollectionId =
+                lastSyncedMediaCollectionInfo.getString(MEDIA_COLLECTION_ID);
+        final long lastSyncedGeneration =
+                lastSyncedMediaCollectionInfo.getLong(LAST_MEDIA_SYNC_GENERATION);
+        Log.d(TAG, "   Last Synced ID/Gen=" + lastSyncedCollectionId + "/"
+                + lastSyncedGeneration);
+
+        boolean isCollectionIdEmpty = TextUtils.isEmpty(latestCollectionId);
+        if (isCollectionIdEmpty && TextUtils.isEmpty(latestAccountName)) {
+            throw new InvalidProviderSyncParamsException(
+                    "Unexpected Latest Media Collection Info: ID/Gen/AccountName="
+                            + latestCollectionId + "/" + latestGeneration + "/"
+                            + latestAccountName);
+        } else if (isCollectionIdEmpty || latestGeneration < 0) {
+            throw new IllegalStateException("Unexpected Latest Media Collection Info: "
+                    + "ID/Gen=" + latestCollectionId + "/" + latestGeneration);
+        }
+
+        final SyncRequestParams result;
+        if (isFullSyncWithResetRequired(latestCollectionId, lastSyncedCollectionId)) {
+            result = SyncRequestParams.forFullMediaWithReset(latestMediaCollectionInfo);
+
+            // Update collection info cache.
+            final Intent latestAccountConfigurationIntent =
+                    getAccountConfigurationIntent(latestMediaCollectionInfo);
+            final ProviderCollectionInfo latestCollectionInfo =
+                    new ProviderCollectionInfo(authority, latestCollectionId, latestAccountName,
+                            latestAccountConfigurationIntent);
+            updateLastKnownCollectionInfoLocked(isLocal, latestCollectionInfo);
+        } else if (isFullSyncWithoutResetRequired(
+                latestCollectionId, lastSyncedCollectionId, lastSyncedGeneration)) {
+            result = SyncRequestParams.forFullMedia(latestMediaCollectionInfo);
+        } else if (lastSyncedGeneration == latestGeneration) {
+            result = SyncRequestParams.forNone();
+        } else {
+            result = SyncRequestParams.forIncremental(
+                    lastSyncedGeneration, latestMediaCollectionInfo);
+        }
         return result;
     }
 
@@ -1974,13 +2184,15 @@ public class PickerSyncController {
                 && cachedGenerationId == DEFAULT_GENERATION;
     }
 
-    private void updateLatestKnownCollectionInfoLocked(
+
+
+    private void updateLastKnownCollectionInfoLocked(
             boolean isLocal,
             @Nullable ProviderCollectionInfo latestCollectionInfo) {
         if (isLocal) {
-            mLatestLocalProviderCollectionInfo = latestCollectionInfo;
+            mLastKnownLocalProviderCollectionInfo = latestCollectionInfo;
         } else {
-            mLatestCloudProviderCollectionInfo = latestCollectionInfo;
+            mLastKnownCloudProviderCollectionInfo = latestCollectionInfo;
         }
     }
 
@@ -2496,10 +2708,10 @@ public class PickerSyncController {
 
         writer.println("  cachedAuthority="
                 + mUserPrefs.getString(PREFS_KEY_CLOUD_PROVIDER_AUTHORITY, /* defValue */ null));
-        writer.println("  cachedLocalMediaCollectionInfo="
-                + getCachedMediaCollectionInfo(/* isLocal */ true));
-        writer.println("  cachedCloudMediaCollectionInfo="
-                + getCachedMediaCollectionInfo(/* isLocal */ false));
+        writer.println("  lastSyncedLocalMediaCollectionInfo="
+                + getLastSyncedMediaCollectionInfo(/* isLocal */ true));
+        writer.println("  lastSyncedCloudMediaCollectionInfo="
+                + getLastSyncedMediaCollectionInfo(/* isLocal */ false));
     }
 
     /**
@@ -2639,8 +2851,10 @@ public class PickerSyncController {
             try (CloseableReentrantLock ignored = mPickerSyncLockManager
                     .tryLock(PickerSyncLockManager.CLOUD_PROVIDER_LOCK)) {
                 final String currentCloudProvider = getCloudProviderWithTimeout();
-                if (authority.equals(currentCloudProvider) && !newCollectionId
-                        .equals(mLatestCloudProviderCollectionInfo.getCollectionId())) {
+                if (authority.equals(currentCloudProvider)
+                        && (mLastKnownCloudProviderCollectionInfo == null
+                            || !newCollectionId.equals(
+                                    mLastKnownCloudProviderCollectionInfo.getCollectionId()))) {
                     disablePickerCloudMediaQueries(/* isLocal */ false);
                     // Invalidate search cache if the cloud account changes
                     clearCloudSearchCapabilityCache();

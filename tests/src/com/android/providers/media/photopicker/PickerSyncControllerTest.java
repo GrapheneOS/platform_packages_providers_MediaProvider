@@ -38,6 +38,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doAnswer;
 
 import android.content.ContentResolver;
 import android.content.Context;
@@ -46,13 +47,17 @@ import android.content.res.Resources;
 import android.database.ContentObserver;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Process;
 import android.os.storage.StorageManager;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.provider.CloudMediaProviderContract.MediaColumns;
 import android.util.Pair;
 
@@ -79,6 +84,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.stubbing.Answer;
 
 import java.io.File;
 import java.util.Arrays;
@@ -91,6 +97,9 @@ public class PickerSyncControllerTest {
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     private static final String LOCAL_PROVIDER_AUTHORITY =
             "com.android.providers.media.photopicker.tests.local";
@@ -2001,7 +2010,20 @@ public class PickerSyncControllerTest {
     }
 
     @Test
-    public void testLocalCollectionInfoCacheRecoversFromInvalidState() throws Exception {
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testLocalCollectionInfoCacheRecoversFromInvalidState_flagEnabled()
+            throws Exception {
+        assertLocalCollectionInfoCacheRecoversFromInvalidState();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testLocalCollectionInfoCacheRecoversFromInvalidState_flagDisabled()
+            throws Exception {
+        assertLocalCollectionInfoCacheRecoversFromInvalidState();
+    }
+
+    private void assertLocalCollectionInfoCacheRecoversFromInvalidState() throws Exception {
         mController = PickerSyncController.initialize(
                 mContext, mFacade, mConfigStore, mLockManager, LOCAL_PROVIDER_AUTHORITY);
         mLocalMediaGenerator.setMediaCollectionId(COLLECTION_1);
@@ -2016,7 +2038,20 @@ public class PickerSyncControllerTest {
     }
 
     @Test
-    public void testCloudCollectionInfoCacheRecoversFromInvalidState() throws Exception {
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testCloudCollectionInfoCacheRecoversFromInvalidState_flagEnabled()
+            throws Exception {
+        assertCloudCollectionInfoCacheRecoversFromInvalidState();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testCloudCollectionInfoCacheRecoversFromInvalidState_flagDisabled()
+            throws Exception {
+        assertCloudCollectionInfoCacheRecoversFromInvalidState();
+    }
+
+    private void assertCloudCollectionInfoCacheRecoversFromInvalidState() throws Exception {
         mController = PickerSyncController.initialize(
                 mContext, mFacade, mConfigStore, mLockManager, LOCAL_PROVIDER_AUTHORITY);
         mController.setCloudProvider(CLOUD_PRIMARY_PROVIDER_AUTHORITY); //Don't sync
@@ -2042,7 +2077,18 @@ public class PickerSyncControllerTest {
     }
 
     @Test
-    public void testLocalCollectionInfoCacheUpdatesOnSync() throws Exception {
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testLocalCollectionInfoCacheUpdatesOnSync_flagEnabled() throws Exception {
+        assertLocalCollectionInfoCacheUpdatesOnSync();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testLocalCollectionInfoCacheUpdatesOnSync_flagDisabled() throws Exception {
+        assertLocalCollectionInfoCacheUpdatesOnSync();
+    }
+
+    private void assertLocalCollectionInfoCacheUpdatesOnSync() throws Exception {
         mController = PickerSyncController.initialize(
                 mContext, mFacade, mConfigStore, mLockManager, LOCAL_PROVIDER_AUTHORITY);
         mLocalMediaGenerator.setMediaCollectionId(COLLECTION_1);
@@ -2066,7 +2112,18 @@ public class PickerSyncControllerTest {
     }
 
     @Test
-    public void testCloudCollectionInfoCacheUpdatesOnSync() throws Exception {
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testCloudCollectionInfoCacheUpdatesOnSync_flagEnabled() throws Exception {
+        assertCloudCollectionInfoCacheUpdatesOnSync();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testCloudCollectionInfoCacheUpdatesOnSync_flagDisabled() throws Exception {
+        assertCloudCollectionInfoCacheUpdatesOnSync();
+    }
+
+    private void assertCloudCollectionInfoCacheUpdatesOnSync() throws Exception {
         mController = PickerSyncController.initialize(
                 mContext, mFacade, mConfigStore, mLockManager, LOCAL_PROVIDER_AUTHORITY);
         mController.setCloudProvider(CLOUD_PRIMARY_PROVIDER_AUTHORITY); //Don't sync
@@ -2175,7 +2232,7 @@ public class PickerSyncControllerTest {
     }
 
     @Test
-    public void testIsFullSyncPending() throws RequestObsoleteException {
+    public void testIsFullSyncPending() throws Exception {
         mController.setCloudProvider(/* authority */ CLOUD_PRIMARY_PROVIDER_AUTHORITY);
         assertWithMessage("Full sync should be pending after setting the CMP.")
                 .that(mController.isFullSyncPending(CLOUD_PRIMARY_PROVIDER_AUTHORITY, false))
@@ -2222,7 +2279,7 @@ public class PickerSyncControllerTest {
     }
 
     @Test
-    public void testIsFullSyncPendingForStaleCMP() throws RequestObsoleteException {
+    public void testIsFullSyncPendingForStaleCMP() throws Exception {
         mController.setCloudProvider(/* authority */ CLOUD_PRIMARY_PROVIDER_AUTHORITY);
         assertWithMessage("Full sync should be pending after setting the CMP.")
                 .that(mController.isFullSyncPending(CLOUD_PRIMARY_PROVIDER_AUTHORITY, false))
@@ -2483,5 +2540,54 @@ public class PickerSyncControllerTest {
 
         // Verify that the callback was executed even when no media is present
         assertThat(latch.getCount()).isEqualTo(0);
+    }
+
+    @Test
+    public void testGetCloudProviderLatestCollectionInfo_lockFails() throws Exception {
+        PickerSyncLockManager mockLockManager = mock(PickerSyncLockManager.class);
+        doThrow(new UnableToAcquireLockException("Contention"))
+                .when(mockLockManager).tryLock(anyInt());
+        PickerSyncController controller = PickerSyncController.initialize(
+                mContext, mFacade, mConfigStore, mockLockManager, LOCAL_PROVIDER_AUTHORITY);
+        controller.setCloudProvider(CLOUD_PRIMARY_PROVIDER_AUTHORITY);
+
+        assertThrows(UnableToAcquireLockException.class,
+                () -> controller.getCloudProviderLatestCollectionInfo());
+    }
+
+    @Test
+    public void testIsFullSyncPending_lockFails() throws Exception {
+        PickerSyncLockManager mockLockManager = mock(PickerSyncLockManager.class);
+        doThrow(new UnableToAcquireLockException("Contention"))
+                .when(mockLockManager).tryLock(anyInt());
+        PickerSyncController controller = PickerSyncController.initialize(
+                mContext, mFacade, mConfigStore, mockLockManager, LOCAL_PROVIDER_AUTHORITY);
+        controller.setCloudProvider(CLOUD_PRIMARY_PROVIDER_AUTHORITY);
+
+        assertThrows(UnableToAcquireLockException.class,
+                () -> controller.isFullSyncPending(CLOUD_PRIMARY_PROVIDER_AUTHORITY, false));
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testGetCloudProviderLatestCollectionInfo_providerChangesDuringFetch()
+            throws Exception {
+        // Create a spy controller so we can intercept getLatestMediaCollectionInfo
+        PickerSyncController spyController = spy(mController);
+
+        // When getLatestMediaCollectionInfo is called for primary cloud provider,
+        // change the cloud provider to secondary cloud provider.
+        doAnswer((Answer<Bundle>) invocation -> {
+            spyController.setCloudProvider(CLOUD_SECONDARY_PROVIDER_AUTHORITY);
+            return mController.getLatestMediaCollectionInfo(CLOUD_PRIMARY_PROVIDER_AUTHORITY);
+        }).when(spyController).getLatestMediaCollectionInfo(CLOUD_PRIMARY_PROVIDER_AUTHORITY);
+
+        spyController.setCloudProvider(CLOUD_PRIMARY_PROVIDER_AUTHORITY);
+        mCloudPrimaryMediaGenerator.setMediaCollectionId(COLLECTION_1);
+
+        // This should throw RequestObsoleteException because provider changes from primary to
+        // secondary during the unlocked fetch.
+        assertThrows(RequestObsoleteException.class,
+                () -> spyController.getCloudProviderLatestCollectionInfo());
     }
 }
