@@ -233,6 +233,7 @@ android_test {
         "modules-utils-build",
         "truth",
         "com.google.android.material_material",
+        "compatibility-device-util-axt",
         "cts-install-lib",
         "androidx.test.espresso.core",
         "androidx.test.espresso.contrib",

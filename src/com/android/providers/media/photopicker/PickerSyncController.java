@@ -2508,10 +2508,13 @@ public class PickerSyncController {
     public void executeGrantsSync(
             boolean shouldSyncGrants, int packageUid,
             String[] mimeTypes) {
-        // empty the grants table.
+        // Empty the grants table for this package. This is done unconditionally to ensure
+        // that stale grants are cleared, even if we are not going to sync new grants
+        // (i.e., when shouldSyncGrants is false). This prevents the UI from showing
+        // stale access information.
         executeClearAllGrants(packageUid);
 
-        // sync all grants into the table
+        // Sync all grants into the table if requested.
         if (shouldSyncGrants) {
             final ContentResolver resolver = mContext.getContentResolver();
             try (ContentProviderClient client = resolver.acquireContentProviderClient(AUTHORITY)) {
