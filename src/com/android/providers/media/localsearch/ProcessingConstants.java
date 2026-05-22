@@ -63,10 +63,15 @@ public class ProcessingConstants {
     public static final long SAFETY_ANCHORS_DATE_TAKEN = -1L;
 
     /**
-     * Cosine similarity threshold for unsafe media items. If a media embeddings matches the safety
-     * anchors with similarity value higher than this value, it will be considered unsafe
-     * TODO(b/492016263) : Fine tune safety threshold value
+     * Cosine similarity threshold for unsafe media items at search time.
+     * TODO(b/515601688) : Fine tune safety threshold value
      */
-    public static final double SAFETY_SIMILARITY_THRESHOLD = 0.5;
+    public static final double SAFETY_SIMILARITY_THRESHOLD_FOR_SEARCH = 0.5;
+
+    /**
+     * Cosine similarity threshold for unsafe media items at processing time.
+     * TODO(b/515601688) : Fine tune safety threshold value
+     */
+    public static final double SAFETY_SIMILARITY_THRESHOLD_FOR_PROCESSING = 0.35;
     public static final int SAFETY_CHECK_TIMEOUT_MILLIS = 500;
 }

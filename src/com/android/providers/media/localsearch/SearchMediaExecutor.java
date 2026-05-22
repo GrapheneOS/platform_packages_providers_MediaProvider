@@ -239,8 +239,9 @@ public class SearchMediaExecutor {
         Optional<EmbeddingVector> embedding = getEmbeddingForSearchText(searchText, signal);
 
         try {
-            if (embedding.isPresent() && !ProcessingUtils.isEmbeddingSafe(mAppSearchDbManager,
-                    List.of(embedding.get()))) {
+            if (embedding.isPresent()
+                    && !ProcessingUtils.isEmbeddingSafeForSearch(
+                            mAppSearchDbManager, List.of(embedding.get()))) {
                 Log.d(TAG, "Search query embedding resembles a safety anchor and is not safe, "
                         + "returning empty results.");
                 return new ArrayList<>();
