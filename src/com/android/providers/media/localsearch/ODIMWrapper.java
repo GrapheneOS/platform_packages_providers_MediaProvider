@@ -88,6 +88,11 @@ public class ODIMWrapper {
     private static final int GENERATE_DESCRIPTION_REQUEST_LIMIT = 100;
     public static final String EMBEDDING_MODEL_SIGNATURE_SHARED_PREF = "embedding_model_signature";
 
+    private static final String PROMPT = "Generate a description of the image for a visually "
+            + "impaired person in English. Focus on the main subject, action, or overall scene. "
+            + "Prioritize clarity in your description. The description should be "
+            + "of 40 to 45 words.";
+
     private static volatile Optional<EmbeddingModel> sEmbeddingModel = Optional.empty();
     private static volatile int sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_UNAVAILABLE;
 
@@ -613,7 +618,7 @@ public class ODIMWrapper {
             HashMap<Uri, ImageDescriptionRequest> imageDescriptionRequests = new HashMap<>();
             for (Uri uri : uris) {
                 imageDescriptionRequests.put(uri,
-                        createImageDescriptionRequestForMedia(mContext, uri, /* prompt */ null));
+                        createImageDescriptionRequestForMedia(mContext, uri, PROMPT));
             }
 
             ConcurrentHashMap<Uri, List<String>> uriToDescriptionMap = new ConcurrentHashMap<>();
