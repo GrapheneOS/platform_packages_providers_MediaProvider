@@ -92,8 +92,6 @@ class ViewPager2Wrapper {
     }
 
     public void onStart() {
-        // TODO(b/197083539): Restore the playback state here.
-        // This forces PageTransformer#transformPage call and assists in ExoPlayer initialization.
         mViewPager.requestTransform();
     }
 
