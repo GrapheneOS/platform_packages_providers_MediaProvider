@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package src.com.android.photopicker.features.categorygrid.data
+package com.android.photopicker.features.categorygrid.data
 
 import android.os.CancellationSignal
 import androidx.paging.PagingSource
@@ -25,7 +25,6 @@ import com.android.photopicker.data.model.MediaPageKey
 import com.android.photopicker.data.paging.FakeInMemoryCategoryPagingSource
 import com.android.photopicker.data.paging.FakeInMemoryMediaPagingSource
 import com.android.photopicker.data.paging.FakeInMemoryMediaSetPagingSource
-import com.android.photopicker.features.categorygrid.data.CategoryDataService
 
 class TestCategoryDataServiceImpl : CategoryDataService {
 

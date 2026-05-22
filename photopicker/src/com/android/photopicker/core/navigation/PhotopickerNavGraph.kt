@@ -116,7 +116,7 @@ private fun NavGraphBuilder.setupFeatureRoutesForNavigation(
             val activity = context as? ComponentActivity
             checkNotNull(activity) {
                 "Context provided to dialog needs to be ComponentActivity for obtainViewModel to " +
-                    "work correctly in case of activity scoped view models."
+                    "work correctly in case of session-scoped (activity-scoped) view models."
             }
 
             dialog(

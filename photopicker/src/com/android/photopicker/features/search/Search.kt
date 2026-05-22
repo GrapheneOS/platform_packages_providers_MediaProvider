@@ -213,7 +213,7 @@ private val MEASUREMENT_SUGGESTION_BANNER_PADDING =
 fun Search(
     modifier: Modifier = Modifier,
     params: LocationParams,
-    viewModel: SearchViewModel = obtainViewModel(isActivityScoped = true),
+    viewModel: SearchViewModel = obtainViewModel(isSessionScoped = true),
 ) {
     val userSearchStateInfo by viewModel.userSearchStateInfo.collectAsStateWithLifecycle()
     when {
@@ -895,7 +895,7 @@ private fun Suggestions(
     cloudProviderName: String?,
     onSuggestionClick: (SearchSuggestion) -> Unit,
     onDeleteSuggestion: (SearchSuggestion) -> Unit,
-    viewModel: SearchViewModel = obtainViewModel(isActivityScoped = true),
+    viewModel: SearchViewModel = obtainViewModel(isSessionScoped = true),
 ) {
     val isEmbedded =
         LocalPhotopickerConfiguration.current.runtimeEnv == PhotopickerRuntimeEnv.EMBEDDED

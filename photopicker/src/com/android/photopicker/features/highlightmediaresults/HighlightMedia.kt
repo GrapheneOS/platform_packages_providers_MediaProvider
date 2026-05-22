@@ -149,7 +149,7 @@ val MEASUREMENT_ZERO = 0.dp
 fun HighlightMedia(
     params: LocationParams = LocationParams.None,
     modifier: Modifier = Modifier,
-    highlightMediaViewModel: HighlightMediaViewModel = obtainViewModel(isActivityScoped = true),
+    highlightMediaViewModel: HighlightMediaViewModel = obtainViewModel(isSessionScoped = true),
 ) {
     val configuration = LocalPhotopickerConfiguration.current
     val highlightParams: HighlightQueryResultsParams = configuration.highlightQueryResultsParams
@@ -186,7 +186,7 @@ fun HighlightMedia(
             Box(modifier = modifier.animateContentSize()) {
                 when (highlightQuery) {
                     is HighlightQuery.Search -> {
-                        val viewModel: SearchViewModel = obtainViewModel(isActivityScoped = true)
+                        val viewModel: SearchViewModel = obtainViewModel(isSessionScoped = true)
                         var searchQuery by rememberSaveable {
                             mutableStateOf(highlightQuery.searchQuery)
                         }
@@ -247,7 +247,7 @@ fun HighlightMedia(
                     is HighlightQuery.Album -> {
                         val navController = LocalNavController.current
                         val viewModel: CategoryGridViewModel =
-                            obtainViewModel(isActivityScoped = true)
+                            obtainViewModel(isSessionScoped = true)
                         val context = LocalContext.current
 
                         // Create the album object to fetch the album media. Fetching the album
