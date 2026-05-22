@@ -67,7 +67,7 @@ class CategoryGridFeature : PhotopickerUiFeature {
         override fun isEnabled(
             config: PhotopickerConfiguration,
             deferredPrefetchResultsMap: Map<PrefetchResultKey, Deferred<Any?>>,
-        ) = config.flags.PICKER_SEARCH_ENABLED
+        ) = true
 
         override fun build(featureManager: FeatureManager) = CategoryGridFeature()
 

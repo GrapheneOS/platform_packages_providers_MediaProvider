@@ -24,8 +24,6 @@ import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.UserManager
-import android.platform.test.annotations.DisableFlags
-import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import android.provider.MediaStore
 import android.test.mock.MockContentResolver
@@ -41,7 +39,6 @@ import com.android.photopicker.core.selection.Selection
 import com.android.photopicker.data.DataService
 import com.android.photopicker.data.TestDataServiceImpl
 import com.android.photopicker.data.model.Media
-import com.android.photopicker.extensions.navigateToAlbumGrid
 import com.android.photopicker.extensions.navigateToCategoryGrid
 import com.android.photopicker.features.PhotopickerFeatureBaseTest
 import com.android.photopicker.inject.PhotopickerTestModule
@@ -50,7 +47,6 @@ import com.android.photopicker.util.test.MockContentProviderWrapper
 import com.android.photopicker.util.test.StubProvider
 import com.android.photopicker.util.test.mockSystemService
 import com.android.photopicker.util.test.whenever
-import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertWithMessage
 import dagger.Lazy
 import dagger.Module
@@ -143,69 +139,7 @@ class PhotopickerAppTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
-    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testDataDisruptionResetsTheUi_searchFlagOff() {
-        testScope.runTest {
-            composeTestRule.setContent {
-                callPhotopickerMain(
-                    featureManager = featureManager.get(),
-                    selection = selection.get(),
-                    events = events.get(),
-                    disruptiveDataFlow =
-                        dataService.get().disruptiveDataUpdateChannel.receiveAsFlow().runningFold(
-                            initial = 0
-                        ) { prev, _ ->
-                            prev + 1
-                        },
-                )
-            }
-
-            selection.get().addAll(StubProvider.getTestMediaFromStubProvider(count = 5))
-
-            advanceTimeBy(100)
-
-            assertWithMessage("Expected selection to contain items")
-                .that(selection.get().snapshot().size)
-                .isEqualTo(5)
-
-            val startDestination = navController.currentBackStackEntry?.destination?.route
-            assertWithMessage("Expected the starting destination to not be album grid")
-                .that(startDestination)
-                .isNotEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
-
-            composeTestRule.runOnUiThread { navController.navigateToAlbumGrid() }
-            composeTestRule.waitForIdle()
-
-            val albumRoute = navController.currentBackStackEntry?.destination?.route
-            assertWithMessage("Expected current route to be AlbumGrid")
-                .that(albumRoute)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
-
-            val testDataService =
-                checkNotNull(dataService.get() as? TestDataServiceImpl) {
-                    "Expected a TestDataServiceImpl"
-                }
-
-            testDataService.sendDisruptiveDataUpdateNotification()
-
-            advanceTimeBy(100)
-            composeTestRule.waitForIdle()
-
-            assertWithMessage("Expected selection to be empty")
-                .that(selection.get().snapshot().size)
-                .isEqualTo(0)
-
-            val endRoute = navController.currentBackStackEntry?.destination?.route
-            assertWithMessage("Expected to return to start destination")
-                .that(endRoute)
-                .isEqualTo(startDestination)
-        }
-    }
-
-    @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testDataDisruptionResetsTheUi_searchFlagOn() {
+    fun testDataDisruptionResetsTheUi() {
         testScope.runTest {
             composeTestRule.setContent {
                 callPhotopickerMain(

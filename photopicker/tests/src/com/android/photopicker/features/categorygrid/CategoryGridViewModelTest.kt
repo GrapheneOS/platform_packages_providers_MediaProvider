@@ -18,7 +18,6 @@ package com.android.photopicker.features.categorygrid
 
 import android.net.Uri
 import android.os.Build
-import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import android.provider.CloudMediaProviderContract.AlbumColumns.ALBUM_ID_VIDEOS
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -35,7 +34,6 @@ import com.android.photopicker.data.TestPrefetchDataService
 import com.android.photopicker.data.model.Group
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.data.model.MediaSource
-import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -50,7 +48,6 @@ import src.com.android.photopicker.features.categorygrid.data.TestCategoryDataSe
 @RunWith(AndroidJUnit4::class)
 @OptIn(ExperimentalCoroutinesApi::class)
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
-@EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
 class CategoryGridViewModelTest {
 
     @get:Rule var setFlagsRule = SetFlagsRule()

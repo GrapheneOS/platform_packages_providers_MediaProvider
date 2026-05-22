@@ -46,7 +46,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
@@ -302,71 +301,7 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
     }
 
     @Test
-    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testNavigationBarIsNotDisplayedInEmbeddedWhenCollapsed_searchFlagOff() =
-        testScope.runTest {
-            val resources = getTestableContext().getResources()
-            val photosGridNavButtonLabel =
-                resources.getString(R.string.photopicker_photos_nav_button_label)
-            val albumsGridNavButtonLabel =
-                resources.getString(R.string.photopicker_albums_nav_button_label)
-            composeTestRule.setContent {
-                CompositionLocalProvider(LocalEmbeddedState provides testEmbeddedStateCollapsed) {
-                    callEmbeddedPhotopickerApp(
-                        embeddedLifecycle = embeddedLifecycle.get(),
-                        featureManager = featureManager.get(),
-                        selection = selection.get(),
-                        events = events.get(),
-                    )
-                }
-            }
-            // Wait for the PhotoGridViewModel to load data and for the UI to update.
-            advanceTimeBy(100)
-            composeTestRule.waitForIdle()
-            composeTestRule
-                .onNode(
-                    hasAnyChild(hasText(photosGridNavButtonLabel)) and
-                        hasAnyChild(hasText(albumsGridNavButtonLabel))
-                )
-                .assertIsNotDisplayed()
-        }
-
-    @Test
-    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testNavigationBarIsDisplayedInEmbeddedWhenExpanded_searchFlagOff() =
-        testScope.runTest {
-            val resources = getTestableContext().getResources()
-            val photosGridNavButtonLabel =
-                resources.getString(R.string.photopicker_photos_nav_button_label)
-            val albumsGridNavButtonLabel =
-                resources.getString(R.string.photopicker_albums_nav_button_label)
-            composeTestRule.setContent {
-                CompositionLocalProvider(LocalEmbeddedState provides testEmbeddedStateExpanded) {
-                    callEmbeddedPhotopickerApp(
-                        embeddedLifecycle = embeddedLifecycle.get(),
-                        featureManager = featureManager.get(),
-                        selection = selection.get(),
-                        events = events.get(),
-                    )
-                }
-            }
-            // Wait for the PhotoGridViewModel to load data and for the UI to update.
-            advanceTimeBy(100)
-            composeTestRule.waitForIdle()
-            // Photos Grid Nav Button and Albums Grid Nav Button
-            composeTestRule
-                .onNode(hasText(photosGridNavButtonLabel))
-                .assertIsDisplayed()
-                .assert(hasClickAction())
-            composeTestRule
-                .onNode(hasText(albumsGridNavButtonLabel))
-                .assertIsDisplayed()
-                .assert(hasClickAction())
-        }
-
-    @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testNavigationBarIsDisplayedInEmbeddedWhenExpanded_searchFlagOn() =
+    fun testNavigationBarIsDisplayedInEmbeddedWhenExpanded() =
         testScope.runTest {
             val resources = getTestableContext().resources
             val photosGridNavButtonLabel =
@@ -430,41 +365,7 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testSwipeLeftToAlbumWorksInEmbeddedWhenExpanded_searchFlagOff() =
-        testScope.runTest {
-            composeTestRule.setContent {
-                CompositionLocalProvider(LocalEmbeddedState provides testEmbeddedStateExpanded) {
-                    callEmbeddedPhotopickerApp(
-                        embeddedLifecycle = embeddedLifecycle.get(),
-                        featureManager = featureManager.get(),
-                        selection = selection.get(),
-                        events = events.get(),
-                    )
-                }
-            }
-            // Wait for the PhotoGridViewModel to load data and for the UI to update.
-            advanceTimeBy(100)
-            composeTestRule.waitForIdle()
-            composeTestRule
-                .onAllNodes(
-                    hasContentDescription(
-                        value = MEDIA_ITEM_CONTENT_DESCRIPTION_SUBSTRING,
-                        substring = true,
-                    )
-                )
-                .onFirst()
-                .performTouchInput { swipeLeft() }
-            composeTestRule.waitForIdle()
-            val route = navController.currentBackStackEntry?.destination?.route
-            assertWithMessage("Expected swipe to navigate to AlbumGrid")
-                .that(route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
-        }
-
-    @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testSwipeLeftToCategoryWorksInEmbeddedWhenExpanded_searchFlagOn() =
+    fun testSwipeLeftToCategoryWorksInEmbeddedWhenExpanded() =
         testScope.runTest {
             composeTestRule.setContent {
                 CompositionLocalProvider(LocalEmbeddedState provides testEmbeddedStateExpanded) {
@@ -1302,7 +1203,6 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -1353,7 +1253,6 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -1444,7 +1343,6 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
         Flags.FLAG_ENABLE_EMBEDDED_PICKER_EXPANDED_HIGHLIGHT_TYPE_API,
@@ -1517,7 +1415,6 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
         Flags.FLAG_ENABLE_EMBEDDED_PICKER_EXPANDED_HIGHLIGHT_TYPE_API,
@@ -1567,7 +1464,6 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -1646,7 +1542,6 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -1755,7 +1650,6 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
         Flags.FLAG_ENABLE_EMBEDDED_PICKER_EXPANDED_HIGHLIGHT_TYPE_API,
@@ -1866,7 +1760,6 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -1912,7 +1805,7 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH, Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER)
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER)
     fun testVoiceSearchInputIsNotAvailableInEmbedded() =
         testScope.runTest {
             configurationManager

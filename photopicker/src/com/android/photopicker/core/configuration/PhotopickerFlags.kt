@@ -47,7 +47,6 @@ data class PhotopickerFlags(
     val CLOUD_MEDIA_ENABLED: Boolean = FEATURE_CLOUD_MEDIA_FEATURE_ENABLED.second,
     val PRIVATE_SPACE_ENABLED: Boolean = FEATURE_PRIVATE_SPACE_ENABLED.second,
     val MANAGED_SELECTION_ENABLED: Boolean = FEATURE_PICKER_CHOICE_MANAGED_SELECTION.second,
-    val PICKER_SEARCH_ENABLED: Boolean = Flags.enablePhotopickerSearch(),
     val PICKER_DATESCRUBBER_ENABLED: Boolean = Flags.enablePhotopickerDatescrubber(),
     val PICKER_LOCATION_METADATA_ENABLED: Boolean = Flags.enablePhotopickerLocationMetadata(),
     val PICKER_TRANSCODING_ENABLED: Boolean = Flags.enablePhotopickerTranscoding(),
@@ -86,7 +85,6 @@ data class PhotopickerFlags(
         if (CLOUD_MEDIA_ENABLED != other.CLOUD_MEDIA_ENABLED) return false
         if (PRIVATE_SPACE_ENABLED != other.PRIVATE_SPACE_ENABLED) return false
         if (MANAGED_SELECTION_ENABLED != other.MANAGED_SELECTION_ENABLED) return false
-        if (PICKER_SEARCH_ENABLED != other.PICKER_SEARCH_ENABLED) return false
         if (PICKER_DATESCRUBBER_ENABLED != other.PICKER_DATESCRUBBER_ENABLED) return false
         if (PICKER_LOCATION_METADATA_ENABLED != other.PICKER_LOCATION_METADATA_ENABLED) return false
         if (PICKER_TRANSCODING_ENABLED != other.PICKER_TRANSCODING_ENABLED) return false
@@ -123,7 +121,6 @@ data class PhotopickerFlags(
             CLOUD_MEDIA_ENABLED,
             PRIVATE_SPACE_ENABLED,
             MANAGED_SELECTION_ENABLED,
-            PICKER_SEARCH_ENABLED,
             PICKER_DATESCRUBBER_ENABLED,
             PICKER_LOCATION_METADATA_ENABLED,
             PICKER_TRANSCODING_ENABLED,

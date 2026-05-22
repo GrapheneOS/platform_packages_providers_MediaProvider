@@ -318,41 +318,7 @@ class PhotoGridFeatureTest : PhotopickerFeatureBaseTest() {
     }
 
     @Test
-    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testSwipeLeftToNavigateToAlbumGrid_searchFlagOff() {
-        testScope.runTest {
-            composeTestRule.setContent {
-                callPhotopickerMain(
-                    featureManager = featureManager.get(),
-                    selection = selection.get(),
-                    events = events.get(),
-                )
-            }
-
-            // Wait for the PhotoGridViewModel to load data and for the UI to update.
-            advanceTimeBy(100)
-            composeTestRule.waitForIdle()
-
-            composeTestRule
-                .onAllNodes(
-                    hasContentDescription(
-                        value = MEDIA_ITEM_CONTENT_DESCRIPTION_SUBSTRING,
-                        substring = true,
-                    )
-                )
-                .onFirst()
-                .performTouchInput { swipeLeft() }
-            composeTestRule.waitForIdle()
-            val route = navController.currentBackStackEntry?.destination?.route
-            assertWithMessage("Expected swipe to navigate to AlbumGrid")
-                .that(route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
-        }
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testSwipeLeftToNavigateToCategoryGrid_searchFlagOn() {
+    fun testSwipeLeftToNavigateToCategoryGrid() {
         testScope.runTest {
             composeTestRule.setContent {
                 callPhotopickerMain(
@@ -724,43 +690,7 @@ class PhotoGridFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testSwipeRightToNavigateToAlbumGridInRtl_searchFlagOff() {
-        testScope.runTest {
-            composeTestRule.setContent {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                    callPhotopickerMain(
-                        featureManager = featureManager.get(),
-                        selection = selection.get(),
-                        events = events.get(),
-                    )
-                }
-            }
-
-            // Wait for the PhotoGridViewModel to load data and for the UI to update.
-            advanceTimeBy(100)
-            composeTestRule.waitForIdle()
-
-            composeTestRule
-                .onAllNodes(
-                    hasContentDescription(
-                        value = MEDIA_ITEM_CONTENT_DESCRIPTION_SUBSTRING,
-                        substring = true,
-                    )
-                )
-                .onFirst()
-                .performTouchInput { swipeRight() }
-            composeTestRule.waitForIdle()
-            val route = navController.currentBackStackEntry?.destination?.route
-            assertWithMessage("Expected swipe to navigate to AlbumGrid")
-                .that(route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
-        }
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testSwipeRightToNavigateToCategoryGridInRtl_searchFlagOn() {
+    fun testSwipeRightToNavigateToCategoryGridInRtl() {
         testScope.runTest {
             composeTestRule.setContent {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {

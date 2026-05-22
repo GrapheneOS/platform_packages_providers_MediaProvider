@@ -79,10 +79,8 @@ import com.android.photopicker.data.model.Group
 import com.android.photopicker.data.model.Icon
 import com.android.photopicker.data.model.VectorIcon
 import com.android.photopicker.data.model.VectorIconBadge
-import com.android.photopicker.extensions.navigateToAlbumGrid
 import com.android.photopicker.extensions.navigateToCategoryGrid
 import com.android.photopicker.extensions.navigateToMediaSetGrid
-import com.android.photopicker.features.albumgrid.AlbumGridFeature
 import com.android.photopicker.features.categorygrid.CategoryGridFeature
 import com.android.photopicker.features.overflowmenu.OverflowMenuFeature
 import com.android.photopicker.features.profileselector.ProfileSelectorFeature
@@ -163,11 +161,7 @@ fun NavigationBar(
             // instead of the normal navigation bar contents.
             currentRoute == PhotopickerDestinations.ALBUM_MEDIA_GRID.route ||
                 currentRoute == PhotopickerDestinations.HIGHLIGHT_ALBUM_MEDIA_GRID.route -> {
-                if (featureManager.isFeatureEnabled(AlbumGridFeature::class.java)) {
-                    NavigationBarForAlbum(modifier, params)
-                } else {
-                    NavigationBarForGroup(modifier, badgeIconModifier, params)
-                }
+                NavigationBarForGroup(modifier, badgeIconModifier, params)
             }
 
             currentRoute == PhotopickerDestinations.MEDIA_SET_GRID.route -> {
@@ -274,76 +268,6 @@ private fun NavigationBarButtons(modifier: Modifier) {
                 modifier = Modifier.weight(1f), // Navigation Buttons with equal width
                 params = LocationParams.WithNavButtonIcon { showButtonIcon },
             )
-        }
-    }
-}
-
-/**
- * Composable that provides Navigation Bar when inside an album that displays the album title and a
- * back button
- *
- * @param modifier Modifier used to configure the layout of the navigation bar.
- */
-@Composable
-private fun NavigationBarForAlbum(modifier: Modifier, params: LocationParams) {
-    val navController = LocalNavController.current
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
-    Row(modifier = modifier.fillMaxWidth()) {
-        val flow =
-            navBackStackEntry
-                ?.savedStateHandle
-                ?.getStateFlow<Group.Album?>(AlbumGridFeature.ALBUM_KEY, null)
-        val album = flow?.value
-        when (album) {
-            null -> {}
-            else -> {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // back button
-                    IconButton(
-                        modifier =
-                            Modifier.width(MEASUREMENT_ICON_BUTTON_WIDTH)
-                                .padding(horizontal = MEASUREMENT_ICON_BUTTON_OUTSIDE_PADDING),
-                        onClick = { navController.navigateToAlbumGrid() },
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            // For accessibility
-                            contentDescription = stringResource(R.string.photopicker_back_option),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    // Album name
-                    Text(
-                        text = album.displayName,
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 1,
-                        style = MaterialTheme.typography.titleLarge,
-                        // Traversal index -1 forces TalkBack to focus on the album title first.
-                        modifier = Modifier.semantics { traversalIndex = -1f },
-                    )
-                }
-            }
-        }
-        val featureManager = LocalFeatureManager.current
-        val overFlowMenuEnabled =
-            remember(featureManager) {
-                featureManager.isFeatureEnabled(OverflowMenuFeature::class.java)
-            }
-        Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-            if (overFlowMenuEnabled) {
-                featureManager.composeLocation(
-                    Location.OVERFLOW_MENU,
-                    modifier = Modifier.width(MEASUREMENT_ICON_BUTTON_WIDTH),
-                )
-            } else {
-                Spacer(Modifier.width(MEASUREMENT_ICON_BUTTON_WIDTH))
-            }
-            if (LocalPhotopickerConfiguration.current.runtimeEnv == PhotopickerRuntimeEnv.DESKTOP) {
-                DesktopCloseButton(
-                    modifier = Modifier.width(MEASUREMENT_ICON_BUTTON_WIDTH),
-                    params = params,
-                )
-            }
         }
     }
 }

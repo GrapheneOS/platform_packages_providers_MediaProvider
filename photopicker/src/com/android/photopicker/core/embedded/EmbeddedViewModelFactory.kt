@@ -28,7 +28,6 @@ import com.android.photopicker.core.selection.Selection
 import com.android.photopicker.core.user.UserMonitor
 import com.android.photopicker.data.DataService
 import com.android.photopicker.data.model.Media
-import com.android.photopicker.features.albumgrid.AlbumGridViewModel
 import com.android.photopicker.features.camera.CameraViewModel
 import com.android.photopicker.features.categorygrid.CategoryGridViewModel
 import com.android.photopicker.features.categorygrid.data.CategoryDataService
@@ -94,8 +93,6 @@ class EmbeddedViewModelFactory(
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         with(modelClass) {
             return when {
-                isAssignableFrom(AlbumGridViewModel::class.java) ->
-                    AlbumGridViewModel(null, selection.get(), dataService.get(), events.get()) as T
                 isAssignableFrom(MediaPreparerViewModel::class.java) ->
                     MediaPreparerViewModel(
                         null,

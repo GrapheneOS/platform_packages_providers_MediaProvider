@@ -44,10 +44,7 @@ class SearchFeature : PhotopickerUiFeature {
         override fun getPrefetchRequest(
             config: PhotopickerConfiguration
         ): Map<PrefetchResultKey, suspend (PrefetchDataService) -> Any?>? {
-            return if (
-                config.flags.PICKER_SEARCH_ENABLED &&
-                    config.action != MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP
-            ) {
+            return if (config.action != MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP) {
                 mapOf(
                     PrefetchResultKey.SEARCH_STATE to
                         { prefetchDataService ->
@@ -65,8 +62,6 @@ class SearchFeature : PhotopickerUiFeature {
         ): Boolean {
             // Search feature is not enabled in permission mode.
             if (config.action == MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP) return false
-
-            if (!config.flags.PICKER_SEARCH_ENABLED) return false
 
             return runBlocking {
                 val searchStatus: Any? =

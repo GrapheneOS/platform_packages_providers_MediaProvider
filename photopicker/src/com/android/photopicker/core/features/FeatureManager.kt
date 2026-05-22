@@ -23,7 +23,6 @@ import com.android.photopicker.core.configuration.PhotopickerConfiguration
 import com.android.photopicker.core.events.Event
 import com.android.photopicker.core.events.RegisteredEventClass
 import com.android.photopicker.data.PrefetchDataService
-import com.android.photopicker.features.albumgrid.AlbumGridFeature
 import com.android.photopicker.features.browse.BrowseFeature
 import com.android.photopicker.features.camera.CameraFeature
 import com.android.photopicker.features.categorygrid.CategoryGridFeature
@@ -93,7 +92,6 @@ class FeatureManager(
                 NavigationBarFeature.Registration,
                 PreviewFeature.Registration,
                 ProfileSelectorFeature.Registration,
-                AlbumGridFeature.Registration,
                 SnackbarFeature.Registration,
                 CloudMediaFeature.Registration,
                 OverflowMenuFeature.Registration,
