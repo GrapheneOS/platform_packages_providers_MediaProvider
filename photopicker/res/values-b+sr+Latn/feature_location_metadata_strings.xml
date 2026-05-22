@@ -24,6 +24,6 @@
     <string name="photopicker_location_consent_dialog_heading" msgid="4742218958010380922">"Želite da uvrstite informacije o lokaciji?"</string>
     <string name="photopicker_location_consent_request_desc" msgid="7382841478433987706">"<xliff:g id="APP_NAME">%1$s</xliff:g> traži informacije o lokaciji uz slike i video snimke koje izaberete"</string>
     <string name="photopicker_location_dont_include" msgid="6383376008723552388">"Ne uvrštavaj"</string>
-    <string name="photopicker_location_include" msgid="436001203396264693">"Uključi lokaciju"</string>
+    <string name="photopicker_location_include" msgid="436001203396264693">"Uvrsti lokaciju"</string>
     <string name="photopicker_this_app" msgid="4676102839338459073">"Ova aplikacija"</string>
 </resources>
