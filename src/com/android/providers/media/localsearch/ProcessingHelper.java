@@ -1605,20 +1605,25 @@ public class ProcessingHelper implements AutoCloseable {
                 return null;
             });
 
-            if (!fileIds.isEmpty()) {
-                List<Long> missingIds = new ArrayList<>(fileIds);
+            List<Long> missingIds = new ArrayList<>(fileIds);
+            // Safety anchors are defined with negative fileId values and should be preserved.
+            missingIds.removeAll(ProcessingConstants.SAFETY_ANCHORS.keySet());
 
-                for (int startIndex = 0; startIndex < missingIds.size();
-                        startIndex += DELETE_STALE_ROWS_FROM_APPSEARCH_LIMIT) {
-                    int endIndex = Math.min(startIndex + DELETE_STALE_ROWS_FROM_APPSEARCH_LIMIT,
-                            missingIds.size());
-
-                    appSearchDbManager.deleteDocumentsByFileIds(
-                            missingIds.subList(startIndex, endIndex));
-                }
-
-                Log.i(TAG, "Deleted " + missingIds.size() + " stale documents from AppSearch.");
+            if (missingIds.isEmpty()) {
+                Log.v(TAG, "No stale documents found to delete after filtering safety anchors.");
+                return;
             }
+
+            for (int startIndex = 0; startIndex < missingIds.size();
+                    startIndex += DELETE_STALE_ROWS_FROM_APPSEARCH_LIMIT) {
+                int endIndex = Math.min(startIndex + DELETE_STALE_ROWS_FROM_APPSEARCH_LIMIT,
+                        missingIds.size());
+
+                appSearchDbManager.deleteDocumentsByFileIds(
+                        missingIds.subList(startIndex, endIndex));
+            }
+
+            Log.i(TAG, "Deleted " + missingIds.size() + " stale documents from AppSearch.");
         } catch (OperationCanceledException e) {
             Log.v(TAG, "AppSearch db cleanup cancelled");
         } catch (Exception e) {
