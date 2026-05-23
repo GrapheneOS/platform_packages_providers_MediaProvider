@@ -72,6 +72,7 @@ import com.android.photopicker.extensions.navigateToMediaSetGrid
 import com.android.photopicker.extensions.navigateToPhotoGrid
 import com.android.photopicker.features.navigationbar.NavigationBarButton
 import com.android.photopicker.features.photogrid.PhotoGridFeature
+import com.android.providers.media.flags.Flags
 import kotlinx.coroutines.launch
 
 /** The number of grid cells per row for Phone / narrow layouts */
@@ -90,7 +91,10 @@ private val MEASUREMENT_HORIZONTAL_CELL_SPACING_CATEGORY_GRID = 16.dp
  *   from the backstack entry by using obtainViewModel()
  */
 @Composable
-fun CategoryGrid(viewModel: CategoryGridViewModel = obtainViewModel()) {
+fun CategoryGrid(
+    viewModel: CategoryGridViewModel =
+        obtainViewModel(isSessionScoped = Flags.photopickerLatencyImprovementsPhaseOne())
+) {
     val itemsFlow = viewModel.categoriesAndAlbumsFlow
     val items = itemsFlow.collectAsLazyPagingItems()
     val navController = LocalNavController.current

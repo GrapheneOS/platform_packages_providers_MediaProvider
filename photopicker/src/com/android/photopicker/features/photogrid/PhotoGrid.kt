@@ -106,6 +106,7 @@ import com.android.photopicker.features.categorygrid.CategoryGridFeature
 import com.android.photopicker.features.navigationbar.NavigationBarButton
 import com.android.photopicker.features.preview.PreviewFeature
 import com.android.photopicker.util.LocalLocalizationHelper
+import com.android.providers.media.flags.Flags
 import kotlinx.coroutines.launch
 
 private val MEASUREMENT_BANNER_PADDING =
@@ -124,8 +125,9 @@ private val RECENTS_ROW_COUNT = 3
  */
 @Composable
 fun PhotoGrid(
-    viewModel: PhotoGridViewModel = obtainViewModel(),
-    cameraViewModel: CameraViewModel = obtainViewModel(),
+    viewModel: PhotoGridViewModel =
+        obtainViewModel(isSessionScoped = Flags.photopickerLatencyImprovementsPhaseOne()),
+    cameraViewModel: CameraViewModel = obtainViewModel(isSessionScoped = true),
 ) {
     val navController = LocalNavController.current
     val featureManager = LocalFeatureManager.current
