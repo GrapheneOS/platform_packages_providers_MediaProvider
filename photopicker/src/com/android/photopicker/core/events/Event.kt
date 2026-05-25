@@ -109,6 +109,8 @@ interface Event {
         val isTranscodingRequested: Boolean,
         val highlightQuery: Telemetry.HighlightQuery,
         val thumbnailAspectRatio: Telemetry.ThumbnailAspectRatio,
+        val isCollapsedModeScrollingEnabledInEmbedded: Boolean,
+        val isSelectionBarVisibleInExpandedModeInEmbedded: Boolean,
     ) : Event
 
     /** Logs details about the selection params set by the app */
