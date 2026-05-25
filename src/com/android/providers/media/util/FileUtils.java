@@ -1019,6 +1019,27 @@ public class FileUtils {
                     + "(?:(?:Movies|Music|Pictures)/.thumbnails$))");
 
     /**
+     * Regex that identifies all restricted Android platform directories and MediaProvider
+     * internal system cache directories based on {@link MediaColumns#RELATIVE_PATH}.
+     * <ul>
+     * <li><b>App private paths:</b> {@code Android/data}, {@code Android/obb},
+     * {@code Android/sandbox}</li>
+     * <li><b>System internal caches:</b> {@code .transforms}, {@code .trash-storage},
+     * {@code .picker_transcoded}</li>
+     * <li><b>System album thumbnails:</b> {@code .../.thumbnails} across all top-level
+     * media folders</li>
+     * </ul>
+     * It protects these subtrees against malicious FUSE directory or file injections.
+     */
+    private static final Pattern PATTERN_RESTRICTED_SYSTEM_RELATIVE_PATH = Pattern.compile(
+            "(?i)^(?:(?:Android/(?:data|obb|sandbox))|"
+            + "(?:\\.transforms)|"
+            + "(?:\\.picker_transcoded)|"
+            + "(?:\\.trash-storage)|"
+            + "(?:(?:Movies|Music|Pictures)/\\.thumbnails))"
+            + "(?:/.*)?$");
+
+    /**
      * Normalizes the given path to NFD form and removes all default ignorable Unicode characters.
      * These include characters (e.g., invisible zero-width spaces) that are ignored by the lower
      * file system, but can be exploited by malicious apps to bypass path-based regex checks.
@@ -1310,6 +1331,18 @@ public class FileUtils {
         if (path == null) return false;
         final Matcher m = PATTERN_INVISIBLE.matcher(path);
         return m.matches();
+    }
+
+
+    /**
+     * Determines if the file or any of its ancestors represent a restricted
+     * or invisible system directory using an optimized relative path check.
+     */
+    public static boolean isRestrictedSystemPath(@Nullable File file) {
+        if (file == null) return false;
+        String relativePath = extractRelativePathWithDisplayName(file.getAbsolutePath());
+        if (relativePath == null) return false;
+        return PATTERN_RESTRICTED_SYSTEM_RELATIVE_PATH.matcher(relativePath).matches();
     }
 
     /**
@@ -2012,6 +2045,21 @@ public class FileUtils {
         }
         String trashDirPrefix = DIRECTORY_TRASH_STORAGE + File.separator;
         return relativePath.startsWith(trashDirPrefix);
+    }
+
+    /**
+     * Checks if the given file path represents an item in the trash directory.
+     *
+     * @param filePath The file path to check.
+     * @return {@code true} if the path is within the trash directory, {@code false} otherwise.
+     */
+    public static boolean isPathInTrashDirectory(@NonNull String filePath) {
+        final String relativePath = extractRelativePathWithDisplayName(filePath);
+        if (relativePath == null) {
+            return false;
+        }
+        String trashDirPrefix = DIRECTORY_TRASH_STORAGE + File.separator;
+        return StringUtils.startsWithIgnoreCase(relativePath, trashDirPrefix);
     }
 
     /**

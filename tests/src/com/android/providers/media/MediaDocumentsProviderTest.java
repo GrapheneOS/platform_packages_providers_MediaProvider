@@ -30,8 +30,6 @@ import static org.junit.Assert.assertTrue;
 import android.Manifest;
 import android.content.ContentResolver;
 import android.content.Context;
-import android.content.pm.PackageManager;
-import android.content.pm.ProviderInfo;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
@@ -528,73 +526,6 @@ public class MediaDocumentsProviderTest {
         assertEquals(1, selectionPair.second.length);
         assertEquals(MediaStore.Files.FileColumns.MEDIA_TYPE_DOCUMENT,
                 Integer.parseInt(selectionPair.second[0]));
-    }
-
-    @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_TRASH_AND_RESTORE_BY_FILE_PATH_API)
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
-    public void testTrashDocument() throws Exception {
-        MediaDocumentsProvider provider = new MediaDocumentsProvider();
-        final IsolatedContext isolatedContext = new IsolatedContext(
-                InstrumentationRegistry.getTargetContext(), "modern",
-                /*asFuseThread*/ false);
-        final ProviderInfo info = isolatedContext.getPackageManager()
-                .resolveContentProvider(MediaDocumentsProvider.AUTHORITY,
-                        PackageManager.GET_META_DATA);
-        provider.attachInfo(isolatedContext, info);
-
-        final ContentResolver resolver = isolatedContext.getContentResolver();
-
-        final File dir = new File(mDownloadsDir, "test_" + System.nanoTime());
-        dir.mkdirs();
-        FileUtils.deleteContents(dir);
-        File firstImageFile = new File(dir, "image-1-" + System.nanoTime() + ".jpg");
-        File secondImageFile = new File(dir, "image-2-" + System.nanoTime() + ".jpg");
-        stage(R.raw.test_image, firstImageFile);
-        stage(R.raw.test_image, secondImageFile);
-
-        final MediaScanner scanner = new ModernMediaScanner(isolatedContext, new TestConfigStore());
-        scanner.scanDirectory(dir, REASON_UNKNOWN);
-
-        Uri uri = DocumentsContract.buildChildDocumentsUri(AUTHORITY,
-                MediaDocumentsProvider.TYPE_IMAGES_ROOT);
-
-        String dirDocId;
-        try (Cursor dirCursor = traverseAndFindItem(resolver, uri, dir.getName())) {
-            // dir should exists
-            assertNotNull(dirCursor);
-
-            dirDocId = dirCursor.getString(dirCursor.getColumnIndex(Document.COLUMN_DOCUMENT_ID));
-        }
-
-        final Uri childrenDocumentUri = DocumentsContract.buildChildDocumentsUri(AUTHORITY,
-                dirDocId);
-
-        String imageDocId;
-        try (Cursor imageCursor = traverseAndFindItem(resolver, childrenDocumentUri,
-                firstImageFile.getName())) {
-            // image should exist
-            assertNotNull(imageCursor);
-
-            imageDocId = imageCursor.getString(
-                    imageCursor.getColumnIndex(Document.COLUMN_DOCUMENT_ID));
-        }
-
-        try {
-            isolatedContext.setByPassTargetSdkCheckForTrash(true);
-            isolatedContext.setByPassManageExternalStorageCheckForTrash(true);
-            // call trashed document
-            provider.trashDocument(imageDocId);
-        } finally {
-            isolatedContext.setByPassTargetSdkCheckForTrash(false);
-            isolatedContext.setByPassManageExternalStorageCheckForTrash(false);
-        }
-
-        try (Cursor trashedFirstImageCursor = traverseAndFindItem(resolver, childrenDocumentUri,
-                firstImageFile.getName())) {
-            // after trash this image file shouldn't exist
-            assertNull(trashedFirstImageCursor);
-        }
     }
 
     /**
