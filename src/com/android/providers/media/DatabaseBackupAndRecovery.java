@@ -1341,6 +1341,7 @@ public class DatabaseBackupAndRecovery {
             // Wait for external primary to be attached as we use same thread for internal volume.
             // Maximum wait for 20s
             getFuseDaemonForFileWithWait(new File(fuseFilePath));
+            setupVolumeDbBackupAndRecovery(volumeName);
             if (!isBackupPresent(volumeName)) {
                 throw new FileNotFoundException("Backup file not found for " + volumeName);
             }
