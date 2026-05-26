@@ -519,6 +519,47 @@ public class ProcessingHelperTest {
     }
 
     @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    public void testDeleteStaleRowsFromAppSearch_doesNotDeleteSafetyAnchors() throws Exception {
+        mockSafetyAnchors();
+
+        // Initialize safety anchors in AppSearch
+        mProcessingHelper.maybeInitializeSafetyAnchors();
+
+        // Verify that all anchors exist initially
+        List<Long> anchorIds = new ArrayList<>(SAFETY_ANCHORS.keySet());
+        List<GenericDocument> initialAnchors = mAppSearchDbManager
+                .getDocumentsByFileIds(anchorIds);
+        assertThat(initialAnchors).hasSize(SAFETY_ANCHORS.size());
+
+        // Insert one real file and index it in AppSearch
+        long genModified = 100L;
+        long fileIdToDelete = insertFile(FileColumns.MEDIA_TYPE_IMAGE, "delete.jpg",
+                "/storage/emulated/0/DCIM/delete.jpg", genModified, null, null);
+        mProcessingHelper.processMetadataLabels();
+
+        // Remove the real file from SQLite files table to make it stale
+        mDatabaseHelper.runWithTransaction((db) -> {
+            return db.delete(MediaStore.Files.TABLE, FileColumns._ID + "=?",
+                    new String[]{String.valueOf(fileIdToDelete)});
+        });
+
+        // Run the cleanup method
+        mProcessingHelper.deleteStaleRowsFromAppSearch();
+
+        // Verify results
+        // Safety anchors must remain completely untouched
+        List<GenericDocument> finalAnchors = mAppSearchDbManager
+                .getDocumentsByFileIds(anchorIds);
+        assertThat(finalAnchors).hasSize(SAFETY_ANCHORS.size());
+
+        // The stale real file must be successfully deleted
+        List<GenericDocument> staleFileDocs = mAppSearchDbManager.getDocumentsByFileIds(
+                List.of(fileIdToDelete));
+        assertThat(staleFileDocs).isEmpty();
+    }
+
+    @Test
     public void testEnforceDocumentLimit_deletesOldestDocuments() throws Exception {
         int totalDocs = 1500;
         int limit = 500;
