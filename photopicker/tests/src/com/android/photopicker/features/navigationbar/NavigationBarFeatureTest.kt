@@ -220,7 +220,7 @@ class NavigationBarFeatureTest : NavigationBarTestBase() {
         }
     }
 
-    /* Verify Navigation Bar when search flag enabled contains tabs for both photos and category grid.*/
+    /* Verify Navigation Bar contains tabs for both photos and category grid.*/
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
     fun testNavigationBar_IsVisibleWithFeatureTabs() {
@@ -347,7 +347,7 @@ class NavigationBarFeatureTest : NavigationBarTestBase() {
         }
     }
 
-    /* Verify Navigation Bar when search flag enabled contains icon in category tab button.*/
+    /* Verify Navigation Bar contains icon in category tab button.*/
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
     fun testNavigationBar_withParamShowButtonTrue_displaysCategoryButtonIcon() {
@@ -385,7 +385,7 @@ class NavigationBarFeatureTest : NavigationBarTestBase() {
             .assertIsDisplayed()
     }
 
-    /* Verify Navigation Bar when search flag enabled contains icon in photos tab button.*/
+    /* Verify Navigation Bar contains icon in photos tab button.*/
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
     fun testNavigationBar_withParamShowButtonTrue_displaysPhotosButtonIcon() {

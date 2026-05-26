@@ -289,9 +289,9 @@ class CategoryGridFeatureTest : PhotopickerFeatureBaseTest() {
             // Navigate on the UI thread (similar to a click handler)
             composeTestRule.runOnUiThread({ navController.navigateToCategoryGrid() })
 
-            assertWithMessage("Expected route to be category albumgrid")
+            assertWithMessage("Expected route to be categorygrid")
                 .that(navController.currentBackStackEntry?.destination?.route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
 
             advanceTimeBy(100)
             composeTestRule.waitForIdle()
@@ -348,9 +348,9 @@ class CategoryGridFeatureTest : PhotopickerFeatureBaseTest() {
             // Navigate on the UI thread (similar to a click handler)
             composeTestRule.runOnUiThread({ navController.navigateToCategoryGrid() })
 
-            assertWithMessage("Expected route to be albumgrid")
+            assertWithMessage("Expected route to be categorygrid")
                 .that(navController.currentBackStackEntry?.destination?.route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
 
             composeTestRule.waitForIdle()
 
@@ -376,9 +376,9 @@ class CategoryGridFeatureTest : PhotopickerFeatureBaseTest() {
             // Navigate on the UI thread (similar to a click handler)
             composeTestRule.runOnUiThread({ navController.navigateToCategoryGrid() })
 
-            assertWithMessage("Expected route to be albumgrid")
+            assertWithMessage("Expected route to be categorygrid")
                 .that(navController.currentBackStackEntry?.destination?.route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
 
             advanceTimeBy(100)
             composeTestRule.waitForIdle()
@@ -464,9 +464,9 @@ class CategoryGridFeatureTest : PhotopickerFeatureBaseTest() {
             // Navigate on the UI thread (similar to a click handler)
             composeTestRule.runOnUiThread({ navController.navigateToCategoryGrid() })
 
-            assertWithMessage("Expected route to be category albumgrid")
+            assertWithMessage("Expected route to be categorygrid")
                 .that(navController.currentBackStackEntry?.destination?.route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
 
             advanceTimeBy(100)
             composeTestRule.waitForIdle()
@@ -507,9 +507,9 @@ class CategoryGridFeatureTest : PhotopickerFeatureBaseTest() {
             // Navigate on the UI thread (similar to a click handler)
             composeTestRule.runOnUiThread({ navController.navigateToCategoryGrid() })
 
-            assertWithMessage("Expected route to be category albumgrid")
+            assertWithMessage("Expected route to be categorygrid")
                 .that(navController.currentBackStackEntry?.destination?.route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
 
             advanceTimeBy(100)
             composeTestRule.waitForIdle()
@@ -554,9 +554,9 @@ class CategoryGridFeatureTest : PhotopickerFeatureBaseTest() {
             // Navigate on the UI thread (similar to a click handler)
             composeTestRule.runOnUiThread({ navController.navigateToCategoryGrid() })
 
-            assertWithMessage("Expected route to be category albumgrid")
+            assertWithMessage("Expected route to be categorygrid")
                 .that(navController.currentBackStackEntry?.destination?.route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
 
             advanceTimeBy(100)
             composeTestRule.waitForIdle()
@@ -621,9 +621,9 @@ class CategoryGridFeatureTest : PhotopickerFeatureBaseTest() {
             // Navigate on the UI thread (similar to a click handler)
             composeTestRule.runOnUiThread({ navController.navigateToCategoryGrid() })
 
-            assertWithMessage("Expected route to be category albumgrid")
+            assertWithMessage("Expected route to be categorygrid")
                 .that(navController.currentBackStackEntry?.destination?.route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
 
             advanceTimeBy(100)
             composeTestRule.waitForIdle()
@@ -702,9 +702,9 @@ class CategoryGridFeatureTest : PhotopickerFeatureBaseTest() {
             // Navigate on the UI thread (similar to a click handler)
             composeTestRule.runOnUiThread({ navController.navigateToCategoryGrid() })
 
-            assertWithMessage("Expected route to be albumgrid")
+            assertWithMessage("Expected route to be categorygrid")
                 .that(navController.currentBackStackEntry?.destination?.route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
 
             advanceTimeBy(100)
             composeTestRule.waitForIdle()
@@ -785,9 +785,9 @@ class CategoryGridFeatureTest : PhotopickerFeatureBaseTest() {
             // Navigate on the UI thread (similar to a click handler)
             composeTestRule.runOnUiThread({ navController.navigateToCategoryGrid() })
 
-            assertWithMessage("Expected route to be category albumgrid")
+            assertWithMessage("Expected route to be categorygrid")
                 .that(navController.currentBackStackEntry?.destination?.route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
 
             advanceTimeBy(100)
             composeTestRule.waitForIdle()
@@ -862,9 +862,9 @@ class CategoryGridFeatureTest : PhotopickerFeatureBaseTest() {
             // Navigate on the UI thread (similar to a click handler)
             composeTestRule.runOnUiThread({ navController.navigateToCategoryGrid() })
 
-            assertWithMessage("Expected route to be category albumgrid")
+            assertWithMessage("Expected route to be categorygrid")
                 .that(navController.currentBackStackEntry?.destination?.route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
 
             advanceTimeBy(100)
             composeTestRule.waitForIdle()
@@ -945,9 +945,9 @@ class CategoryGridFeatureTest : PhotopickerFeatureBaseTest() {
             // Navigate on the UI thread (similar to a click handler)
             composeTestRule.runOnUiThread({ navController.navigateToCategoryGrid() })
 
-            assertWithMessage("Expected route to be category albumgrid")
+            assertWithMessage("Expected route to be categorygrid")
                 .that(navController.currentBackStackEntry?.destination?.route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
 
             advanceTimeBy(100)
             composeTestRule.waitForIdle()
@@ -1031,9 +1031,9 @@ class CategoryGridFeatureTest : PhotopickerFeatureBaseTest() {
             // Navigate on the UI thread (similar to a click handler)
             composeTestRule.runOnUiThread({ navController.navigateToCategoryGrid() })
 
-            assertWithMessage("Expected route to be category albumgrid")
+            assertWithMessage("Expected route to be categorygrid")
                 .that(navController.currentBackStackEntry?.destination?.route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
 
             advanceTimeBy(100)
             composeTestRule.waitForIdle()
@@ -1123,9 +1123,9 @@ class CategoryGridFeatureTest : PhotopickerFeatureBaseTest() {
             // Navigate on the UI thread (similar to a click handler)
             composeTestRule.runOnUiThread({ navController.navigateToCategoryGrid() })
 
-            assertWithMessage("Expected route to be category albumgrid")
+            assertWithMessage("Expected route to be categorygrid")
                 .that(navController.currentBackStackEntry?.destination?.route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
 
             advanceTimeBy(100)
             composeTestRule.waitForIdle()
@@ -1226,9 +1226,9 @@ class CategoryGridFeatureTest : PhotopickerFeatureBaseTest() {
             // Navigate on the UI thread (similar to a click handler)
             composeTestRule.runOnUiThread({ navController.navigateToCategoryGrid() })
 
-            assertWithMessage("Expected route to be category albumgrid")
+            assertWithMessage("Expected route to be categorygrid")
                 .that(navController.currentBackStackEntry?.destination?.route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
 
             advanceTimeBy(100)
             composeTestRule.waitForIdle()
@@ -1322,9 +1322,9 @@ class CategoryGridFeatureTest : PhotopickerFeatureBaseTest() {
             // Navigate on the UI thread (similar to a click handler)
             composeTestRule.runOnUiThread({ navController.navigateToCategoryGrid() })
 
-            assertWithMessage("Expected route to be category albumgrid")
+            assertWithMessage("Expected route to be categorygrid")
                 .that(navController.currentBackStackEntry?.destination?.route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
 
             advanceTimeBy(100)
             composeTestRule.waitForIdle()
@@ -1405,9 +1405,9 @@ class CategoryGridFeatureTest : PhotopickerFeatureBaseTest() {
             // Navigate on the UI thread (similar to a click handler)
             composeTestRule.runOnUiThread({ navController.navigateToCategoryGrid() })
 
-            assertWithMessage("Expected route to be category albumgrid")
+            assertWithMessage("Expected route to be categorygrid")
                 .that(navController.currentBackStackEntry?.destination?.route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
 
             advanceTimeBy(100)
             composeTestRule.waitForIdle()
@@ -1484,9 +1484,9 @@ class CategoryGridFeatureTest : PhotopickerFeatureBaseTest() {
             // Navigate on the UI thread (similar to a click handler)
             composeTestRule.runOnUiThread({ navController.navigateToCategoryGrid() })
 
-            assertWithMessage("Expected route to be category albumgrid")
+            assertWithMessage("Expected route to be categorygrid")
                 .that(navController.currentBackStackEntry?.destination?.route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
 
             advanceTimeBy(100)
             composeTestRule.waitForIdle()
@@ -2070,9 +2070,9 @@ class CategoryGridFeatureTest : PhotopickerFeatureBaseTest() {
             // Navigate on the UI thread (similar to a click handler)
             composeTestRule.runOnUiThread({ navController.navigateToCategoryGrid() })
 
-            assertWithMessage("Expected route to be category albumgrid")
+            assertWithMessage("Expected route to be categorygrid")
                 .that(navController.currentBackStackEntry?.destination?.route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
 
             advanceTimeBy(100)
             composeTestRule.waitForIdle()

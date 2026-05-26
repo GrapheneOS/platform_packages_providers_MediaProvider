@@ -393,7 +393,7 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
             val route = navController.currentBackStackEntry?.destination?.route
             assertWithMessage("Expected swipe to navigate to Categories Album Grid")
                 .that(route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
         }
 
     @Test
@@ -1755,7 +1755,7 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
             val backRoute = navController.currentBackStackEntry?.destination?.route
             assertWithMessage("Current destination should be the collections grid")
                 .that(backRoute)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
         }
 
     @Test

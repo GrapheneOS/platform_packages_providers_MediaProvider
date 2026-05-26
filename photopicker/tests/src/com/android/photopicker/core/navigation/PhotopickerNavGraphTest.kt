@@ -156,13 +156,13 @@ class PhotopickerNavGraphTest {
         val config =
             PhotopickerConfiguration(
                 action = "",
-                startDestination = PhotopickerDestinations.ALBUM_GRID,
+                startDestination = PhotopickerDestinations.CATEGORY_GRID,
                 sessionId = sessionId,
             )
         composeTestRule.setContent { testNavGraph(featureManager, config) }
 
         val route = navController.currentBackStackEntry?.destination?.route
-        assertThat(route).isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+        assertThat(route).isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
     }
 
     /** Ensures that the starting route passed in the configuration is chosen, if available. */

@@ -343,9 +343,9 @@ class PhotoGridFeatureTest : PhotopickerFeatureBaseTest() {
                 .performTouchInput { swipeLeft() }
             composeTestRule.waitForIdle()
             val route = navController.currentBackStackEntry?.destination?.route
-            assertWithMessage("Expected swipe to navigate to Album Grid for category")
+            assertWithMessage("Expected swipe to navigate to categorygrid")
                 .that(route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
         }
     }
 
@@ -717,9 +717,9 @@ class PhotoGridFeatureTest : PhotopickerFeatureBaseTest() {
                 .performTouchInput { swipeRight() }
             composeTestRule.waitForIdle()
             val route = navController.currentBackStackEntry?.destination?.route
-            assertWithMessage("Expected swipe to navigate to Album Grid for category")
+            assertWithMessage("Expected swipe to navigate to categorygrid")
                 .that(route)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
         }
     }
 

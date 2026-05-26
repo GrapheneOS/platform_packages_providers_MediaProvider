@@ -629,7 +629,7 @@ class ConfigurationManagerTest {
             assertThat(emissions.first()).isEqualTo(expectedConfiguration)
             assertThat(emissions.last().action).isEqualTo(MediaStore.ACTION_PICK_IMAGES)
             assertThat(emissions.last().startDestination)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID)
         }
     }
 
@@ -2240,7 +2240,7 @@ class ConfigurationManagerTest {
             assertThat(emissions.size).isEqualTo(2)
             assertThat(emissions.first()).isEqualTo(expectedConfiguration)
             assertThat(emissions.last().startDestination)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID)
         }
     }
 
@@ -2403,7 +2403,7 @@ class ConfigurationManagerTest {
             assertThat(emissions.size).isEqualTo(2)
             assertThat(emissions.first()).isEqualTo(expectedConfiguration)
             assertThat(emissions.last().startDestination)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID)
         }
     }
 

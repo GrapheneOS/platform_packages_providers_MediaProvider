@@ -1066,9 +1066,9 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
             )
             .performClick()
         val backRoute = navController.currentBackStackEntry?.destination?.route
-        assertWithMessage("Current destination should be the photo grid")
+        assertWithMessage("Current destination should be categorygrid")
             .that(backRoute)
-            .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+            .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
     }
 
     @Test

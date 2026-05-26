@@ -700,7 +700,7 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
                     "Expected configuration to contain the selected destination params value"
                 )
                 .that(configuration.startDestination)
-                .isEqualTo(PhotopickerDestinations.ALBUM_GRID)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID)
         }
 
     @Test

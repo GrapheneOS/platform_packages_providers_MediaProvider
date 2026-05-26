@@ -85,7 +85,7 @@ private val CELLS_PER_ROW_EXPANDED_FOR_CATEGORY_GRID = 3
 private val MEASUREMENT_HORIZONTAL_CELL_SPACING_CATEGORY_GRID = 16.dp
 
 /**
- * Primary composable for drawing the main Category Grid on [PhotopickerDestinations.ALBUM_GRID]
+ * Primary composable for drawing the main Category Grid on [PhotopickerDestinations.CATEGORY_GRID]
  *
  * @param viewModel - A viewModel override for the composable. Normally, this is fetched via hilt
  *   from the backstack entry by using obtainViewModel()
@@ -225,7 +225,7 @@ fun CategoryButton(modifier: Modifier, params: LocationParams, iconModifier: Mod
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
-    val isCurrentRouteSelected = currentRoute == PhotopickerDestinations.ALBUM_GRID.route
+    val isCurrentRouteSelected = currentRoute == PhotopickerDestinations.CATEGORY_GRID.route
 
     val onTabClick: () -> Unit = {
         // Dispatch UI event to denote switching to category tab

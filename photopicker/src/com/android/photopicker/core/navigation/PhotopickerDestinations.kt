@@ -30,8 +30,8 @@ enum class PhotopickerDestinations(val route: String) {
     PREVIEW_MEDIA("preview/media"), // Preview route for an individual item
     PREVIEW_SELECTION("preview/selection"), // Preview route for the current selection
 
-    // The route which shows a grid of the user's albums.
-    ALBUM_GRID("albumgrid"),
+    // The route which shows a grid of the user's categories.
+    CATEGORY_GRID("categorygrid"),
 
     // The route used to navigate to album media grid.
     ALBUM_MEDIA_GRID("albummediagrid"),

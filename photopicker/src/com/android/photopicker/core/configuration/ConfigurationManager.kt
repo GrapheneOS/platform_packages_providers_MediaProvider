@@ -203,7 +203,8 @@ class ConfigurationManager(
         val startDestination =
             if (Flags.enableEmbeddedPickerV2Apis()) {
                 when (featureInfo.launchTab) {
-                    EmbeddedPhotoPickerFeatureInfo.TAB_ALBUMS -> PhotopickerDestinations.ALBUM_GRID
+                    EmbeddedPhotoPickerFeatureInfo.TAB_ALBUMS ->
+                        PhotopickerDestinations.CATEGORY_GRID
                     EmbeddedPhotoPickerFeatureInfo.TAB_IMAGES -> PhotopickerDestinations.PHOTO_GRID
                     else -> getDefaultOrHighlightDestination()
                 }

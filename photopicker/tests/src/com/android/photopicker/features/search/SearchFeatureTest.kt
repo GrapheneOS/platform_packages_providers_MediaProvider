@@ -383,7 +383,7 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 .of(1f)
         }
 
-    /* Verify Search feature is enabled when Search flag enabled.*/
+    /* Verify Search feature is always enabled. */
     @Test
     fun testSearchFeature_isEnabled() {
         val testActionPickImagesConfiguration: PhotopickerConfiguration =
@@ -391,7 +391,7 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 action(MediaStore.ACTION_PICK_IMAGES)
                 intent(Intent(MediaStore.ACTION_PICK_IMAGES))
             }
-        assertWithMessage("Search Feature is not always enabled when search flag enabled")
+        assertWithMessage("Search Feature should be enabled")
             .that(
                 SearchFeature.Registration.isEnabled(
                     testActionPickImagesConfiguration,
@@ -405,7 +405,7 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 action(Intent.ACTION_GET_CONTENT)
                 intent(Intent(Intent.ACTION_GET_CONTENT))
             }
-        assertWithMessage("Search Feature is not always enabled when search flag enabled")
+        assertWithMessage("Search Feature should be enabled")
             .that(
                 SearchFeature.Registration.isEnabled(
                     testGetContentConfiguration,
@@ -415,7 +415,7 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
             .isEqualTo(true)
     }
 
-    /* Verify Search feature is enabled when Search flag and Embedded picker is enabled.*/
+    /* Verify Search feature is enabled when Embedded picker is enabled. */
     @Test
     @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER)
     fun testSearchFeature_whenEmbeddedPickerEnabled_isEnabled() {
@@ -425,7 +425,7 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 action(MediaStore.ACTION_PICK_IMAGES)
                 intent(Intent(MediaStore.ACTION_PICK_IMAGES))
             }
-        assertWithMessage("Search Feature is not always enabled when search flag enabled")
+        assertWithMessage("Search Feature should be enabled")
             .that(
                 SearchFeature.Registration.isEnabled(
                     testActionPickImagesConfiguration,
@@ -440,7 +440,7 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 action(Intent.ACTION_GET_CONTENT)
                 intent(Intent(Intent.ACTION_GET_CONTENT))
             }
-        assertWithMessage("Search Feature is not always enabled when search flag enabled")
+        assertWithMessage("Search Feature should be enabled")
             .that(
                 SearchFeature.Registration.isEnabled(
                     testGetContentConfiguration,

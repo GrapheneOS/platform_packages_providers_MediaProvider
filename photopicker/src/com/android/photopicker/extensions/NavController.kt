@@ -72,7 +72,7 @@ fun NavController.navigateToPreviewMedia(media: Media, navOptions: NavOptions? =
 }
 
 /**
- * Utility function for navigating to the [PhotopickerDestinations.ALBUM_GRID] route.
+ * Utility function for navigating to the [PhotopickerDestinations.CATEGORY_GRID] route.
  *
  * This attempts to reclaim an existing BackStack entry, preserving any previous state that existed.
  *
@@ -80,20 +80,20 @@ fun NavController.navigateToPreviewMedia(media: Media, navOptions: NavOptions? =
  */
 fun NavController.navigateToCategoryGrid(navOptions: NavOptions? = null) {
     // First, check to see if the destination is already the current route.
-    if (this.currentDestination?.route == PhotopickerDestinations.ALBUM_GRID.route) {
+    if (this.currentDestination?.route == PhotopickerDestinations.CATEGORY_GRID.route) {
         // Nothing to do. Return early to prevent navigation animations from triggering.
         return
     } else if (
         // Try to return to the entry that is already on the backstack, so the user's
         // previous state and scroll position is restored.
         !this.popBackStack(
-            PhotopickerDestinations.ALBUM_GRID.route,
+            PhotopickerDestinations.CATEGORY_GRID.route,
             /* inclusive= */ false,
             /* saveState = */ true,
         )
     ) {
-        // Last resort; ALBUM_GRID for Category isn't on the backstack, then navigate directly.
-        this.navigate(PhotopickerDestinations.ALBUM_GRID.route, navOptions)
+        // Last resort; CATEGORY_GRID for Category isn't on the backstack, then navigate directly.
+        this.navigate(PhotopickerDestinations.CATEGORY_GRID.route, navOptions)
     }
 }
 
