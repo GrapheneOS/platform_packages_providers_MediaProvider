@@ -99,10 +99,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Rule
@@ -133,7 +131,7 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
     /* Setup dependencies for the UninstallModules for the test class. */
     @Module @InstallIn(SingletonComponent::class) class TestModule : PhotopickerTestModule()
 
-    val testDispatcher = StandardTestDispatcher()
+    val testDispatcher = UnconfinedTestDispatcher()
 
     /* Overrides for ActivityModule */
     val testScope: TestScope = TestScope(testDispatcher)
@@ -201,13 +199,11 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     events = events,
                 )
             }
-            advanceUntilIdle()
 
             // Click on the search bar to enter the search view
             composeTestRule
                 .onNode(hasText(resources.getString(R.string.photopicker_search_placeholder_text)))
                 .performClick()
-            advanceUntilIdle()
 
             // Enter a query and perform search
             val searchQuery = "test"
@@ -221,9 +217,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
             composeTestRule.onNodeWithText(searchQuery).performImeAction()
 
             // Wait for results
-            advanceUntilIdle()
-            composeTestRule.waitForIdle()
-            advanceUntilIdle()
             composeTestRule.waitForIdle()
 
             val mediaItem =
@@ -270,13 +263,11 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     events = events,
                 )
             }
-            advanceUntilIdle()
 
             // Click on the search bar to enter the search view
             composeTestRule
                 .onNode(hasText(resources.getString(R.string.photopicker_search_placeholder_text)))
                 .performClick()
-            advanceUntilIdle()
 
             // Enter a query and perform search
             val searchQuery = "test"
@@ -290,9 +281,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
             composeTestRule.onNodeWithText(searchQuery).performImeAction()
 
             // Wait for results
-            advanceUntilIdle()
-            composeTestRule.waitForIdle()
-            advanceUntilIdle()
             composeTestRule.waitForIdle()
 
             val mediaItem =
@@ -339,13 +327,11 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     events = events,
                 )
             }
-            advanceUntilIdle()
 
             // Click on the search bar to enter the search view
             composeTestRule
                 .onNode(hasText(resources.getString(R.string.photopicker_search_placeholder_text)))
                 .performClick()
-            advanceUntilIdle()
 
             // Enter a query and perform search
             val searchQuery = "test"
@@ -359,9 +345,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
             composeTestRule.onNodeWithText(searchQuery).performImeAction()
 
             // Wait for results
-            advanceUntilIdle()
-            composeTestRule.waitForIdle()
-            advanceUntilIdle()
             composeTestRule.waitForIdle()
 
             val mediaItem =
@@ -537,7 +520,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 .assertIsDisplayed()
                 .performClick()
             composeTestRule.waitForIdle()
-            advanceTimeBy(1000)
 
             // Asserts search view page with its placeholder text displayed
             composeTestRule
@@ -556,11 +538,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 .assert(hasClickAction())
                 .performClick()
             composeTestRule.waitForIdle()
-            advanceTimeBy(300)
-            composeTestRule.waitForIdle()
-            advanceTimeBy(300)
-            composeTestRule.waitForIdle()
-            advanceTimeBy(300)
 
             // Search bar with Search text placeholder is displayed
             composeTestRule
@@ -585,7 +562,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 .onNode(hasText(resources.getString(R.string.photopicker_search_placeholder_text)))
                 .performClick()
             composeTestRule.waitForIdle()
-            advanceTimeBy(1000)
 
             // Input test query in search bar and verify it is displayed
             val testQuery = "testquery"
@@ -606,11 +582,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 )
                 .performClick()
             composeTestRule.waitForIdle()
-            advanceTimeBy(300)
-            composeTestRule.waitForIdle()
-            advanceTimeBy(300)
-            composeTestRule.waitForIdle()
-            advanceTimeBy(300)
 
             // Make sure test query is cleared and Search text placeholder is displayed
             composeTestRule.onNodeWithText(testQuery).assertIsNotDisplayed()
@@ -755,10 +726,9 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
             // Update configuration to support multi-select
             val testIntent =
                 Intent(MediaStore.ACTION_PICK_IMAGES).apply {
-                    putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 5)
+                    putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 10)
                 }
             configurationManager.get().setIntent(testIntent)
-            advanceTimeBy(100)
 
             composeTestRule.setContent {
                 callPhotopickerMain(
@@ -767,7 +737,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     events = events,
                 )
             }
-            advanceUntilIdle()
 
             val resources = getTestableContext().getResources()
 
@@ -775,7 +744,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
             composeTestRule
                 .onNode(hasText(resources.getString(R.string.photopicker_search_placeholder_text)))
                 .performClick()
-            advanceUntilIdle()
 
             // Enter a query and perform search
             val searchQuery = "test"
@@ -788,11 +756,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 .performTextInput(searchQuery)
             composeTestRule.onNodeWithText(searchQuery).performImeAction()
 
-            // Wait twice to let the search results come back and for the UI collectors to pick them
-            // up.
-            advanceUntilIdle()
-            composeTestRule.waitForIdle()
-            advanceUntilIdle()
             composeTestRule.waitForIdle()
 
             val firstPhoto =
@@ -817,7 +780,7 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 }
             }
 
-            advanceUntilIdle()
+            composeTestRule.waitForIdle()
 
             assertWithMessage("expected items in selection from search grid drag")
                 .that(selection.size())
@@ -870,7 +833,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     putExtra(MediaStore.EXTRA_PICK_IMAGES_SELECTION_PARAMS, selectionParams)
                 }
             configurationManager.get().setIntent(testIntent)
-            advanceTimeBy(100)
 
             val resources = getTestableContext().getResources()
             composeTestRule.setContent {
@@ -880,13 +842,11 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     events = events,
                 )
             }
-            advanceUntilIdle()
 
             // Click on the search bar to enter the search view
             composeTestRule
                 .onNode(hasText(resources.getString(R.string.photopicker_search_placeholder_text)))
                 .performClick()
-            advanceUntilIdle()
 
             // Enter a query and perform search
             val searchQuery = "test"
@@ -900,9 +860,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
             composeTestRule.onNodeWithText(searchQuery).performImeAction()
 
             // Wait for results
-            advanceUntilIdle()
-            composeTestRule.waitForIdle()
-            advanceUntilIdle()
             composeTestRule.waitForIdle()
 
             val firstPhoto =
@@ -926,8 +883,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     up()
                 }
             }
-
-            advanceUntilIdle()
 
             // Verify that items 1 and 3 are selected, but 2 is not.
             val selectedItems = selection.snapshot()
@@ -960,7 +915,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     events = events,
                 )
             }
-            advanceTimeBy(100)
 
             val expectedSearchBarPlaceholder =
                 resources.getString(
@@ -972,7 +926,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 .onNode(hasText(expectedSearchBarPlaceholder))
                 .assertIsDisplayed()
                 .performClick()
-            advanceTimeBy(100)
 
             val expectedSearchViewPlaceholder =
                 resources.getString(
@@ -996,7 +949,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     events = events,
                 )
             }
-            advanceTimeBy(100)
 
             // Perform click action on the Search bar
             composeTestRule
@@ -1025,7 +977,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     events = events,
                 )
             }
-            advanceTimeBy(100)
 
             // Click search bar and check initial placeholder
             composeTestRule
@@ -1049,7 +1000,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     R.string.photopicker_search_with_provider_placeholder_text,
                     cloudProviderName,
                 )
-            advanceTimeBy(100)
             composeTestRule.onNode(hasText(providerPlaceholder)).assertIsDisplayed()
         }
 
@@ -1071,7 +1021,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 .assertIsDisplayed()
                 .performClick()
             composeTestRule.waitForIdle()
-            advanceTimeBy(1000)
 
             composeTestRule
                 .onNode(
@@ -1125,7 +1074,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 .onNode(hasContentDescription(clearTextContentDescription))
                 .performClick()
             composeTestRule.waitForIdle()
-            advanceTimeBy(1000)
 
             // Verify the query is cleared
             composeTestRule.onNodeWithText(testQuery).assertIsNotDisplayed()
@@ -1172,7 +1120,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     events = events,
                 )
             }
-            advanceTimeBy(100)
             composeTestRule.waitForIdle()
 
             // Click on the search bar to enter the search view
@@ -1188,7 +1135,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     )
                 )
                 .performClick()
-            advanceTimeBy(100)
             composeTestRule.waitForIdle()
 
             // Verify the cloud provider icon is displayed
@@ -1210,7 +1156,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     events = events,
                 )
             }
-            advanceTimeBy(100)
             composeTestRule.waitForIdle()
 
             // Click on the search bar to enter the search view
@@ -1226,7 +1171,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     )
                 )
                 .performClick()
-            advanceTimeBy(100)
             composeTestRule.waitForIdle()
 
             // Verify the cloud provider icon is NOT displayed
@@ -1249,7 +1193,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     events = events,
                 )
             }
-            advanceTimeBy(100)
             composeTestRule.waitForIdle()
 
             // Click on the search bar to enter the search view
@@ -1262,7 +1205,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     )
                 )
                 .performClick()
-            advanceTimeBy(100)
             composeTestRule.waitForIdle()
 
             // Verify no provider icon is displayed
@@ -1293,11 +1235,9 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 .assertIsDisplayed()
                 .performClick()
             composeTestRule.waitForIdle()
-            advanceTimeBy(1000)
 
             composeTestRule.onNode(hasText("paris")).performTouchInput { longClick() }
             composeTestRule.waitForIdle()
-            advanceTimeBy(500)
 
             composeTestRule
                 .onNode(
@@ -1328,11 +1268,9 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 .assertIsDisplayed()
                 .performClick()
             composeTestRule.waitForIdle()
-            advanceTimeBy(1000)
 
             composeTestRule.onNode(hasText("France")).performTouchInput { longClick() }
             composeTestRule.waitForIdle()
-            advanceTimeBy(500)
 
             composeTestRule
                 .onNode(
@@ -1362,11 +1300,9 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 .assertIsDisplayed()
                 .performClick()
             composeTestRule.waitForIdle()
-            advanceTimeBy(1000)
 
             composeTestRule.onNode(hasText("paris")).performTouchInput { longClick() }
             composeTestRule.waitForIdle()
-            advanceTimeBy(500)
 
             composeTestRule
                 .onNode(
@@ -1416,13 +1352,11 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     events = events,
                 )
             }
-            advanceUntilIdle()
 
             // Click on the search bar to enter the search view
             composeTestRule
                 .onNode(hasText(resources.getString(R.string.photopicker_search_placeholder_text)))
                 .performClick()
-            advanceUntilIdle()
 
             // Enter a query and perform search
             val searchQuery = "test"
@@ -1436,9 +1370,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
             composeTestRule.onNodeWithText(searchQuery).performImeAction()
 
             // Wait for results
-            advanceUntilIdle()
-            composeTestRule.waitForIdle()
-            advanceUntilIdle()
             composeTestRule.waitForIdle()
 
             composeTestRule
@@ -1451,7 +1382,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 .onFirst()
                 .performClick()
 
-            advanceTimeBy(100)
             composeTestRule.waitForIdle()
 
             // Ensure the click handler did NOT update the selection.
@@ -1517,13 +1447,11 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     events = events,
                 )
             }
-            advanceUntilIdle()
 
             // Click on the search bar to enter the search view
             composeTestRule
                 .onNode(hasText(resources.getString(R.string.photopicker_search_placeholder_text)))
                 .performClick()
-            advanceUntilIdle()
 
             // Enter a query and perform search
             val searchQuery = "test"
@@ -1537,9 +1465,7 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
             composeTestRule.onNodeWithText(searchQuery).performImeAction()
 
             // Wait for results
-            advanceUntilIdle()
             composeTestRule.waitForIdle()
-            advanceUntilIdle()
             composeTestRule.waitForIdle()
 
             val mediaItems =
@@ -1553,7 +1479,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
             // Select first item
             mediaItems[0].performClick()
             composeTestRule.waitForIdle()
-            advanceTimeBy(100)
 
             assertWithMessage("Selection should contain 1 item")
                 .that(selection.snapshot().size)
@@ -1562,7 +1487,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
             // Select second item (should fail)
             mediaItems[1].performClick()
             composeTestRule.waitForIdle()
-            advanceTimeBy(100)
 
             // Ensure the click handler did NOT update the selection.
             assertWithMessage(
