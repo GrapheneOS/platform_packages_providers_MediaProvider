@@ -44,8 +44,8 @@ import com.android.photopicker.core.features.PhotopickerUiFeature
 import com.android.photopicker.core.features.PrefetchResultKey
 import com.android.photopicker.core.features.Priority
 import com.android.photopicker.core.navigation.PhotopickerDestinations
-import com.android.photopicker.core.navigation.PhotopickerDestinations.ALBUM_GRID
 import com.android.photopicker.core.navigation.PhotopickerDestinations.ALBUM_MEDIA_GRID
+import com.android.photopicker.core.navigation.PhotopickerDestinations.CATEGORY_GRID
 import com.android.photopicker.core.navigation.PhotopickerDestinations.PHOTO_GRID
 import com.android.photopicker.core.navigation.Route
 import com.android.photopicker.core.obtainViewModel
@@ -67,7 +67,7 @@ class CategoryGridFeature : PhotopickerUiFeature {
         override fun isEnabled(
             config: PhotopickerConfiguration,
             deferredPrefetchResultsMap: Map<PrefetchResultKey, Deferred<Any?>>,
-        ) = config.flags.PICKER_SEARCH_ENABLED
+        ) = true
 
         override fun build(featureManager: FeatureManager) = CategoryGridFeature()
 
@@ -97,7 +97,7 @@ class CategoryGridFeature : PhotopickerUiFeature {
         return setOf(
             // The main grid of the user's category.
             object : Route {
-                override val route = ALBUM_GRID.route
+                override val route = CATEGORY_GRID.route
                 override val initialRoutePriority = Priority.MEDIUM.priority
                 override val arguments = emptyList<NamedNavArgument>()
                 override val deepLinks = emptyList<NavDeepLink>()
@@ -105,7 +105,7 @@ class CategoryGridFeature : PhotopickerUiFeature {
                 override val dialogProperties = null
 
                 /*
-                Animations for ALBUM_GRID for CategoryGridFeature
+                Animations for CATEGORY_GRID for CategoryGridFeature
                 - When navigating directly, content will slide IN from the left edge.
                 - When navigating away, content will slide OUT towards the left edge.
                 - When returning from the backstack, content will slide IN from the right edge.

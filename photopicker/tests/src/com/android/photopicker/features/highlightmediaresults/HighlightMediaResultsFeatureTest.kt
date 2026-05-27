@@ -245,28 +245,6 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS)
-    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testHighlightMediaFeatureWhenSearchIsDisabled() {
-        val testActionPickImagesConfiguration: PhotopickerConfiguration =
-            TestPhotopickerConfiguration.build {
-                action(MediaStore.ACTION_PICK_IMAGES)
-                intent(Intent(MediaStore.ACTION_PICK_IMAGES))
-            }
-        assertWithMessage(
-                "HighlightMediaResults feature should be disabled when search is disabled"
-            )
-            .that(
-                HighlightMediaResultsFeature.isEnabled(
-                    testActionPickImagesConfiguration,
-                    deferredPrefetchResultsMap,
-                )
-            )
-            .isEqualTo(false)
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     @DisableFlags(Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS)
     fun testHighlightMediaFeatureWhenHighlightMediaFlagsAreDisabled() {
         val testActionPickImagesConfiguration: PhotopickerConfiguration =
@@ -287,7 +265,6 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     @DisableFlags(Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS)
     fun testHighlightMediaFeatureWhenHighlightMediaApiFlagIsDisabled() {
         val testActionPickImagesConfiguration: PhotopickerConfiguration =
@@ -308,11 +285,8 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
     }
 
     @Test
-    @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
-        Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
-    )
-    fun testHighlightMediaFeatureWhenSearchAndHighlightMediaFeatureFlagAreEnabled() {
+    @EnableFlags(Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS)
+    fun testHighlightMediaFeatureWhenHighlightMediaFeatureFlagIsEnabled() {
         val testActionPickImagesConfiguration: PhotopickerConfiguration =
             TestPhotopickerConfiguration.build {
                 action(MediaStore.ACTION_PICK_IMAGES)
@@ -333,11 +307,10 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
-    fun testHighlightMediaFeatureInEmbeddedWhenSearchAndHighlightMediaFeatureFlagAreEnabled() {
+    fun testHighlightMediaFeatureInEmbeddedWhenHighlightMediaFeatureFlagIsEnabled() {
         val testActionPickImagesConfiguration: PhotopickerConfiguration =
             TestPhotopickerConfiguration.build {
                 runtimeEnv(PhotopickerRuntimeEnv.EMBEDDED)
@@ -358,68 +331,7 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
     }
 
     @Test
-    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    @EnableFlags(Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS)
-    fun testHighlightMediaFeatureWhenAlbumHighlightIsRequested() {
-        val testActionPickImagesConfiguration: PhotopickerConfiguration =
-            TestPhotopickerConfiguration.build {
-                action(MediaStore.ACTION_PICK_IMAGES)
-                intent(Intent(MediaStore.ACTION_PICK_IMAGES))
-                highlightQueryResultsParams(
-                    HighlightQueryResultsParams(
-                        queryResultsHighlightQuery =
-                            HighlightQuery.Album(album = HighlightAlbum.HIGHLIGHT_ALBUM_CAMERA),
-                        queryResultsHighlightType =
-                            QueryResultsHighlightType.HIGHLIGHT_MEDIA_SECTION,
-                    )
-                )
-            }
-        assertWithMessage(
-                "HighlightMediaResults feature should be disabled when its flags are disabled"
-            )
-            .that(
-                HighlightMediaResultsFeature.isEnabled(
-                    testActionPickImagesConfiguration,
-                    deferredPrefetchResultsMap,
-                )
-            )
-            .isEqualTo(true)
-    }
-
-    @Test
-    @DisableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
-        Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
-    )
-    fun testAlbumHighlightMediaFeatureWithHighlightAndSearchFlagsDisabled() {
-        val testActionPickImagesConfiguration: PhotopickerConfiguration =
-            TestPhotopickerConfiguration.build {
-                action(MediaStore.ACTION_PICK_IMAGES)
-                intent(Intent(MediaStore.ACTION_PICK_IMAGES))
-                highlightQueryResultsParams(
-                    HighlightQueryResultsParams(
-                        queryResultsHighlightQuery =
-                            HighlightQuery.Album(album = HighlightAlbum.HIGHLIGHT_ALBUM_CAMERA),
-                        queryResultsHighlightType =
-                            QueryResultsHighlightType.HIGHLIGHT_MEDIA_SECTION,
-                    )
-                )
-            }
-        assertWithMessage(
-                "HighlightMediaResults feature should be disabled when its flags are disabled"
-            )
-            .that(
-                HighlightMediaResultsFeature.isEnabled(
-                    testActionPickImagesConfiguration,
-                    deferredPrefetchResultsMap,
-                )
-            )
-            .isEqualTo(false)
-    }
-
-    @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -543,7 +455,6 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -732,7 +643,6 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -876,7 +786,6 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -1053,7 +962,6 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -1158,14 +1066,13 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
             )
             .performClick()
         val backRoute = navController.currentBackStackEntry?.destination?.route
-        assertWithMessage("Current destination should be the photo grid")
+        assertWithMessage("Current destination should be categorygrid")
             .that(backRoute)
-            .isEqualTo(PhotopickerDestinations.ALBUM_GRID.route)
+            .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
     }
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -1209,7 +1116,6 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -1246,7 +1152,6 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -1320,7 +1225,6 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -1388,7 +1292,6 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -1526,7 +1429,6 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -1697,7 +1599,6 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -1860,7 +1761,6 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -1942,7 +1842,6 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
     )
@@ -2015,7 +1914,6 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
         Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_API,
@@ -2105,7 +2003,6 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_API,
         Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_USAGE,
@@ -2225,7 +2122,6 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_API,
         Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_USAGE,
@@ -2368,7 +2264,6 @@ class HighlightMediaResultsFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
         Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_API,
         Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_USAGE,

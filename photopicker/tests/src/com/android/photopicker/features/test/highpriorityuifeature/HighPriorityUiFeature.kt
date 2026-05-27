@@ -46,7 +46,7 @@ import com.android.photopicker.core.features.PhotopickerUiFeature
 import com.android.photopicker.core.features.PrefetchResultKey
 import com.android.photopicker.core.features.Priority
 import com.android.photopicker.core.navigation.LocalNavController
-import com.android.photopicker.core.navigation.PhotopickerDestinations.ALBUM_GRID
+import com.android.photopicker.core.navigation.PhotopickerDestinations.CATEGORY_GRID
 import com.android.photopicker.core.navigation.PhotopickerDestinations.PHOTO_GRID
 import com.android.photopicker.core.navigation.Route
 import com.android.photopicker.core.network.NetworkStatus
@@ -247,7 +247,7 @@ class HighPriorityUiFeature : PhotopickerUiFeature {
             },
             // This is implemented for PhotopickerNavGraphTest
             object : Route {
-                override val route = ALBUM_GRID.route
+                override val route = CATEGORY_GRID.route
                 override val initialRoutePriority = Priority.LAST.priority
                 override val arguments = emptyList<NamedNavArgument>()
                 override val deepLinks = emptyList<NavDeepLink>()

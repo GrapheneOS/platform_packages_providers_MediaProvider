@@ -64,7 +64,7 @@ fun dispatchReportPhotopickerApiInfoEvent(
     val selectedTab =
         when (photopickerConfiguration.startDestination) {
             PhotopickerDestinations.PHOTO_GRID -> Telemetry.SelectedTab.PHOTOS
-            PhotopickerDestinations.ALBUM_GRID -> Telemetry.SelectedTab.ALBUMS
+            PhotopickerDestinations.CATEGORY_GRID -> Telemetry.SelectedTab.ALBUMS
             else -> Telemetry.SelectedTab.UNSET_SELECTED_TAB
         }
     val selectedAlbum = Telemetry.SelectedAlbum.UNSET_SELECTED_ALBUM

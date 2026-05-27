@@ -114,7 +114,6 @@ class SearchViewModelTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testfetchSuggestions_initialState_hasFaceSuggestionAsSeparateList() {
         runTest {
             provideSelectionEvents(this.backgroundScope)
@@ -156,7 +155,6 @@ class SearchViewModelTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testfetchSuggestions_textQueryState_hasFaceSuggestionIntegratedList() {
         runTest {
             provideSelectionEvents(this.backgroundScope)
@@ -199,7 +197,6 @@ class SearchViewModelTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun clearSearch_searchState_isInactive() = runTest {
         provideSelectionEvents(this.backgroundScope)
         val configurationManager =
@@ -229,7 +226,6 @@ class SearchViewModelTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun performSearch_withSuggestion_searchStateIsActiveSuggestion() = runTest {
         provideSelectionEvents(this.backgroundScope)
         val configurationManager =
@@ -266,7 +262,6 @@ class SearchViewModelTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun performSearch_withQuery_searchStateIsActiveQuery() = runTest {
         provideSelectionEvents(this.backgroundScope)
         val configurationManager =
@@ -296,7 +291,6 @@ class SearchViewModelTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun onSearch_suggestionsAreCached() = runTest {
         provideSelectionEvents(this.backgroundScope)
         val configurationManager =
@@ -331,7 +325,6 @@ class SearchViewModelTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun onProvidersChange_cachedSuggestionsCleared() = runTest {
         provideSelectionEvents(this.backgroundScope)
         val configurationManager =
@@ -643,10 +636,7 @@ class SearchViewModelTest {
     }
 
     @Test
-    @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
-        Flags.FLAG_ENABLE_PHOTOPICKER_DELETE_HISTORY_SUGGESTION,
-    )
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_DELETE_HISTORY_SUGGESTION)
     fun removeSearchHistory_flagEnabled_clearsCacheAndRefetches() = runTest {
         provideSelectionEvents(this.backgroundScope)
         val configurationManager =
@@ -709,7 +699,6 @@ class SearchViewModelTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_DELETE_HISTORY_SUGGESTION)
     fun removeSearchHistory_flagDisabled_doesNotDelete() = runTest {
         provideSelectionEvents(this.backgroundScope)

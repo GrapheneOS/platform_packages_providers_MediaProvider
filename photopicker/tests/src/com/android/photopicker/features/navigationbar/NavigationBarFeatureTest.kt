@@ -20,8 +20,6 @@ import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.platform.test.annotations.DisableFlags
-import android.platform.test.annotations.EnableFlags
 import android.provider.MediaStore
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -38,7 +36,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -79,7 +76,6 @@ import com.android.photopicker.features.categorygrid.CategoryButton
 import com.android.photopicker.features.categorygrid.CategoryGridFeature
 import com.android.photopicker.features.photogrid.PhotoGridNavButton
 import com.android.photopicker.inject.PhotopickerTestModule
-import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertWithMessage
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -176,60 +172,10 @@ class NavigationBarFeatureTest : NavigationBarTestBase() {
             .isEqualTo(true)
     }
 
-    /* Verify Navigation Bar contains tabs for both photos and albums grid.*/
-    @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
-    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testNavigationBarIsVisibleWithFeatureTabs_searchFlagOff() {
-        // Explicitly create a new feature manager that uses the same production feature
-        // registrations to ensure this test will fail if the default production behavior
-        // changes.
-        featureManager =
-            FeatureManager(
-                registeredFeatures = FeatureManager.KNOWN_FEATURE_REGISTRATIONS,
-                scope = testBackgroundScope,
-                prefetchDataService = TestPrefetchDataService(),
-                configuration = provideTestConfigurationFlow(scope = testBackgroundScope),
-            )
-
-        val photosGridNavButtonLabel =
-            getTestableContext()
-                .getResources()
-                .getString(R.string.photopicker_photos_nav_button_label)
-        val albumsGridNavButtonLabel =
-            getTestableContext()
-                .getResources()
-                .getString(R.string.photopicker_albums_nav_button_label)
-
-        testScope.runTest {
-            composeTestRule.setContent {
-                callPhotopickerMain(
-                    featureManager = featureManager,
-                    selection = selection,
-                    events = events,
-                )
-            }
-
-            composeTestRule.waitForIdle()
-
-            // Photos Grid Nav Button and Albums Grid Nav Button
-            composeTestRule
-                .onNode(hasText(photosGridNavButtonLabel))
-                .assertIsDisplayed()
-                .assert(hasClickAction())
-
-            composeTestRule
-                .onNode(hasText(albumsGridNavButtonLabel))
-                .assertIsDisplayed()
-                .assert(hasClickAction())
-        }
-    }
-
     /* Verify Navigation Bar contains tabs for both photos and category grid.*/
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testNavigationBarIsVisibleWithFeatureTabs_searchFlagOn() {
+    fun testNavigationBarIsVisibleWithFeatureTabs() {
         // Explicitly create a new feature manager that uses the same production feature
         // registrations to ensure this test will fail if the default production behavior
         // changes.
@@ -274,106 +220,10 @@ class NavigationBarFeatureTest : NavigationBarTestBase() {
         }
     }
 
-    /* Verify Navigation Bar when search flag disabled contains tabs for both photos and albums grid.*/
+    /* Verify Navigation Bar contains tabs for both photos and category grid.*/
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
-    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testNavigationBar_withSearchFlagDisabled_IsVisibleWithFeatureTabs() {
-        val photosGridNavButtonLabel =
-            getTestableContext()
-                .getResources()
-                .getString(R.string.photopicker_photos_nav_button_label)
-        val albumsGridNavButtonLabel =
-            getTestableContext()
-                .getResources()
-                .getString(R.string.photopicker_albums_nav_button_label)
-
-        testScope.runTest {
-            composeTestRule.setContent {
-                callPhotopickerMain(
-                    featureManager = featureManager,
-                    selection = selection,
-                    events = events,
-                )
-            }
-
-            composeTestRule.waitForIdle()
-
-            // Photos Grid Nav Button and Albums Grid Nav Button
-            composeTestRule
-                .onNode(hasText(photosGridNavButtonLabel))
-                .assertIsDisplayed()
-                .assert(hasClickAction())
-
-            composeTestRule
-                .onNode(hasText(albumsGridNavButtonLabel))
-                .assertIsDisplayed()
-                .assert(hasClickAction())
-        }
-    }
-
-    @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
-    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testNavigationBar_withSearchFlagDisabled_verifySelectedSemantics() {
-        val photosGridNavButtonLabel =
-            getTestableContext().resources.getString(R.string.photopicker_photos_nav_button_label)
-        val albumsGridNavButtonLabel =
-            getTestableContext().resources.getString(R.string.photopicker_albums_nav_button_label)
-
-        testScope.runTest {
-            composeTestRule.setContent {
-                callPhotopickerMain(
-                    featureManager = featureManager,
-                    selection = selection,
-                    events = events,
-                )
-            }
-
-            composeTestRule.waitForIdle()
-
-            val isSelected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
-            val isNotSelected = SemanticsMatcher.expectValue(SemanticsProperties.Selected, false)
-
-            // Initially, the "Photos" tab should be selected
-            composeTestRule
-                .onNode(
-                    isSelected and hasContentDescription(photosGridNavButtonLabel),
-                    useUnmergedTree = true,
-                )
-                .assertExists()
-            composeTestRule
-                .onNode(
-                    isNotSelected and hasContentDescription(albumsGridNavButtonLabel),
-                    useUnmergedTree = true,
-                )
-                .assertExists()
-
-            // Click on the "Albums" tab
-            composeTestRule.onNodeWithContentDescription(albumsGridNavButtonLabel).performClick()
-            composeTestRule.waitForIdle()
-
-            // Now, the "Albums" tab should be selected
-            composeTestRule
-                .onNode(
-                    isNotSelected and hasContentDescription(photosGridNavButtonLabel),
-                    useUnmergedTree = true,
-                )
-                .assertExists()
-            composeTestRule
-                .onNode(
-                    isSelected and hasContentDescription(albumsGridNavButtonLabel),
-                    useUnmergedTree = true,
-                )
-                .assertExists()
-        }
-    }
-
-    /* Verify Navigation Bar when search flag enabled contains tabs for both photos and category grid.*/
-    @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testNavigationBar_withSearchFlagEnabled_IsVisibleWithFeatureTabs() {
+    fun testNavigationBar_IsVisibleWithFeatureTabs() {
         val photosGridNavButtonLabel =
             getTestableContext()
                 .getResources()
@@ -409,8 +259,7 @@ class NavigationBarFeatureTest : NavigationBarTestBase() {
 
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testNavigationBar_withSearchFlagEnabled_verifySelectedSemantics() {
+    fun testNavigationBarVerifySelectedSemantics() {
         val photosGridNavButtonLabel =
             getTestableContext().resources.getString(R.string.photopicker_photos_nav_button_label)
         val categoryGridNavButtonLabel =
@@ -498,7 +347,7 @@ class NavigationBarFeatureTest : NavigationBarTestBase() {
         }
     }
 
-    /* Verify Navigation Bar when search flag enabled contains icon in category tab button.*/
+    /* Verify Navigation Bar contains icon in category tab button.*/
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
     fun testNavigationBar_withParamShowButtonTrue_displaysCategoryButtonIcon() {
@@ -536,7 +385,7 @@ class NavigationBarFeatureTest : NavigationBarTestBase() {
             .assertIsDisplayed()
     }
 
-    /* Verify Navigation Bar when search flag enabled contains icon in photos tab button.*/
+    /* Verify Navigation Bar contains icon in photos tab button.*/
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
     fun testNavigationBar_withParamShowButtonTrue_displaysPhotosButtonIcon() {

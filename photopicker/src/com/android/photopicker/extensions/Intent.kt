@@ -140,7 +140,7 @@ fun Intent.getStartDestination(default: PhotopickerDestinations): PhotopickerDes
                         /* default= */ 9999,
                     )
                 ) {
-                    MediaStore.PICK_IMAGES_TAB_ALBUMS -> PhotopickerDestinations.ALBUM_GRID
+                    MediaStore.PICK_IMAGES_TAB_ALBUMS -> PhotopickerDestinations.CATEGORY_GRID
                     MediaStore.PICK_IMAGES_TAB_IMAGES -> PhotopickerDestinations.PHOTO_GRID
                     // Some unknown value was specified, or it was null
                     else -> default

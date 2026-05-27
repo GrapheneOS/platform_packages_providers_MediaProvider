@@ -26,7 +26,6 @@ import android.os.UserHandle
 import android.os.UserManager
 import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
-import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.platform.test.flag.junit.SetFlagsRule
@@ -191,7 +190,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
     @EnableFlags(
         Flags.FLAG_ENABLE_PHOTOPICKER_UI_CUSTOMIZATION_PARAMS_API,
         Flags.FLAG_ENABLE_PHOTOPICKER_UI_CUSTOMIZATION_PARAMS_USAGE,
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
     )
     fun testSearchGrid_withDefaultAspectRatio_displaysSquareThumbnail() =
         testScope.runTest {
@@ -251,7 +249,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
     @EnableFlags(
         Flags.FLAG_ENABLE_PHOTOPICKER_UI_CUSTOMIZATION_PARAMS_API,
         Flags.FLAG_ENABLE_PHOTOPICKER_UI_CUSTOMIZATION_PARAMS_USAGE,
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
     )
     fun testSearchGrid_withPortraitAspectRatio_displaysPortraitThumbnail() =
         testScope.runTest {
@@ -322,7 +319,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         Flags.FLAG_ENABLE_PHOTOPICKER_UI_CUSTOMIZATION_PARAMS_API,
         Flags.FLAG_ENABLE_PHOTOPICKER_UI_CUSTOMIZATION_PARAMS_USAGE,
     )
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testSearchGrid_withUiCustomizationParams_isIgnoredIfFlagDisabled() =
         testScope.runTest {
             val uiParams =
@@ -387,66 +383,15 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 .of(1f)
         }
 
-    /* Ensures the Search feature is not enabled when flag is disabled. */
+    /* Verify Search feature is always enabled. */
     @Test
-    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testSearchFeature_whenFlagDisabled_isNotEnabled() {
+    fun testSearchFeature_isEnabled() {
         val testActionPickImagesConfiguration: PhotopickerConfiguration =
             TestPhotopickerConfiguration.build {
                 action(MediaStore.ACTION_PICK_IMAGES)
                 intent(Intent(MediaStore.ACTION_PICK_IMAGES))
             }
-        assertWithMessage("SearchBar is always enabled when search flag is disabled")
-            .that(
-                SearchFeature.Registration.isEnabled(
-                    testActionPickImagesConfiguration,
-                    deferredPrefetchResultsMap,
-                )
-            )
-            .isEqualTo(false)
-
-        val testGetContentConfiguration: PhotopickerConfiguration =
-            TestPhotopickerConfiguration.build {
-                action(Intent.ACTION_GET_CONTENT)
-                intent(Intent(Intent.ACTION_GET_CONTENT))
-            }
-        assertWithMessage("Search Feature is always enabled when search flag is disabled")
-            .that(
-                SearchFeature.Registration.isEnabled(
-                    testGetContentConfiguration,
-                    deferredPrefetchResultsMap,
-                )
-            )
-            .isEqualTo(false)
-
-        val testUserSelectImagesForAppConfiguration: PhotopickerConfiguration =
-            TestPhotopickerConfiguration.build {
-                action(MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP)
-                intent(Intent(MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP))
-                callingPackage("com.example.test")
-                callingPackageUid(1234)
-                callingPackageLabel("test_app")
-            }
-        assertWithMessage("Search Feature is always enabled when search flag is disabled")
-            .that(
-                SearchFeature.Registration.isEnabled(
-                    testUserSelectImagesForAppConfiguration,
-                    deferredPrefetchResultsMap,
-                )
-            )
-            .isEqualTo(false)
-    }
-
-    /* Verify Search feature is enabled when Search flag enabled.*/
-    @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testSearchFeature_whenFlagEnabled_isEnabled() {
-        val testActionPickImagesConfiguration: PhotopickerConfiguration =
-            TestPhotopickerConfiguration.build {
-                action(MediaStore.ACTION_PICK_IMAGES)
-                intent(Intent(MediaStore.ACTION_PICK_IMAGES))
-            }
-        assertWithMessage("Search Feature is not always enabled when search flag enabled")
+        assertWithMessage("Search Feature should be enabled")
             .that(
                 SearchFeature.Registration.isEnabled(
                     testActionPickImagesConfiguration,
@@ -460,7 +405,7 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 action(Intent.ACTION_GET_CONTENT)
                 intent(Intent(Intent.ACTION_GET_CONTENT))
             }
-        assertWithMessage("Search Feature is not always enabled when search flag enabled")
+        assertWithMessage("Search Feature should be enabled")
             .that(
                 SearchFeature.Registration.isEnabled(
                     testGetContentConfiguration,
@@ -470,9 +415,9 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
             .isEqualTo(true)
     }
 
-    /* Verify Search feature is enabled when Search flag and Embedded picker is enabled.*/
+    /* Verify Search feature is enabled when Embedded picker is enabled. */
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH, Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER)
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER)
     fun testSearchFeature_whenEmbeddedPickerEnabled_isEnabled() {
         val testActionPickImagesConfiguration: PhotopickerConfiguration =
             TestPhotopickerConfiguration.build {
@@ -480,7 +425,7 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 action(MediaStore.ACTION_PICK_IMAGES)
                 intent(Intent(MediaStore.ACTION_PICK_IMAGES))
             }
-        assertWithMessage("Search Feature is not always enabled when search flag enabled")
+        assertWithMessage("Search Feature should be enabled")
             .that(
                 SearchFeature.Registration.isEnabled(
                     testActionPickImagesConfiguration,
@@ -495,7 +440,7 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                 action(Intent.ACTION_GET_CONTENT)
                 intent(Intent(Intent.ACTION_GET_CONTENT))
             }
-        assertWithMessage("Search Feature is not always enabled when search flag enabled")
+        assertWithMessage("Search Feature should be enabled")
             .that(
                 SearchFeature.Registration.isEnabled(
                     testGetContentConfiguration,
@@ -506,7 +451,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testSearchFeature_inPermissionMode_isDisabled() {
         val testUserSelectImagesForAppConfiguration: PhotopickerConfiguration =
             TestPhotopickerConfiguration.build {
@@ -527,7 +471,7 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH, Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER)
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER)
     fun testSearchFeature_whenEmbeddedPickerEnabledInPermissionMode_isDisabled() {
         val testUserSelectImagesForAppConfiguration: PhotopickerConfiguration =
             TestPhotopickerConfiguration.build {
@@ -549,8 +493,7 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    fun testSearchBar_whenFlagEnabled_isDisplayed() =
+    fun testSearchBar_isDisplayed() =
         testScope.runTest {
             val resources = getTestableContext().getResources()
             composeTestRule.setContent {
@@ -577,7 +520,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testSearchBar_whenClicked_opensSearchViewWithBackAction() =
         testScope.runTest {
             val resources = getTestableContext().getResources()
@@ -627,7 +569,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testSearchBar_onBackAction_clearsQuery() =
         testScope.runTest {
             val resources = getTestableContext().getResources()
@@ -679,7 +620,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testSearchBar_mimetypeOnlyVideo_showsVideoPlaceHolderText() =
         testScope.runTest {
             val resources = getTestableContext().getResources()
@@ -713,7 +653,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testSearchBar_mimetypeOnlyImage_showsPhotosPlaceHolderText() =
         testScope.runTest {
             val resources = getTestableContext().getResources()
@@ -746,7 +685,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testSearchBar_mimetypeImageAndVideo_showsPhotosPlaceHolderText() =
         testScope.runTest {
             val resources = getTestableContext().getResources()
@@ -779,7 +717,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testSearchBar_mimeTypeAll_showsPhotosPlaceHolderText() =
         testScope.runTest {
             val resources = getTestableContext().getResources()
@@ -812,7 +749,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testSearchGridDragSelect() =
         testScope.runTest {
 
@@ -893,7 +829,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_API,
         Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_USAGE,
     )
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testSearchGridDragSelectSkipsDisabledItems() =
         testScope.runTest {
             val maxFileSize = SIZE_100KB
@@ -1012,7 +947,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testSearchBar_withSearchableCloudProvider_showsProviderNameInPlaceholder() =
         testScope.runTest {
             val resources = getTestableContext().getResources()
@@ -1049,7 +983,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testSearchBar_withSearchableCloudAndLocalProvider_showsDefaultPlaceholder() =
         testScope.runTest {
             val resources = getTestableContext().getResources()
@@ -1081,7 +1014,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testSearchBar_placeholderUpdates_whenProviderChanges() =
         testScope.runTest {
             val resources = getTestableContext().getResources()
@@ -1122,7 +1054,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testSearchBar_whenClicked_opensSearchViewWithVoiceSearchIcon() =
         testScope.runTest {
             val resources = getTestableContext().getResources()
@@ -1154,7 +1085,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testClearSearchQueryIcon_clearsQuery() =
         testScope.runTest {
             val resources = getTestableContext().getResources()
@@ -1227,7 +1157,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testSearchSuggestionBadge_onlyCloudProviderWithIcon_isDisplayed() =
         testScope.runTest {
             val testSearchDataService = searchDataService as TestSearchDataServiceImpl
@@ -1267,7 +1196,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testSearchSuggestionBadge_onlyCloudProviderWithoutIcon_isNotDisplayed() =
         testScope.runTest {
             val testSearchDataService = searchDataService as TestSearchDataServiceImpl
@@ -1306,7 +1234,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     fun testSearchSuggestionBadge_withLocalAndCloudProvider_isNotDisplayed() =
         testScope.runTest {
             val testSearchDataService = searchDataService as TestSearchDataServiceImpl
@@ -1348,10 +1275,7 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
-        Flags.FLAG_ENABLE_PHOTOPICKER_DELETE_HISTORY_SUGGESTION,
-    )
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_DELETE_HISTORY_SUGGESTION)
     fun testHistorySuggestion_whenLongClicked_opensTooltip() =
         testScope.runTest {
             val resources = getTestableContext().getResources()
@@ -1386,10 +1310,7 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
-        Flags.FLAG_ENABLE_PHOTOPICKER_DELETE_HISTORY_SUGGESTION,
-    )
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_DELETE_HISTORY_SUGGESTION)
     fun testNonHistorySuggestion_whenLongClicked_notOpensTooltip() =
         testScope.runTest {
             val resources = getTestableContext().getResources()
@@ -1423,7 +1344,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_DELETE_HISTORY_SUGGESTION)
     fun testHistorySuggestion_whenLongClicked_flagOff_NoTooltip() =
         testScope.runTest {
@@ -1460,7 +1380,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_API,
         Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_USAGE,
     )
@@ -1552,7 +1471,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(
-        Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
         Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_API,
         Flags.FLAG_ENABLE_PHOTOPICKER_SELECTION_PARAMS_USAGE,
     )

@@ -97,11 +97,9 @@ import com.android.photopicker.core.selection.LocalSelection
 import com.android.photopicker.core.theme.LocalWindowSizeClass
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.data.model.SelectionDisabledReason
-import com.android.photopicker.extensions.navigateToAlbumGrid
 import com.android.photopicker.extensions.navigateToCategoryGrid
 import com.android.photopicker.extensions.navigateToPhotoGrid
 import com.android.photopicker.extensions.navigateToPreviewMedia
-import com.android.photopicker.features.albumgrid.AlbumGridFeature
 import com.android.photopicker.features.camera.CameraFeature
 import com.android.photopicker.features.camera.CameraViewModel
 import com.android.photopicker.features.categorygrid.CategoryGridFeature
@@ -179,23 +177,8 @@ fun PhotoGrid(
                     val adjustedDragAmount =
                         if (layoutDirection == LayoutDirection.Rtl) -dragAmount else dragAmount
                     if (adjustedDragAmount < 0) {
-                        // Negative adjusted drag amount indicates navigate to album/category grid
-                        if (featureManager.isFeatureEnabled(AlbumGridFeature::class.java)) {
-                            // Dispatch UI event to indicate switching to albums tab
-                            scope.launch {
-                                events.dispatch(
-                                    Event.LogPhotopickerUIEvent(
-                                        FeatureToken.ALBUM_GRID.token,
-                                        configuration.sessionId,
-                                        configuration.callingPackageUid ?: -1,
-                                        Telemetry.UiEvent.SWITCH_PICKER_TAB,
-                                    )
-                                )
-                            }
-                            navController.navigateToAlbumGrid()
-                        } else if (
-                            featureManager.isFeatureEnabled(CategoryGridFeature::class.java)
-                        ) {
+                        // Negative adjusted drag amount indicates navigate to category grid
+                        if (featureManager.isFeatureEnabled(CategoryGridFeature::class.java)) {
                             // Dispatch UI event to indicate switching to collections tab
                             scope.launch {
                                 events.dispatch(
