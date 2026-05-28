@@ -86,7 +86,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun MediaSetContentGrid(
     flow: StateFlow<Group.MediaSet?>,
-    viewModel: CategoryGridViewModel = obtainViewModel(),
+    viewModel: MediaSetContentViewModel = obtainViewModel(),
 ) {
     val mediasetState by flow.collectAsStateWithLifecycle(initialValue = null)
     val mediaset = mediasetState
@@ -94,8 +94,9 @@ fun MediaSetContentGrid(
         when (mediaset) {
             null -> {}
             else -> {
-                val mediasetItems = remember(mediaset) { viewModel.getMediaSetContent(mediaset) }
-                MediasetContentGrid(mediasetItems = mediasetItems)
+                val mediasetItems =
+                    remember(mediaset) { viewModel.getMediaSetContentFlow(mediaset) }
+                MediasetContentGrid(mediasetItems = mediasetItems, viewModel = viewModel)
             }
         }
     }
@@ -105,7 +106,7 @@ fun MediaSetContentGrid(
 @Composable
 private fun MediasetContentGrid(
     mediasetItems: Flow<PagingData<MediaGridItem>>,
-    viewModel: CategoryGridViewModel = obtainViewModel(),
+    viewModel: MediaSetContentViewModel = obtainViewModel(),
 ) {
     val featureManager = LocalFeatureManager.current
     val isPreviewEnabled = remember { featureManager.isFeatureEnabled(PreviewFeature::class.java) }

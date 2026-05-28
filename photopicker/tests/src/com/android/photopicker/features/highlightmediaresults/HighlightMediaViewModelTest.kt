@@ -21,7 +21,14 @@ import android.platform.test.annotations.EnableFlags
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.filters.SmallTest
+import com.android.photopicker.core.configuration.provideTestConfigurationFlow
+import com.android.photopicker.core.events.Events
+import com.android.photopicker.core.events.RegisteredEventClass
+import com.android.photopicker.core.features.FeatureManager
+import com.android.photopicker.core.selection.SelectionImpl
 import com.android.photopicker.data.TestDataServiceImpl
+import com.android.photopicker.data.TestPrefetchDataService
+import com.android.photopicker.data.model.Media
 import com.android.photopicker.data.model.MediaSource
 import com.android.photopicker.data.model.Provider
 import com.android.providers.media.flags.Flags
@@ -48,24 +55,68 @@ class HighlightMediaViewModelTest {
     }
 
     @Test
-    @EnableFlags(
-        Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
-    )
+    @EnableFlags(Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS)
     fun testInitialState_showHighlightSection_isTrue() = runTest {
+        val selection =
+            SelectionImpl<Media>(
+                scope = this.backgroundScope,
+                configuration = provideTestConfigurationFlow(scope = this.backgroundScope),
+                preSelectedMedia = TestDataServiceImpl().preSelectionMediaData,
+            )
+
+        val featureManager =
+            FeatureManager(
+                configuration = provideTestConfigurationFlow(scope = this.backgroundScope),
+                scope = this.backgroundScope,
+                prefetchDataService = TestPrefetchDataService(),
+                coreEventsConsumed = setOf<RegisteredEventClass>(),
+                coreEventsProduced = setOf<RegisteredEventClass>(),
+            )
+
+        val events =
+            Events(
+                scope = this.backgroundScope,
+                provideTestConfigurationFlow(scope = this.backgroundScope),
+                featureManager = featureManager,
+            )
+
         val viewModel =
             HighlightMediaViewModel(
                 this.backgroundScope,
                 StandardTestDispatcher(this.testScheduler),
                 TestDataServiceImpl(),
+                selection,
+                events,
             )
         assertThat(viewModel.showHighlightSection.value).isTrue()
     }
 
     @Test
-    @EnableFlags(
-        Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS,
-    )
+    @EnableFlags(Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS)
     fun testOnProviderChange_resetsShowHighlightSection_toTrue() = runTest {
+        val selection =
+            SelectionImpl<Media>(
+                scope = this.backgroundScope,
+                configuration = provideTestConfigurationFlow(scope = this.backgroundScope),
+                preSelectedMedia = TestDataServiceImpl().preSelectionMediaData,
+            )
+
+        val featureManager =
+            FeatureManager(
+                configuration = provideTestConfigurationFlow(scope = this.backgroundScope),
+                scope = this.backgroundScope,
+                prefetchDataService = TestPrefetchDataService(),
+                coreEventsConsumed = setOf<RegisteredEventClass>(),
+                coreEventsProduced = setOf<RegisteredEventClass>(),
+            )
+
+        val events =
+            Events(
+                scope = this.backgroundScope,
+                provideTestConfigurationFlow(scope = this.backgroundScope),
+                featureManager = featureManager,
+            )
+
         val testDataService = TestDataServiceImpl()
         testDataService.setAvailableProviders(
             listOf(
@@ -83,6 +134,8 @@ class HighlightMediaViewModelTest {
                 this.backgroundScope,
                 StandardTestDispatcher(this.testScheduler),
                 testDataService,
+                selection,
+                events,
             )
 
         // Set to false initially

@@ -92,7 +92,7 @@ private val MEASUREMENT_HORIZONTAL_CELL_SPACING_CATEGORY_GRID = 16.dp
  */
 @Composable
 fun CategoryGrid(viewModel: CategoryGridViewModel = obtainViewModel()) {
-    val itemsFlow = remember { viewModel.getCategoriesAndAlbums() }
+    val itemsFlow = remember { viewModel.getCategoriesAndAlbumsFlow() }
     val items = itemsFlow.collectAsLazyPagingItems()
     val navController = LocalNavController.current
     val featureManager = LocalFeatureManager.current
