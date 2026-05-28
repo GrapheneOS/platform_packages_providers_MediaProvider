@@ -311,7 +311,8 @@ public final class RestoreExecutorTest {
                         MediaStore.Images.ImageColumns.EXPOSURE_TIME,
                         MediaStore.Images.ImageColumns.SCENE_CAPTURE_TYPE,
                         MediaStore.Files.FileColumns.IS_FAVORITE,
-                        MediaStore.Files.FileColumns.OWNER_PACKAGE_NAME},
+                        MediaStore.Files.FileColumns.OWNER_PACKAGE_NAME,
+                        MediaStore.Files.FileColumns.DATE_ADDED},
                 bundle, null)) {
             assertThat(c).isNotNull();
             assertThat(c.getCount()).isEqualTo(1);
@@ -336,6 +337,8 @@ public final class RestoreExecutorTest {
                     .isEqualTo(1);
             assertThat(c.getString(c.getColumnIndex(
                     MediaStore.Files.FileColumns.OWNER_PACKAGE_NAME))).isEqualTo("com.hello.image");
+            assertThat(c.getLong(c.getColumnIndex(
+                    MediaStore.Files.FileColumns.DATE_ADDED))).isEqualTo(1234567890L);
         }
     }
 
@@ -393,6 +396,7 @@ public final class RestoreExecutorTest {
         values.put(MediaStore.Images.ImageColumns.EXPOSURE_TIME, "20");
         values.put(MediaStore.Images.ImageColumns.SCENE_CAPTURE_TYPE, "2");
         values.put(MediaStore.Files.FileColumns.IS_FAVORITE, "1");
+        values.put(MediaStore.Files.FileColumns.DATE_ADDED, "1234567890");
         assertThat(levelDBInstance.insert(
                 new LevelDBEntry(testFile.getAbsolutePath(),
                         createSerialisedValue(values))).isSuccess()).isTrue();
