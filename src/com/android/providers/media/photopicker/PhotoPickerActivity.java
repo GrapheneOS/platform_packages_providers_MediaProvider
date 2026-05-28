@@ -93,7 +93,6 @@ import com.android.providers.media.photopicker.data.model.UserId;
 import com.android.providers.media.photopicker.ui.TabContainerFragment;
 import com.android.providers.media.photopicker.util.AccentColorResources;
 import com.android.providers.media.photopicker.util.LayoutModeUtils;
-import com.android.providers.media.photopicker.util.MimeFilterUtils;
 import com.android.providers.media.photopicker.util.RecentsPreviewUtil;
 import com.android.providers.media.photopicker.viewmodel.PickerViewModel;
 import com.android.providers.media.util.ForegroundThread;
@@ -158,16 +157,6 @@ public class PhotoPickerActivity extends AppCompatActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        // This is required as GET_CONTENT with type "*/*" is also received by PhotoPicker due
-        // to higher priority than DocumentsUi. "*/*" mime type filter is caught as it is a superset
-        // of "image/*" and "video/*".
-        if (rerouteGetContentRequestIfRequired()) {
-            // This activity is finishing now: we should not run the setup below,
-            // BUT before we return we have to call super.onCreate() (otherwise we are we will get
-            // SuperNotCalledException: Activity did not call through to super.onCreate())
-            super.onCreate(savedInstanceState);
-            return;
-        }
 
         // We use the device default theme as the base theme. Apply the material them for the
         // material components. We use force "false" here, only values that are not already defined
@@ -461,40 +450,6 @@ public class PhotoPickerActivity extends AppCompatActivity {
         startActivity(intent);
     }
 
-    /**
-     * @return {@code true} if the intent was re-routed to the DocumentsUI (and this
-     *  {@code PhotoPickerActivity} is {@link #isFinishing()} now). {@code false} - otherwise.
-     */
-    private boolean rerouteGetContentRequestIfRequired() {
-        final Intent intent = getIntent();
-        if (!ACTION_GET_CONTENT.equals(intent.getAction())) {
-            return false;
-        }
-
-        // TODO(b/232775643): Workaround to support PhotoPicker invoked from DocumentsUi.
-        // GET_CONTENT for all (media and non-media) files opens DocumentsUi, but it still shows
-        // "Photo Picker app option. When the user clicks on "Photo Picker", the same intent which
-        // includes filters to show non-media files as well is forwarded to PhotoPicker.
-        // Make sure Photo Picker is opened when the intent is explicitly forwarded by documentsUi
-        if (isIntentReferredByDocumentsUi(getReferrer())) {
-            Log.i(TAG, "Open PhotoPicker when a forwarded ACTION_GET_CONTENT intent is received");
-            return false;
-        }
-
-        // Check if we can handle the specified MIME types.
-        // If we can - do not reroute and thus return false.
-        if (!MimeFilterUtils.requiresUnsupportedFilters(intent)) return false;
-
-        launchDocumentsUiAndFinishPicker();
-        return true;
-    }
-
-    private boolean isIntentReferredByDocumentsUi(Uri referrerAppUri) {
-        ComponentName documentsUiComponentName = getDocumentsUiComponentName(this);
-        String documentsUiPackageName = documentsUiComponentName != null
-                ? documentsUiComponentName.getPackageName() : null;
-        return referrerAppUri != null && referrerAppUri.getHost().equals(documentsUiPackageName);
-    }
 
     private void launchDocumentsUiAndFinishPicker() {
         Log.i(TAG, "Launch DocumentsUI and finish picker");
@@ -502,10 +457,8 @@ public class PhotoPickerActivity extends AppCompatActivity {
         startActivityAsUser(getDocumentsUiForwardingIntent(this, getIntent()),
                 UserId.CURRENT_USER.getUserHandle());
         // RESULT_CANCELLED is not returned to the calling app as the DocumentsUi result will be
-        // returned. We don't have to log as this flow can be called in 2 cases:
-        // 1. GET_CONTENT had non-media filters, so the user or the app should be unaffected as they
-        // see that DocumentsUi was opened directly.
-        // 2. User clicked on "Browse.." button, in that case we already log that event separately.
+        // returned. We don't have to log as this is called when the user clicks on the "Browse.."
+        // button, in which case we already log that event separately.
         finishWithoutLoggingCancelledResult();
     }
 
