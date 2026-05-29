@@ -5827,7 +5827,9 @@ public class MediaProvider extends ContentProvider {
         // compute bucket_id and bucket_display_name for all files
         String path = values.getAsString(MediaStore.MediaColumns.DATA);
         FileUtils.computeValuesFromData(values, isFuseThread());
-        values.put(MediaStore.MediaColumns.DATE_ADDED, System.currentTimeMillis() / 1000);
+        if (!(isCallingPackageSelf() && values.containsKey(MediaStore.MediaColumns.DATE_ADDED))) {
+            values.put(MediaStore.MediaColumns.DATE_ADDED, System.currentTimeMillis() / 1000);
+        }
 
         String title = values.getAsString(MediaStore.MediaColumns.TITLE);
         if (title == null && path != null) {
