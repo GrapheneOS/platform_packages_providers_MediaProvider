@@ -276,6 +276,7 @@ public class PerformanceTest {
 
         renameFilesTimer.dumpResults();
         deleteTimer.dumpResults();
+        MediaStore.waitForIdle(resolver);
     }
 
     private void doMultiMediaOperations(int size, Timer renameFilesTimer,
