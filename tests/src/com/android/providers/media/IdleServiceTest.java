@@ -70,6 +70,8 @@ import androidx.test.filters.LargeTest;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.runner.AndroidJUnit4;
 
+import com.android.compatibility.common.util.PollingCheck;
+import java.util.List;
 import com.android.providers.media.flags.Flags;
 import com.android.providers.media.library.RunOnlyOnPostsubmit;
 import com.android.providers.media.scan.MediaScannerTest;
@@ -449,12 +451,23 @@ public class IdleServiceTest {
             secondaryUser = createNewUser(userManager);
             secondaryUserPresent = true;
             startUser(secondaryUser);
-            SystemClock.sleep(12000);
+            final int finalSecondaryUser = secondaryUser;
+            final List<Integer> expectedUsers = Arrays.asList(
+                    UserHandle.SYSTEM.getIdentifier(), finalSecondaryUser);
+            PollingCheck.check(
+                    "Recovery data not created for secondary user",
+                    12000,
+                    () -> {
+                        String[] data = MediaStore.getRecoveryData(
+                                context.getContentResolver());
+                        return data != null && getUserIdsForUsersFromRecoveryData(data)
+                                .containsAll(expectedUsers);
+                    });
 
             // Verify presence of recovery data
             String[] recoveryData = MediaStore.getRecoveryData(context.getContentResolver());
-            assertThat(getUserIdsForUsersFromRecoveryData(recoveryData)).containsAtLeastElementsIn(
-                    Arrays.asList(UserHandle.SYSTEM.getIdentifier(), secondaryUser));
+            assertThat(getUserIdsForUsersFromRecoveryData(recoveryData))
+                    .containsAtLeastElementsIn(expectedUsers);
 
             executeShellCommand(
                     "content call --uri content://media/external/file --method "
@@ -519,12 +532,23 @@ public class IdleServiceTest {
             secondaryUser = createNewUser(userManager);
             secondaryUserPresent = true;
             startUser(secondaryUser);
-            SystemClock.sleep(12000);
+            final int finalSecondaryUser = secondaryUser;
+            final List<Integer> expectedUsers = Arrays.asList(
+                    UserHandle.SYSTEM.getIdentifier(), finalSecondaryUser);
+            PollingCheck.check(
+                    "Recovery data not created for secondary user",
+                    12000,
+                    () -> {
+                        String[] data = MediaStore.getRecoveryData(
+                                context.getContentResolver());
+                        return data != null && getUserIdsForUsersFromRecoveryData(data)
+                                .containsAll(expectedUsers);
+                    });
 
             // Verify presence of recovery data
             String[] recoveryData = MediaStore.getRecoveryData(context.getContentResolver());
-            assertThat(getUserIdsForUsersFromRecoveryData(recoveryData)).containsAtLeastElementsIn(
-                    Arrays.asList(UserHandle.SYSTEM.getIdentifier(), secondaryUser));
+            assertThat(getUserIdsForUsersFromRecoveryData(recoveryData))
+                    .containsAtLeastElementsIn(expectedUsers);
 
             executeShellCommand(
                     "content call --uri content://media/external/file --method "
