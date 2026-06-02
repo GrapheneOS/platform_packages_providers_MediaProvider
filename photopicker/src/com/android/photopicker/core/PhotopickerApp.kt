@@ -114,11 +114,11 @@ private const val MEASUREMENT_SCRIM_ALPHA = 0.32f
 private val MEASUREMENT_DESKTOP_DIALOG_VERTICAL_PADDING = 56.dp
 private val MEASUREMENT_DESKTOP_HORIZONTAL_PADDING = 24.dp
 private val MEASUREMENT_DESKTOP_VERT_PADDING = 16.dp
-private val MEASUREMENT_DESKTOP_MAX_WIDTH = 820.dp
-private val MEASUREMENT_DESKTOP_MAX_HEIGHT = 688.dp
+internal val MEASUREMENT_DESKTOP_MAX_WIDTH = 820.dp
+internal val MEASUREMENT_DESKTOP_MAX_HEIGHT = 688.dp
 private val MEASUREMENT_DESKTOP_SHADOW_ELEVATION = 3.dp
 private val MEASUREMENT_DESKTOP_TONAL_ELEVATION = 2.dp
-private val MEASUREMENT_DESKTOP_CORNER_RADIUS = 12.dp
+internal val MEASUREMENT_DESKTOP_CORNER_RADIUS = 12.dp
 private val MEASUREMENT_SNACKBAR_TOP_PADDING = 16.dp
 
 /**
@@ -365,7 +365,7 @@ fun PhotopickerDesktop(
                 )
                 Surface(
                     modifier =
-                        Modifier.align(Alignment.TopCenter)
+                        Modifier.align(Alignment.Center)
                             .padding(vertical = MEASUREMENT_DESKTOP_DIALOG_VERTICAL_PADDING)
                             .widthIn(max = MEASUREMENT_DESKTOP_MAX_WIDTH)
                             .heightIn(max = MEASUREMENT_DESKTOP_MAX_HEIGHT)
@@ -389,33 +389,29 @@ fun PhotopickerDesktop(
                     ) {
                         PhotopickerMain(
                             disruptiveDataNotification,
+                            modifier = Modifier.weight(1f),
                             onDismissRequest = onDismissRequest,
                         )
-                    }
-                }
-                Column(
-                    modifier =
-                        Modifier.padding(
-                                vertical = MEASUREMENT_DESKTOP_DIALOG_VERTICAL_PADDING,
-                                horizontal = MEASUREMENT_DESKTOP_HORIZONTAL_PADDING,
-                            )
-                            .widthIn(max = MEASUREMENT_DESKTOP_MAX_WIDTH)
-                            .fillMaxWidth()
-                ) {
-                    LocalFeatureManager.current.composeLocation(Location.SNACK_BAR, maxSlots = 1)
 
-                    if (isLocationMetadataFeatureEnabled()) {
-                        SelectionBarAndLocationButtonWrapper(
-                            onMediaSelectionConfirmed = onMediaSelectionConfirmed,
-                            modifier = getSelectionBarModifier(),
-                        )
-                    } else {
                         LocalFeatureManager.current.composeLocation(
-                            Location.SELECTION_BAR,
+                            Location.SNACK_BAR,
                             maxSlots = 1,
-                            modifier = getSelectionBarModifier(),
-                            params = LocationParams.WithClickAction { onMediaSelectionConfirmed() },
                         )
+
+                        if (isLocationMetadataFeatureEnabled()) {
+                            SelectionBarAndLocationButtonWrapper(
+                                onMediaSelectionConfirmed = onMediaSelectionConfirmed,
+                                modifier = getSelectionBarModifier(),
+                            )
+                        } else {
+                            LocalFeatureManager.current.composeLocation(
+                                Location.SELECTION_BAR,
+                                maxSlots = 1,
+                                modifier = getSelectionBarModifier(),
+                                params =
+                                    LocationParams.WithClickAction { onMediaSelectionConfirmed() },
+                            )
+                        }
                     }
                 }
             }
@@ -538,6 +534,7 @@ fun PhotopickerApp(
 @Composable
 fun PhotopickerMain(
     disruptiveDataNotification: Flow<Int>,
+    modifier: Modifier = Modifier,
     onSearchBarClicked: () -> Unit = {},
     onDismissRequest: () -> Unit = {},
 ) {
@@ -556,15 +553,19 @@ fun PhotopickerMain(
     val host = LocalEmbeddedState.current?.host
     Box(
         modifier =
-            if (SdkLevel.isAtLeastU() && isEmbedded && host != null) {
-                // Transfer touch gestures to host in embedded in the [PointerEventPass.Final] pass.
-                // This will ensure that if no UI elements in Photopicker can consume the touch
-                // gesture, then the touch gesture will automatically be transferred to the host.
-                Modifier.fillMaxWidth()
-                    .transferTouchesToHostInEmbedded(host = host, pass = PointerEventPass.Final)
-            } else {
-                Modifier.fillMaxWidth()
-            }
+            modifier.then(
+                if (SdkLevel.isAtLeastU() && isEmbedded && host != null) {
+                    // Transfer touch gestures to host in embedded in the [PointerEventPass.Final]
+                    // pass.
+                    // This will ensure that if no UI elements in Photopicker can consume the touch
+                    // gesture, then the touch gesture will automatically be transferred to the
+                    // host.
+                    Modifier.fillMaxWidth()
+                        .transferTouchesToHostInEmbedded(host = host, pass = PointerEventPass.Final)
+                } else {
+                    Modifier.fillMaxWidth()
+                }
+            )
     ) {
         Column {
             // The navigation bar and banners are drawn above the navigation graph
@@ -714,6 +715,11 @@ fun isLocationMetadataFeatureEnabled(): Boolean {
  */
 @Composable
 private fun getSelectionBarModifier(): Modifier {
+    val configuration = LocalPhotopickerConfiguration.current
+    if (configuration.runtimeEnv == PhotopickerRuntimeEnv.DESKTOP) {
+        return Modifier.padding(PaddingValues(start = 0.dp, end = 0.dp, top = 8.dp, bottom = 0.dp))
+    }
+
     val bottomCutoutPadding = WindowInsets.displayCutout.asPaddingValues().calculateBottomPadding()
     val dynamicBottomPadding =
         max(SELECTION_BAR_MIN_BOTTOM_PADDING - bottomCutoutPadding, SELECTION_BAR_CUTOUT_GAP)

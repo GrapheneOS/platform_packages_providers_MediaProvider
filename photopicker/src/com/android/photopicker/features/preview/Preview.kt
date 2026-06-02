@@ -30,12 +30,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -61,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.LocalContext
@@ -75,10 +79,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.android.photopicker.R
+import com.android.photopicker.core.MEASUREMENT_DESKTOP_CORNER_RADIUS
+import com.android.photopicker.core.MEASUREMENT_DESKTOP_MAX_HEIGHT
+import com.android.photopicker.core.MEASUREMENT_DESKTOP_MAX_WIDTH
 import com.android.photopicker.core.components.PinchToZoomEvent
 import com.android.photopicker.core.components.pinchToZoom
 import com.android.photopicker.core.configuration.LocalPhotopickerConfiguration
 import com.android.photopicker.core.configuration.PhotopickerConfiguration
+import com.android.photopicker.core.configuration.PhotopickerRuntimeEnv
 import com.android.photopicker.core.events.Event
 import com.android.photopicker.core.events.Events
 import com.android.photopicker.core.events.LocalEvents
@@ -170,7 +178,28 @@ fun PreviewSelection(
             localizationHelper.getLocalizedDateTimeFormatter(DateFormat.MEDIUM, DateFormat.SHORT)
         val navController = LocalNavController.current
 
-        Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
+        val isDesktop = config.runtimeEnv == PhotopickerRuntimeEnv.DESKTOP
+        Surface(
+            modifier =
+                if (isDesktop) {
+                    Modifier.fillMaxSize()
+                        .wrapContentSize(Alignment.Center)
+                        .sizeIn(
+                            maxWidth = MEASUREMENT_DESKTOP_MAX_WIDTH,
+                            maxHeight = MEASUREMENT_DESKTOP_MAX_HEIGHT,
+                        )
+                        .fillMaxSize()
+                } else {
+                    Modifier.fillMaxSize()
+                },
+            color = Color.Black,
+            shape =
+                if (isDesktop) {
+                    RoundedCornerShape(MEASUREMENT_DESKTOP_CORNER_RADIUS)
+                } else {
+                    RectangleShape
+                },
+        ) {
 
             /** SnackbarHost api for launching Snackbars */
             val snackbarHostState = remember { SnackbarHostState() }
@@ -180,11 +209,15 @@ fun PreviewSelection(
 
             Column(
                 modifier =
-                    // This is inside an edge-to-edge dialog, so apply padding to ensure the
-                    // UI buttons stay above the navigation bar.
-                    Modifier.windowInsetsPadding(
-                        WindowInsets.systemBars.only(WindowInsetsSides.Vertical)
-                    )
+                    if (isDesktop) {
+                        Modifier
+                    } else {
+                        // This is inside an edge-to-edge dialog, so apply padding to ensure the
+                        // UI buttons stay above the navigation bar.
+                        Modifier.windowInsetsPadding(
+                            WindowInsets.systemBars.only(WindowInsetsSides.Vertical)
+                        )
+                    }
             ) {
                 Row(
                     modifier =
