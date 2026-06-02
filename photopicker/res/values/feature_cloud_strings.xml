@@ -22,12 +22,26 @@
     <!-- A message for the Progress Dialog shown while preloading selected items before "closing" Photo Picker. [CHAR LIMIT=NONE] -->
     <string name="photopicker_preloading_progress_message" translation_description="Dialog message showing the user the progress of the media download"><xliff:g id="number_preloaded">%1$d</xliff:g> of <xliff:g id="number_total">%2$d</xliff:g> ready</string>
 
-    <!-- Preloader Error dialog title -->
-    <string name="photopicker_preloading_dialog_error_title"
-        translation_description="A generic error dialog the user sees when there was an issue with loading their photos.">Can\'t load some Photos</string>
+    <!-- Preloader Error dialog title displayed when a single photo fails to load. -->
+    <string name="photopicker_preloading_error_single_photo_unavailable" translation_description="Error dialog title when a single photo failed to load. [CHAR LIMIT=40]">1 photo unavailable</string>
+
+    <!-- Preloader Error dialog title displayed when multiple photos fail to load. -->
+    <string name="photopicker_preloading_error_some_photos_unavailable" translation_description="Error dialog title when multiple photos failed to load. [CHAR LIMIT=40]">Some photos unavailable</string>
+
+    <!-- Preloader Error dialog title displayed when a single video fails to load. -->
+    <string name="photopicker_preloading_error_single_video_unavailable" translation_description="Error dialog title when a single video failed to load. [CHAR LIMIT=40]">1 video unavailable</string>
+
+    <!-- Preloader Error dialog title displayed when multiple videos fail to load. -->
+    <string name="photopicker_preloading_error_some_videos_unavailable" translation_description="Error dialog title when multiple videos failed to load. [CHAR LIMIT=40]">Some videos unavailable</string>
+
+    <!-- Preloader Error dialog title displayed when a mix of both photos and videos fail to load. -->
+    <string name="photopicker_preloading_error_some_photos_and_videos_unavailable" translation_description="Error dialog title when a mix of photos and videos failed to load. [CHAR LIMIT=40]">Some photos and videos unavailable</string>
+
+    <!-- Preloader Error dialog title displayed when exactly one photo and one video fail to load. -->
+    <string name="photopicker_preloading_error_single_photo_and_video_unavailable" translation_description="Error dialog title when one photo and one video failed to load. [CHAR LIMIT=40]">Photo and video unavailable</string>
 
     <!-- Preloader Error dialog message -->
-    <string name="photopicker_preloading_dialog_error_message" translation_description="A generic error message letting the user know there was an issue loading their photos.">Try again later. Your photos will be available once the issue is resolved.</string>
+    <string name="photopicker_preloading_error_message" translation_description="A generic error message letting the user know there was an issue loading their photos.">Photos and videos will be available once the issue is fixed.</string>
 
     <!-- Title for the banner notifying the user that the cloud media is now available in the photopicker [CHAR LIMIT=NONE] -->
     <string name="photopicker_banner_cloud_media_available_title"
