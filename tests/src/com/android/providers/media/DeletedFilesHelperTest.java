@@ -75,7 +75,7 @@ public class DeletedFilesHelperTest {
                 .setVolumeName(VOLUME_EXTERNAL_PRIMARY)
                 .build();
 
-        DeletedFilesHelper.onFileDeleted(mIsolatedContext.getExternalDatabase(), deletedRow);
+        DeletedFilesHelper.onFileDeleted(mIsolatedContext.getExternalDatabase(), deletedRow, 1L);
 
         // Verify that row was inserted in deleted_files table using helper query
         Bundle queryArgs = new Bundle();
@@ -106,7 +106,7 @@ public class DeletedFilesHelperTest {
                 .setMediaType(MEDIA_TYPE_IMAGE)
                 .setVolumeName(VOLUME_EXTERNAL_PRIMARY)
                 .build();
-        DeletedFilesHelper.onFileDeleted(mIsolatedContext.getExternalDatabase(), deletedRow);
+        DeletedFilesHelper.onFileDeleted(mIsolatedContext.getExternalDatabase(), deletedRow, 1L);
 
         FileRow insertedRow = FileRow.newBuilder(TEST_FILE_ID).build();
         DeletedFilesHelper.onFileInserted(mIsolatedContext.getExternalDatabase(), insertedRow);
@@ -136,13 +136,13 @@ public class DeletedFilesHelperTest {
                 .setMediaType(MEDIA_TYPE_IMAGE)
                 .setVolumeName(VOLUME_EXTERNAL_PRIMARY)
                 .build();
-        DeletedFilesHelper.onFileDeleted(mIsolatedContext.getExternalDatabase(), deletedRow1);
+        DeletedFilesHelper.onFileDeleted(mIsolatedContext.getExternalDatabase(), deletedRow1, 1L);
 
         FileRow deletedRow2 = FileRow.newBuilder(TEST_FILE_ID + 1)
                 .setMediaType(MEDIA_TYPE_VIDEO)
                 .setVolumeName(VOLUME_EXTERNAL_PRIMARY)
                 .build();
-        DeletedFilesHelper.onFileDeleted(mIsolatedContext.getExternalDatabase(), deletedRow2);
+        DeletedFilesHelper.onFileDeleted(mIsolatedContext.getExternalDatabase(), deletedRow2, 1L);
 
         LocalCallingIdentity mockCallingIdentity = mock(
                 LocalCallingIdentity.class);

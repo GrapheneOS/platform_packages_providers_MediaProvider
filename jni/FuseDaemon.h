@@ -101,6 +101,11 @@ class FuseDaemon final {
     void DeleteFromLevelDb(const std::string& key);
 
     /**
+     * Deletes entry for given key from the specified leveldb instance.
+     */
+    void DeleteFromLevelDb(const std::string& instance_name, const std::string& key);
+
+    /**
      * Inserts in leveldb instance of provided volume.
      */
     void InsertInLevelDb(const std::string& volume_name, const std::string& key,

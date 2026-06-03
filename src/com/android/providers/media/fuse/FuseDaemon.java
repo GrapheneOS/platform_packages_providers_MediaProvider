@@ -274,6 +274,18 @@ public final class FuseDaemon extends Thread {
     }
 
     /**
+     * Deletes entry for given key from the specified leveldb instance.
+     */
+    public void deleteVolumeDbData(String instanceName, String key) throws IOException {
+        synchronized (mLock) {
+            if (mPtr == 0) {
+                throw new IOException("FUSE daemon unavailable");
+            }
+            native_delete_volume_db_data(mPtr, instanceName, key);
+        }
+    }
+
+    /**
      * Backs up given next generation number for provided volume.
      */
     public void backupNextGenerationNumber(String volumeName, String value) throws IOException {
@@ -360,6 +372,18 @@ public final class FuseDaemon extends Thread {
     }
 
     /**
+     * Reads backed up data for given key from specific leveldb instance.
+     */
+    public String readFromLevelDb(String instanceName, String key) throws IOException {
+        synchronized (mLock) {
+            if (mPtr == 0) {
+                throw new IOException("FUSE daemon unavailable");
+            }
+            return native_read_from_leveldb(mPtr, instanceName, key);
+        }
+    }
+
+    /**
      * Reads owner id for given owner package identifier from external storage.
      */
     public String readFromOwnershipBackup(String ownerPackageIdentifier) throws IOException {
@@ -432,6 +456,7 @@ public final class FuseDaemon extends Thread {
     private native void native_delete_db_backup(long daemon, String key);
     private native void native_backup_volume_db_data(long daemon, String volumeName, String key,
             String value);
+    private native void native_delete_volume_db_data(long daemon, String instanceName, String key);
     private native void native_backup_next_generation_number(long daemon, String volumeName,
             String value);
     private native String native_read_next_generation_number(long daemon, String volumeName);
@@ -442,6 +467,7 @@ public final class FuseDaemon extends Thread {
     private native FileAccessAttributes native_query_file_access_attributes(long daemon,
             String path);
     private native String native_read_backed_up_data(long daemon, String key);
+    private native String native_read_from_leveldb(long daemon, String instanceName, String key);
     private native String native_read_ownership(long daemon, String ownerPackageIdentifier);
     private native void native_create_owner_id_relation(long daemon, String ownerId,
             String ownerPackageIdentifier);

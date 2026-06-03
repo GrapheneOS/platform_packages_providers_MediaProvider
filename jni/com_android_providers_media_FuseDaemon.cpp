@@ -259,6 +259,20 @@ void com_android_providers_media_FuseDaemon_backup_volume_db_data(JNIEnv* env, j
                             utf_chars_value.c_str());
 }
 
+void com_android_providers_media_FuseDaemon_delete_volume_db_data(JNIEnv* env, jobject self,
+                                                                  jlong java_daemon,
+                                                                  jstring instance_name,
+                                                                  jstring java_key) {
+    fuse::FuseDaemon* const daemon = reinterpret_cast<fuse::FuseDaemon*>(java_daemon);
+    ScopedUtfChars utf_chars_key(env, java_key);
+    ScopedUtfChars utf_chars_instanceName(env, instance_name);
+    if (!utf_chars_key.c_str() || !utf_chars_instanceName.c_str()) {
+        LOG(WARNING) << "Couldn't initialise instance_name or key";
+        return;
+    }
+    daemon->DeleteFromLevelDb(utf_chars_instanceName.c_str(), utf_chars_key.c_str());
+}
+
 void com_android_providers_media_FuseDaemon_backup_next_generation_number(JNIEnv* env, jobject self,
                                                                           jlong java_daemon,
                                                                           jstring volume_name,
@@ -498,6 +512,24 @@ jstring com_android_providers_media_FuseDaemon_read_backed_up_data(JNIEnv* env, 
     return j_backed_up_data.release();
 }
 
+jstring com_android_providers_media_FuseDaemon_read_from_leveldb(JNIEnv* env, jobject self,
+                                                                 jlong java_daemon,
+                                                                 jstring instance_name,
+                                                                 jstring key) {
+    fuse::FuseDaemon* const daemon = reinterpret_cast<fuse::FuseDaemon*>(java_daemon);
+    ScopedUtfChars utf_chars_instanceName(env, instance_name);
+    ScopedUtfChars utf_chars_key(env, key);
+    if (!utf_chars_instanceName.c_str() || !utf_chars_key.c_str()) {
+        LOG(WARNING) << "instance_name or key is null";
+        return nullptr;
+    }
+
+    std::string backed_up_data =
+            daemon->ReadFromLevelDb(utf_chars_instanceName.c_str(), utf_chars_key.c_str());
+    ScopedLocalRef<jstring> j_backed_up_data(env, env->NewStringUTF(backed_up_data.c_str()));
+    return j_backed_up_data.release();
+}
+
 jstring com_android_providers_media_FuseDaemon_read_ownership(JNIEnv* env, jobject self,
                                                               jlong java_daemon, jstring key) {
     fuse::FuseDaemon* const daemon = reinterpret_cast<fuse::FuseDaemon*>(java_daemon);
@@ -614,6 +646,8 @@ const JNINativeMethod methods[] = {
         {"native_backup_volume_db_data",
          "(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
          reinterpret_cast<void*>(com_android_providers_media_FuseDaemon_backup_volume_db_data)},
+        {"native_delete_volume_db_data", "(JLjava/lang/String;Ljava/lang/String;)V",
+         reinterpret_cast<void*>(com_android_providers_media_FuseDaemon_delete_volume_db_data)},
         {"native_backup_next_generation_number", "(JLjava/lang/String;Ljava/lang/String;)V",
          reinterpret_cast<void*>(
                  com_android_providers_media_FuseDaemon_backup_next_generation_number)},
@@ -633,6 +667,8 @@ const JNINativeMethod methods[] = {
                  com_android_providers_media_FuseDaemon_query_file_access_attributes)},
         {"native_read_backed_up_data", "(JLjava/lang/String;)Ljava/lang/String;",
          reinterpret_cast<void*>(com_android_providers_media_FuseDaemon_read_backed_up_data)},
+        {"native_read_from_leveldb", "(JLjava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+         reinterpret_cast<void*>(com_android_providers_media_FuseDaemon_read_from_leveldb)},
         {"native_read_ownership", "(JLjava/lang/String;)Ljava/lang/String;",
          reinterpret_cast<void*>(com_android_providers_media_FuseDaemon_read_ownership)},
         {"native_create_owner_id_relation", "(JLjava/lang/String;Ljava/lang/String;)V",

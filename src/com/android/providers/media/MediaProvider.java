@@ -1272,10 +1272,14 @@ public class MediaProvider extends ContentProvider {
                     deletedRow.getId());
             // Only add entry to the deleted_files table if it's not a folder
             // and the volume is currently attached.
-            if (enableDeletedFilesApi()
+            Optional<Long> generation = Optional.empty();
+            if (helper.isExternal()
+                    && enableDeletedFilesApi()
                     && deletedRow.getFormat() != MtpConstants.FORMAT_ASSOCIATION
                     && isVolumeAttached(deletedRow.getVolumeName())) {
-                DeletedFilesHelper.onFileDeleted(helper, deletedRow);
+                generation = Optional.of(helper.runWithoutTransaction(
+                        DatabaseHelper::getGeneration));
+                DeletedFilesHelper.onFileDeleted(helper, deletedRow, generation.get());
             }
             acceptWithExpansion(helper::notifyDelete, deletedRow.getVolumeName(),
                     deletedRow.getId(), deletedRow.getMediaType(), deletedRow.isDownload());
@@ -1296,7 +1300,12 @@ public class MediaProvider extends ContentProvider {
                 });
             }
 
+            final Optional<Long> finalGeneration = generation;
             helper.postBackground(() -> {
+                if (helper.isExternal() && finalGeneration.isPresent()) {
+                    mDatabaseBackupAndRecovery.backupDeletedFileData(helper, deletedRow,
+                            finalGeneration.get());
+                }
                 // Item no longer exists, so revoke all access to it
                 Trace.beginSection("MP.revokeUriPermission");
                 try {
@@ -11181,6 +11190,9 @@ public class MediaProvider extends ContentProvider {
                 if (enableDeletedFilesApi()) {
                     // Clean up the deleted_files table as this ID is being reused.
                     DeletedFilesHelper.onFileInserted(helper, insertedRow);
+                    helper.postBackground(() -> {
+                        mDatabaseBackupAndRecovery.removeDeletedFileFromBackup(helper, insertedRow);
+                    });
                 }
             }
         }

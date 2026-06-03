@@ -73,8 +73,10 @@ public class DeletedFilesHelper {
      *
      * @param helper     The DatabaseHelper for the volume.
      * @param deletedRow The row that was deleted.
+     * @param generation The generation number at the time of deletion.
      */
-    public static void onFileDeleted(@NonNull DatabaseHelper helper, @NonNull FileRow deletedRow) {
+    public static void onFileDeleted(@NonNull DatabaseHelper helper, @NonNull FileRow deletedRow,
+            long generation) {
         if (!helper.isExternal()) {
             return;
         }
@@ -83,7 +85,7 @@ public class DeletedFilesHelper {
             values.put(DeletedFilesColumns._ID, deletedRow.getId());
             values.put(DeletedFilesColumns.MEDIA_TYPE, deletedRow.getMediaType());
             values.put(DeletedFilesColumns.VOLUME_NAME, deletedRow.getVolumeName());
-            values.put(DeletedFilesColumns.DELETED_GENERATION, DatabaseHelper.getGeneration(db));
+            values.put(DeletedFilesColumns.DELETED_GENERATION, generation);
 
             try {
                 db.insertWithOnConflict(DeletedFiles.TABLE, /* nullColumnHack= */ null, values,
