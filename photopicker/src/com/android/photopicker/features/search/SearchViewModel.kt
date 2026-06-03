@@ -371,14 +371,12 @@ constructor(
      * @param suggestion The `SearchSuggestion` selected by the user.
      */
     fun removeSearchHistory(suggestion: SearchSuggestion) {
-        if (configurationManager.configuration.value.flags.PICKER_DELETE_HISTORY_SUGGESTION) {
-            scope.launch(backgroundDispatcher) {
-                searchDataService.deleteHistorySuggestion(suggestion)
-                suggestionCache.clearSuggestions()
+        scope.launch(backgroundDispatcher) {
+            searchDataService.deleteHistorySuggestion(suggestion)
+            suggestionCache.clearSuggestions()
 
-                // Fetch the new list of suggestions.
-                fetchSuggestions(_searchBarTextState.value)
-            }
+            // Fetch the new list of suggestions.
+            fetchSuggestions(_searchBarTextState.value)
         }
     }
 
