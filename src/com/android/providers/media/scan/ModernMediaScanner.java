@@ -336,6 +336,7 @@ public class ModernMediaScanner implements MediaScanner {
             }
 
             Intent intent = new Intent(OemMetadataService.SERVICE_INTERFACE);
+            intent.setPackage(mDefaultOemMetadataServicePackage.get());
             ResolveInfo resolveInfo = mContext.getPackageManager().resolveService(intent,
                     PackageManager.MATCH_ALL);
             if (resolveInfo == null || resolveInfo.serviceInfo == null
@@ -349,7 +350,6 @@ public class ModernMediaScanner implements MediaScanner {
                 return;
             }
 
-            intent.setPackage(mDefaultOemMetadataServicePackage.get());
             mContext.bindService(intent, mServiceConnection, Context.BIND_AUTO_CREATE);
             mCountDownLatchForOemMetadataConnection.await(5, TimeUnit.SECONDS);
         } catch (Exception e) {
