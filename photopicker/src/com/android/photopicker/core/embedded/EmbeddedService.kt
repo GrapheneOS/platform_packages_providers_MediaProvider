@@ -26,10 +26,12 @@ import android.util.Log
 import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo
 import android.widget.photopicker.IEmbeddedPhotoPickerClient
 import androidx.annotation.RequiresApi
+import androidx.annotation.VisibleForTesting
 import com.android.modules.utils.build.SdkLevel
 import com.android.photopicker.core.EmbeddedServiceComponentBuilder
 import com.android.providers.media.flags.Flags.enableEmbeddedPhotopicker
 import dagger.hilt.android.AndroidEntryPoint
+import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
 
 /**
@@ -57,7 +59,8 @@ class EmbeddedService : Hilt_EmbeddedService() {
 
     // A list that keeps track of all sessions created by this instance of the bound
     // EmbeddedService.
-    private val allSessions: MutableList<Session> = mutableListOf()
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+    val allSessions: MutableList<Session> = CopyOnWriteArrayList()
 
     companion object {
         val TAG: String = "PhotopickerEmbeddedService"
@@ -144,9 +147,23 @@ class EmbeddedService : Hilt_EmbeddedService() {
                 clientCallback = clientCallback,
                 grantUriPermission = ::grantUriToClient,
                 revokeUriPermission = ::revokeUriToClient,
+                onSessionClosed = ::removeSession,
             )
         allSessions.add(newSession)
         return newSession
+    }
+
+    /**
+     * Removes a [Session] from the [allSessions] list. This is called when a session is closed by
+     * the client.
+     */
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+    fun removeSession(session: Session) {
+        allSessions.remove(session)
+        Log.d(
+            TAG,
+            "Session removed from active sessions list. Remaining sessions: ${allSessions.size}",
+        )
     }
 
     /**
