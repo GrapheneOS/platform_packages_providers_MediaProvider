@@ -17,6 +17,7 @@
 package android.graphics.pdf.models.selection;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.graphics.Point;
@@ -57,8 +58,8 @@ public final class SelectionBoundary implements Parcelable {
      * @param index index of the selection boundary
      * @param isRtl Determines whether the direction of selection is right-to-left (rtl) or reverse
      * @throws IllegalArgumentException If the index is negative
-     * @hide
      */
+    @Hide
     public SelectionBoundary(int index, boolean isRtl) {
         Preconditions.checkArgument(index >= 0, "Index cannot be negative");
         this.mIndex = index;
@@ -89,8 +90,8 @@ public final class SelectionBoundary implements Parcelable {
      * @param point The point of selection boundary.
      * @param isRtl Determines whether the direction of selection is right-to-left (rtl) or reverse
      * @throws NullPointerException If the point is null
-     * @hide
      */
+    @Hide
     public SelectionBoundary(@NonNull Point point, boolean isRtl) {
         Preconditions.checkNotNull(point, "Point cannot be null");
         this.mIndex = -1;

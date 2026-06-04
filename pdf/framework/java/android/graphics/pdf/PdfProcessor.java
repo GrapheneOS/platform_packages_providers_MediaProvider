@@ -20,6 +20,7 @@ import static android.graphics.pdf.PdfLinearizationTypes.PDF_DOCUMENT_TYPE_LINEA
 import static android.graphics.pdf.PdfLinearizationTypes.PDF_DOCUMENT_TYPE_NON_LINEARIZED;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -63,9 +64,8 @@ import java.util.stream.Collectors;
 
 /**
  * Represents a PDF document processing class.
- *
- * @hide
  */
+@Hide
 public class PdfProcessor {
     /** Represents a PDF without form fields */
     public static final int PDF_FORM_TYPE_NONE = 0;

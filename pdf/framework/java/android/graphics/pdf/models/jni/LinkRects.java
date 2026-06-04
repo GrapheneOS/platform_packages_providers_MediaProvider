@@ -17,6 +17,7 @@
 package android.graphics.pdf.models.jni;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.graphics.Rect;
 import android.graphics.RectF;
@@ -41,9 +42,8 @@ import java.util.stream.Collectors;
  * Also contains the URL index of each link - so {@link #get} returns the
  * rectangles that bound the link, and {@link #getUrls} returns the URLs that is
  * linked to.
- *
- * @hide
  */
+@Hide
 // TODO(b/324536951): Remove this class after updating the native code to directly use
 //  PdfPageLinkContent
 public class LinkRects extends ListOfList<Rect> {

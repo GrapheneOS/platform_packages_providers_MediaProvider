@@ -16,6 +16,7 @@
 
 package android.widget.photopicker;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.os.Binder;
 import android.os.Parcel;
@@ -38,9 +39,8 @@ import java.io.IOException;
  * </ul>
  *
  * Similar to android.os.ParcelableException which is hidden and cannot be used by MediaProvider
- *
- * @hide
  */
+@Hide
 public final class ParcelableException extends RuntimeException implements Parcelable {
     public ParcelableException(Throwable t) {
         super(t);

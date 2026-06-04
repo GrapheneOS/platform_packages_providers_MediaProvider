@@ -16,6 +16,7 @@
 
 package android.widget.photopicker;
 
+import android.annotation.Hide;
 import android.annotation.RequiresApi;
 import android.net.Uri;
 import android.os.Build;
@@ -38,9 +39,8 @@ import java.util.concurrent.Executor;
  * {@link EmbeddedPhotoPickerClient} interface to send it to callers.
  *
  * @see EmbeddedPhotoPickerClient
- *
- * @hide
  */
+@Hide
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class EmbeddedPhotoPickerClientWrapper extends IEmbeddedPhotoPickerClient.Stub {
     private final EmbeddedPhotoPickerProviderFactory mProvider;

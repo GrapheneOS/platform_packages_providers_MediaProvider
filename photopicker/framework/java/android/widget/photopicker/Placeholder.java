@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 package android.widget.photopicker;
+import android.annotation.Hide;
+
 
 /**
  * Placeholder class for new photopicker apis inside MediaProvider module.
- *
- * @hide
- *
  */
+@Hide
 public class Placeholder {
 }

@@ -17,6 +17,7 @@
 package android.graphics.pdf;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.graphics.pdf.component.PdfPageImageObject;
@@ -175,12 +176,12 @@ public final class RenderParams {
         return mRenderPageObjectFlags;
     }
 
-    /** @hide */
+    @Hide
     public int getRenderAnnotations() {
         return mRenderFlags & getRenderMask();
     }
 
-    /** @hide */
+    @Hide
     @IntDef({
             RENDER_MODE_FOR_DISPLAY,
             RENDER_MODE_FOR_PRINT
@@ -189,7 +190,7 @@ public final class RenderParams {
     public @interface RenderMode {
     }
 
-    /** @hide */
+    @Hide
     @IntDef(flag = true, prefix = {"FLAG_"}, value = {
             FLAG_RENDER_TEXT_ANNOTATIONS,
             FLAG_RENDER_HIGHLIGHT_ANNOTATIONS,
@@ -200,7 +201,7 @@ public final class RenderParams {
     public @interface RenderFlags {
     }
 
-    /** @hide */
+    @Hide
     @IntDef(flag = true, prefix = {"RENDER_PAGE_OBJECT_"}, value = {
             RENDER_PAGE_OBJECT_EXCLUDE_PATH,
             RENDER_PAGE_OBJECT_EXCLUDE_IMAGE,
@@ -212,7 +213,7 @@ public final class RenderParams {
 
     }
 
-    /** @hide */
+    @Hide
     @IntDef({
             RENDER_FORM_CONTENT_ENABLED,
             RENDER_FORM_CONTENT_DISABLED,

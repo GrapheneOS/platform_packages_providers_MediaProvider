@@ -17,6 +17,7 @@
 package android.graphics.pdf.component;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.graphics.pdf.flags.Flags;
@@ -144,9 +145,8 @@ public class PdfPageTextObjectFont {
      * Holds the set of font families supported by {@link PdfPageTextObject}.
      * The specified font families are standard font families defined
      * in the PDF Spec 1.7 - Page 146.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({FONT_FAMILY_COURIER, FONT_FAMILY_HELVETICA, FONT_FAMILY_SYMBOL,
             FONT_FAMILY_TIMES_NEW_ROMAN})

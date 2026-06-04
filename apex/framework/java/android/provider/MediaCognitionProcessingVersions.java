@@ -17,6 +17,7 @@
 package android.provider;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.SystemApi;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -41,9 +42,7 @@ import java.util.Arrays;
 public final class MediaCognitionProcessingVersions implements Parcelable {
     private int[] mProcessingVersions;
 
-    /**
-     * @hide
-     */
+    @Hide
     MediaCognitionProcessingVersions(int[] processingVersions) {
         mProcessingVersions = processingVersions;
     }

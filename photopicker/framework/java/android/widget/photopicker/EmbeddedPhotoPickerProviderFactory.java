@@ -20,6 +20,7 @@ import static android.content.Context.BIND_AUTO_CREATE;
 import static java.util.Objects.requireNonNull;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.RequiresApi;
 import android.content.ComponentName;
 import android.content.Context;
@@ -59,13 +60,13 @@ import java.util.concurrent.Executor;
 public class EmbeddedPhotoPickerProviderFactory {
 
     private EmbeddedPhotoPickerProviderFactory() {}
+
     /**
      * Method to maintain the count of currently opened photopicker sessions.
      *
      * To be overridden by child class
-     *
-     * @hide
      */
+    @Hide
     void onSessionClosed(@NonNull EmbeddedPhotoPickerClient client) {}
 
     /**
@@ -79,9 +80,8 @@ public class EmbeddedPhotoPickerProviderFactory {
     /**
      * Implementation of {@link EmbeddedPhotoPickerProviderFactory} and
      * {@link EmbeddedPhotoPickerProvider}.
-     *
-     * @hide
      */
+    @Hide
     private static final class RuntimeEmbeddedPhotoPickerProvider
             extends EmbeddedPhotoPickerProviderFactory
             implements EmbeddedPhotoPickerProvider {

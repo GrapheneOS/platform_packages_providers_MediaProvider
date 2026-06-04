@@ -17,6 +17,7 @@
 package android.provider.mediaprocessingservice;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -96,9 +97,8 @@ public abstract class MediaProcessingService extends Service {
 
     /**
      * Processing Types which can be requested for each Media type
-     *
-     * @hide
-     **/
+     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {ProcessingType.DEFAULT_LOCATION_PROCESSING,
             ProcessingType.DEFAULT_METADATA_PROCESSING,

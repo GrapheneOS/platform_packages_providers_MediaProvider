@@ -16,13 +16,15 @@
 
 package android.graphics.pdf;
 
+import android.annotation.Hide;
+
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * @hide
  * This class manages Id-Index Mapping for PdfAnnotations and PdfPageObjects.
  */
+@Hide
 public class PdfPageComponentsIdManager {
     private final HashMap<Integer, Integer> mIdIndexMap;
     private HashMap<Integer, Integer> mIndexIdMap;

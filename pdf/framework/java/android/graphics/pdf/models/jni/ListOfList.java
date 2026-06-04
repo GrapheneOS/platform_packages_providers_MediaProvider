@@ -16,6 +16,7 @@
 
 package android.graphics.pdf.models.jni;
 
+import android.annotation.Hide;
 import android.graphics.pdf.utils.Preconditions;
 
 import androidx.annotation.NonNull;
@@ -29,8 +30,8 @@ import java.util.List;
  * list that contains mostly single-element inner lists.
  *
  * @param <T> the type of the elements in the list
- * @hide
  */
+@Hide
 // TODO(b/324536951): Remove this class after updating the native code to directly use
 //  PageMatchBounds
 public class ListOfList<T> extends AbstractList<List<T>> {

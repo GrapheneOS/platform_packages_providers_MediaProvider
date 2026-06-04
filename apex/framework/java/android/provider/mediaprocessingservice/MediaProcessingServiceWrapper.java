@@ -16,6 +16,7 @@
 
 package android.provider.mediaprocessingservice;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.os.RemoteException;
 import android.util.Log;
@@ -33,8 +34,8 @@ import java.util.concurrent.TimeoutException;
 
 /**
  * Wrapper defined to handle async calls to MediaProcessingService.
- * @hide
  */
+@Hide
 public final class MediaProcessingServiceWrapper {
 
     private static final String TAG = "MPServiceWrapper";

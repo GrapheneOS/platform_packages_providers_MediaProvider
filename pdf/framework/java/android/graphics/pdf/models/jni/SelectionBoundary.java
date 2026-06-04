@@ -17,10 +17,11 @@
 package android.graphics.pdf.models.jni;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.graphics.Point;
 import android.graphics.pdf.flags.Flags;
 
-/** @hide */
+@Hide
 // TODO(b/324536951): Remove this class after updating the native code to directly use
 //  android.graphics.pdf.models.SelectionBoundary
 public class SelectionBoundary {
