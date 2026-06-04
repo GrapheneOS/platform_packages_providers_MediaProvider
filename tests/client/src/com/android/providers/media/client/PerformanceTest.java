@@ -26,10 +26,12 @@ import android.content.ContentProviderResult;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.database.ContentObserver;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Environment;
 import android.os.FileUtils;
 import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.provider.MediaStore.MediaColumns;
 import android.util.Log;
@@ -281,6 +283,8 @@ public class PerformanceTest {
 
     private void doMultiMediaOperations(int size, Timer renameFilesTimer,
             Timer deleteTimer) throws Exception {
+        final ContentResolver resolver =
+                InstrumentationRegistry.getContext().getContentResolver();
         final String[] extensions = {".mp3", ".mp4", ".txt", ".jpeg", ".png", ".webp", ".wav",
                 ".gif", ".pdf"};
         final int[] resIds = {
@@ -298,8 +302,10 @@ public class PerformanceTest {
                 "Download"), "test_multi_media_" + System.nanoTime());
         final File picturesDir = new File(new File(Environment.getExternalStorageDirectory(),
                 "Pictures"), "renamed_multi_media_" + System.nanoTime());
+        final String testDirRelativePath = "Download/" + testDir.getName() + "/";
+        final String picturesDirRelativePath = "Pictures/" + picturesDir.getName() + "/";
 
-        assertThat(testDir.mkdir()).isTrue();
+        assertThat(testDir.mkdirs()).isTrue();
         final List<File> files = new ArrayList<>();
         for (int j = 0; j < extensions.length; j++) {
             String ext = extensions[j];
@@ -322,7 +328,7 @@ public class PerformanceTest {
         }
 
         // Move to test directory in Pictures directory
-        assertThat(picturesDir.mkdir()).isTrue();
+        assertThat(picturesDir.mkdirs()).isTrue();
         final List<File> movedFiles = new ArrayList<>();
         executeDropCachesImpl();
         try {
@@ -351,6 +357,11 @@ public class PerformanceTest {
             assertThat(testDir.exists()).isFalse();
             assertThat(picturesDir.exists()).isFalse();
             deleteTimer.stop();
+
+            MediaStore.scanVolume(resolver, MediaStore.VOLUME_EXTERNAL_PRIMARY);
+            MediaStore.waitForIdle(resolver);
+            waitForDbClean(testDirRelativePath);
+            waitForDbClean(picturesDirRelativePath);
         }
     }
 
@@ -527,6 +538,28 @@ public class PerformanceTest {
             InstrumentationRegistry.getContext().getContentResolver()
                     .unregisterContentObserver(this);
         }
+    }
+
+    private void waitForDbClean(String relativePath) {
+        final ContentResolver resolver = InstrumentationRegistry.getContext().getContentResolver();
+        final Uri uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        final String selection = MediaColumns.RELATIVE_PATH + " = ?";
+        final String[] selectionArgs = new String[] { relativePath };
+        long start = System.currentTimeMillis();
+        long timeout = 30000; // 30 sec
+        int count = -1;
+        while (System.currentTimeMillis() - start < timeout) {
+            try (Cursor c = resolver.query(uri, new String[] { MediaColumns._ID },
+                    selection, selectionArgs, null)) {
+                count = c == null ? 0 : c.getCount();
+                if (count == 0) {
+                    return;
+                }
+            }
+            SystemClock.sleep(100);
+        }
+        Log.w(TAG, "Timeout waiting for DB clean for " + relativePath
+                + ", remaining count: " + count);
     }
 
     /**
