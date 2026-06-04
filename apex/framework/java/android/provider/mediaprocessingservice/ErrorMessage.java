@@ -17,6 +17,7 @@
 package android.provider.mediaprocessingservice;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.SystemApi;
 import android.os.Build;
@@ -48,9 +49,8 @@ public final class ErrorMessage extends Throwable implements Parcelable {
 
     /**
      * Defines the possible error codes.
-     *
-     * @hide
-     **/
+     */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {ErrorCode.ERROR_UNKNOWN, ErrorCode.ERROR_INVALID_ARGUMENTS, ErrorCode.ERROR_IO,
             ErrorCode.ERROR_SECURITY})

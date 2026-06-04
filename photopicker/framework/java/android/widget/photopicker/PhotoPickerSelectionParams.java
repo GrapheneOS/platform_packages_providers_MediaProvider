@@ -17,6 +17,7 @@
 package android.widget.photopicker;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.util.Log;
@@ -43,9 +44,7 @@ import java.util.Locale;
 public final class PhotoPickerSelectionParams implements Parcelable {
     private static final String TAG = "PhotoPickerSelectionParams";
 
-    /**
-     * @hide
-     */
+    @Hide
     public static final long UNSET_PARAM = -1L;
 
     private final long mMaxMediaItemSizeInBytes;

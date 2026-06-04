@@ -15,12 +15,13 @@
  */
 
 package android.graphics.pdf.models.jni;
+import android.annotation.Hide;
+
 
 /**
  * The loading status of a PDF file.
- *
- * @hide
  */
+@Hide
 public enum PdfStatus {
     NONE(0), REQUIRES_PASSWORD(1), LOADED(2), PDF_ERROR(3), FILE_ERROR(4), NEED_MORE_DATA(5),
 

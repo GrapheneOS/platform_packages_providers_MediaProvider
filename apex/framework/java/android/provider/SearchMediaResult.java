@@ -17,6 +17,7 @@
 package android.provider;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.SystemApi;
 import android.database.CursorWindow;
@@ -62,9 +63,8 @@ public final class SearchMediaResult {
 
     /**
      * Defines the possible column index values for CursorWindow operations.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
             INDEX_COLUMN_ID,

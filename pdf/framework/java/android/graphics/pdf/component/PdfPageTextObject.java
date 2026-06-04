@@ -18,6 +18,7 @@ package android.graphics.pdf.component;
 
 import android.annotation.ColorInt;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.graphics.Color;
@@ -209,9 +210,8 @@ public final class PdfPageTextObject extends PdfPageObject {
      *
      * <p>It provides constants for specifying how graphical elements
      * are rendered on a PDF page. It dictates whether the glyph is filled, stroked, or both.
-     *
-     * @hide
      */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"RENDER_MODE_"}, value = {RENDER_MODE_UNKNOWN, RENDER_MODE_FILL,
             RENDER_MODE_STROKE, RENDER_MODE_FILL_STROKE})

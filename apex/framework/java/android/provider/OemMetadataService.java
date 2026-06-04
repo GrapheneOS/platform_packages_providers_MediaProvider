@@ -18,6 +18,7 @@ package android.provider;
 
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.SystemApi;
 import android.app.Service;
@@ -69,27 +70,20 @@ import java.util.Set;
 @SystemApi
 @FlaggedApi(Flags.FLAG_ENABLE_OEM_METADATA)
 public abstract class OemMetadataService extends Service {
-    /**
-     * @hide
-     */
+
+    @Hide
     private static final String TAG = "OemMetadataService";
 
     public static final String SERVICE_INTERFACE = "android.provider.OemMetadataService";
 
-    /**
-     * @hide
-     */
+    @Hide
     public static final String EXTRA_OEM_SUPPORTED_MIME_TYPES =
             "android.provider.extra.OEM_SUPPORTED_MIME_TYPES";
 
-    /**
-     * @hide
-     */
+    @Hide
     public static final String EXTRA_OEM_DATA_KEYS = "android.provider.extra.OEM_DATA_KEYS";
 
-    /**
-     * @hide
-     */
+    @Hide
     public static final String EXTRA_OEM_DATA_VALUES = "android.provider.extra.OEM_DATA_VALUES";
 
     /**

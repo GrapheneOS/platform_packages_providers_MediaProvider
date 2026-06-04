@@ -21,6 +21,7 @@ import android.annotation.CurrentTimeMillisLong;
 import android.annotation.CurrentTimeSecondsLong;
 import android.annotation.DurationMillisLong;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -179,314 +180,368 @@ public final class MediaStore {
      */
     public static final String VOLUME_EXTERNAL_PRIMARY = "external_primary";
 
-    /** @hide */
+    @Hide
     public static final String VOLUME_DEMO = "demo";
 
-    /** @hide */
+    @Hide
     public static final String RESOLVE_PLAYLIST_MEMBERS_CALL = "resolve_playlist_members";
-    /** @hide */
+
+    @Hide
     public static final String RUN_IDLE_MAINTENANCE_CALL = "run_idle_maintenance";
-    /** @hide */
+
+    @Hide
     public static final String WAIT_FOR_IDLE_CALL = "wait_for_idle";
-    /** @hide */
+
+    @Hide
     public static final String SCAN_FILE_CALL = "scan_file";
-    /** @hide */
+
+    @Hide
     public static final String SCAN_VOLUME_CALL = "scan_volume";
-    /** @hide */
+
+    @Hide
     public static final String CREATE_WRITE_REQUEST_CALL = "create_write_request";
-    /** @hide */
+
+    @Hide
     public static final String CREATE_TRASH_REQUEST_CALL = "create_trash_request";
-    /** @hide */
+
+    @Hide
     public static final String CREATE_FAVORITE_REQUEST_CALL = "create_favorite_request";
-    /** @hide */
+
+    @Hide
     public static final String MARK_MEDIA_AS_FAVORITE = "mark_media_as_favorite";
-    /** @hide */
+
+    @Hide
     public static final String CREATE_DELETE_REQUEST_CALL = "create_delete_request";
 
-    /** @hide */
+    @Hide
     public static final String GET_VERSION_CALL = "get_version";
-    /** @hide */
+
+    @Hide
     public static final String GET_GENERATION_CALL = "get_generation";
 
-    /** @hide */
+    @Hide
     public static final String GET_PACKAGE_FOR_SEARCH_MEDIA_SERVICE =
             "get_package_for_search_media_service";
 
-    /** @hide */
+    @Hide
     public static final String PACKAGE_FOR_SEARCH_MEDIA_SERVICE =
             "package_for_search_media_service";
 
-    /** @hide */
+    @Hide
     public static final String START_LEGACY_MIGRATION_CALL = "start_legacy_migration";
-    /** @hide */
+
+    @Hide
     public static final String FINISH_LEGACY_MIGRATION_CALL = "finish_legacy_migration";
 
-    /** @hide */
+    @Hide
     @Deprecated
     public static final String EXTERNAL_STORAGE_PROVIDER_AUTHORITY =
             "com.android.externalstorage.documents";
 
-    /** @hide */
+    @Hide
     public static final String GET_DOCUMENT_URI_CALL = "get_document_uri";
-    /** @hide */
+
+    @Hide
     public static final String GET_MEDIA_URI_CALL = "get_media_uri";
-    /** @hide */
+
+    @Hide
     public static final String REVOKE_URI_PERMISSION_CALL = "revoke_uri_permission";
-    /** @hide */
+
+    @Hide
     public static final String EXTRA_OLD_PATH = "old_path";
 
-    /** @hide */
+    @Hide
     public static final String ENSURE_PROVIDERS_CALL = "ensure_providers_call";
 
-    /** @hide */
+    @Hide
     public static final String GET_REDACTED_MEDIA_URI_CALL = "get_redacted_media_uri";
-    /** @hide */
+
+    @Hide
     public static final String GET_REDACTED_MEDIA_URI_LIST_CALL = "get_redacted_media_uri_list";
-    /** @hide */
+
+    @Hide
     public static final String EXTRA_URI_LIST = "uri_list";
-    /** @hide */
+
+    @Hide
     public static final String QUERY_ARG_REDACTED_URI = "android:query-arg-redacted-uri";
 
-    /** @hide */
+    @Hide
     public static final String EXTRA_URI = "uri";
-    /** @hide */
+
+    @Hide
     public static final String EXTRA_URI_PERMISSIONS = "uriPermissions";
 
-    /** @hide */
+    @Hide
     public static final String EXTRA_CLIP_DATA = "clip_data";
-    /** @hide */
+
+    @Hide
     public static final String EXTRA_CONTENT_VALUES = "content_values";
-    /** @hide */
+
+    @Hide
     public static final String EXTRA_RESULT = "result";
-    /** @hide */
+
+    @Hide
     public static final String EXTRA_FILE_DESCRIPTOR = "file_descriptor";
-    /** @hide */
+
+    @Hide
     public static final String EXTRA_LOCAL_PROVIDER = "local_provider";
-    /** @hide */
+
+    @Hide
     public static final String EXTRA_IS_STABLE_URIS_ENABLED = "is_stable_uris_enabled";
 
-    /** @hide */
+    @Hide
     public static final String IS_SYSTEM_GALLERY_CALL = "is_system_gallery";
-    /** @hide */
+
+    @Hide
     public static final String EXTRA_IS_SYSTEM_GALLERY_UID = "is_system_gallery_uid";
-    /** @hide */
+
+    @Hide
     public static final String EXTRA_IS_SYSTEM_GALLERY_RESPONSE = "is_system_gallery_response";
 
-    /** @hide */
+    @Hide
     public static final String IS_CURRENT_CLOUD_PROVIDER_CALL = "is_current_cloud_provider";
-    /** @hide */
+
+    @Hide
     public static final String IS_SUPPORTED_CLOUD_PROVIDER_CALL = "is_supported_cloud_provider";
-    /** @hide */
+
+    @Hide
     public static final String NOTIFY_CLOUD_MEDIA_CHANGED_EVENT_CALL =
             "notify_cloud_media_changed_event";
-    /** @hide */
+
+    @Hide
     public static final String SYNC_PROVIDERS_CALL = "sync_providers";
-    /** @hide */
+
+    @Hide
     public static final String GET_CLOUD_PROVIDER_CALL = "get_cloud_provider";
-    /** @hide */
+
+    @Hide
     public static final String GET_CLOUD_PROVIDER_RESULT = "get_cloud_provider_result";
-    /** @hide */
+
+    @Hide
     public static final String GET_CLOUD_PROVIDER_LABEL_CALL = "get_cloud_provider_label";
-    /** @hide */
+
+    @Hide
     public static final String SET_CLOUD_PROVIDER_RESULT = "set_cloud_provider_result";
-    /** @hide */
+
+    @Hide
     public static final String SET_CLOUD_PROVIDER_CALL = "set_cloud_provider";
-    /** @hide */
+
+    @Hide
     public static final String EXTRA_CLOUD_PROVIDER = "cloud_provider";
-    /** @hide */
+
+    @Hide
     public static final String EXTRA_CLOUD_PROVIDER_RESULT = "cloud_provider_result";
-    /** @hide */
+
+    @Hide
     public static final String GET_CLOUD_PROVIDER_DETAILS =
             "get_cloud_provider_details";
-    /** @hide */
+
+    @Hide
     public static final String GET_CLOUD_PROVIDER_DETAILS_RESULT =
             "get_cloud_provider_details_result";
-    /** @hide */
+
+    @Hide
     public static final String CREATE_SURFACE_CONTROLLER = "create_surface_controller";
 
-    /** @hide */
+    @Hide
     public static final String GRANT_MEDIA_READ_FOR_PACKAGE_CALL =
             "grant_media_read_for_package";
 
-    /** @hide */
+    @Hide
     public static final String REVOKE_READ_GRANT_FOR_PACKAGE_CALL =
             "revoke_media_read_for_package";
 
-    /** @hide */
+    @Hide
     public static final String REVOKED_ALL_READ_GRANTS_FOR_PACKAGE_CALL =
             "revoke_all_media_grants_for_package";
 
-    /** @hide */
+    @Hide
     public static final String BULK_UPDATE_OEM_METADATA_CALL = "bulk_update_oem_metadata";
 
-    /** @hide */
+    @Hide
     public static final String OPEN_FILE_CALL =
             "open_file_call";
 
-    /** @hide */
+    @Hide
     public static final String EXTRA_OPEN_FILE_REQUEST =
             "open_file_request";
 
-    /** @hide */
+    @Hide
     public static final String OPEN_ASSET_FILE_CALL =
             "open_asset_file_call";
 
-    /** @hide */
+    @Hide
     public static final String EXTRA_OPEN_ASSET_FILE_REQUEST =
             "open_asset_file_request";
 
-    /** @hide */
+    @Hide
     public static final String CREATE_CANCELLATION_SIGNAL_CALL =
             "create_cancellation_signal_call";
 
-    /** @hide */
+    @Hide
     public static final String CREATE_CANCELLATION_SIGNAL_RESULT =
             "create_cancellation_signal_result";
 
-    /** @hide */
+    @Hide
     public static final String USES_FUSE_PASSTHROUGH = "uses_fuse_passthrough";
-    /** @hide */
+
+    @Hide
     public static final String USES_FUSE_PASSTHROUGH_RESULT = "uses_fuse_passthrough_result";
-    /** @hide */
+
+    @Hide
     public static final String PICKER_MEDIA_INIT_CALL = "picker_media_init";
-    /** @hide */
+
+    @Hide
     public static final String PICKER_INTERNAL_SEARCH_MEDIA_INIT_CALL =
             "picker_internal_search_media_init";
-    /** @hide */
+
+    @Hide
     public static final String PICKER_MEDIA_SETS_INIT_CALL =
             "picker_media_sets_init_call";
-    /** @hide */
+
+    @Hide
     public static final String PICKER_MEDIA_IN_MEDIA_SET_INIT_CALL =
             "picker_media_in_media_set_init";
-    /** @hide */
+
+    @Hide
     public static final String PICKER_GET_SEARCH_PROVIDERS_CALL =
             "picker_internal_get_search_providers";
-    /** @hide */
+
+    @Hide
     public static final String PICKER_TRANSCODE_CALL = "picker_transcode";
-    /** @hide */
+
+    @Hide
     public static final String PICKER_TRANSCODE_RESULT = "picker_transcode_result";
-    /** @hide */
+
+    @Hide
     public static final String EXTRA_LOCAL_ONLY = "is_local_only";
-    /** @hide */
+
+    @Hide
     public static final String EXTRA_ALBUM_ID = "album_id";
-    /** @hide */
+
+    @Hide
     public static final String EXTRA_ALBUM_AUTHORITY = "album_authority";
-    /** @hide */
+
+    @Hide
     public static final String EXTRA_CALLING_PACKAGE_UID = "calling_package_uid";
+
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String SET_STABLE_URIS_FLAG =
             "set_stable_uris_flag";
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String RUN_IDLE_MAINTENANCE_FOR_STABLE_URIS =
             "idle_maintenance_for_stable_uris";
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String READ_BACKUP = "read_backup";
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String GET_OWNER_PACKAGE_NAME = "get_owner_package_name";
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String GET_BACKUP_FILES = "get_backup_files";
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String GET_RECOVERY_DATA = "get_recovery_data";
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String REMOVE_RECOVERY_DATA = "remove_recovery_data";
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String MEDIA_SERVICE_V2_CALL = "media_service_v2_call";
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String CREATE_DOCUMENTS_FOR_SEARCH_MEDIA_CALL =
             "create_documents_for_search_media_call";
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String DELETE_DOCUMENTS_FOR_SEARCH_MEDIA_CALL =
             "delete_documents_for_search_media_call";
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String RECOVER_DATA_CALL = "recover_data_call";
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String RESET_LEVEL_DB_AT_DEFAULT_VERSION_CALL =
             "reset_level_db_at_default_version_call";
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String ENSURE_LEVEL_DB_AT_LATEST_VERSION_CALL =
             "ensure_level_db_at_latest_version_call";
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String DELETE_BACKED_UP_FILE_PATHS = "delete_backed_up_file_paths";
 
-    /** @hide */
+    @Hide
     public static final String QUERY_FILE_ATTRS_FROM_LEVELDB = "query_file_attrs_from_leveldb";
 
-    /** @hide */
+    @Hide
     public static final String QUERY_ARG_MIME_TYPE = "android:query-arg-mime_type";
-    /** @hide */
+
+    @Hide
     public static final String QUERY_ARG_SIZE_BYTES = "android:query-arg-size_bytes";
-    /** @hide */
+
+    @Hide
     public static final String QUERY_ARG_ALBUM_ID = "android:query-arg-album_id";
-    /** @hide */
+
+    @Hide
     public static final String QUERY_ARG_ALBUM_AUTHORITY = "android:query-arg-album_authority";
 
     /**
@@ -497,25 +552,30 @@ public final class MediaStore {
      * delete will be skipped. Note especially that setting this to true, or omitting
      * the parameter altogether, will perform the default action, which is different
      * for different types of media.
-     * @hide
      */
+    @Hide
     public static final String PARAM_DELETE_DATA = "deletedata";
 
-    /** @hide */
+    @Hide
     public static final String PARAM_INCLUDE_PENDING = "includePending";
-    /** @hide */
+
+    @Hide
     public static final String PARAM_PROGRESS = "progress";
-    /** @hide */
+
+    @Hide
     public static final String PARAM_REQUIRE_ORIGINAL = "requireOriginal";
-    /** @hide */
+
+    @Hide
     public static final String PARAM_LIMIT = "limit";
 
-    /** @hide */
+    @Hide
     public static final int MY_USER_ID = UserHandle.myUserId();
-    /** @hide */
+
+    @Hide
     public static final int MY_UID = android.os.Process.myUid();
     // Stolen from: UserHandle#getUserId
-    /** @hide */
+
+    @Hide
     public static final int PER_USER_RANGE = 100000;
 
     private static final int PICK_IMAGES_MAX_LIMIT = 100;
@@ -525,36 +585,36 @@ public final class MediaStore {
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String FILE_PATH = "file_path";
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String PARENT_FILE_PATH = "parent_file_path";
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String MARK_FILE_AS_TRASHED = "mark_file_as_trashed";
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String MARK_FILE_AS_RESTORED = "mark_file_as_restored";
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static final String EXTRA_MEDIA_ITEMS = "media_items";
 
@@ -1161,7 +1221,7 @@ public final class MediaStore {
     public static final String EXTRA_PICK_IMAGES_LAUNCH_TAB =
             "android.provider.extra.PICK_IMAGES_LAUNCH_TAB";
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = { "PICK_IMAGES_TAB_" }, value = {
             PICK_IMAGES_TAB_ALBUMS,
@@ -1294,7 +1354,7 @@ public final class MediaStore {
     public static final String KEY_PICK_IMAGES_HIGHLIGHT_TYPE =
             "android.provider.media.key.PICK_IMAGES_HIGHLIGHT_TYPE";
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = { "PICK_IMAGES_HIGHLIGHT_TYPE_" }, value = {
             PICK_IMAGES_HIGHLIGHT_TYPE_COLLAPSED,
@@ -1327,7 +1387,7 @@ public final class MediaStore {
     @FlaggedApi(Flags.FLAG_ENABLE_PICKER_HIGHLIGHT_SEARCH_RESULTS_APIS)
     public static final int PICK_IMAGES_HIGHLIGHT_TYPE_EXPANDED = 1;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @StringDef(prefix = { "PICK_IMAGES_HIGHLIGHT_ALBUM_" }, value = {
             PICK_IMAGES_HIGHLIGHT_ALBUM_FAVORITES,
@@ -1586,9 +1646,8 @@ public final class MediaStore {
 
     /**
      * Flag used to set file mode in bundle for opening a document.
-     *
-     * @hide
      */
+    @Hide
     public static final String EXTRA_MODE = "android.provider.extra.MODE";
 
     /**
@@ -1619,9 +1678,8 @@ public final class MediaStore {
      * Flag that can be used to enable movement of media items on disk through
      * {@link ContentResolver#update} calls. This is typically true for
      * third-party apps, but false for system components.
-     *
-     * @hide
      */
+    @Hide
     public static final String QUERY_ARG_ALLOW_MOVEMENT = "android:query-arg-allow-movement";
 
     /**
@@ -1768,7 +1826,7 @@ public final class MediaStore {
     public static final String UPDATE_OEM_METADATA_PERMISSION =
             "com.android.providers.media.permission.UPDATE_OEM_METADATA";
 
-    /** @hide */
+    @Hide
     @IntDef(flag = true, prefix = { "MATCH_" }, value = {
             MATCH_DEFAULT,
             MATCH_INCLUDE,
@@ -1821,13 +1879,13 @@ public final class MediaStore {
         return setIncludePending(uri.buildUpon()).build();
     }
 
-    /** @hide */
+    @Hide
     @Deprecated
     public static @NonNull Uri.Builder setIncludePending(@NonNull Uri.Builder uriBuilder) {
         return uriBuilder.appendQueryParameter(PARAM_INCLUDE_PENDING, "1");
     }
 
-    /** @hide */
+    @Hide
     @Deprecated
     public static boolean getIncludePending(@NonNull Uri uri) {
         return uri.getBooleanQueryParameter(MediaStore.PARAM_INCLUDE_PENDING, false);
@@ -1905,9 +1963,8 @@ public final class MediaStore {
     /**
      * Called by the Mainline module to signal to {@link #AUTHORITY_LEGACY} that
      * data migration is starting.
-     *
-     * @hide
      */
+    @Hide
     public static void startLegacyMigration(@NonNull ContentResolver resolver,
             @NonNull String volumeName) {
         try {
@@ -1921,9 +1978,8 @@ public final class MediaStore {
      * Called by the Mainline module to signal to {@link #AUTHORITY_LEGACY} that
      * data migration is finished. The legacy provider may choose to perform
      * clean-up operations at this point, such as deleting databases.
-     *
-     * @hide
      */
+    @Hide
     public static void finishLegacyMigration(@NonNull ContentResolver resolver,
             @NonNull String volumeName) {
         try {
@@ -2662,8 +2718,8 @@ public final class MediaStore {
         /**
          * Constant used to broadcast internally that the update should not update
          * {@link GENERATION_MODIFIED}. This value should never be stored in the database.
-         * @hide
          */
+        @Hide
         public static final int GENERATION_MODIFIED_UNCHANGED = -1;
 
         /**
@@ -2969,7 +3025,7 @@ public final class MediaStore {
     public static final class DeletedFiles {
         private DeletedFiles() {}
 
-        /** @hide */
+        @Hide
         public static final String TABLE = "deleted_files";
 
         /**
@@ -3010,10 +3066,11 @@ public final class MediaStore {
      * work with multiple media file types in a single query.
      */
     public static final class Files {
-        /** @hide */
+
+        @Hide
         public static final String TABLE = "files";
 
-        /** @hide */
+        @Hide
         public static final Uri EXTERNAL_CONTENT_URI = getContentUri(VOLUME_EXTERNAL);
 
         /**
@@ -3040,19 +3097,19 @@ public final class MediaStore {
             return ContentUris.withAppendedId(getContentUri(volumeName), rowId);
         }
 
-        /** @hide */
+        @Hide
         @UnsupportedAppUsage
         public static Uri getMtpObjectsUri(@NonNull String volumeName) {
             return MediaStore.Files.getContentUri(volumeName);
         }
 
-        /** @hide */
+        @Hide
         @UnsupportedAppUsage
         public static final Uri getMtpObjectsUri(@NonNull String volumeName, long fileId) {
             return MediaStore.Files.getContentUri(volumeName, fileId);
         }
 
-        /** @hide */
+        @Hide
         @UnsupportedAppUsage
         public static final Uri getMtpReferencesUri(@NonNull String volumeName, long fileId) {
             return MediaStore.Files.getContentUri(volumeName, fileId);
@@ -3060,13 +3117,13 @@ public final class MediaStore {
 
         /**
          * Used to trigger special logic for directories.
-         * @hide
          */
+        @Hide
         public static final Uri getDirectoryUri(String volumeName) {
             return AUTHORITY_URI.buildUpon().appendPath(volumeName).appendPath("dir").build();
         }
 
-        /** @hide */
+        @Hide
         public static final Uri getContentUriForPath(String path) {
             return getContentUri(getVolumeName(new File(path)));
         }
@@ -3075,10 +3132,11 @@ public final class MediaStore {
          * File metadata columns.
          */
         public interface FileColumns extends MediaColumns {
+
             /**
              * The MTP storage ID of the file
-             * @hide
              */
+            @Hide
             @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
             @Deprecated
             // @Column(Cursor.FIELD_TYPE_INTEGER)
@@ -3086,8 +3144,8 @@ public final class MediaStore {
 
             /**
              * The MTP format code of the file
-             * @hide
              */
+            @Hide
             @UnsupportedAppUsage
             @Column(value = Cursor.FIELD_TYPE_INTEGER, readOnly = true)
             public static final String FORMAT = "format";
@@ -3176,8 +3234,8 @@ public final class MediaStore {
 
             /**
              * Constant indicating the count of {@link #MEDIA_TYPE} columns.
-             * @hide
              */
+            @Hide
             public static final int MEDIA_TYPE_COUNT = 7;
 
             /**
@@ -3190,32 +3248,32 @@ public final class MediaStore {
              * {@link ContentResolver}#insert and media scan operations. And,
              * the column will be used to identify if the file was previously
              * scanned.
-             * @hide
              */
+            @Hide
             // @Column(value = Cursor.FIELD_TYPE_INTEGER)
             public static final String _MODIFIER = "_modifier";
 
             /**
              * Constant for the {@link #_MODIFIER} column indicating
              * that the last modifier of the database row is FUSE operation.
-             * @hide
              */
+            @Hide
             public static final int _MODIFIER_FUSE = 1;
 
             /**
              * Constant for the {@link #_MODIFIER} column indicating
              * that the last modifier of the database row is explicit
              * {@link ContentResolver} operation from app.
-             * @hide
              */
+            @Hide
             public static final int _MODIFIER_CR = 2;
 
             /**
              * Constant for the {@link #_MODIFIER} column indicating
              * that the last modifier of the database row is a media scan
              * operation.
-             * @hide
              */
+            @Hide
             public static final int _MODIFIER_MEDIA_SCAN = 3;
 
             /**
@@ -3223,16 +3281,16 @@ public final class MediaStore {
              * that the last modifier of the database row is explicit
              * {@link ContentResolver} operation and is waiting for metadata
              * update.
-             * @hide
              */
+            @Hide
             public static final int _MODIFIER_CR_PENDING_METADATA = 4;
 
             /**
              * Constant for the {@link #_MODIFIER} column indicating that the last modifier of the
              * database is a schema update and the new metadata will be recomputed during idle
              * maintenance.
-             * @hide
              */
+            @Hide
             public static final int _MODIFIER_SCHEMA_UPDATE = 5;
 
             /**
@@ -3242,49 +3300,45 @@ public final class MediaStore {
              * seamlessly transcode the file and return transcoded file for
              * both file path and ContentResolver operations. This column tracks
              * the status of the transcoded file.
-             *
-             * @hide
              */
+            @Hide
             // @Column(value = Cursor.FIELD_TYPE_INTEGER)
             public static final String _TRANSCODE_STATUS = "_transcode_status";
 
             /**
              * Constant for the {@link #_TRANSCODE_STATUS} column indicating
              * that the transcode file if exists is empty or never transcoded.
-             * @hide
              */
+            @Hide
             public static final int TRANSCODE_EMPTY = 0;
 
             /**
              * Constant for the {@link #_TRANSCODE_STATUS} column indicating
              * that the transcode file if exists contains transcoded video.
-             * @hide
              */
+            @Hide
             public static final int TRANSCODE_COMPLETE = 1;
 
             /**
              * Indexed value of {@link MediaMetadataRetriever#METADATA_KEY_VIDEO_CODEC_TYPE}
              * extracted from the video file. This value be null for non-video files.
-             *
-             * @hide
              */
+            @Hide
             // @Column(value = Cursor.FIELD_TYPE_INTEGER)
             public static final String _VIDEO_CODEC_TYPE = "_video_codec_type";
 
             /**
              * Redacted Uri-ID corresponding to this DB entry. The value will be null if no
              * redacted uri has ever been created for this uri.
-             *
-             * @hide
              */
+            @Hide
             // @Column(value = Cursor.FIELD_TYPE_STRING, readOnly = true)
             public static final String REDACTED_URI_ID = "redacted_uri_id";
 
             /**
              * Indexed value of {@link UserIdInt} to which the file belongs.
-             *
-             * @hide
              */
+            @Hide
             // @Column(value = Cursor.FIELD_TYPE_INTEGER, readOnly = true)
             public static final String _USER_ID = "_user_id";
 
@@ -3295,35 +3349,31 @@ public final class MediaStore {
              * This is essential as {@link Images} collection can include
              * images of various formats like Motion Photos, GIFs etc, which
              * is not identifiable by {@link #MIME_TYPE}.
-             *
-             * @hide
              */
+            @Hide
             public static final String _SPECIAL_FORMAT = "_special_format";
 
             /**
              * Constant for the {@link #_SPECIAL_FORMAT} column indicating
              * that the file doesn't have any special format associated with it.
-             *
-             * @hide
              */
+            @Hide
             public static final int _SPECIAL_FORMAT_NONE =
                     CloudMediaProviderContract.MediaColumns.STANDARD_MIME_TYPE_EXTENSION_NONE;
 
             /**
              * Constant for the {@link #_SPECIAL_FORMAT} column indicating
              * that the file is a GIF file.
-             *
-             * @hide
              */
+            @Hide
             public static final int _SPECIAL_FORMAT_GIF =
                     CloudMediaProviderContract.MediaColumns.STANDARD_MIME_TYPE_EXTENSION_GIF;
 
             /**
              * Constant for the {@link #_SPECIAL_FORMAT} column indicating
              * that the file is a Motion Photo.
-             *
-             * @hide
              */
+            @Hide
             public static final int _SPECIAL_FORMAT_MOTION_PHOTO =
                     CloudMediaProviderContract.MediaColumns.
                             STANDARD_MIME_TYPE_EXTENSION_MOTION_PHOTO;
@@ -3331,9 +3381,8 @@ public final class MediaStore {
             /**
              * Constant for the {@link #_SPECIAL_FORMAT} column indicating
              * that the file is an Animated Webp.
-             *
-             * @hide
              */
+            @Hide
             public static final int _SPECIAL_FORMAT_ANIMATED_WEBP =
                     CloudMediaProviderContract.MediaColumns.
                             STANDARD_MIME_TYPE_EXTENSION_ANIMATED_WEBP;
@@ -3391,9 +3440,7 @@ public final class MediaStore {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     @FlaggedApi(Flags.FLAG_ENABLE_MEDIA_PROCESSING_SERVICE)
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(value = {
@@ -3406,7 +3453,7 @@ public final class MediaStore {
     public @interface MediaType {
     }
 
-    /** @hide */
+    @Hide
     public static class ThumbnailConstants {
         public static final int MINI_KIND = 1;
         public static final int FULL_SCREEN_KIND = 2;
@@ -3505,7 +3552,7 @@ public final class MediaStore {
             return ContentUris.withAppendedId(getContentUri(volumeName), id);
         }
 
-        /** @hide */
+        @Hide
         public static @NonNull Uri getContentUriForPath(@NonNull String path) {
             return getContentUri(getVolumeName(new File(path)));
         }
@@ -3523,8 +3570,8 @@ public final class MediaStore {
      *             find the actual {@link StorageVolume} for the given path, so
      *             only a vague guess is returned. Callers should use
      *             {@link StorageManager#getStorageVolume(File)} instead.
-     * @hide
      */
+    @Hide
     @Deprecated
     public static @NonNull String getVolumeName(@NonNull File path) {
         // Ideally we'd find the relevant StorageVolume, but we don't have a
@@ -4169,8 +4216,8 @@ public final class MediaStore {
 
             /**
              * The artist credited for the album that contains the audio file
-             * @hide
              */
+            @Hide
             @Column(value = Cursor.FIELD_TYPE_STRING, readOnly = true)
             public static final String ALBUM_ARTIST = "album_artist";
 
@@ -5001,8 +5048,8 @@ public final class MediaStore {
          *             {@link ContentResolver#loadThumbnail}, since it offers
          *             richer control over requested thumbnail sizes and
          *             cancellation behavior.
-         * @hide
          */
+        @Hide
         @Deprecated
         public static class Thumbnails implements BaseColumns {
             /**
@@ -5747,7 +5794,7 @@ public final class MediaStore {
         throw new IllegalArgumentException("Missing volume name: " + uri);
     }
 
-    /** @hide */
+    @Hide
     public static boolean isKnownVolume(@NonNull String volumeName) {
         if (VOLUME_INTERNAL.equals(volumeName)) return true;
         if (VOLUME_EXTERNAL.equals(volumeName)) return true;
@@ -5756,7 +5803,7 @@ public final class MediaStore {
         return false;
     }
 
-    /** @hide */
+    @Hide
     public static @NonNull String checkArgumentVolumeName(@NonNull String volumeName) {
         if (TextUtils.isEmpty(volumeName)) {
             throw new IllegalArgumentException();
@@ -5875,7 +5922,7 @@ public final class MediaStore {
         return getGeneration(context.getContentResolver(), volumeName);
     }
 
-    /** @hide */
+    @Hide
     public static long getGeneration(@NonNull ContentResolver resolver,
             @NonNull String volumeName) {
         final Bundle in = new Bundle();
@@ -6113,7 +6160,7 @@ public final class MediaStore {
         }
     }
 
-    /** @hide */
+    @Hide
     public static void resolvePlaylistMembers(@NonNull ContentResolver resolver,
             @NonNull Uri playlistUri) {
         final Bundle in = new Bundle();
@@ -6121,12 +6168,12 @@ public final class MediaStore {
         resolver.call(AUTHORITY, RESOLVE_PLAYLIST_MEMBERS_CALL, null, in);
     }
 
-    /** @hide */
+    @Hide
     public static void runIdleMaintenance(@NonNull ContentResolver resolver) {
         resolver.call(AUTHORITY, RUN_IDLE_MAINTENANCE_CALL, null, null);
     }
 
-    /** @hide */
+    @Hide
     public static void setStableUrisFlag(@NonNull ContentResolver resolver,
             @NonNull String volumeName, boolean isEnabled) {
         final Bundle extras = new Bundle();
@@ -6136,8 +6183,8 @@ public final class MediaStore {
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static void runIdleMaintenanceForStableUris(@NonNull ContentResolver resolver) {
         resolver.call(AUTHORITY, RUN_IDLE_MAINTENANCE_FOR_STABLE_URIS, null, null);
@@ -6145,8 +6192,8 @@ public final class MediaStore {
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static String readBackup(@NonNull ContentResolver resolver,
             String volumeName, String filePath) {
@@ -6158,8 +6205,8 @@ public final class MediaStore {
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static String getOwnerPackageName(@NonNull ContentResolver resolver, int ownerId) {
         Bundle bundle = resolver.call(AUTHORITY, GET_OWNER_PACKAGE_NAME, String.valueOf(ownerId),
@@ -6169,8 +6216,8 @@ public final class MediaStore {
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static void deleteBackedUpFilePaths(@NonNull ContentResolver resolver,
             String volumeName) {
@@ -6179,8 +6226,8 @@ public final class MediaStore {
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static String[] getBackupFiles(@NonNull ContentResolver resolver) {
         Bundle bundle = resolver.call(AUTHORITY, GET_BACKUP_FILES, null, null);
@@ -6189,8 +6236,8 @@ public final class MediaStore {
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static String[] getRecoveryData(@NonNull ContentResolver resolver) {
         Bundle bundle = resolver.call(AUTHORITY, GET_RECOVERY_DATA, null, null);
@@ -6199,8 +6246,8 @@ public final class MediaStore {
 
     /**
      * Only used for testing.
-     * @hide
      */
+    @Hide
     @VisibleForTesting
     public static void removeRecoveryData(@NonNull ContentResolver resolver) {
         resolver.call(AUTHORITY, REMOVE_RECOVERY_DATA, null, null);
@@ -6345,7 +6392,7 @@ public final class MediaStore {
         return out.getBoolean(EXTRA_CLOUD_PROVIDER_RESULT);
     }
 
-    /** @hide */
+    @Hide
     public static String getCurrentCloudProvider(@NonNull ContentResolver resolver) {
         try (ContentProviderClient client = resolver.acquireContentProviderClient(AUTHORITY)) {
             final Bundle out = client.call(GET_CLOUD_PROVIDER_CALL, /* arg */ null,
@@ -6359,9 +6406,8 @@ public final class MediaStore {
     /**
      * Grant {@link com.android.providers.media.MediaGrants} for the given package, for the
      * list of local (to the device) content uris. These must be valid picker uris.
-     *
-     * @hide
      */
+    @Hide
     public static void grantMediaReadForPackage(
             @NonNull Context context, int packageUid, List<Uri> uris) {
         final ContentResolver resolver = context.getContentResolver();
@@ -6380,9 +6426,8 @@ public final class MediaStore {
     /**
      * Revoke all {@link com.android.providers.media.MediaGrants} for the given package, for the
      * list of local (to the device) content uris.
-     *
-     * @hide
      */
+    @Hide
     public static void revokeAllMediaReadForPackages(
             @NonNull Context context, int packageUid) {
         final ContentResolver resolver = context.getContentResolver();
@@ -6403,9 +6448,8 @@ public final class MediaStore {
     /**
      * Revoke {@link com.android.providers.media.MediaGrants} for the given package, for the
      * list of local (to the device) content uris. These must be valid picker uris.
-     *
-     * @hide
      */
+    @Hide
     public static void revokeMediaReadForPackages(
             @NonNull Context context, int packageUid, @NonNull List<Uri> uris) {
         Objects.requireNonNull(uris);

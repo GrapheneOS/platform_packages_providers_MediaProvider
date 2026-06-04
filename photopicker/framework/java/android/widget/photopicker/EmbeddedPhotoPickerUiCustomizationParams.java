@@ -17,6 +17,7 @@
 package android.widget.photopicker;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.os.Build;
 import android.os.Parcel;
 import android.os.Parcelable;
@@ -56,7 +57,7 @@ public final class EmbeddedPhotoPickerUiCustomizationParams implements Parcelabl
      */
     public static final int ASPECT_RATIO_PORTRAIT_9_16 = 1;
 
-    /** @hide */
+    @Hide
     @IntDef({ASPECT_RATIO_UNDEFINED, ASPECT_RATIO_SQUARE_1_1, ASPECT_RATIO_PORTRAIT_9_16})
     @Retention(RetentionPolicy.SOURCE)
     public @interface AspectRatio {

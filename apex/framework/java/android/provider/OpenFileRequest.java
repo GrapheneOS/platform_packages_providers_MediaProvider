@@ -16,6 +16,7 @@
 
 package android.provider;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.net.Uri;
@@ -25,9 +26,8 @@ import android.os.Parcelable;
 /**
  * A request made from {@link MediaStore} to {@link com.android.providers.media.MediaProvider}
  * to open {@link android.os.ParcelFileDescriptor}
- *
- * @hide
  */
+@Hide
 public final class OpenFileRequest implements Parcelable {
 
     private final Uri mUri;

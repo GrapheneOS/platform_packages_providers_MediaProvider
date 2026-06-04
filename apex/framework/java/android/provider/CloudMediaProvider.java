@@ -48,6 +48,7 @@ import static android.provider.CloudMediaProviderContract.URI_PATH_SURFACE_CONTR
 
 import android.annotation.DurationMillisLong;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -174,9 +175,8 @@ public abstract class CloudMediaProvider extends ContentProvider {
 
     /**
      * Returns {@link Bundle} containing binder to {@link IAsyncContentProvider}.
-     *
-     * @hide
      */
+    @Hide
     @NonNull
     public final Bundle onGetAsyncContentProvider() {
         Bundle bundle = new Bundle();
@@ -1190,7 +1190,7 @@ public abstract class CloudMediaProvider extends ContentProvider {
      */
     public static final class CloudMediaSurfaceStateChangedCallback {
 
-        /** @hide */
+        @Hide
         @IntDef(flag = true, prefix = { "PLAYBACK_STATE_" }, value = {
                 PLAYBACK_STATE_BUFFERING,
                 PLAYBACK_STATE_READY,
@@ -1279,9 +1279,8 @@ public abstract class CloudMediaProvider extends ContentProvider {
 
         /**
          * Returns the underliying {@link IBinder} object.
-         *
-         * @hide
          */
+        @Hide
         public IBinder getIBinder() {
             return mCallback.asBinder();
         }
@@ -1289,9 +1288,8 @@ public abstract class CloudMediaProvider extends ContentProvider {
 
     /**
      * {@link Binder} object backing a {@link CloudMediaSurfaceController} instance.
-     *
-     * @hide
      */
+    @Hide
     public static class CloudMediaSurfaceControllerWrapper
             extends ICloudMediaSurfaceController.Stub {
 
@@ -1365,9 +1363,7 @@ public abstract class CloudMediaProvider extends ContentProvider {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     private class AsyncContentProviderWrapper extends IAsyncContentProvider.Stub {
 
         @Override

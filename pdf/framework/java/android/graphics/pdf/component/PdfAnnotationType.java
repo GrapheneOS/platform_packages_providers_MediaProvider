@@ -17,6 +17,7 @@
 package android.graphics.pdf.component;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.graphics.pdf.flags.Flags;
 
@@ -57,7 +58,7 @@ public final class PdfAnnotationType {
     // Todo: b/382036496 - Add stamp annotation class in a follow up cl
     public static final int STAMP = 3;
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({UNKNOWN, FREETEXT, HIGHLIGHT, STAMP})
     public @interface Type {

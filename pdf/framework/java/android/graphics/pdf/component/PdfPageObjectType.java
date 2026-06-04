@@ -17,6 +17,7 @@
 package android.graphics.pdf.component;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.graphics.pdf.flags.Flags;
 
@@ -53,7 +54,7 @@ public final class PdfPageObjectType {
     public static final int IMAGE = 3;
 
 
-    /** @hide */
+    @Hide
     @Retention(RetentionPolicy.SOURCE)
     @IntDef({UNKNOWN, TEXT, PATH, IMAGE})
     public @interface Type {

@@ -16,6 +16,7 @@
 
 package android.widget.photopicker;
 
+import android.annotation.Hide;
 import android.annotation.RequiresApi;
 import android.content.res.Configuration;
 import android.net.Uri;
@@ -37,9 +38,8 @@ import java.util.List;
  * as the delegate
  *
  * @see EmbeddedPhotoPickerSession
- *
- * @hide
  */
+@Hide
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class EmbeddedPhotoPickerSessionWrapper implements EmbeddedPhotoPickerSession,
         IBinder.DeathRecipient {

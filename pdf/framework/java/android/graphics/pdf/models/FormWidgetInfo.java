@@ -18,6 +18,7 @@ package android.graphics.pdf.models;
 
 import android.annotation.FlaggedApi;
 import android.annotation.FloatRange;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -91,9 +92,8 @@ public final class FormWidgetInfo implements Parcelable {
 
     /**
      * Creates a new instance
-     *
-     * @hide
      */
+    @Hide
     public FormWidgetInfo(
             @WidgetType int widgetType,
             int widgetIndex,
@@ -328,9 +328,8 @@ public final class FormWidgetInfo implements Parcelable {
 
     /**
      * Represents the type of a form widget
-     *
-     * @hide
      */
+    @Hide
     @IntDef({
             WIDGET_TYPE_UNKNOWN,
             WIDGET_TYPE_PUSHBUTTON,

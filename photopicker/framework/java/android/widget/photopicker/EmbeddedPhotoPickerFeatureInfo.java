@@ -22,6 +22,7 @@ import static android.provider.MediaStore.PICK_IMAGES_HIGHLIGHT_TYPE_EXPANDED;
 import static java.util.Objects.requireNonNull;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -92,9 +93,7 @@ public final class EmbeddedPhotoPickerFeatureInfo implements Parcelable {
     @FlaggedApi(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS)
     public static final int TAB_IMAGES = 1;
 
-    /**
-     * @hide
-     */
+    @Hide
     @IntDef({TAB_UNSET, TAB_ALBUMS, TAB_IMAGES})
     @Retention(RetentionPolicy.SOURCE)
     public @interface LaunchTab {}

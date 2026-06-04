@@ -20,6 +20,7 @@ import static android.graphics.pdf.component.PdfPageObjectType.IMAGE;
 import static android.graphics.pdf.component.PdfPageObjectType.PATH;
 import static android.graphics.pdf.component.PdfPageObjectType.TEXT;
 
+import android.annotation.Hide;
 import android.graphics.pdf.component.PdfPageObjectType;
 import android.graphics.pdf.flags.Flags;
 
@@ -30,9 +31,8 @@ import java.util.Set;
 
 /**
  * Utility class comprising of static methods to check correct constructor or method invocation.
- *
- * @hide
  */
+@Hide
 public final class Preconditions {
     private static final Set<Integer> VALID_TYPES = Flags.enableEditPdfPageObjects()
             ? new HashSet<>(Arrays.asList(TEXT, PATH, IMAGE))
