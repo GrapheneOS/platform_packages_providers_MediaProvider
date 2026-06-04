@@ -16,7 +16,6 @@
 
 #include "mediaprovider_jni_metrics.h"
 
-#include <regex>
 #include <string>
 
 #include "libfuse_jni/FuseUtils.h"
@@ -79,14 +78,10 @@ void MetricLogger::setVolumeFromPath(const std::string& path) {
 
     if (volumeName == mediaprovider::fuse::VOLUME_EXTERNAL_PRIMARY) {
         volume = VolumeType::EXTERNAL_PRIMARY;
+    } else if (volumeName == mediaprovider::fuse::VOLUME_INTERNAL || volumeName.empty()) {
+        volume = VolumeType::UNKNOWN;
     } else {
-        std::regex volumeRegex(R"(/storage/([a-zA-Z0-9-]+)/)");
-        std::smatch match;
-        if (std::regex_match(path, match, volumeRegex)) {
-            volume = VolumeType::EXTERNAL_PUBLIC;
-        } else {
-            volume = VolumeType::UNKNOWN;
-        }
+        volume = VolumeType::EXTERNAL_PUBLIC;
     }
 }
 

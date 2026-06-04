@@ -71,6 +71,12 @@ TEST(FuseUtilsTest, getVolumeNameFromPath) {
     EXPECT_EQ(getVolumeNameFromPath("/storage"), VOLUME_EXTERNAL_PRIMARY);
     EXPECT_EQ(getVolumeNameFromPath("/data/media/0/"), VOLUME_INTERNAL);
     EXPECT_EQ(getVolumeNameFromPath("/data/user_de/0/com.example.app/"), VOLUME_INTERNAL);
+
+    // New test cases for optimized implementation
+    EXPECT_EQ(getVolumeNameFromPath("/storage/1234-5678/"), "1234-5678");
+    EXPECT_EQ(getVolumeNameFromPath("/storage/1234-5678"), "");
+    EXPECT_EQ(getVolumeNameFromPath("/storage/1234-5678/DCIM/photo.jpg"), "1234-5678");
+    EXPECT_EQ(getVolumeNameFromPath("/storage/invalid_char@/"), "");
 }
 
 }  // namespace mediaprovider::fuse
