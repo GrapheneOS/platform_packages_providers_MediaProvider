@@ -16,6 +16,7 @@
 
 package com.android.photopicker.features.categorygrid
 
+import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.Pager
@@ -39,6 +40,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
@@ -62,14 +66,50 @@ constructor(
     private val mediaSetPagingConfig =
         PagingConfig(pageSize = MEDIA_SET_PAGE_SIZE, maxSize = MEDIA_SET_MAX_ITEMS_IN_MEMORY)
 
+    // The media set for which the content items are currently cached.
+    private var cachedMediaSet: Group.MediaSet? = null
+
+    // We use a SupervisorJob tied to the parent's Job so that:
+    // 1. Cancelling this child job/scope (on mediaset switch) does not cancel the parent ViewModel
+    // scope.
+    // 2. Cancelling the parent scope (on ViewModel clear) automatically cancels this child scope.
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+    var cacheJob = SupervisorJob(parent = scope.coroutineContext[Job])
+        private set
+
+    // A child scope combining parent context and the child Job. We cache flows in this scope
+    // to ensure that the caching coroutine launched by cachedIn() can be cancelled when the user
+    // switches mediasets, avoiding a coroutine leak.
+    private var cacheScope = CoroutineScope(scope.coroutineContext + cacheJob)
+
+    // The cached flow of media set content. We only keep the flow for the latest media set
+    // to limit memory usage (avoiding keeping a map of all media sets).
+    // This flow is cached in the cacheScope so that the paging state and loaded data
+    // are preserved when the Composable is disposed (e.g., during navigation to preview)
+    // and recreated when the user returns.
+    private var cachedFlow: Flow<PagingData<MediaGridItem>>? = null
+
     fun getMediaSetContentFlow(mediaSet: Group.MediaSet): Flow<PagingData<MediaGridItem>> {
-        return Pager(mediaSetPagingConfig) {
-                categoryDataService.getMediaSetContents(mediaSet, MEDIA_SET_PAGE_SIZE)
-            }
-            .flow
-            .toMediaGridItemFromMedia()
-            .insertMonthSeparators()
-            .cachedIn(scope)
+        if (mediaSet.id != cachedMediaSet?.id || mediaSet.authority != cachedMediaSet?.authority) {
+            // Cancel the previous child scope to clean up Paging caching coroutines
+            cacheScope.cancel()
+
+            // Recreate the job and scope for the new mediaset. Re-creation is required
+            // because a cancelled Job cannot be transitioned back to active state.
+            cacheJob = SupervisorJob(parent = scope.coroutineContext[Job])
+            cacheScope = CoroutineScope(scope.coroutineContext + cacheJob)
+
+            cachedFlow =
+                Pager(mediaSetPagingConfig) {
+                        categoryDataService.getMediaSetContents(mediaSet, MEDIA_SET_PAGE_SIZE)
+                    }
+                    .flow
+                    .toMediaGridItemFromMedia()
+                    .insertMonthSeparators()
+                    .cachedIn(cacheScope)
+            cachedMediaSet = mediaSet
+        }
+        return checkNotNull(cachedFlow) { "cachedFlow was not initialized" }
     }
 
     /**

@@ -94,8 +94,7 @@ fun MediaSetContentGrid(
         when (mediaset) {
             null -> {}
             else -> {
-                val mediasetItems =
-                    remember(mediaset) { viewModel.getMediaSetContentFlow(mediaset) }
+                val mediasetItems = viewModel.getMediaSetContentFlow(mediaset)
                 MediasetContentGrid(mediasetItems = mediasetItems, viewModel = viewModel)
             }
         }

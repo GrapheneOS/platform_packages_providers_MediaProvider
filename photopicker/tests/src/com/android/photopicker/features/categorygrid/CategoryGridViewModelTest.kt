@@ -47,7 +47,7 @@ class CategoryGridViewModelTest {
             val viewModel =
                 CategoryGridViewModel(this.backgroundScope, TestCategoryDataServiceImpl())
 
-            val flow = viewModel.getCategoriesAndAlbumsFlow()
+            val flow = viewModel.categoriesAndAlbumsFlow
             assertWithMessage("PagingData flow was null").that(flow).isNotNull()
 
             var emittedPagingData: PagingData<MediaGridItem>? = null
