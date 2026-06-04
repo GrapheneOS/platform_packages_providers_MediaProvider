@@ -1095,16 +1095,31 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
             // This is the label for the "Photos" tab in the picker.
             val photosTabLabel = resources.getString(R.string.photopicker_photos_nav_button_label)
 
-            val node = composeTestRule.onNodeWithText(photosTabLabel, useUnmergedTree = true)
-            node.assertIsDisplayed()
-            val initialColor = node.extractTextColor()
-
-            // Create new configuration which will update theme to dark
-            val newConfig = Configuration(getTestableContext().resources.configuration)
-            newConfig.uiMode = Configuration.UI_MODE_NIGHT_YES
-            session.notifyConfigurationChanged(newConfig)
+            // 1. Force the initial configuration to Light Mode to establish a known baseline.
+            // Using bitwise operations safely preserves the device type bits.
+            val baseConfig = Configuration(getTestableContext().resources.configuration)
+            baseConfig.uiMode =
+                (baseConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                    Configuration.UI_MODE_NIGHT_NO
+            session.notifyConfigurationChanged(baseConfig)
             advanceTimeBy(100)
 
+            val node = composeTestRule.onNodeWithText(photosTabLabel, useUnmergedTree = true)
+            node.assertIsDisplayed()
+
+            // Extract the color now that we are guaranteed to be in Light Mode
+            val initialColor = node.extractTextColor()
+
+            // 2. Create a new configuration and switch the theme to Dark Mode.
+            // Again, using bitwise operations to safely update the bitmask.
+            val darkConfig = Configuration(getTestableContext().resources.configuration)
+            darkConfig.uiMode =
+                (darkConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                    Configuration.UI_MODE_NIGHT_YES
+            session.notifyConfigurationChanged(darkConfig)
+            advanceTimeBy(100)
+
+            // Extract the color now that we are guaranteed to be in Dark Mode
             val finalColor = node.extractTextColor()
 
             assertWithMessage("Expected text colors to change on theme change")
