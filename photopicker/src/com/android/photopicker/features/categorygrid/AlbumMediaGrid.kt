@@ -141,9 +141,6 @@ private fun AlbumMediaGrid(
             else -> false
         }
 
-    val isEmbedded =
-        LocalPhotopickerConfiguration.current.runtimeEnv == PhotopickerRuntimeEnv.EMBEDDED
-
     val host = LocalEmbeddedState.current?.host
     // Container encapsulating the album title followed by the album content in the form of a
     // grid, the content also includes date and month separators.
@@ -158,18 +155,23 @@ private fun AlbumMediaGrid(
                 val localConfig = LocalConfiguration.current
                 val emptyStatePadding =
                     remember(localConfig) { (localConfig.screenHeightDp * .20).dp }
-                val isVideoOnlyMimeType =
-                    LocalPhotopickerConfiguration.current.hasOnlyVideoMimeTypes()
+                val configuration = LocalPhotopickerConfiguration.current
+                val isVideoOnlyMimeType = configuration.hasOnlyVideoMimeTypes()
                 val (title, body, icon) = getEmptyStateContentForAlbum(album, isVideoOnlyMimeType)
                 EmptyState(
                     modifier =
-                        if (SdkLevel.isAtLeastU() && isEmbedded && host != null) {
-                            // In embedded no need to give extra top padding to make empty
-                            // state title and body clearly visible in collapse mode (small view)
-                            Modifier.fillMaxWidth()
-                        } else {
-                            // Provide 20% of screen height as empty space above
-                            Modifier.fillMaxWidth().padding(top = emptyStatePadding)
+                        when (configuration.runtimeEnv) {
+                            PhotopickerRuntimeEnv.DESKTOP -> Modifier.fillMaxSize()
+                            PhotopickerRuntimeEnv.EMBEDDED -> {
+                                if (SdkLevel.isAtLeastU() && host != null) {
+                                    Modifier.fillMaxWidth()
+                                } else {
+                                    Modifier.fillMaxWidth().padding(top = emptyStatePadding)
+                                }
+                            }
+                            PhotopickerRuntimeEnv.ACTIVITY -> {
+                                Modifier.fillMaxWidth().padding(top = emptyStatePadding)
+                            }
                         },
                     icon = icon,
                     title = title,

@@ -857,8 +857,16 @@ fun EmptySearchResult(
             )
         }
 
+    val configuration = LocalPhotopickerConfiguration.current
     EmptyState(
-        modifier = modifier.fillMaxWidth().padding(top = emptyStatePadding),
+        modifier =
+            when (configuration.runtimeEnv) {
+                PhotopickerRuntimeEnv.DESKTOP -> modifier.fillMaxSize()
+                PhotopickerRuntimeEnv.EMBEDDED,
+                PhotopickerRuntimeEnv.ACTIVITY -> {
+                    modifier.fillMaxWidth().padding(top = emptyStatePadding)
+                }
+            },
         icon = Icons.Outlined.HideImage,
         title = stringResource(R.string.photopicker_search_result_empty_state_title),
         body = bodyText,

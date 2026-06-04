@@ -253,6 +253,7 @@ class MainActivity : Hilt_MainActivity() {
                                     if (isLocationMetadataFeatureEnabled) {
                                         locationMetadataViewModel.persistLocationSharingChoice()
                                     }
+                                    setResult(RESULT_CANCELED)
                                     finish()
                                 }
                             },
@@ -276,6 +277,7 @@ class MainActivity : Hilt_MainActivity() {
                                     if (isLocationMetadataFeatureEnabled) {
                                         locationMetadataViewModel.persistLocationSharingChoice()
                                     }
+                                    setResult(RESULT_CANCELED)
                                     finish()
                                 }
                             },
