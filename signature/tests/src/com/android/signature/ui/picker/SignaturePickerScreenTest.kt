@@ -41,7 +41,6 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -62,7 +61,6 @@ class SignaturePickerScreenTest {
     val composeTestRule = createAndroidComposeRule<HiltTestActivity>()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val testDispatcher = StandardTestDispatcher()
 
     private val signatureDao: SignatureDao =
         Mockito.mock(SignatureDao::class.java).apply {
@@ -85,7 +83,7 @@ class SignaturePickerScreenTest {
 
     @Test
     fun signaturePickerScreen_populatedList_displaysSignatures() =
-        runTest(testDispatcher) {
+        runTest {
             val signature1 = Signature(id = "1", type = Signature.TYPE_TYPED, textData = "Sig 1")
             val signature2 = Signature(id = "2", type = Signature.TYPE_TYPED, textData = "Sig 2")
             whenever(signatureDao.getAllSignatureIds()).thenReturn(
@@ -133,7 +131,7 @@ class SignaturePickerScreenTest {
 
     @Test
     fun signaturePickerScreen_selectSignature_triggersCallback() =
-        runTest(testDispatcher) {
+        runTest {
             val signature = Signature(id = "1", type = Signature.TYPE_TYPED, textData = "Sig 1")
             whenever(signatureDao.getAllSignatureIds()).thenReturn(flowOf(listOf("1")))
             whenever(signatureDao.getSignatureById("1")).thenReturn(signature)
@@ -159,7 +157,7 @@ class SignaturePickerScreenTest {
 
     @Test
     fun signaturePickerScreen_deleteSignature_showsDialog() =
-        runTest(testDispatcher) {
+        runTest {
             val signature = Signature(id = "1", type = Signature.TYPE_TYPED, textData = "Sig 1")
             whenever(signatureDao.getAllSignatureIds()).thenReturn(flowOf(listOf("1")))
             whenever(signatureDao.getSignatureById("1")).thenReturn(signature)
@@ -194,7 +192,7 @@ class SignaturePickerScreenTest {
 
     @Test
     fun signaturePickerScreen_confirmDelete_deletesSignature() =
-        runTest(testDispatcher) {
+        runTest {
             val signature = Signature(id = "1", type = Signature.TYPE_TYPED, textData = "Sig 1")
             whenever(signatureDao.getAllSignatureIds()).thenReturn(flowOf(listOf("1")))
             whenever(signatureDao.getSignatureById("1")).thenReturn(signature)
@@ -232,7 +230,7 @@ class SignaturePickerScreenTest {
 
     @Test
     fun signaturePickerScreen_dismissDelete_hidesDialog() =
-        runTest(testDispatcher) {
+        runTest {
             val signature = Signature(id = "1", type = Signature.TYPE_TYPED, textData = "Sig 1")
             whenever(signatureDao.getAllSignatureIds()).thenReturn(flowOf(listOf("1")))
             whenever(signatureDao.getSignatureById("1")).thenReturn(signature)
@@ -270,7 +268,7 @@ class SignaturePickerScreenTest {
 
     @Test
     fun signaturePickerScreen_drawnSignature_displaysImage() =
-        runTest(testDispatcher) {
+        runTest {
             // Create dummy bitmap data
             val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
             val stream = ByteArrayOutputStream()
@@ -303,7 +301,7 @@ class SignaturePickerScreenTest {
 
     @Test
     fun signaturePickerScreen_scrollableList() =
-        runTest(testDispatcher) {
+        runTest {
             // Create enough signatures to overflow the screen
             val signatures =
                 List(20) { i ->
@@ -341,7 +339,7 @@ class SignaturePickerScreenTest {
 
     @Test
     fun signaturePickerScreen_newSignature_scrollsToItem() =
-        runTest(testDispatcher) {
+        runTest {
             val signatures =
                 List(20) { i ->
                     Signature(id = "$i", type = Signature.TYPE_TYPED, textData = "Signature $i")
@@ -387,7 +385,7 @@ class SignaturePickerScreenTest {
 
     @Test
     fun signaturePickerScreen_unknownSignature_displaysErrorIndicator() =
-        runTest(testDispatcher) {
+        runTest {
             val signature = Signature(id = "1", type = Signature.TYPE_UNKNOWN)
             whenever(signatureDao.getAllSignatureIds()).thenReturn(flowOf(listOf("1")))
             whenever(signatureDao.getSignatureById("1")).thenReturn(signature)
