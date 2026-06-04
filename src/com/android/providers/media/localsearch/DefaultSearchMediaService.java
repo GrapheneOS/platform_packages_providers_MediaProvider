@@ -35,6 +35,7 @@ import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
 
 import com.android.modules.utils.build.SdkLevel;
+import com.android.providers.media.flags.Flags;
 
 /**
  * Default implementation of {@link SearchMediaService} that performs local media search using
@@ -104,7 +105,7 @@ public class DefaultSearchMediaService extends SearchMediaService {
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     public boolean onCheckSemanticSearchSupport() {
         boolean isODIServiceAvailable = false;
-        if (SdkLevel.isAtLeastC()) {
+        if (Flags.enableMediaLabelProcessing() && SdkLevel.isAtLeastC()) {
             isODIServiceAvailable =
                     (this.getSystemService(OnDeviceIntelligenceManager.class) != null);
         }
