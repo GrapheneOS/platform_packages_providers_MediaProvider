@@ -91,6 +91,7 @@ import dagger.hilt.android.scopes.ActivityRetainedScoped
 import javax.inject.Inject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
@@ -246,16 +247,8 @@ class MainActivity : Hilt_MainActivity() {
                     if (photopickerConfiguration.runtimeEnv == PhotopickerRuntimeEnv.DESKTOP) {
                         PhotopickerDesktop(
                             onDismissRequest = {
-                                // User dismisses the Desktop window (e.g., Back button).
-                                // Intercept the exit to save the location preference before closing
-                                // the Activity.
-                                lifecycleScope.launch {
-                                    if (isLocationMetadataFeatureEnabled) {
-                                        locationMetadataViewModel.persistLocationSharingChoice()
-                                    }
-                                    setResult(RESULT_CANCELED)
-                                    finish()
-                                }
+                                setResult(RESULT_CANCELED)
+                                finish()
                             },
                             onMediaSelectionConfirmed = {
                                 lifecycleScope.launch {
@@ -270,16 +263,8 @@ class MainActivity : Hilt_MainActivity() {
                     } else {
                         PhotopickerAppWithBottomSheet(
                             onDismissRequest = {
-                                // User dismisses the Bottom Sheet (Swipe down or Back button).
-                                // Intercept the exit to safely wait to save the location preference
-                                // before finishing the Activity.
-                                lifecycleScope.launch {
-                                    if (isLocationMetadataFeatureEnabled) {
-                                        locationMetadataViewModel.persistLocationSharingChoice()
-                                    }
-                                    setResult(RESULT_CANCELED)
-                                    finish()
-                                }
+                                setResult(RESULT_CANCELED)
+                                finish()
                             },
                             onMediaSelectionConfirmed = {
                                 lifecycleScope.launch {
@@ -385,6 +370,19 @@ class MainActivity : Hilt_MainActivity() {
     override fun finish() {
         reportSessionInfo()
         super.finish()
+    }
+
+    override fun onStop() {
+        super.onStop()
+
+        if (isLocationMetadataFeatureEnabled) {
+            // Launch on an independent scope.
+            // The Activity's lifecycleScope might be cancelled immediately
+            // after onStop if the app is being swiped from recents.
+            CoroutineScope(background).launch {
+                locationMetadataViewModel.persistLocationSharingChoice()
+            }
+        }
     }
 
     /** Dispatches an event to log all the final state details of the picker */
@@ -502,12 +500,6 @@ class MainActivity : Hilt_MainActivity() {
      */
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     suspend fun onMediaSelectionConfirmed() {
-
-        // When the user confirms their selection, safely save their
-        // location sharing preference to the database before closing the activity.
-        if (isLocationMetadataFeatureEnabled) {
-            locationMetadataViewModel.persistLocationSharingChoice()
-        }
 
         val snapshot = selection.get().snapshot()
         var selection = snapshot

@@ -283,6 +283,79 @@ class LocationMetadataViewModelTest {
             .isEqualTo(0)
     }
 
+    @Test
+    fun testPersistLocationSharingChoice_skipsRedundantWrite_afterSuccessfulWrite() = runTest {
+        val viewModel =
+            createViewModelWithConfig(this, managerOverride = testLocationSharingManager) { config
+                ->
+                config.setCaller("com.android.test.package", 12345, "Test Package")
+            }
+
+        // 1. User toggles the location button to TRUE
+        viewModel.updateLocationButtonStatus(true)
+
+        // 2. Perform the first save
+        viewModel.persistLocationSharingChoice()
+        advanceTimeBy(100)
+
+        // Verify the first write succeeded and saved the correct value
+        assertWithMessage("First save should write to the database")
+            .that(testLocationSharingManager.invokeCount)
+            .isEqualTo(1)
+        assertWithMessage("First save should have recorded TRUE")
+            .that(testLocationSharingManager.savedChoice)
+            .isTrue()
+
+        // 3. Try to persist again without changing the state (e.g. user goes to home screen again)
+        viewModel.persistLocationSharingChoice()
+        advanceTimeBy(100)
+
+        // Verify the second write was skipped because the internal tracker was updated
+        assertWithMessage("Second save should be skipped because the state hasn't changed")
+            .that(testLocationSharingManager.invokeCount)
+            .isEqualTo(1) // Still 1
+        assertWithMessage("The saved choice should remain TRUE")
+            .that(testLocationSharingManager.savedChoice)
+            .isTrue()
+    }
+
+    @Test
+    fun testPersistLocationSharingChoice_writesAgain_ifStateChanges() = runTest {
+        val viewModel =
+            createViewModelWithConfig(this, managerOverride = testLocationSharingManager) { config
+                ->
+                config.setCaller("com.android.test.package", 12345, "Test Package")
+            }
+
+        // 1. User sets the initial state to TRUE
+        viewModel.updateLocationButtonStatus(true)
+        viewModel.persistLocationSharingChoice()
+        advanceTimeBy(100)
+
+        // Verify the first write succeeded and saved the correct value
+        assertWithMessage("First save should write to the database")
+            .that(testLocationSharingManager.invokeCount)
+            .isEqualTo(1)
+        assertWithMessage("First save should have recorded TRUE")
+            .that(testLocationSharingManager.savedChoice)
+            .isTrue()
+
+        // 2. User changes their mind and toggles the button back to FALSE
+        viewModel.updateLocationButtonStatus(false)
+
+        // 3. Persist again
+        viewModel.persistLocationSharingChoice()
+        advanceTimeBy(100)
+
+        // Verify the second write occurred because the state was different
+        assertWithMessage("Second save should write to the database because state changed")
+            .that(testLocationSharingManager.invokeCount)
+            .isEqualTo(2)
+        assertWithMessage("Second save should have recorded the new choice FALSE")
+            .that(testLocationSharingManager.savedChoice)
+            .isFalse()
+    }
+
     // --- ACTION_PICK_IMAGES ---
 
     @Test
