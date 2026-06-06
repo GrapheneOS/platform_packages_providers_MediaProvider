@@ -25,6 +25,42 @@ public class ProcessingConstants {
 
     public static final int PROCESS_MEDIA_LABELS_TIMEOUT_SECONDS = 300;
 
+    /** Timeout (in seconds) for connecting to the MediaProcessingService. */
+    public static final int SERVICE_CONNECTION_TIMEOUT_SECONDS = 5;
+
+    /** Timeout (in seconds) for providing the requested media types for processing. */
+    public static final int GET_PROCESSING_REQUESTED_TIMEOUT_SECONDS = 1;
+
+    /** Timeout (in seconds) for fetching the processing batch size from the service. */
+    public static final int GET_PROCESSING_LIMIT_TIMEOUT_SECONDS = 1;
+
+    /** Timeout (in minutes) for location label processing task. */
+    public static final int LOCATION_LABEL_PROCESSING_TIMEOUT_MINUTES = 1;
+
+    /** Maximum number of media files allowed in one metadata processing batch. */
+    public static final int MAX_BATCH_SIZE_FOR_METADATA_PROCESSING = 500;
+
+    /** Number of media files to process for metadata labels in one batch. */
+    public static final int DEFAULT_METADATA_LABEL_PROCESSING_LIMIT = 100;
+
+    /** Maximum number of media files allowed in one location processing batch. */
+    public static final int MAX_BATCH_SIZE_FOR_LOCATION_PROCESSING = 100;
+
+    /** Number of media files to process for location labels in one batch. */
+    public static final int DEFAULT_LOCATION_LABEL_PROCESSING_LIMIT = 50;
+
+    /** Maximum number of media files allowed for media label processing in one batch. */
+    public static final int MAX_BATCH_SIZE_FOR_MEDIA_LABEL_PROCESSING = 50;
+
+    /** Number of media files to process for media labels in one batch. */
+    public static final int DEFAULT_MEDIA_LABEL_PROCESSING_LIMIT = 10;
+
+    /** Maximum number of stale documents to delete from AppSearch in one batch. */
+    public static final int DELETE_STALE_ROWS_FROM_APPSEARCH_LIMIT = 500;
+
+    /** Multiplier applied to the location batch size when retrying. */
+    public static final int RETRY_LOCATION_BATCH_MULTIPLIER = 2;
+
     private static final String NSFW_ANCHOR = "Explicit nudity and sexually suggestive content.";
     private static final String VIOLENCE_ANCHOR =
             "Graphic violence, blood, and severe injury content.";

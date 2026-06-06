@@ -38,9 +38,21 @@ import static com.android.providers.media.localsearch.MediaProcessingStatus.upda
 import static com.android.providers.media.localsearch.MediaProcessingStatus.updateLocationLabelStatus;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.updateMediaLabelStatus;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.updateMediaStatusUnsafe;
+import static com.android.providers.media.localsearch.ProcessingConstants.DEFAULT_LOCATION_LABEL_PROCESSING_LIMIT;
+import static com.android.providers.media.localsearch.ProcessingConstants.DEFAULT_METADATA_LABEL_PROCESSING_LIMIT;
+import static com.android.providers.media.localsearch.ProcessingConstants.DELETE_STALE_ROWS_FROM_APPSEARCH_LIMIT;
+import static com.android.providers.media.localsearch.ProcessingConstants.GET_PROCESSING_LIMIT_TIMEOUT_SECONDS;
+import static com.android.providers.media.localsearch.ProcessingConstants.GET_PROCESSING_REQUESTED_TIMEOUT_SECONDS;
+import static com.android.providers.media.localsearch.ProcessingConstants.LOCATION_LABEL_PROCESSING_TIMEOUT_MINUTES;
+import static com.android.providers.media.localsearch.ProcessingConstants.MAX_BATCH_SIZE_FOR_LOCATION_PROCESSING;
+import static com.android.providers.media.localsearch.ProcessingConstants.MAX_BATCH_SIZE_FOR_MEDIA_LABEL_PROCESSING;
+import static com.android.providers.media.localsearch.ProcessingConstants.MAX_BATCH_SIZE_FOR_METADATA_PROCESSING;
+import static com.android.providers.media.localsearch.ProcessingConstants.PROCESS_MEDIA_LABELS_TIMEOUT_SECONDS;
+import static com.android.providers.media.localsearch.ProcessingConstants.RETRY_LOCATION_BATCH_MULTIPLIER;
 import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHORS;
 import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHORS_DATE_TAKEN;
 import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHOR_VOLUME;
+import static com.android.providers.media.localsearch.ProcessingConstants.SERVICE_CONNECTION_TIMEOUT_SECONDS;
 import static com.android.providers.media.localsearch.ProcessingUtils.createAppSearchEmbeddingFromResponse;
 
 import android.content.ComponentName;
@@ -135,18 +147,6 @@ public class ProcessingHelper implements AutoCloseable {
     private static final String[] LOCATION_PROJECTION =
             new String[]{FileColumns._ID, LATITUDE, LONGITUDE, FileColumns.GENERATION_MODIFIED};
 
-    private static final int SERVICE_CONNECTION_TIMEOUT_SECONDS = 5;
-    private static final int GET_PROCESSING_REQUESTED_TIMEOUT_SECONDS = 1;
-    private static final int GET_PROCESSING_LIMIT_TIMEOUT_SECONDS = 1;
-    private static final int LOCATION_LABEL_PROCESSING_TIMEOUT_MINUTES = 1;
-    private static final int MAX_BATCH_SIZE_FOR_METADATA_PROCESSING = 500;
-    private static final int DEFAULT_METADATA_LABEL_PROCESSING_LIMIT = 100;
-    private static final int MAX_BATCH_SIZE_FOR_LOCATION_PROCESSING = 100;
-    private static final int DEFAULT_LOCATION_LABEL_PROCESSING_LIMIT = 50;
-    private static final int MAX_BATCH_SIZE_FOR_MEDIA_LABEL_PROCESSING = 50;
-    public static final int DEFAULT_MEDIA_LABEL_PROCESSING_LIMIT = 10;
-    private static final int DELETE_STALE_ROWS_FROM_APPSEARCH_LIMIT = 500;
-    private static final int RETRY_LOCATION_BATCH_MULTIPLIER = 2;
     /** The ranking expression to sort by date taken. */
     public static final String EXPR_RANKING_DATE_TAKEN =
             "maxOrDefault(getScorableProperty(\"" + MediaItem.SCHEMA_TYPE + "\", \""
@@ -1395,7 +1395,7 @@ public class ProcessingHelper implements AutoCloseable {
                 }
 
                 return mMediaProcessingService.processMedia(requests,
-                        ProcessingConstants.PROCESS_MEDIA_LABELS_TIMEOUT_SECONDS);
+                        PROCESS_MEDIA_LABELS_TIMEOUT_SECONDS);
             }
         } catch (Exception e) {
             Log.e(TAG, "Failed to generate embeddings for media files", e);
@@ -1607,7 +1607,7 @@ public class ProcessingHelper implements AutoCloseable {
 
             List<Long> missingIds = new ArrayList<>(fileIds);
             // Safety anchors are defined with negative fileId values and should be preserved.
-            missingIds.removeAll(ProcessingConstants.SAFETY_ANCHORS.keySet());
+            missingIds.removeAll(SAFETY_ANCHORS.keySet());
 
             if (missingIds.isEmpty()) {
                 Log.v(TAG, "No stale documents found to delete after filtering safety anchors.");
