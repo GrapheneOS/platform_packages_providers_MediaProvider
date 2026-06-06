@@ -15,6 +15,7 @@
  */
 package com.android.photopicker.core.embedded
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import com.android.photopicker.core.Background
@@ -22,14 +23,19 @@ import com.android.photopicker.core.banners.BannerManager
 import com.android.photopicker.core.configuration.ConfigurationManager
 import com.android.photopicker.core.events.Events
 import com.android.photopicker.core.features.FeatureManager
+import com.android.photopicker.core.network.NetworkMonitor
 import com.android.photopicker.core.selection.Selection
 import com.android.photopicker.core.user.UserMonitor
 import com.android.photopicker.data.DataService
 import com.android.photopicker.data.model.Media
-import com.android.photopicker.features.albumgrid.AlbumGridViewModel
+import com.android.photopicker.features.camera.CameraViewModel
 import com.android.photopicker.features.categorygrid.CategoryGridViewModel
 import com.android.photopicker.features.categorygrid.data.CategoryDataService
+import com.android.photopicker.features.datescrubber.DateScrubberViewModel
+import com.android.photopicker.features.datescrubber.data.DateScrubberDataService
 import com.android.photopicker.features.highlightmediaresults.HighlightMediaViewModel
+import com.android.photopicker.features.locationmetadata.LocationMetadataViewModel
+import com.android.photopicker.features.locationmetadata.LocationSharingManager
 import com.android.photopicker.features.photogrid.PhotoGridViewModel
 import com.android.photopicker.features.preparemedia.MediaPreparerViewModel
 import com.android.photopicker.features.preview.PreviewViewModel
@@ -37,6 +43,7 @@ import com.android.photopicker.features.profileselector.ProfileSelectorViewModel
 import com.android.photopicker.features.search.SearchViewModel
 import com.android.photopicker.features.search.data.SearchDataService
 import dagger.Lazy
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 
 /**
@@ -57,6 +64,7 @@ import kotlinx.coroutines.CoroutineDispatcher
  * This has the side-effect of having to manually wire up some dependencies for view models in the
  * embedded picker, but allows the Compose based UI to be unaware of how view models get resolved.
  *
+ * @property appContext
  * @property backgroundDispatcher
  * @property configurationManager
  * @property dataService
@@ -67,22 +75,24 @@ import kotlinx.coroutines.CoroutineDispatcher
  */
 @Suppress("UNCHECKED_CAST")
 class EmbeddedViewModelFactory(
+    @ApplicationContext private val appContext: Context,
     @Background val backgroundDispatcher: CoroutineDispatcher,
     val configurationManager: Lazy<ConfigurationManager>,
     val bannerManager: Lazy<BannerManager>,
+    val locationSharingManager: Lazy<LocationSharingManager>,
     val dataService: Lazy<DataService>,
     val searchDataService: Lazy<SearchDataService>,
     val categoryDataService: Lazy<CategoryDataService>,
+    val dateScrubberDataService: Lazy<DateScrubberDataService>,
     val events: Lazy<Events>,
     val featureManager: Lazy<FeatureManager>,
     val selection: Lazy<Selection<Media>>,
     val userMonitor: Lazy<UserMonitor>,
+    val networkMonitor: Lazy<NetworkMonitor>,
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         with(modelClass) {
             return when {
-                isAssignableFrom(AlbumGridViewModel::class.java) ->
-                    AlbumGridViewModel(null, selection.get(), dataService.get(), events.get()) as T
                 isAssignableFrom(MediaPreparerViewModel::class.java) ->
                     MediaPreparerViewModel(
                         null,
@@ -100,7 +110,7 @@ class EmbeddedViewModelFactory(
                         dataService.get(),
                         events.get(),
                         bannerManager.get(),
-                        configurationManager.get(),
+                        featureManager.get(),
                     )
                         as T
                 isAssignableFrom(PreviewViewModel::class.java) ->
@@ -131,6 +141,7 @@ class EmbeddedViewModelFactory(
                         selection.get(),
                         events.get(),
                         configurationManager.get(),
+                        bannerManager.get(),
                     )
                         as T
                 isAssignableFrom(CategoryGridViewModel::class.java) ->
@@ -145,6 +156,18 @@ class EmbeddedViewModelFactory(
                         as T
                 isAssignableFrom(HighlightMediaViewModel::class.java) ->
                     HighlightMediaViewModel(null, backgroundDispatcher, dataService.get()) as T
+                isAssignableFrom(DateScrubberViewModel::class.java) ->
+                    DateScrubberViewModel(null, dateScrubberDataService.get()) as T
+                isAssignableFrom(CameraViewModel::class.java) ->
+                    CameraViewModel(null, appContext, userMonitor.get()) as T
+                isAssignableFrom(LocationMetadataViewModel::class.java) ->
+                    LocationMetadataViewModel(
+                        null,
+                        backgroundDispatcher,
+                        configurationManager.get(),
+                        locationSharingManager.get(),
+                    )
+                        as T
                 else ->
                     throw IllegalArgumentException(
                         "Unknown ViewModel class: ${modelClass.simpleName}"

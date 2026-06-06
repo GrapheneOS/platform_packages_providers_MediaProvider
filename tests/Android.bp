@@ -193,7 +193,10 @@ android_test {
         "main_res",
         "res",
         "photopicker_res",
-    ],
+    ] + select(release_flag("RELEASE_MEDIA3_MIGRATION_FOR_MEDIAPROVIDER"), {
+        true: ["main_res_media3"],
+        default: ["main_res_exoplayer2"],
+    }),
 
     srcs: [
         ":framework-mediaprovider-sources",
@@ -203,12 +206,15 @@ android_test {
     ],
 
     libs: [
+        "mediaprovider_flags_java_lib",
         "android.test.base.stubs.system",
         "android.test.mock.stubs.system",
         "android.test.runner.stubs.system",
         "unsupportedappusage",
         "framework-mediaprovider.impl",
         "keepanno-annotations",
+        "framework",
+        "framework-res",
     ],
 
     jni_libs: [
@@ -218,6 +224,7 @@ android_test {
 
     static_libs: [
         "androidx.appcompat_appcompat",
+        "androidx.concurrent_concurrent-futures",
         "modules-utils-backgroundthread",
         "androidx.core_core",
         "androidx.test.rules",
@@ -226,6 +233,7 @@ android_test {
         "modules-utils-build",
         "truth",
         "com.google.android.material_material",
+        "compatibility-device-util-axt",
         "cts-install-lib",
         "androidx.test.espresso.core",
         "androidx.test.espresso.contrib",
@@ -241,7 +249,6 @@ android_test {
         "androidx.exifinterface_exifinterface",
         "androidx.work_work-runtime",
         "androidx.work_work-testing",
-        "exoplayer-mediaprovider-ui",
         "SettingsLibProfileSelector",
         "SettingsLibSelectorWithWidgetPreference",
         "SettingsLibTopIntroPreference",
@@ -250,10 +257,22 @@ android_test {
         "flag-junit",
         "androidx.media3.media3-common",
         "androidx.media3.media3-transformer",
+        "androidx.appsearch_appsearch",
+        "androidx.appsearch_appsearch-platform-storage",
         "junit",
         "android-support-test",
         "mockito-target-minus-junit4",
         "platform-compat-test-rules",
+    ] + select(release_flag("RELEASE_MEDIA3_MIGRATION_FOR_MEDIAPROVIDER"), {
+        true: [
+            "androidx.media3.media3-ui",
+            "androidx.media3.media3-exoplayer",
+        ],
+        default: ["exoplayer-mediaprovider-ui"],
+    }),
+
+    plugins: [
+        "androidx.appsearch_appsearch-compiler-plugin",
     ],
 
     certificate: "media",
@@ -279,7 +298,8 @@ android_test {
         ":MediaProviderTestAppWithUserSelectedPerms",
     ],
     per_testcase_directory: true,
-
+    jarjar_rules: "jarjar-rules.txt",
+    sdk_version: "core_current",
     min_sdk_version: "30",
 }
 

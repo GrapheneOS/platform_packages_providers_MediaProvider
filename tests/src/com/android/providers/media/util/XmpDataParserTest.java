@@ -69,6 +69,19 @@ public class XmpDataParserTest {
     }
 
     @Test
+    public void testContainer_GainmapVersion() throws Exception {
+        final Context context = InstrumentationRegistry.getInstrumentation().getContext();
+        try (InputStream in = context.getResources().openRawResource(R.raw.jpg_gainmap_xmp)) {
+            final ExifInterface exifInterface = new ExifInterface(in);
+            final XmpInterface xmp = XmpDataParser.createXmpInterface(exifInterface);
+
+            String version = xmp.getAttribute("http://ns.adobe.com/hdr-gain-map/1.0/",
+                    "Version");
+            assertThat(Float.parseFloat(version)).isEqualTo(1.0f);
+        }
+    }
+
+    @Test
     public void testContainer_ValidTags() throws Exception {
         final Context context = InstrumentationRegistry.getInstrumentation().getContext();
         try (InputStream in = context.getResources().openRawResource(R.raw.lg_g4_iso_800_dng)) {
@@ -168,6 +181,18 @@ public class XmpDataParserTest {
         final long[] expectedRanges = new long[]{289, 626};
         final long[] actualRanges = XmpDataParser.getRedactionRanges(exif).toArray();
         assertThat(actualRanges).isEqualTo(expectedRanges);
+    }
+
+    @Test
+    public void testRedactXmp_RemovesExifGpsAttributes() throws Exception {
+        final File file = stageMp4File(R.raw.gps_test_xmp);
+        final IsoInterface mp4 = IsoInterface.fromFile(file);
+
+        XmpInterface xmpInterface = XmpDataParser.createXmpInterface(mp4);
+        final String redactedXmp = new String(xmpInterface.getRedactedXmp());
+
+        assertThat(redactedXmp).doesNotContain("exif:GPSLatitude");
+        assertThat(redactedXmp).doesNotContain("exif:GPSLongitude");
     }
 
     @Test

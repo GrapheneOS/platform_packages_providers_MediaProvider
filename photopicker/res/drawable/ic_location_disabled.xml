@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (C) 2026 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <group
+      android:translateX="-27"
+      android:translateY="-23">
+    <path
+        android:fillColor="#000000"
+        android:pathData="M39,45C38.767,45 38.567,44.933 38.4,44.8C38.233,44.667 38.108,44.492 38.025,44.275C37.708,43.342 37.308,42.467 36.825,41.65C36.358,40.833 35.7,39.875 34.85,38.775C34,37.675 33.308,36.625 32.775,35.625C32.258,34.625 32,33.417 32,32C32,31.417 32.067,30.858 32.2,30.325C32.333,29.775 32.525,29.258 32.775,28.775L34.3,30.3C34.2,30.567 34.125,30.842 34.075,31.125C34.025,31.408 34,31.7 34,32C34,33.183 34.225,34.175 34.675,34.975C35.142,35.758 35.733,36.617 36.45,37.55C37.15,38.467 37.675,39.2 38.025,39.75C38.392,40.3 38.717,40.858 39,41.425C39.283,40.858 39.6,40.3 39.95,39.75C40.317,39.2 40.85,38.467 41.55,37.55L43,39C42.15,40.133 41.5,41.083 41.05,41.85C40.617,42.617 40.258,43.425 39.975,44.275C39.892,44.508 39.758,44.692 39.575,44.825C39.408,44.942 39.217,45 39,45ZM44.2,37.35L42.75,35.9C43.133,35.317 43.433,34.725 43.65,34.125C43.883,33.525 44,32.817 44,32C44,30.617 43.508,29.442 42.525,28.475C41.558,27.492 40.383,27 39,27C38.283,27 37.617,27.142 37,27.425C36.383,27.708 35.842,28.092 35.375,28.575L33.95,27.15C34.583,26.483 35.333,25.958 36.2,25.575C37.067,25.192 38,25 39,25C40.95,25 42.6,25.683 43.95,27.05C45.317,28.4 46,30.05 46,32C46,33.15 45.825,34.142 45.475,34.975C45.142,35.808 44.717,36.6 44.2,37.35ZM46.8,45.6L28.4,27.2L29.8,25.8L48.2,44.2L46.8,45.6ZM40.675,33.85C40.925,33.617 41.125,33.342 41.275,33.025C41.425,32.708 41.5,32.367 41.5,32C41.5,31.3 41.258,30.708 40.775,30.225C40.292,29.742 39.7,29.5 39,29.5C38.633,29.5 38.292,29.575 37.975,29.725C37.658,29.875 37.383,30.075 37.15,30.325L40.675,33.85Z"/>
+  </group>
+</vector>

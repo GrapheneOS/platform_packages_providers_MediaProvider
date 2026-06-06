@@ -69,6 +69,11 @@ public class SyncTracker {
     /**
      * Use this method to mark a picker sync future as complete. If this is not invoked within a
      * configured time limit, the future will automatically be set as done.
+     *
+     * <p>If the sync future has already been marked as complete (e.g., in case of duplicate
+     * completion in successful sync paths or early first-page completion), this call is a safe,
+     * idempotent no-op.
+     *
      * @param workRequestID the work request id of a picker sync.
      */
     public void markSyncCompleted(UUID workRequestID) {
@@ -80,7 +85,8 @@ public class SyncTracker {
                         "Marked sync future complete for work id: %s. Future map: %s",
                         workRequestID, mFutureMap));
             } else {
-                Log.w(TAG, String.format("Attempted to complete sync future that is not currently "
+                Log.d(TAG, String.format(
+                        "Sync future has already been completed or is not currently "
                                 + "tracked for work id: %s. Future map: %s",
                         workRequestID, mFutureMap));
             }

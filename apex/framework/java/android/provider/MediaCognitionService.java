@@ -19,6 +19,7 @@ package android.provider;
 import static java.lang.annotation.RetentionPolicy.SOURCE;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.SystemApi;
 import android.app.Service;
@@ -69,16 +70,12 @@ import java.util.List;
  * OEMs can specify the default MediaCognitionService through runtime resource overlay,
  * by setting value of the resource {@code config_default_media_cognition_service_package}.
  * The overlayable subset which has this resource is {@code MediaProviderConfig}
- *
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_MEDIA_COGNITION_SERVICE)
 public abstract class MediaCognitionService extends Service {
 
-    /**
-     * @hide
-     */
+    @Hide
     public static final String TAG = "MediaCognitionService";
 
     public static final String SERVICE_INTERFACE = "android.provider.MediaCognitionService";
@@ -109,8 +106,8 @@ public abstract class MediaCognitionService extends Service {
 
     /**
      * IntDef for bitmasks of ProcessingTypes
-     * @hide
      */
+    @Hide
     @IntDef(flag = true, value = {ProcessingTypes.IMAGE_OCR_LATIN,
             ProcessingTypes.IMAGE_LABEL})
     @Retention(SOURCE)
@@ -119,8 +116,8 @@ public abstract class MediaCognitionService extends Service {
 
     /**
      * IntDef for the values in ProcessingTypes. No bitmask.
-     * @hide
      */
+    @Hide
     @IntDef(value = {ProcessingTypes.IMAGE_OCR_LATIN,
             ProcessingTypes.IMAGE_LABEL})
     @Retention(SOURCE)

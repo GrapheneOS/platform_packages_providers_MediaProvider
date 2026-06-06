@@ -25,6 +25,7 @@ import static android.content.Intent.ACTION_PACKAGE_FULLY_REMOVED;
 import static com.android.providers.media.MediaProvider.BROADCAST_INTENT;
 import static com.android.providers.media.MediaProvider.CANCEL_WORK_AFTER_ENQUEUEING;
 import static com.android.providers.media.MediaProvider.IS_SCAN_VOLUME_CALL;
+import static com.android.providers.media.MediaProvider.PERFORM_CLEANUP;
 import static com.android.providers.media.MediaProvider.REMOVE_VOL_BEFORE_ENQUEUEING;
 import static com.android.providers.media.MediaProvider.VOLUME_NAME;
 import static com.android.providers.media.MediaProvider.WAIT_FOR_SCAN_COMPLETION;
@@ -45,13 +46,10 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Process;
 import android.os.SystemClock;
-import android.os.UserHandle;
 import android.os.storage.StorageManager;
 import android.os.storage.StorageVolume;
-import android.platform.test.annotations.RequiresFlagsEnabled;
-import android.platform.test.flag.junit.CheckFlagsRule;
-import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.MediaStore;
 
 import androidx.annotation.Nullable;
@@ -62,7 +60,6 @@ import androidx.work.WorkInfo;
 import junit.framework.Assert;
 
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 
 import java.io.File;
@@ -71,10 +68,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
-@RequiresFlagsEnabled(com.android.providers.media.flags.Flags.FLAG_ENABLE_MEDIA_SERVICE_V2)
 public class MediaServiceV2Test {
-    @Rule
-    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
     private Context mContext;
     private File mDownloadsDir;
 
@@ -104,6 +98,28 @@ public class MediaServiceV2Test {
             assertThat(result.getString(WORK_INFO_STATE))
                     .isEqualTo(WorkInfo.State.SUCCEEDED.toString());
             assertTrue(isFileScanned(testFile));
+        } finally {
+            testFile.delete();
+        }
+    }
+
+    @Test
+    public void testPerformCleanup() throws Exception {
+        File testFile = new File(mDownloadsDir,
+                "testImage_" + SystemClock.elapsedRealtimeNanos() + ".jpg");
+        stageNewFile(R.raw.test_image, testFile);
+
+        try {
+            Bundle extras = new Bundle();
+            extras.putString(VOLUME_NAME, MediaStore.VOLUME_EXTERNAL_PRIMARY);
+            extras.putBoolean(IS_SCAN_VOLUME_CALL, true);
+            extras.putBoolean(PERFORM_CLEANUP, true);
+
+            Bundle result = mContext.getContentResolver().call(MediaStore.AUTHORITY,
+                    MediaStore.MEDIA_SERVICE_V2_CALL, /* arg */ null, extras);
+
+            assertTrue(isFileScanned(testFile));
+            assertThat(result.getString(WORK_INFO_STATE)).isNull();
         } finally {
             testFile.delete();
         }
@@ -175,7 +191,7 @@ public class MediaServiceV2Test {
         broadcastIntent.setAction(action);
         broadcastIntent.setData(
                 Uri.fromParts("content", mContext.getPackageName(), /*fragment*/ null));
-        broadcastIntent.putExtra(Intent.EXTRA_UID, UserHandle.myUserId());
+        broadcastIntent.putExtra(Intent.EXTRA_UID, Process.myUid());
 
         // create work for action
         Bundle extras = new Bundle();

@@ -19,6 +19,7 @@ package android.provider;
 import static android.provider.CloudMediaProviderContract.EXTRA_ERROR_MESSAGE;
 import static android.provider.CloudMediaProviderContract.EXTRA_FILE_DESCRIPTOR;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.net.Uri;
 import android.os.Bundle;
@@ -32,9 +33,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-/**
- * @hide
- */
+@Hide
 public final class AsyncContentProvider {
 
     private static final long TIMEOUT_IN_MINUTES = 3L;

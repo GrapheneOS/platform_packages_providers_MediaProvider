@@ -58,6 +58,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.android.modules.utils.build.SdkLevel;
+import com.android.providers.media.flags.Flags;
 import com.android.providers.media.photopicker.PickerDataLayer;
 import com.android.providers.media.photopicker.data.PickerDbFacade;
 import com.android.providers.media.photopicker.data.model.UserId;
@@ -69,6 +70,7 @@ import java.io.FileNotFoundException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -78,6 +80,9 @@ import java.util.stream.Collectors;
  */
 public class PickerUriResolver {
     private static final String TAG = "PickerUriResolver";
+
+    private static final LocalUriMatcher sStaticUriMatcher =
+            new LocalUriMatcher(MediaStore.AUTHORITY);
 
     public static final String PICKER_SEGMENT = "picker";
 
@@ -111,6 +116,10 @@ public class PickerUriResolver {
             PICKER_INTERNAL_ALBUMS_LOCAL);
     // use this uid for when the uid is eventually going to be ignored or a test for invalid uid.
     public static final Integer DEFAULT_UID = -1;
+
+    public static final String ATTRIBUTE_SEPARATOR = ".";
+    public static final String ATTRIBUTE_KEY_VALUE_SEPARATOR = "-";
+    public static final String ATTRIBUTE_LOCATION = "location";
 
     private final Context mContext;
     private final PickerDbFacade mDbFacade;
@@ -312,23 +321,278 @@ public class PickerUriResolver {
 
     @VisibleForTesting
     Cursor queryPickerUri(Uri uri, String[] projection) {
-        String pickerSegmentType = getPickerSegmentType(uri);
+        String pickerSegment = getPickerSegment(uri);
         uri = unwrapProviderUri(uri);
-        return mDbFacade.queryMediaIdForApps(pickerSegmentType, uri.getHost(),
+        return mDbFacade.queryMediaIdForApps(pickerSegment, uri.getHost(),
                 uri.getLastPathSegment(), projection);
     }
 
-    private String getPickerSegmentType(Uri uri) {
-        switch (mLocalUriMatcher.matchUri(uri, /* allowHidden */ false)) {
-            case PICKER_ID:
-                return PICKER_SEGMENT;
-            case PICKER_GET_CONTENT_ID:
-                return PICKER_GET_CONTENT_SEGMENT;
-            case PICKER_TRANSCODED_ID:
-                return PICKER_TRANSCODED_SEGMENT;
+    /**
+     * Extracts the picker segment type from the given URI.
+     *
+     * <p>Picker URIs may have attributes in their picker segment (e.g., "picker.location-true"
+     * or "picker_transcoded.location-false"). This method returns the exact first segment of the
+     * URI to ensure these attributes are preserved and passed down to the Database Facade and
+     * FUSE layers.
+     *
+     * @param uri The URI to extract the segment type from.
+     * @return The picker segment type (potentially containing attributes),
+     * or {@code null} if it is not a picker URI.
+     */
+    private String getPickerSegment(Uri uri) {
+        final int match = mLocalUriMatcher.matchUri(uri, /* allowHidden */ false);
+        if (Flags.enablePhotopickerLocationMetadata()) {
+            if (match == PICKER_ID || match == PICKER_GET_CONTENT_ID
+                    || match == PICKER_TRANSCODED_ID) {
+                return uri.getPathSegments().get(getPickerSegmentIndexInPickerUri());
+            }
+        } else {
+            switch (match) {
+                case PICKER_ID:
+                    return PICKER_SEGMENT;
+                case PICKER_GET_CONTENT_ID:
+                    return PICKER_GET_CONTENT_SEGMENT;
+                case PICKER_TRANSCODED_ID:
+                    return PICKER_TRANSCODED_SEGMENT;
+            }
         }
 
         return null;
+    }
+
+    /**
+     * Returns the index of the picker segment in the URI path segments.
+     *
+     * @return The index of the picker segment
+     */
+    public static int getPickerSegmentIndexInPickerUri() {
+        return 0;
+    }
+
+    /**
+     * Checks if the URI has the Valid Picker segment.
+     *
+     * @param uri The URI to check.
+     * @return {@code true} if the URI has the Valid Picker segment, {@code false} otherwise.
+     */
+    public static boolean hasValidPickerSegment(@NonNull Uri uri) {
+        List<String> segments = uri.getPathSegments();
+        return segments != null
+                && !segments.isEmpty()
+                && isValidPickerUriSegment(
+                segments.get(getPickerSegmentIndexInPickerUri()));
+    }
+
+    /**
+     * Checks if the provided segment is a valid picker uri segment.
+     *
+     * @param rawPickerSegment The segment to check, potentially containing attributes.
+     * @return {@code true} if it matches a known picker segment, {@code false} otherwise.
+     */
+    public static boolean isValidPickerUriSegment(@Nullable String rawPickerSegment) {
+        final String pickerSegmentWithoutAttributes =
+                getPickerSegmentWithoutAttributes(rawPickerSegment);
+        return isBasePickerSegment(pickerSegmentWithoutAttributes);
+    }
+
+    /**
+     * Checks if the provided segment matches one of the valid base picker segments.
+     * This method expects the segment to be stripped of any attributes.
+     *
+     * @param pickerSegmentWithoutAttributes The clean picker segment (e.g., "picker",
+     *                                       "picker_get_content", or "picker_transcoded").
+     * @return {@code true} if it matches a base picker segment, {@code false} otherwise.
+     */
+    public static boolean isBasePickerSegment(@Nullable String pickerSegmentWithoutAttributes) {
+        return PICKER_SEGMENT.equals(pickerSegmentWithoutAttributes)
+                || PICKER_GET_CONTENT_SEGMENT.equals(pickerSegmentWithoutAttributes)
+                || PICKER_TRANSCODED_SEGMENT.equals(pickerSegmentWithoutAttributes);
+    }
+
+    /**
+     * Checks if the provided segment is a transcoded picker segment.
+     *
+     * <p>If the location metadata feature is enabled, the segment may contain dynamic attributes
+     * (e.g., "picker_transcoded.location-true"). This method strips any attributes before matching.
+     *
+     * @param rawPickerSegment The segment to check, potentially containing attributes.
+     * @return {@code true} if it matches the transcoded picker segment, {@code false} otherwise.
+     */
+    public static boolean isPickerTranscodedSegment(
+            @Nullable String rawPickerSegment) {
+        final String pickerSegmentWithoutAttributes =
+                getPickerSegmentWithoutAttributes(rawPickerSegment);
+        return PICKER_TRANSCODED_SEGMENT.equalsIgnoreCase(pickerSegmentWithoutAttributes);
+    }
+
+    /**
+     * Checks if the provided segment is a get content picker segment.
+     *
+     * <p>If the location metadata feature is enabled, the segment may contain dynamic attributes
+     * (e.g., "picker_get_content.location-true"). This method strips attributes before matching.
+     *
+     * @param rawPickerSegment The segment to check, potentially containing attributes.
+     * @return {@code true} if it matches the get content picker segment, {@code false} otherwise.
+     */
+    public static boolean isPickerGetContentSegment(
+            @Nullable String rawPickerSegment) {
+        final String pickerSegmentWithoutAttributes =
+                getPickerSegmentWithoutAttributes(rawPickerSegment);
+        return PICKER_GET_CONTENT_SEGMENT.equalsIgnoreCase(pickerSegmentWithoutAttributes);
+    }
+
+    /**
+     * Checks if the provided segment is an ACTION_PICK_IMAGES picker segment.
+     *
+     * <p>If the location metadata feature is enabled, the segment may contain dynamic attributes
+     * (e.g., "picker.location-true"). This method strips any attributes before matching.
+     *
+     * @param rawPickerSegment The segment to check, potentially containing attributes.
+     * @return {@code true} if it matches the ACTION_PICK_IMAGES picker segment,
+     * {@code false} otherwise.
+     */
+    public static boolean isActionPickImagesSegment(
+            @Nullable String rawPickerSegment) {
+        final String pickerSegmentWithoutAttributes =
+                getPickerSegmentWithoutAttributes(rawPickerSegment);
+        return PICKER_SEGMENT.equalsIgnoreCase(pickerSegmentWithoutAttributes);
+    }
+
+
+    /**
+     * Checks if the URI is a potential picker URI and strips any picker segment attributes
+     * appended to the base picker segment.
+     *
+     * <p>For example, if the incoming URI contains multiple picker segment attributes:
+     * {@code content://media/picker.attribute1-xxxx.attribute2-yyyy/0/com.example/media/123}
+     *
+     * <p>This method will strip the attributes and return the clean base URI:
+     * {@code content://media/picker/0/com.example/media/123}
+     *
+     * @param uri The incoming URI to parse.
+     * @return A clean URI stripped of its attributes, or the original URI if no attributes exist.
+     */
+    public static Uri getUriWithoutPickerSegmentAttributes(@NonNull Uri uri) {
+        // if it's not a potential picker uri , return original URI
+        if (!hasValidPickerSegment(uri)) {
+            return uri;
+        }
+
+        List<String> segments = uri.getPathSegments();
+        String firstSegment = segments.get(getPickerSegmentIndexInPickerUri());
+        String basePickerSegment = getPickerSegmentWithoutAttributes(firstSegment);
+
+        // If an attribute block exists, strip it out to rebuild a clean URI
+        if (!firstSegment.equals(basePickerSegment)) {
+            Uri.Builder builder = uri.buildUpon().path(null);
+            builder.appendPath(basePickerSegment);
+            for (int i = 1; i < segments.size(); i++) {
+                builder.appendPath(segments.get(i));
+            }
+
+            return builder.build();
+        }
+
+        return uri;
+    }
+
+    /**
+     * Extracts the base picker segment by removing any picker segment attributes.
+     * <p>For example, "picker.location-true" becomes "picker".
+     *
+     * @param rawPickerSegment The picker segment of a picker URI,
+     *                                    potentially containing attributes.
+     * @return The base picker segment without attributes, or the original segment if
+     *         no attributes exist.
+     */
+    @Nullable
+    public static String getPickerSegmentWithoutAttributes(
+            @Nullable String rawPickerSegment) {
+        if (rawPickerSegment == null) return null;
+
+        int attributeStartIndex = rawPickerSegment.indexOf(ATTRIBUTE_SEPARATOR);
+        if (attributeStartIndex > 0) {
+            return rawPickerSegment.substring(0, attributeStartIndex);
+        }
+
+        return rawPickerSegment;
+    }
+
+    /**
+     * Checks the picker segment for an explicit location sharing attribute.
+     * <p>It looks for ".location-true" or ".location-false" anywhere in the segment
+     * to support multiple dot-separated components.
+     *
+     * @param rawPickerSegment The picker segment of the picker URI,
+     *                                    potentially containing attributes.
+     * @return An Optional containing {@code true} if ".location-true" is present,
+     *         {@code false} if ".location-false" is present,
+     *         and an empty Optional if neither is present
+     */
+    public static Optional<Boolean> isLocationSharingEnabledInPickerSegment(
+            @Nullable String rawPickerSegment) {
+
+        if (rawPickerSegment == null) {
+            return Optional.empty();
+        }
+
+        if (rawPickerSegment.contains(ATTRIBUTE_SEPARATOR + ATTRIBUTE_LOCATION
+                + ATTRIBUTE_KEY_VALUE_SEPARATOR + "true")) {
+            return Optional.of(true);
+        } else if (rawPickerSegment.contains(ATTRIBUTE_SEPARATOR + ATTRIBUTE_LOCATION
+                + ATTRIBUTE_KEY_VALUE_SEPARATOR + "false")) {
+            return Optional.of(false);
+        }
+
+        return Optional.empty();
+    }
+
+    /**
+     * Determines whether location metadata (EXIF) should be redacted from the requested media file.
+     *
+     * <p>If the location metadata feature is enabled and the URI explicitly specifies the location
+     * sharing preference in its picker segment, the redaction decision strictly follows the
+     * user's explicit choice.
+     *
+     * <p>If the URI does not contain an explicit location attribute (e.g., legacy URIs) or the
+     * feature flag is disabled, it falls back to the default legacy behavior:
+     * <ul>
+     *   <li>{@code ACTION_PICK_IMAGES} and transcoded URIs are always redacted.</li>
+     *   <li>{@code ACTION_GET_CONTENT} URIs are redacted unless the calling app holds the
+     *       {@code ACCESS_MEDIA_LOCATION} permission.</li>
+     * </ul>
+     *
+     * @param rawPickerSegment The raw picker segment extracted from the URI, potentially
+     *                         containing attributes (e.g., "picker.location-true" or
+     *                         "picker_get_content").
+     * @param callingIdentity The identity of the original caller used to verify legacy permissions.
+     * @return {@code true} if the location metadata must be redacted, {@code false} otherwise.
+     */
+
+    public static boolean isPickerFileRedactionNeeded(
+            @NonNull String rawPickerSegment,
+            @Nullable LocalCallingIdentity callingIdentity) {
+
+        if (Flags.enablePhotopickerLocationMetadata()) {
+            // A true/false value indicates the location sharing segment is present in the URI.
+            // An empty Optional indicates no location sharing segment is present in the URI.
+            final Optional<Boolean> isLocationGranted =
+                    isLocationSharingEnabledInPickerSegment(rawPickerSegment);
+
+            if (isLocationGranted.isPresent()) {
+                // If explicitly set via the URI
+                return !isLocationGranted.get();
+            }
+            // Legacy fallback: If the attribute is missing (empty)
+            return !isPickerGetContentSegment(rawPickerSegment)
+                    || callingIdentity == null
+                    || isRedactionNeededForPickerUri(callingIdentity);
+        } else {
+            return rawPickerSegment.equalsIgnoreCase(PICKER_SEGMENT)
+                    || rawPickerSegment.equalsIgnoreCase(PICKER_TRANSCODED_SEGMENT)
+                    || callingIdentity == null
+                    || isRedactionNeededForPickerUri(callingIdentity);
+        }
     }
 
     /**
@@ -420,10 +684,22 @@ public class PickerUriResolver {
         }
 
         Set<Uri> accessibleUris = new HashSet<>();
-        // perform checks and filtration.
+        // Perform checks and filtration.
         for (String uriAsString : inputUris) {
             Uri uriForSelection = Uri.parse(uriAsString);
             try {
+                // Structural & Authority validation
+                if (!isValidPickerUri(uriForSelection)) {
+                    Log.d(TAG, "Filtering Uris for Selection: URI is not a valid picker URI: "
+                            + uriAsString);
+                    continue;
+                }
+
+                // User ID check
+                if (getUserId(uriForSelection) != UserHandle.myUserId()) {
+                    Log.d(TAG, "Uri doesn't map to the current user: " + uriAsString);
+                    continue;
+                }
                 // verify if the calling package have permission to the requested uri.
                 checkUriPermission(uriForSelection, /* pid */ -1, callingUid);
                 accessibleUris.add(uriForSelection);
@@ -436,7 +712,6 @@ public class PickerUriResolver {
         }
         return accessibleUris;
     }
-
     private SelectionIdsSegregationResult populateLocalAndCloudIdListsForSelection(
             Set<Uri> inputUris, String localProvider,
             String cloudProvider, boolean isLocalOnly) {
@@ -487,6 +762,28 @@ public class PickerUriResolver {
     }
 
     /**
+     * Checks if the given URI is a valid Picker URI.
+     *
+     * A valid picker Uri must satisfy:<br>
+     * -Scheme is "content" (ContentResolver.SCHEME_CONTENT)<br>
+     * -Authority must be {@code MediaStore.AUTHORITY}<br>
+     * -Path segments match one of valid picker URI patterns in LocalUriMatcher
+     */
+    public static boolean isValidPickerUri(@Nullable Uri uri) {
+        if (uri == null) {
+            return false;
+        }
+        if (!ContentResolver.SCHEME_CONTENT.equals(uri.getScheme())) {
+            return false;
+        }
+
+        int match = sStaticUriMatcher.matchUri(uri, /* allowHidden */ false);
+        return match == PICKER_ID
+                || match == PICKER_GET_CONTENT_ID || match == PICKER_TRANSCODED_ID;
+    }
+
+
+    /**
      * Unwraps picker uri for processing host and id.
      */
     public static Uri unwrapProviderUri(Uri uri) {
@@ -499,7 +796,7 @@ public class PickerUriResolver {
             throw new IllegalArgumentException("Unexpected picker provider URI: " + uri);
         }
 
-        // segments.get(0) == 'picker'
+        // segments.get(0) == 'picker', 'picker.location-true', etc.
         final String userId = segments.get(1);
         final String host = segments.get(2);
         segments = segments.subList(3, segments.size());
@@ -525,7 +822,7 @@ public class PickerUriResolver {
      *
      * @param uri The picker URI.
      */
-    static int getUserId(Uri uri) {
+    public static int getUserId(Uri uri) {
         // content://media/picker/<user-id>/<media-id>/...
         return Integer.parseInt(uri.getPathSegments().get(1));
     }
@@ -554,7 +851,12 @@ public class PickerUriResolver {
     }
 
     /**
-     * Checks if the caller has the required permission to require original for the picker URI.
+     * Checks if the caller has the required permission to use the {@code requireOriginal}
+     * query parameter for the given Photo Picker URI.
+     *
+     * @param uri The URI to check the permission.
+     * @param localCallingIdentity The identity of the caller to verify SDK and permissions.
+     * @throws UnsupportedOperationException if the caller lacks the required permissions.
      */
     public void checkPermissionForRequireOriginalQueryParam(Uri uri,
             LocalCallingIdentity localCallingIdentity) {
@@ -565,17 +867,91 @@ public class PickerUriResolver {
 
         // Check if requireOriginal is set
         if (Integer.parseInt(value) == 1) {
-            if (mLocalUriMatcher.matchUri(uri, /* allowHidden */ false) == PICKER_ID) {
-                throw new UnsupportedOperationException(
-                        "Require Original is not supported for Picker URI " + uri);
-            }
+            if (Flags.enablePhotopickerLocationMetadata()) {
+                checkRequireOriginalPermissionForLocationAwareUri(uri, localCallingIdentity);
+            } else {
+                if (mLocalUriMatcher.matchUri(uri, /* allowHidden */ false) == PICKER_ID) {
+                    throw new UnsupportedOperationException(
+                            "Require Original is not supported for Picker URI " + uri);
+                }
 
-            if (mLocalUriMatcher.matchUri(uri, /* allowHidden */ false) == PICKER_GET_CONTENT_ID
-                    && isRedactionNeededForPickerUri(localCallingIdentity)) {
-                throw new UnsupportedOperationException("Calling uid ( " + Binder.getCallingUid()
-                        + " ) does not have ACCESS_MEDIA_LOCATION permission for requesting "
-                        + "original file");
+                if (mLocalUriMatcher.matchUri(uri, /* allowHidden */ false) == PICKER_GET_CONTENT_ID
+                        && isRedactionNeededForPickerUri(localCallingIdentity)) {
+                    throw new UnsupportedOperationException(
+                            "Calling uid ( " + Binder.getCallingUid()
+                                    + " ) does not have ACCESS_MEDIA_LOCATION permission for"
+                                    + "requesting original file");
+                }
             }
+        }
+    }
+
+    /**
+     * Helper method to evaluate {@code requireOriginal} permissions when the location
+     * metadata feature is enabled.
+     */
+    private void checkRequireOriginalPermissionForLocationAwareUri(Uri uri,
+            LocalCallingIdentity localCallingIdentity) {
+        // Extract the raw segment which may contain dynamic attributes
+        String rawPickerSegment = getPickerSegment(uri);
+
+        // If not a recognized picker URI, return
+        if (rawPickerSegment == null) {
+            return;
+        }
+        // Clean the segment for routing,
+        String pickerSegmentWithoutAttributes =
+                getPickerSegmentWithoutAttributes(rawPickerSegment);
+
+        // A true/false value indicates the location sharing segment is present in the URI.
+        // An empty Optional indicates no location sharing segment is present in the URI.
+        final Optional<Boolean> isLocationGranted =
+                isLocationSharingEnabledInPickerSegment(rawPickerSegment);
+
+        // Delegate to the appropriate handler based on the base action type
+        if (PICKER_SEGMENT.equals(pickerSegmentWithoutAttributes)) {
+            checkPermissionForRequireOriginalQueryParamInPicker(uri, isLocationGranted);
+        }
+
+        if (PICKER_GET_CONTENT_SEGMENT.equals(pickerSegmentWithoutAttributes)) {
+            checkPermissionForRequireOriginalQueryParamInPickerGetContent(
+                    uri, isLocationGranted, localCallingIdentity);
+        }
+
+        if (PICKER_TRANSCODED_SEGMENT.equals(pickerSegmentWithoutAttributes)) {
+            // Original files are strictly blocked unless explicitly granted.
+            // To maintain backward compatibility, base transcoded URIs without
+            // attributes silently ignore the requireOriginal flag rather than
+            // throwing an exception.
+        }
+    }
+
+    /**
+     * Evaluates {@code requireOriginal} for {@code ACTION_PICK_IMAGES} URIs.
+     * <p>Original files are strictly blocked unless the user explicitly granted location
+     * sharing in the Picker UI.
+     */
+    private void checkPermissionForRequireOriginalQueryParamInPicker(Uri uri,
+            Optional<Boolean> isLocationGranted) {
+        // Block if the location attribute is not explicitly granted (i.e. empty or false)
+        if (!Optional.of(true).equals(isLocationGranted)) {
+            throw new UnsupportedOperationException(
+                    "Require original is only supported for Picker URIs when location sharing "
+                            + "is explicitly granted by the user. URI: " + uri);
+        }
+    }
+
+    /**
+     * Evaluates {@code requireOriginal} for {@code ACTION_GET_CONTENT} URIs.
+     * Access to the original file relies on the {@code ACCESS_MEDIA_LOCATION} permission.
+     */
+    private void checkPermissionForRequireOriginalQueryParamInPickerGetContent(Uri uri,
+            Optional<Boolean> isLocationGranted, LocalCallingIdentity localCallingIdentity) {
+        if (isLocationGranted.isEmpty() && isRedactionNeededForPickerUri(localCallingIdentity)) {
+            throw new UnsupportedOperationException(
+                    "Calling uid ( " + Binder.getCallingUid()
+                            + " ) does not have ACCESS_MEDIA_LOCATION permission for requesting "
+                            + "original file");
         }
     }
 

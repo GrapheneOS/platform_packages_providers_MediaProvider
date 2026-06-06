@@ -21,11 +21,17 @@
     <string name="photopicker_search_photos_placeholder_text" msgid="4193624269605283280">"Telusuri foto Anda"</string>
     <string name="photopicker_search_videos_placeholder_text" msgid="6373176950925263103">"Telusuri video Anda"</string>
     <string name="photopicker_search_clear_text" msgid="864128584605615045">"Hapus teks penelusuran"</string>
+    <string name="photopicker_search_voice_search_button_description" msgid="6125285733831487821">"Input suara"</string>
     <string name="photopicker_search_result_empty_state_title" msgid="5464851093908453867">"Tidak ditemukan hasil"</string>
     <string name="photopicker_search_result_empty_state_body" msgid="1732249539645056618">"Coba telusuri kata yang serupa"</string>
     <string name="photopicker_search_suggestions_text" msgid="1758802235973720586">"Saran"</string>
-    <string name="photopicker_search_disabled_hint" msgid="4049451515025551462">"Penelusuran nonaktif."</string>
-    <string name="photopicker_search_result_empty_state_message" msgid="2834353361038395730">"Coba telusuri kata yang serupa.\n\nHanya item yang dicadangkan yang akan muncul di hasil penelusuran Anda."</string>
+    <string name="photopicker_search_disabled_hint" msgid="8129227115118600974">"Penelusuran nonaktif"</string>
+    <string name="photopicker_search_result_empty_state_message_when_local_search_disabled" msgid="6417755971601455474">"Coba telusuri kata yang serupa.\n\nHanya foto dan video yang dicadangkan yang akan muncul di hasil penelusuran Anda."</string>
+    <string name="photopicker_search_result_empty_state_message_when_local_search_enabled" msgid="5992947606525069374">"Coba telusuri kata yang serupa"</string>
     <string name="photopicker_search_provider_placeholder_text" msgid="1336430915166074865">"Telusuri <xliff:g id="PROVIDER_NAME">%1$s</xliff:g>"</string>
     <string name="photopicker_search_with_provider_placeholder_text" msgid="1821869425999804589">"Telusuri dengan <xliff:g id="PROVIDER_NAME">%1$s</xliff:g>"</string>
+    <string name="photopicker_search_results_grid_content_description" msgid="5033811518404524691">"Petak hasil penelusuran"</string>
+    <string name="photopicker_banner_search_result_no_network_connection" msgid="1769836145678523602">"Hubungkan untuk memilih foto &amp; video Anda dari <xliff:g id="APP_NAME">%1$s</xliff:g>"</string>
+    <string name="photopicker_banner_search_result_no_network_title" msgid="5432357373862633740">"Memerlukan koneksi internet"</string>
+    <string name="photopicker_history_suggestion_delete_text" msgid="3014988744228807747">"Hapus"</string>
 </resources>

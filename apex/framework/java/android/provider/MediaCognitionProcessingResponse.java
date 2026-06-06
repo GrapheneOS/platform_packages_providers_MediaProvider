@@ -35,7 +35,6 @@ import java.util.List;
  * Use Builder class and setter functions like {@link Builder#setImageOcrLatin(String)}
  * to set results of cognition processing.
  * </p>
- * @hide
  */
 @SystemApi
 @FlaggedApi(Flags.FLAG_MEDIA_COGNITION_SERVICE)

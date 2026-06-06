@@ -17,15 +17,21 @@
 
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-    <string name="photopicker_search_placeholder_text" msgid="2056650487029735317">"Pesquisar"</string>
+    <string name="photopicker_search_placeholder_text" msgid="2056650487029735317">"Pesquise"</string>
     <string name="photopicker_search_photos_placeholder_text" msgid="4193624269605283280">"Pesquise nas suas fotos"</string>
     <string name="photopicker_search_videos_placeholder_text" msgid="6373176950925263103">"Pesquise nos seus vídeos"</string>
     <string name="photopicker_search_clear_text" msgid="864128584605615045">"Limpar texto da pesquisa"</string>
+    <string name="photopicker_search_voice_search_button_description" msgid="6125285733831487821">"Entrada de texto por voz"</string>
     <string name="photopicker_search_result_empty_state_title" msgid="5464851093908453867">"Nenhum resultado encontrado"</string>
     <string name="photopicker_search_result_empty_state_body" msgid="1732249539645056618">"Tente pesquisar palavras semelhantes"</string>
     <string name="photopicker_search_suggestions_text" msgid="1758802235973720586">"Sugestões"</string>
-    <string name="photopicker_search_disabled_hint" msgid="4049451515025551462">"Pesquisa desativada."</string>
-    <string name="photopicker_search_result_empty_state_message" msgid="2834353361038395730">"Tente pesquisar palavras semelhantes.\n\nApenas os itens salvos em backup vão aparecer nos resultados da pesquisa."</string>
-    <string name="photopicker_search_provider_placeholder_text" msgid="1336430915166074865">"Pesquisar <xliff:g id="PROVIDER_NAME">%1$s</xliff:g>"</string>
+    <string name="photopicker_search_disabled_hint" msgid="8129227115118600974">"Pesquisa desativada"</string>
+    <string name="photopicker_search_result_empty_state_message_when_local_search_disabled" msgid="6417755971601455474">"Tente pesquisar palavras parecidas.\n\nApenas as fotos e os vídeos salvos em backup vão aparecer nos resultados da pesquisa."</string>
+    <string name="photopicker_search_result_empty_state_message_when_local_search_enabled" msgid="5992947606525069374">"Tente pesquisar palavras parecidas"</string>
+    <string name="photopicker_search_provider_placeholder_text" msgid="1336430915166074865">"Pesquise no <xliff:g id="PROVIDER_NAME">%1$s</xliff:g>"</string>
     <string name="photopicker_search_with_provider_placeholder_text" msgid="1821869425999804589">"Pesquisar com <xliff:g id="PROVIDER_NAME">%1$s</xliff:g>"</string>
+    <string name="photopicker_search_results_grid_content_description" msgid="5033811518404524691">"Grade de resultados da pesquisa"</string>
+    <string name="photopicker_banner_search_result_no_network_connection" msgid="1769836145678523602">"Conecte-se para selecionar fotos e vídeos do app <xliff:g id="APP_NAME">%1$s</xliff:g>"</string>
+    <string name="photopicker_banner_search_result_no_network_title" msgid="5432357373862633740">"Você precisa ter uma conexão de internet"</string>
+    <string name="photopicker_history_suggestion_delete_text" msgid="3014988744228807747">"Excluir"</string>
 </resources>

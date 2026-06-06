@@ -52,6 +52,7 @@ import static android.text.format.DateUtils.HOUR_IN_MILLIS;
 import static android.text.format.DateUtils.MINUTE_IN_MILLIS;
 
 import static com.android.providers.media.backupandrestore.BackupAndRestoreUtils.BACKUP_COLUMNS;
+import static com.android.providers.media.flags.Flags.enableGainmapDetection;
 import static com.android.providers.media.flags.Flags.enableOemMetadata;
 import static com.android.providers.media.flags.Flags.enableOemMetadataUsingMimetype;
 import static com.android.providers.media.flags.Flags.indexMediaLatitudeLongitude;
@@ -127,6 +128,7 @@ import com.android.providers.media.flags.Flags;
 import com.android.providers.media.util.DatabaseUtils;
 import com.android.providers.media.util.ExifUtils;
 import com.android.providers.media.util.FileUtils;
+import com.android.providers.media.util.GainmapUtils;
 import com.android.providers.media.util.IsoInterface;
 import com.android.providers.media.util.LongArray;
 import com.android.providers.media.util.Metrics;
@@ -134,6 +136,8 @@ import com.android.providers.media.util.MimeUtils;
 import com.android.providers.media.util.SpecialFormatDetector;
 import com.android.providers.media.util.XmpDataParser;
 import com.android.providers.media.util.XmpInterface;
+
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -261,9 +265,9 @@ public class ModernMediaScanner implements MediaScanner {
     private final Set<String> mDrmMimeTypes = new ArraySet<>();
 
     /**
-     * Set of MIME types that should be considered for fetching OEM metadata.
+     * Set of Media types that should be considered for fetching OEM metadata.
      */
-    private Set<String> mOemSupportedMimeTypes;
+    private volatile Set<Integer> mOemSupportedMediaTypes;
 
     /**
      * Default OemMetadataService implementation package.
@@ -332,6 +336,7 @@ public class ModernMediaScanner implements MediaScanner {
             }
 
             Intent intent = new Intent(OemMetadataService.SERVICE_INTERFACE);
+            intent.setPackage(mDefaultOemMetadataServicePackage.get());
             ResolveInfo resolveInfo = mContext.getPackageManager().resolveService(intent,
                     PackageManager.MATCH_ALL);
             if (resolveInfo == null || resolveInfo.serviceInfo == null
@@ -345,7 +350,6 @@ public class ModernMediaScanner implements MediaScanner {
                 return;
             }
 
-            intent.setPackage(mDefaultOemMetadataServicePackage.get());
             mContext.bindService(intent, mServiceConnection, Context.BIND_AUTO_CREATE);
             mCountDownLatchForOemMetadataConnection.await(5, TimeUnit.SECONDS);
         } catch (Exception e) {
@@ -735,18 +739,20 @@ public class ModernMediaScanner implements MediaScanner {
             int[] countPerMediaType;
             try {
                 countPerMediaType = addUnknownIdsAndGetMediaTypeCount(queryArgs, scannedIds);
-            } catch (SQLiteBlobTooBigException e) {
-                // Catching SQLiteBlobTooBigException to avoid MP process crash. There can be two
-                // scenarios where SQLiteBlobTooBigException is thrown.
-                // First, where data read by cursor is more than 2MB size. In this case,
-                // next fill window request might try to read data which may not exist anymore due
-                // to a recent update after the last query.
-                // Second, when columns being read have total size of more than 2MB.
-                // We intend to solve for first scenario by querying MP again. If the initial
-                // failure was because of second scenario, a runtime exception will be thrown.
-                Log.e(TAG, "Encountered exception: ", e);
+            } catch (SQLiteBlobTooBigException | IllegalStateException e) {
+                // Catching these exceptions to avoid MP process crash.
+                // Both can be thrown when the data read by the cursor is larger than the 2MB
+                // window size and a subsequent window refill fails due to concurrent modifications.
+                Log.e(TAG, "Encountered exception during reconciliation: ", e);
                 mUnknownIds.clear();
-                countPerMediaType = addUnknownIdsAndGetMediaTypeCount(queryArgs, scannedIds);
+                try {
+                    countPerMediaType = addUnknownIdsAndGetMediaTypeCount(
+                            queryArgs, scannedIds);
+                } catch (SQLiteBlobTooBigException | IllegalStateException retryException) {
+                    Log.e(TAG, "Encountered exception during reconciliation again: ",
+                            retryException);
+                    return;
+                }
             } finally {
                 Trace.endSection();
             }
@@ -756,6 +762,7 @@ public class ModernMediaScanner implements MediaScanner {
             Trace.beginSection("Scanner.clean");
             try {
                 for (int i = 0; i < mUnknownIds.size(); i++) {
+                    mSignal.throwIfCanceled();
                     final long id = mUnknownIds.get(i);
                     if (LOGV) Log.v(TAG, "Cleaning " + id);
                     final Uri uri = MediaStore.Files.getContentUri(mVolumeName, id).buildUpon()
@@ -934,6 +941,7 @@ public class ModernMediaScanner implements MediaScanner {
         @Override
         public FileVisitResult visitFile(Path file, BasicFileAttributes attrs)
                 throws IOException {
+            mSignal.throwIfCanceled();
             if (LOGV) Log.v(TAG, "Visiting " + file);
             mFileCount++;
 
@@ -1062,11 +1070,8 @@ public class ModernMediaScanner implements MediaScanner {
                 }
 
                 if (enableOemMetadata()) {
-                    if (mOemSupportedMimeTypes == null) {
-                        mOemSupportedMimeTypes = getOemSupportedMimeTypes();
-                    }
-                    if (mOemSupportedMimeTypes.contains(actualMimeType)) {
-                        // If mime type is supported by OEM
+                    if (getOemSupportedMediaTypes().contains(actualMediaType)) {
+                        // If media type is supported by OEM
                         fetchOemMetadata(op, realFile, actualMimeType);
                     }
                 }
@@ -1075,6 +1080,24 @@ public class ModernMediaScanner implements MediaScanner {
                 maybeApplyPending();
             }
             return FileVisitResult.CONTINUE;
+        }
+
+        private Set<Integer> getOemSupportedMediaTypes() {
+            Set<Integer> result = mOemSupportedMediaTypes;
+            if (result == null) {
+                synchronized (this) {
+                    result = mOemSupportedMediaTypes;
+                    if (result == null) {
+                        Set<String> oemSupportedMimeTypes = getOemSupportedMimeTypes();
+                        result = new HashSet<>();
+                        for (String mimeType : oemSupportedMimeTypes) {
+                            result.add(MimeUtils.resolveMediaType(mimeType));
+                        }
+                        mOemSupportedMediaTypes = result;
+                    }
+                }
+            }
+            return result;
         }
 
         private void fetchOemMetadata(ContentProviderOperation.Builder op, File file,
@@ -1106,10 +1129,12 @@ public class ModernMediaScanner implements MediaScanner {
                     } else {
                         oemMetadata = mOemMetadataServiceWrapper.getOemCustomData(pfd);
                     }
-                    op.withValue(FileColumns.OEM_METADATA, oemMetadata.toString().getBytes());
+                    op.withValue(FileColumns.OEM_METADATA,
+                        new JSONObject(oemMetadata).toString().getBytes());
                     Log.v(TAG, "Fetched OEM metadata successfully");
                 } catch (Exception e) {
                     Log.w(TAG, "Failure in fetching OEM metadata", e);
+                    op.withValue(FileColumns.OEM_METADATA, null);
                 }
             } catch (Exception e) {
                 Log.w(TAG, "Failure in connecting to OEM metadata service", e);
@@ -1146,6 +1171,7 @@ public class ModernMediaScanner implements MediaScanner {
         @Override
         public FileVisitResult visitFileFailed(Path file, IOException exc)
                 throws IOException {
+            mSignal.throwIfCanceled();
             Log.w(TAG, "Failed to visit " + file + ": " + exc);
             return FileVisitResult.CONTINUE;
         }
@@ -1206,6 +1232,7 @@ public class ModernMediaScanner implements MediaScanner {
         }
 
         private void applyPending() {
+            mSignal.throwIfCanceled();
             // Bail early when nothing pending
             if (mPending.isEmpty()) return;
 
@@ -1741,48 +1768,63 @@ public class ModernMediaScanner implements MediaScanner {
     private @NonNull ContentProviderOperation.Builder scanItemImage(long existingId,
             File file, BasicFileAttributes attrs, String mimeType, int mediaType,
             String volumeName) {
-        final ContentProviderOperation.Builder op = newUpsert(volumeName, existingId);
-        withGenericValues(op, file, attrs, mimeType, mediaType);
+        android.os.Trace.beginSection("Scanner.scanItemImage");
+        try {
+            final ContentProviderOperation.Builder op = newUpsert(volumeName, existingId);
+            withGenericValues(op, file, attrs, mimeType, mediaType);
 
-        op.withValue(ImageColumns.DESCRIPTION, null);
+            op.withValue(ImageColumns.DESCRIPTION, null);
 
-        try (FileInputStream is = new FileInputStream(file)) {
-            final ExifInterface exif = new ExifInterface(is);
+            try (FileInputStream is = new FileInputStream(file)) {
+                final ExifInterface exif = new ExifInterface(is);
 
-            withResolutionValues(op, exif, file);
+                withResolutionValues(op, exif, file);
 
-            withOptionalValue(op, MediaColumns.DATE_TAKEN,
-                    parseOptionalDateTaken(exif, lastModifiedTime(file, attrs) * 1000));
-            withOptionalValue(op, MediaColumns.ORIENTATION,
-                    parseOptionalOrientation(exif.getAttributeInt(ExifInterface.TAG_ORIENTATION,
-                            ExifInterface.ORIENTATION_UNDEFINED)));
+                withOptionalValue(op, MediaColumns.DATE_TAKEN,
+                        parseOptionalDateTaken(exif, lastModifiedTime(file, attrs) * 1000));
+                withOptionalValue(op, MediaColumns.ORIENTATION,
+                        parseOptionalOrientation(exif.getAttributeInt(ExifInterface.TAG_ORIENTATION,
+                                ExifInterface.ORIENTATION_UNDEFINED)));
 
-            withOptionalValue(op, ImageColumns.DESCRIPTION,
-                    parseOptional(exif.getAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION)));
-            withOptionalValue(op, ImageColumns.EXPOSURE_TIME,
-                    parseOptional(exif.getAttribute(ExifInterface.TAG_EXPOSURE_TIME)));
-            withOptionalValue(op, ImageColumns.F_NUMBER,
-                    parseOptional(exif.getAttribute(ExifInterface.TAG_F_NUMBER)));
-            withOptionalValue(op, ImageColumns.ISO,
-                    parseOptional(exif.getAttribute(ExifInterface.TAG_ISO_SPEED_RATINGS)));
-            withOptionalValue(op, ImageColumns.SCENE_CAPTURE_TYPE,
-                    parseOptional(exif.getAttribute(ExifInterface.TAG_SCENE_CAPTURE_TYPE)));
+                withOptionalValue(op, ImageColumns.DESCRIPTION,
+                        parseOptional(exif.getAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION)));
+                withOptionalValue(op, ImageColumns.EXPOSURE_TIME,
+                        parseOptional(exif.getAttribute(ExifInterface.TAG_EXPOSURE_TIME)));
+                withOptionalValue(op, ImageColumns.F_NUMBER,
+                        parseOptional(exif.getAttribute(ExifInterface.TAG_F_NUMBER)));
+                withOptionalValue(op, ImageColumns.ISO,
+                        parseOptional(exif.getAttribute(ExifInterface.TAG_ISO_SPEED_RATINGS)));
+                withOptionalValue(op, ImageColumns.SCENE_CAPTURE_TYPE,
+                        parseOptional(exif.getAttribute(ExifInterface.TAG_SCENE_CAPTURE_TYPE)));
 
-            // TODO b/373352459 Latitude and Longitude for backup and restore
-            // Fill up the latitude and longitude columns
-            if (indexMediaLatitudeLongitude()) {
-                populateImageGeolocationCoordinates(op, exif);
+                // TODO b/373352459 Latitude and Longitude for backup and restore
+                // Fill up the latitude and longitude columns
+                if (indexMediaLatitudeLongitude()) {
+                    populateImageGeolocationCoordinates(op, exif);
+                }
+
+                // Also hunt around for XMP metadata
+                final XmpInterface xmp = XmpDataParser.createXmpInterface(exif);
+                withXmpValues(op, xmp, mimeType);
+
+                if (enableGainmapDetection()) {
+                    android.os.Trace.beginSection("Scanner.hasGainmap");
+                    try {
+                        boolean hasGainmap = GainmapUtils.hasGainmap(file, mimeType, xmp);
+                        op.withValue(ImageColumns.HAS_GAIN_MAP, hasGainmap ? 1 : 0);
+                    } finally {
+                        android.os.Trace.endSection();
+                    }
+                }
+
+                op.withValue(FileColumns._SPECIAL_FORMAT, SpecialFormatDetector.detect(exif, file));
+            } catch (Exception e) {
+                logTroubleScanning(file, e);
             }
-
-            // Also hunt around for XMP metadata
-            final XmpInterface xmp = XmpDataParser.createXmpInterface(exif);
-            withXmpValues(op, xmp, mimeType);
-
-            op.withValue(FileColumns._SPECIAL_FORMAT, SpecialFormatDetector.detect(exif, file));
-        } catch (Exception e) {
-            logTroubleScanning(file, e);
+            return op;
+        } finally {
+            android.os.Trace.endSection();
         }
-        return op;
     }
 
     private void populateImageGeolocationCoordinates(

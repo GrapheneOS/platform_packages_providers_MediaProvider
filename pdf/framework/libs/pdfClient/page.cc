@@ -18,6 +18,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <utils/page_object_hider.h>
 
 #include <algorithm>
 #include <limits>
@@ -89,7 +90,7 @@ Rectangle_i Page::Dimensions() const {
 
 void Page::Render(FPDF_BITMAP bitmap, FS_MATRIX transform, int clip_left, int clip_top,
                   int clip_right, int clip_bottom, int render_mode, int show_annot_types,
-                  bool render_form_fields) {
+                  bool render_form_fields, int hidePageObjectTypes) {
     std::unordered_set<int> types;
     for (auto renderFlag_annot : renderFlagsAnnotsMap) {
         if ((renderFlag_annot.first & show_annot_types) != 0) {
@@ -98,8 +99,15 @@ void Page::Render(FPDF_BITMAP bitmap, FS_MATRIX transform, int clip_left, int cl
             }
         }
     }
+    std::unordered_set<int> page_obj_types_to_hide;
+    for (auto renderFlag_pageObj : renderFlagsPageObjectsMap) {
+        if ((renderFlag_pageObj.first & hidePageObjectTypes) != 0) {
+            page_obj_types_to_hide.insert(renderFlag_pageObj.second);
+        }
+    }
     if (render_form_fields) types.insert(FPDF_ANNOT_WIDGET);
     pdfClient_utils::AnnotHider annot_hider(page_.get(), types);
+    pdfClient_utils::PageObjectHider page_object_hider(page_.get(), page_obj_types_to_hide);
     int renderFlags = FPDF_REVERSE_BYTE_ORDER;
     if (render_mode == RENDER_MODE_FOR_DISPLAY) {
         renderFlags |= FPDF_LCD_TEXT | FPDF_ANNOT;

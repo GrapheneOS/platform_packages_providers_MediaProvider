@@ -115,6 +115,7 @@ constexpr int MAX_USER_ID = UINT32_MAX / PER_USER_RANGE;
 const int MY_UID = getuid();
 const int MY_USER_ID = MY_UID / PER_USER_RANGE;
 const std::string MY_USER_ID_STRING(std::to_string(MY_UID / PER_USER_RANGE));
+const std::string LEVELDB_DELETED_FILES_PREFIX = "deleted-files-";
 
 // Regex copied from FileUtils.java in MediaProvider, but without media directory.
 const std::regex PATTERN_OWNED_PATH(
@@ -830,12 +831,14 @@ static void removeLevelDbConnection(struct fuse* fuse) {
         removeInstance(fuse, VOLUME_INTERNAL);
         removeInstance(fuse, OWNERSHIP_RELATION);
         removeInstance(fuse, VOLUME_EXTERNAL_PRIMARY);
+        removeInstance(fuse, LEVELDB_DELETED_FILES_PREFIX + VOLUME_EXTERNAL_PRIMARY);
     } else {
         // Return "C58E-1702" from the path like "/storage/C58E-1702"
         std::string volume_name = (fuse->path).substr(9);
         // Convert to lowercase
         std::transform(volume_name.begin(), volume_name.end(), volume_name.begin(), ::tolower);
         removeInstance(fuse, volume_name);
+        removeInstance(fuse, LEVELDB_DELETED_FILES_PREFIX + volume_name);
     }
     fuse->level_db_mutex.unlock();
 }
@@ -1539,7 +1542,8 @@ static void pf_link(fuse_req_t req, fuse_ino_t ino, fuse_ino_t new_parent,
 */
 
 static handle* create_handle_for_node(struct fuse* fuse, const string& path, int fd, uid_t uid,
-                                      uid_t transforms_uid, node* node, const RedactionInfo* ri,
+                                      uid_t transforms_uid, node* node,
+                                      std::unique_ptr<const RedactionInfo>&& ri,
                                       const bool allow_passthrough, const bool open_info_direct_io,
                                       int* keep_cache) {
     std::lock_guard<std::recursive_mutex> guard(fuse->lock);
@@ -1564,9 +1568,8 @@ static handle* create_handle_for_node(struct fuse* fuse, const string& path, int
         // require redaction so (2) implies (1)
         bool passthrough = !redaction_needed && transforms_complete;
         bool direct_io = open_info_direct_io && !passthrough;
-        handle = new struct handle(fd, ri, !direct_io /* cached */,
-                                   passthrough /* passthrough */, uid,
-                                   transforms_uid);
+        handle = new struct handle(fd, std::move(ri), !direct_io /* cached */,
+                                   passthrough /* passthrough */, uid, transforms_uid);
     } else {
         // Without fuse->passthrough, we don't want to use the FUSE VFS cache in two cases:
         // 1. When redaction is needed because app A with EXIF access might access
@@ -1595,8 +1598,8 @@ static handle* create_handle_for_node(struct fuse* fuse, const string& path, int
         } else {
             *keep_cache = transforms_complete;
         }
-        handle = new struct handle(fd, ri, !direct_io /* cached */, false /* passthrough */, uid,
-                                   transforms_uid);
+        handle = new struct handle(fd, std::move(ri), !direct_io /* cached */,
+                                   false /* passthrough */, uid, transforms_uid);
     }
 
     node->AddHandle(handle);
@@ -1738,7 +1741,7 @@ static void pf_open(fuse_req_t req, fuse_ino_t ino, struct fuse_file_info* fi) {
     // If is_fd_from_java==true, we disallow passthrough because the fd can be pointing to the
     // FUSE fs if gotten from another process
     const handle* h = create_handle_for_node(fuse, io_path, fd, result->uid, result->transforms_uid,
-                                             node, result->redaction_info.release(),
+                                             node, std::move(result->redaction_info),
                                              /* allow_passthrough */ !is_fd_from_java,
                                              open_info.direct_io, &keep_cache);
     fill_fuse_file_info(h, keep_cache, fi);
@@ -2415,8 +2418,9 @@ static void pf_create(fuse_req_t req,
     // to the file before all the EXIF content is written. We could special case reads before the
     // first close after a file has just been created.
     int keep_cache = 1;
+    std::unique_ptr<RedactionInfo> ri = std::make_unique<RedactionInfo>();
     const handle* h = create_handle_for_node(
-            fuse, child_path, fd, req->ctx.uid, 0 /* transforms_uid */, node, new RedactionInfo(),
+            fuse, child_path, fd, req->ctx.uid, 0 /* transforms_uid */, node, std::move(ri),
             /* allow_passthrough */ true, open_info.direct_io, &keep_cache);
     fill_fuse_file_info(h, keep_cache, fi);
 
@@ -2584,6 +2588,33 @@ void FuseDaemon::InvalidateFuseDentryCache(const std::string& path) {
         }
     } else {
         LOG(WARNING) << "FUSE daemon is inactive. Cannot invalidate dentry";
+    }
+}
+
+void FuseDaemon::MarkPathAsDeletedAndInvalidateFuseDentry(const std::string& path) {
+    LOG(VERBOSE) << "Marking path as deleted and invalidating FUSE dentry cache";
+    if (active.load(std::memory_order_acquire)) {
+        string name;
+        fuse_ino_t parent;
+        fuse_ino_t child;
+        {
+            std::lock_guard<std::recursive_mutex> guard(fuse->lock);
+            const node* node = node::LookupAbsolutePath(fuse->root, path);
+            if (node) {
+                name = node->GetName();
+                child = fuse->ToInode(const_cast<class node*>(node));
+                parent = fuse->ToInode(node->GetParent());
+                fuse->FromInode(child)->SetDeleted();
+            }
+        }
+
+        if (!name.empty()) {
+            std::thread t([=]() { fuse_inval(fuse->se, parent, child, name, path); });
+            t.detach();
+        }
+    } else {
+        LOG(WARNING) <<
+                "FUSE daemon is inactive. Cannot mark path as deleted and invalidate dentry";
     }
 }
 
@@ -2796,11 +2827,15 @@ void FuseDaemon::SetupLevelDbConnection(const std::string& instance_name) {
             "/data/media/" + MY_USER_ID_STRING + "/.transforms/recovery/leveldb-" + instance_name;
     leveldb::Options options;
     options.create_if_missing = true;
-    leveldb::DB* leveldb;
-    leveldb::Status status = leveldb::DB::Open(options, leveldbPath, &leveldb);
+
+    std::unique_ptr<leveldb::DB> leveldb_db_ptr;
+    leveldb::DB* raw_ptr = nullptr;
+    leveldb::Status status = leveldb::DB::Open(options, leveldbPath, &raw_ptr);
+    leveldb_db_ptr.reset(raw_ptr);
+
     if (status.ok()) {
         fuse->level_db_connection_map.insert(
-                std::pair<std::string, leveldb::DB*>(instance_name, leveldb));
+                std::make_pair(instance_name, leveldb_db_ptr.release()));
         LOG(INFO) << "Leveldb connection established for :" << instance_name;
     } else {
         LOG(ERROR) << "Leveldb connection failed for :" << instance_name
@@ -2818,6 +2853,8 @@ void FuseDaemon::SetupLevelDbInstances() {
         SetupLevelDbConnection(VOLUME_EXTERNAL_PRIMARY);
         // Create level db instance to store owner id to owner package name and vice versa relation
         SetupLevelDbConnection(OWNERSHIP_RELATION);
+        // Create level db instance to store deleted files
+        SetupLevelDbConnection(LEVELDB_DELETED_FILES_PREFIX + VOLUME_EXTERNAL_PRIMARY);
         fuse->level_db_mutex.unlock();
     }
 }
@@ -2827,6 +2864,8 @@ void FuseDaemon::SetupPublicVolumeLevelDbInstance(const std::string& volume_name
     fuse->level_db_mutex.lock();
     // Create level db instance for public volume
     SetupLevelDbConnection(volume_name);
+    // Create level db instance for deleted files of public volume
+    SetupLevelDbConnection(LEVELDB_DELETED_FILES_PREFIX + volume_name);
     fuse->level_db_mutex.unlock();
 }
 
@@ -2854,6 +2893,24 @@ void FuseDaemon::DeleteFromLevelDb(const std::string& key) {
     if (!status.ok()) {
         LOG(ERROR) << "Failure in leveldb delete for key: " << key
                    << " from volume:" << volume_name;
+    }
+    fuse->level_db_mutex.unlock();
+}
+
+void FuseDaemon::DeleteFromLevelDb(const std::string& instance_name, const std::string& key) {
+    fuse->level_db_mutex.lock();
+    if (!CheckLevelDbConnection(instance_name)) {
+        fuse->level_db_mutex.unlock();
+        LOG(ERROR) << "DeleteFromLevelDb: Missing leveldb connection for instance: "
+                   << instance_name;
+        return;
+    }
+
+    leveldb::Status status;
+    status = fuse->level_db_connection_map[instance_name]->Delete(leveldb::WriteOptions(), key);
+    if (!status.ok()) {
+        LOG(ERROR) << "Failure in leveldb delete for key: " << key
+                   << " from instance:" << instance_name;
     }
     fuse->level_db_mutex.unlock();
 }
@@ -2891,8 +2948,9 @@ std::vector<std::string> FuseDaemon::ReadFilePathsFromLevelDb(const std::string&
         return file_paths;
     }
 
-    leveldb::Iterator* it =
-            fuse->level_db_connection_map[volume_name]->NewIterator(leveldb::ReadOptions());
+    std::unique_ptr<leveldb::Iterator> it(
+            fuse->level_db_connection_map[volume_name]->NewIterator(leveldb::ReadOptions()));
+
     if (android::base::EqualsIgnoreCase(last_read_value, "")) {
         it->SeekToFirst();
     } else {
@@ -2910,26 +2968,29 @@ std::vector<std::string> FuseDaemon::ReadFilePathsFromLevelDb(const std::string&
 }
 
 std::string FuseDaemon::ReadBackedUpDataFromLevelDb(const std::string& filePath) {
-    fuse->level_db_mutex.lock();
-    std::string data = "";
     std::string volume_name = deriveVolumeName(filePath);
+    return ReadFromLevelDb(volume_name, filePath);
+}
+
+std::string FuseDaemon::ReadFromLevelDb(const std::string& volume_name, const std::string& key) {
+    std::string data = "";
+    fuse->level_db_mutex.lock();
     if (!CheckLevelDbConnection(volume_name)) {
         fuse->level_db_mutex.unlock();
-        LOG(ERROR) << "ReadBackedUpDataFromLevelDb: Missing leveldb connection.";
+        LOG(ERROR) << "ReadFromLevelDb: Missing leveldb connection.";
         return data;
     }
 
-    leveldb::Status status = fuse->level_db_connection_map[volume_name]->Get(
-            leveldb::ReadOptions(), filePath, &data);
+    leveldb::Status status =
+            fuse->level_db_connection_map[volume_name]->Get(leveldb::ReadOptions(), key, &data);
     fuse->level_db_mutex.unlock();
 
     if (status.IsNotFound()) {
         data = "";
-        LOG(VERBOSE) << "Key is not found in leveldb: " << filePath << " " << status.ToString();
+        LOG(VERBOSE) << "Key is not found in leveldb: " << key << " " << status.ToString();
     } else if (!status.ok()) {
         data = "";
-        LOG(WARNING) << "Failure in leveldb read for key: " << filePath << " "
-                     << status.ToString();
+        LOG(WARNING) << "Failure in leveldb read for key: " << key << " " << status.ToString();
     }
     return data;
 }
@@ -3023,10 +3084,9 @@ std::map<std::string, std::string> FuseDaemon::GetOwnerRelationship() {
         return resultMap;
     }
 
-    leveldb::Status status;
-    // Get the key-value pairs from the database.
-    leveldb::Iterator* it =
-            fuse->level_db_connection_map[OWNERSHIP_RELATION]->NewIterator(leveldb::ReadOptions());
+    std::unique_ptr<leveldb::Iterator> it(
+            fuse->level_db_connection_map[OWNERSHIP_RELATION]->NewIterator(leveldb::ReadOptions()));
+
     for (it->SeekToFirst(); it->Valid(); it->Next()) {
         std::string key = it->key().ToString();
         std::string value = it->value().ToString();

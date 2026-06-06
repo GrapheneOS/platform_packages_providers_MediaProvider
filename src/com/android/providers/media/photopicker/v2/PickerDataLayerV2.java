@@ -57,6 +57,7 @@ import android.database.sqlite.SQLiteQueryBuilder;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.Process;
+import android.os.SystemClock;
 import android.provider.CloudMediaProviderContract;
 import android.provider.CloudMediaProviderContract.AlbumColumns;
 import android.provider.MediaStore;
@@ -68,22 +69,27 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.work.WorkManager;
 
+import com.android.providers.media.ConfigStore;
 import com.android.providers.media.flags.Flags;
 import com.android.providers.media.photopicker.PickerSyncController;
 import com.android.providers.media.photopicker.SearchState;
 import com.android.providers.media.photopicker.sync.PickerSearchProviderClient;
 import com.android.providers.media.photopicker.sync.PickerSyncManager;
 import com.android.providers.media.photopicker.sync.SyncCompletionWaiter;
+import com.android.providers.media.photopicker.sync.SyncTracker;
 import com.android.providers.media.photopicker.sync.SyncTrackerRegistry;
+import com.android.providers.media.photopicker.util.exceptions.InvalidProviderSyncParamsException;
 import com.android.providers.media.photopicker.util.exceptions.RequestObsoleteException;
 import com.android.providers.media.photopicker.util.exceptions.UnableToAcquireLockException;
 import com.android.providers.media.photopicker.v2.model.AlbumMediaQuery;
 import com.android.providers.media.photopicker.v2.model.AlbumsCursorWrapper;
 import com.android.providers.media.photopicker.v2.model.MediaGroup;
 import com.android.providers.media.photopicker.v2.model.MediaInMediaSetSyncRequestParams;
+import com.android.providers.media.photopicker.v2.model.MediaPageKeyListQuery;
 import com.android.providers.media.photopicker.v2.model.MediaPageKeyQuery;
 import com.android.providers.media.photopicker.v2.model.MediaQuery;
 import com.android.providers.media.photopicker.v2.model.MediaQueryForPreSelection;
+import com.android.providers.media.photopicker.v2.model.MediaSetsQuery;
 import com.android.providers.media.photopicker.v2.model.MediaSetsSyncRequestParams;
 import com.android.providers.media.photopicker.v2.model.MediaSource;
 import com.android.providers.media.photopicker.v2.model.PreviewMediaQuery;
@@ -105,6 +111,7 @@ import com.android.providers.media.photopicker.v2.sqlite.SearchSuggestionsQuery;
 import com.android.providers.media.util.BackgroundThreadPool;
 import com.android.providers.media.util.ForegroundThreadPool;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -126,12 +133,15 @@ import java.util.concurrent.TimeoutException;
  */
 public class PickerDataLayerV2 {
     private static final String TAG = "PickerDataLayerV2";
-    private static final int CLOUD_SYNC_TIMEOUT_MILLIS = 500;
+    private static final int TOTAL_MEDIA_SYNC_TIMEOUT_MILLIS = 500;
     private static final String MEDIA_TABLE = "media";
     private static final String MEDIA_LEFT_JOIN_MEDIA_GRANTS_TABLE =
             MEDIA_TABLE + " LEFT JOIN " + MEDIA_GRANTS_TABLE
                     + " ON " + MEDIA_TABLE + "." + KEY_LOCAL_ID
                     + " = " + MEDIA_GRANTS_TABLE + "." + FILE_ID_COLUMN;
+    private static final Duration TOTAL_SEARCH_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration LOCAL_SEARCH_TIMEOUT = Duration.ofSeconds(3);
+    private static final Duration GET_SEARCH_PROVIDERS_TIMEOUT = Duration.ofMillis(150);
 
     // Local and merged albums have a predefined order that they should be displayed in. They always
     // need to be displayed above the cloud albums too.
@@ -153,7 +163,8 @@ public class PickerDataLayerV2 {
             new Pair<>(CATEGORY, CloudMediaProviderContract.MEDIA_CATEGORY_TYPE_APP_FOLDERS),
             new Pair<>(ALBUM, AlbumColumns.ALBUM_ID_DOWNLOADS),
             new Pair<>(ALBUM, AlbumColumns.ALBUM_ID_SCREENSHOTS),
-            new Pair<>(ALBUM, AlbumColumns.ALBUM_ID_VIDEOS)
+            new Pair<>(ALBUM, AlbumColumns.ALBUM_ID_VIDEOS),
+            new Pair<>(CATEGORY, CloudMediaProviderContract.MEDIA_CATEGORY_TYPE_SD_CARD)
     );
 
     // Set of known merged albums.
@@ -184,6 +195,13 @@ public class PickerDataLayerV2 {
     public static final Set<String> LOCAL_CATEGORIES = Set.of(
             CloudMediaProviderContract.MEDIA_CATEGORY_TYPE_DEVICE_FOLDERS,
             CloudMediaProviderContract.MEDIA_CATEGORY_TYPE_APP_FOLDERS
+    );
+
+    // Set of known local categories if SD card flag is enabled.
+    public static final Set<String> LOCAL_CATEGORIES_WITH_SD_CARD = Set.of(
+            CloudMediaProviderContract.MEDIA_CATEGORY_TYPE_DEVICE_FOLDERS,
+            CloudMediaProviderContract.MEDIA_CATEGORY_TYPE_APP_FOLDERS,
+            CloudMediaProviderContract.MEDIA_CATEGORY_TYPE_SD_CARD
     );
 
     /**
@@ -222,7 +240,8 @@ public class PickerDataLayerV2 {
         try {
             final PickerSyncController syncController = PickerSyncController.getInstanceOrThrow();
             syncController.maybeEnableCloudMediaQueries();
-        } catch (UnableToAcquireLockException | RequestObsoleteException exception) {
+        } catch (UnableToAcquireLockException | RequestObsoleteException
+                 | InvalidProviderSyncParamsException exception) {
             Log.e(TAG, "Could not ensure that the providers are set.");
         }
     }
@@ -233,6 +252,14 @@ public class PickerDataLayerV2 {
             return CLOUD_CATEGORIES;
         }
         return CLOUD_PEOPLE_CATEGORY;
+    }
+
+    private static Set<String> getValidLocalCategoriesSet(
+            boolean isSdCardCategoryEnabled) {
+        if (isSdCardCategoryEnabled) {
+            return LOCAL_CATEGORIES_WITH_SD_CARD;
+        }
+        return LOCAL_CATEGORIES;
     }
 
     /**
@@ -258,7 +285,8 @@ public class PickerDataLayerV2 {
                         : null;
 
         waitForOngoingSync(appContext, effectiveLocalAuthority, effectiveCloudAuthority,
-                query.getIntentAction());
+                query.getIntentAction(),
+                /* waitForLocalSyncCompletion */ !Flags.photopickerLatencyImprovementsPhaseOne());
 
         return PickerMediaDatabaseUtil.queryMedia(
                 appContext,
@@ -298,7 +326,7 @@ public class PickerDataLayerV2 {
         }
 
         waitForOngoingSync(appContext, effectiveLocalAuthority, effectiveCloudAuthority,
-                query.getIntentAction());
+                query.getIntentAction(), /* waitForLocalSyncCompletion */ true);
 
         return PickerMediaDatabaseUtil.queryMedia(
                 appContext,
@@ -318,25 +346,31 @@ public class PickerDataLayerV2 {
     public static Cursor queryMediaSets(Context appContext, @NonNull Bundle queryArgs) {
         requireNonNull(queryArgs);
 
-        MediaSetsSyncRequestParams requestParams = new MediaSetsSyncRequestParams(queryArgs);
+        MediaSetsQuery query = new MediaSetsQuery(queryArgs);
         PickerSyncController syncController = PickerSyncController.getInstanceOrThrow();
         final Set<String> providers = new HashSet<>(
                 Objects.requireNonNull(queryArgs.getStringArrayList("providers")));
-        final String effectiveLocalAuthority = providers.contains(
-                syncController.getLocalProvider()) ? syncController.getLocalProvider() : null;
+
+        final String currentLocalAuthority = syncController.getLocalProvider();
+        final String effectiveLocalAuthority =
+                query.getParentCategoryAuthority().equals(currentLocalAuthority)
+                        && providers.contains(currentLocalAuthority)
+                ? syncController.getLocalProvider() : null;
+
         final String currentCloudAuthority = syncController
                 .getCloudProviderOrDefault(/*defaultValue*/ null);
-        final String effectiveCloudAuthority = syncController
-                .shouldQueryCloudMediaSets(providers, currentCloudAuthority)
-                ? currentCloudAuthority : null;
+        final String effectiveCloudAuthority =
+                query.getParentCategoryAuthority().equals(currentCloudAuthority)
+                        && providers.contains(currentCloudAuthority)
+                        ? currentCloudAuthority : null;
 
         waitForOngoingMediaSetsSync(effectiveLocalAuthority, effectiveCloudAuthority);
 
+
         final Cursor mediaSetsCursor = MediaSetsDatabaseUtil.getMediaSetsForCategory(
-                syncController.getDbFacade().getDatabase(),
-                requestParams);
+                    syncController.getDbFacade().getDatabase(), query);
         final Cursor result = MediaGroupCursorUtils
-                .getMediaGroupCursorForMediaSets(appContext, mediaSetsCursor);
+                    .getMediaGroupCursorForMediaSets(appContext, mediaSetsCursor);
 
         Log.i(TAG, "Returning " + (result == null ? null : result.getCount()) + " media sets.");
         return result;
@@ -474,6 +508,40 @@ public class PickerDataLayerV2 {
     }
 
     /**
+     * Returns a cursor having picker id and date taken for all the items at given
+     * [MediaPageKeyListQuery.getItemIndexInterval] interval in Picker DB.
+     * This cursor will be used to form a list of valid instances of MediaPageKey.
+     *
+     * @param appContext The application context.
+     * @param queryArgs The arguments help us filter on the media query to yield the desired
+     *                  results.
+     */
+    public static Cursor queryMediaPageKeyList(
+            @NonNull Context appContext, @NonNull Bundle queryArgs) {
+        Log.d(TAG, "Received query for media page key list");
+        final MediaPageKeyListQuery query = new MediaPageKeyListQuery(queryArgs);
+        final PickerSyncController syncController = PickerSyncController.getInstanceOrThrow();
+        final String effectiveLocalAuthority =
+                query.getProviders().contains(syncController.getLocalProvider())
+                        ? syncController.getLocalProvider()
+                        : null;
+        final String cloudAuthority = syncController
+                .getCloudProviderOrDefault(/* defaultValue */ null);
+        final String effectiveCloudAuthority =
+                syncController.shouldQueryCloudMedia(query.getProviders(), cloudAuthority)
+                        ? cloudAuthority
+                        : null;
+
+        return PickerMediaDatabaseUtil.queryMediaPageKeyList(
+                appContext,
+                syncController,
+                query,
+                effectiveLocalAuthority,
+                effectiveCloudAuthority
+        );
+    }
+
+    /**
      * Returns a cursor with the Photo Picker albums and categories in response.
      *
      * @param appContext The application context.
@@ -481,12 +549,15 @@ public class PickerDataLayerV2 {
      *                  results.
      * @param cancellationSignal CancellationSignal object that notifies if the request has been
      *                           cancelled.
+     * @param configStore The configuration used to access feature flags that determine
+     *                    the query's behavior, such as including the SD card media category.
      */
     @Nullable
     public static Cursor queryCategoriesAndAlbums(
             @NonNull Context appContext,
             @NonNull Bundle queryArgs,
-            @Nullable CancellationSignal cancellationSignal) {
+            @Nullable CancellationSignal cancellationSignal,
+            @NonNull ConfigStore configStore) {
         final MediaQuery query = new MediaQuery(queryArgs);
         final PickerSyncController syncController = PickerSyncController.getInstanceOrThrow();
         final String localAuthority = syncController.getLocalProvider();
@@ -515,14 +586,17 @@ public class PickerDataLayerV2 {
         final Cursor localCategories = getCategoriesForProvider(
                 appContext, query, effectiveLocalAuthority, syncController, cancellationSignal);
 
+        // Get flag states for features
         final boolean isCloudAlbumsAsCategoriesEnabled = effectiveCloudAuthority != null
                 && syncController.getCategoriesState()
                 .isCloudAlbumsAsCategoryEnabled(appContext, effectiveCloudAuthority);
+        final boolean isSdCardCategoryEnabled = configStore.isSdCardCategoryInPhotoPickerEnabled();
 
         final Map<String, Cursor> categoryToCursorMap = new HashMap<>();
         extractCategoriesFromCursor(cloudCategories, categoryToCursorMap,
                 getValidCloudCategoriesSet(isCloudAlbumsAsCategoriesEnabled));
-        extractCategoriesFromCursor(localCategories, categoryToCursorMap, LOCAL_CATEGORIES);
+        extractCategoriesFromCursor(localCategories, categoryToCursorMap,
+                getValidLocalCategoriesSet(isSdCardCategoryEnabled));
 
         final Map<String, String> categoryToAuthorityMap = getCategoryToAuthorityMap(
                 effectiveCloudAuthority, effectiveLocalAuthority);
@@ -633,6 +707,9 @@ public class PickerDataLayerV2 {
             categoryToAuthorityMap.put(
                     CloudMediaProviderContract.MEDIA_CATEGORY_TYPE_APP_FOLDERS,
                     effectiveLocalAuthority);
+            categoryToAuthorityMap.put(
+                    CloudMediaProviderContract.MEDIA_CATEGORY_TYPE_SD_CARD,
+                    effectiveLocalAuthority);
         }
         return categoryToAuthorityMap;
     }
@@ -734,7 +811,9 @@ public class PickerDataLayerV2 {
 
         if (MERGED_ALBUMS.contains(albumId)) {
             waitForOngoingSync(appContext, effectiveLocalAuthority, effectiveCloudAuthority,
-                    query.getIntentAction());
+                    query.getIntentAction(),
+                    /* waitForLocalSyncCompletion */
+                    !Flags.photopickerLatencyImprovementsPhaseOne());
 
             return PickerMediaDatabaseUtil.queryMergedAlbumMedia(
                     albumId,
@@ -819,16 +898,20 @@ public class PickerDataLayerV2 {
 
         PickerSyncController syncController = PickerSyncController.getInstanceOrThrow();
         final Set<String> providers = new HashSet<>(query.getProviders());
-        final String effectiveLocalAuthority = syncController
-                .getLocalProvider().equals(requestParams.getAuthority())
-                ? requestParams.getAuthority() : null;
+        String effectiveLocalAuthority = syncController.getLocalProvider();
         String currentCloudAuthority = syncController.getCloudProviderOrDefault(
                 /*defaultValue*/ null);
-        final String effectiveCloudAuthority = syncController
-                .shouldQueryCloudMediaSets(providers, currentCloudAuthority)
+        final String effectiveCloudAuthority =
+                requestParams.getAuthority().equals(currentCloudAuthority)
+                && providers.contains(currentCloudAuthority)
                 ? currentCloudAuthority : null;
 
-        waitForOngoingMediaInMediaSetSync(effectiveLocalAuthority, effectiveCloudAuthority);
+        waitForOngoingMediaInMediaSetSync(
+                effectiveLocalAuthority,
+                effectiveCloudAuthority,
+                requestParams.getAuthority()
+        );
+
 
         final Cursor result = MediaInMediaSetsDatabaseUtil.queryMediaInMediaSet(
                 syncController, query, effectiveLocalAuthority, effectiveCloudAuthority);
@@ -859,6 +942,24 @@ public class PickerDataLayerV2 {
         // upon subsequent use.
         return querySearchSuggestions(appContext, queryArgs, ForkJoinPool.commonPool(),
                 cancellationSignal);
+    }
+
+    /**
+     * Deletes a search suggestion from the search history.
+     * @param queryArgs A {@link Bundle} containing the details of the search suggestion to be
+     *                  deleted.
+     * @return The number of rows deleted from the search history table.
+     */
+    static int deleteSearchHistorySuggestion(
+            @NonNull Bundle queryArgs) {
+        final String displayText = Objects.requireNonNull(queryArgs.getString("display_text"));
+        final String mediaSetId = queryArgs.getString("media_set_id");
+        final String authority = queryArgs.getString("authority");
+
+        return SearchSuggestionsDatabaseUtils
+                .deleteHistorySearchSuggestion(
+                        PickerSyncController.getInstanceOrThrow().getDbFacade().getDatabase(),
+                        displayText, mediaSetId, authority);
     }
 
     /**
@@ -979,7 +1080,8 @@ public class PickerDataLayerV2 {
         SQLiteQueryBuilder qb = new SQLiteQueryBuilder();
         if (isOwnedPhotosEnabled(packageUid)) {
             waitForOngoingSync(appContext, syncController.getLocalProvider(), null,
-                    MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP);
+                    MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP,
+                    /* waitForLocalSyncCompletion */ true);
 
             qb.setTables(MEDIA_LEFT_JOIN_MEDIA_GRANTS_TABLE);
 
@@ -1027,37 +1129,87 @@ public class PickerDataLayerV2 {
                 table).toString());
     }
 
+    /**
+     * Waits for any ongoing syncs with the local and cloud providers before serving queries.
+     *
+     * @param appContext The application context.
+     * @param localAuthority The effective local authority to wait for.
+     * @param cloudAuthority The effective cloud authority to wait for.
+     * @param intentAction The intent action used to launch Photopicker.
+     * @param waitForLocalSyncCompletion This will force this method to wait for the all pages to
+     *                                   sync with the local provider. If this is false, this method
+     *                                   will only wait for the first page to sync.
+     */
     private static void waitForOngoingSync(
             @NonNull Context appContext,
             @Nullable String localAuthority,
-            @Nullable String cloudAuthority, String intentAction) {
+            @Nullable String cloudAuthority,
+            String intentAction,
+            boolean waitForLocalSyncCompletion) {
+        final long startWaitTime = System.currentTimeMillis();
+
         // when the intent action is ACTION_USER_SELECT_IMAGES_FOR_APP, the flow should wait for
         // the sync of grants and since this is a localOnly session. It should not wait or check
         // cloud media.
         boolean isUserSelectAction = MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP.equals(
                 intentAction);
         if (localAuthority != null) {
-            SyncCompletionWaiter.waitForSync(
-                    getWorkManager(appContext),
-                    SyncTrackerRegistry.getLocalSyncTracker(),
-                    IMMEDIATE_LOCAL_SYNC_WORK_NAME
-            );
-            if (isUserSelectAction) {
+            if (waitForLocalSyncCompletion || isUserSelectAction) {
+                // Wait for full local sync to finish
                 SyncCompletionWaiter.waitForSync(
                         getWorkManager(appContext),
-                        SyncTrackerRegistry.getGrantsSyncTracker(),
-                        IMMEDIATE_GRANTS_SYNC_WORK_NAME
+                        SyncTrackerRegistry.getLocalSyncTracker(),
+                        IMMEDIATE_LOCAL_SYNC_WORK_NAME
                 );
+                if (isUserSelectAction) {
+                    SyncCompletionWaiter.waitForSync(
+                            getWorkManager(appContext),
+                            SyncTrackerRegistry.getGrantsSyncTracker(),
+                            IMMEDIATE_GRANTS_SYNC_WORK_NAME
+                    );
+                }
+                Log.d(TAG, "Finished waiting for complete local sync.");
+            } else {
+                // At the very least, wait for the first page to sync no matter how long it takes.
+                SyncCompletionWaiter.waitForSync(
+                        getWorkManager(appContext),
+                        SyncTrackerRegistry.getLocalFirstPageSyncTracker(),
+                        IMMEDIATE_LOCAL_SYNC_WORK_NAME
+                );
+
+                // To avoid burst notification to the UI in case local syncs are fast, if the sync
+                // is still pending, wait for some time for the local sync to finish with timeout.
+                final long firstPageSyncTimeElapsed = System.currentTimeMillis() - startWaitTime;
+                if (firstPageSyncTimeElapsed < TOTAL_MEDIA_SYNC_TIMEOUT_MILLIS) {
+                    SyncCompletionWaiter.waitForSyncWithTimeout(
+                            SyncTrackerRegistry.getLocalSyncTracker(),
+                            (int) (TOTAL_MEDIA_SYNC_TIMEOUT_MILLIS - firstPageSyncTimeElapsed)
+                    );
+                    Log.d(TAG, "Finished waiting for local sync.  "
+                            + "Total time spent waiting for local sync is "
+                            + (System.currentTimeMillis() - startWaitTime));
+                } else {
+                    Log.d(TAG, "Finished waiting for first page of local sync. Spent"
+                            + " no additional time waiting for local sync. Time elapsed: "
+                            + firstPageSyncTimeElapsed);
+                }
             }
         }
 
         if (cloudAuthority != null && !isUserSelectAction) {
-            boolean syncIsComplete = SyncCompletionWaiter.waitForSyncWithTimeout(
-                    SyncTrackerRegistry.getCloudSyncTracker(),
-                    CLOUD_SYNC_TIMEOUT_MILLIS);
-            Log.i(TAG, "Finished waiting for cloud sync.  Is cloud sync complete: "
-                    + syncIsComplete);
+            final long localSyncTimeElapsed = System.currentTimeMillis() - startWaitTime;
+            if (localSyncTimeElapsed < TOTAL_MEDIA_SYNC_TIMEOUT_MILLIS) {
+                boolean syncIsComplete = SyncCompletionWaiter.waitForSyncWithTimeout(
+                        SyncTrackerRegistry.getCloudSyncTracker(),
+                        (int) (TOTAL_MEDIA_SYNC_TIMEOUT_MILLIS - localSyncTimeElapsed));
+                Log.d(TAG, "Finished waiting for cloud sync.  Is cloud sync complete: "
+                        + syncIsComplete);
+            } else {
+                Log.d(TAG, "Spent no additional time waiting for cloud sync. Time elapsed: "
+                        + localSyncTimeElapsed);
+            }
         }
+
     }
 
     private static void waitForOngoingGrantsSync(
@@ -1082,9 +1234,16 @@ public class PickerDataLayerV2 {
             @Nullable String localAuthority) {
         boolean isLocal = localAuthority != null
                 && localAuthority.equals(query.getAlbumAuthority());
-        SyncCompletionWaiter.waitForSyncWithTimeout(
-                SyncTrackerRegistry.getAlbumSyncTracker(isLocal),
-                /* timeoutInMillis */ 500);
+        if (Flags.photopickerLatencyImprovementsPhaseOne()) {
+            SyncCompletionWaiter.waitForSyncWithTimeout(
+                    SyncTrackerRegistry.getAlbumFirstPageSyncTracker(isLocal),
+                    /* timeoutInMillis */ 1500);
+        } else {
+            SyncTracker tracker = SyncTrackerRegistry.getAlbumFullSyncTracker(isLocal);
+            SyncCompletionWaiter.waitForSyncWithTimeout(
+                    tracker,
+                    /* timeoutInMillis */ 500);
+        }
     }
 
     /**
@@ -1100,16 +1259,21 @@ public class PickerDataLayerV2 {
             @Nullable String cloudAuthority) {
         final SearchState searchState = PickerSyncController.getInstanceOrThrow().getSearchState();
 
+        final long startTime = SystemClock.elapsedRealtime();
         if (localAuthority != null) {
             Log.d(TAG, "Waiting for local search results");
             SyncCompletionWaiter.waitForSyncWithTimeout(
-                    SyncTrackerRegistry.getLocalSearchSyncTracker(), /* timeoutInMillis */ 500);
+                    SyncTrackerRegistry.getLocalSearchSyncTracker(),
+                    (int) LOCAL_SEARCH_TIMEOUT.toMillis());
         }
+
+        final long elapsedTime = SystemClock.elapsedRealtime() - startTime;
+        final long remainingTimeMillis = TOTAL_SEARCH_TIMEOUT.toMillis() - elapsedTime;
 
         if (cloudAuthority != null) {
             Log.d(TAG, "Waiting for cloud search results");
             SyncCompletionWaiter.waitForSyncWithTimeout(
-                    SyncTrackerRegistry.getCloudSearchSyncTracker(), /* timeoutInMillis */ 5000);
+                    SyncTrackerRegistry.getCloudSearchSyncTracker(), (int) remainingTimeMillis);
         }
     }
 
@@ -1120,22 +1284,25 @@ public class PickerDataLayerV2 {
      * @param cloudAuthority The effective cloud authority that we need to consider for this
      *                       transaction. If the cloud items should not be queried but the cloud
      *                       authority has some value, the effective cloud authority would be null.
+     * @param requestParamAuthority The authority that we receive in the query arguments. This is
+     *                              the authority the media set belongs to.
      */
     private static void waitForOngoingMediaInMediaSetSync(
             @Nullable String localAuthority,
-            @Nullable String cloudAuthority) {
+            @Nullable String cloudAuthority,
+            @NonNull String requestParamAuthority) {
         if (localAuthority != null && cloudAuthority != null) {
             Log.w(TAG, "Media sets sync can only happen with either the local provider or a "
                     + "cloud provider for a parent category. Please check the input providers.");
         }
-        if (localAuthority != null) {
+        if (requestParamAuthority.equals(localAuthority)) {
             Log.d(TAG, "Waiting for media set contents sync with local authority "
                     + localAuthority);
             final boolean success = SyncCompletionWaiter.waitForSyncWithTimeout(
                     SyncTrackerRegistry.getLocalMediaInMediaSetTracker(), /*timeoutInMillis*/ 500);
             Log.d(TAG, "Done waiting for media set contents sync. Was it a success? " + success);
         }
-        if (cloudAuthority != null) {
+        if (requestParamAuthority.equals(cloudAuthority)) {
             Log.d(TAG, "Waiting for media set contents sync with cloud authority "
                     + cloudAuthority);
             final boolean success = SyncCompletionWaiter.waitForSyncWithTimeout(
@@ -1191,6 +1358,9 @@ public class PickerDataLayerV2 {
         return packageSelection;
     }
 
+    /**
+     * Returns a cursor containing a default empty album response.
+     */
     public static Cursor getDefaultEmptyAlbum(@NonNull String albumId) {
         // Conform to the album response projection. Temporary code, this will change once we start
         // caching album metadata.
@@ -1426,8 +1596,20 @@ public class PickerDataLayerV2 {
             final String cloudAuthority =
                     syncController.getCloudProviderOrDefault(/* defaultValue */ null);
             if (syncController.shouldQueryCloudMedia(cloudAuthority)) {
-                final ProviderInfo cloudProviderInfo = requireNonNull(
-                        packageManager.resolveContentProvider(cloudAuthority, /* flags */ 0));
+                final ProviderInfo cloudProviderInfo =
+                        packageManager.resolveContentProvider(cloudAuthority, /* flags */ 0);
+                // ProviderInfo retrieved from the PackageManager could be null if the
+                // cloud provider package has been disabled by the user or programmatically by
+                // the cloud provider package owner. In this case, we reset the current cloud
+                // provider to null to prevent any subsequent photopicker crashes.
+                if (Flags.enableCmpImprovements()
+                        && (cloudProviderInfo == null
+                        || !cloudProviderInfo.applicationInfo.enabled)) {
+                    Log.w(TAG, "ProviderInfo retrieved from the PackageManager was null."
+                            + "Resetting active CMP to null");
+                    syncController.setCloudProvider(/*authority*/ null);
+                    return matrixCursor;
+                }
                 final int uid = packageManager.getPackageUid(
                         cloudProviderInfo.packageName,
                         /* flags */ 0
@@ -1442,7 +1624,6 @@ public class PickerDataLayerV2 {
                         cloudProviderLabel
                 );
             }
-
             return matrixCursor;
         } catch (IllegalStateException | NameNotFoundException e) {
             throw new RuntimeException("Unexpected internal error occurred", e);
@@ -1543,7 +1724,7 @@ public class PickerDataLayerV2 {
                         ? cloudAuthority
                         : null;
         waitForOngoingSync(appContext, effectiveLocalAuthority, effectiveCloudAuthority,
-                query.getIntentAction());
+                query.getIntentAction(), /* waitForLocalSyncCompletion */ true);
 
         query.processUrisForSelection(query.getPreSelectionUris(), effectiveLocalAuthority,
                 effectiveCloudAuthority, effectiveCloudAuthority == null, appContext,
@@ -1801,8 +1982,8 @@ public class PickerDataLayerV2 {
     public static Bundle getSearchProviders(@NonNull Context context) {
         return getSearchProviders(
                 context,
-                /*fetchSearchStateExecutor*/ForegroundThreadPool.getExecutor(),
-                /*cachingSearchStateExecutor*/BackgroundThreadPool.getExecutor());
+                /*fetchSearchStateExecutor*/ ForegroundThreadPool.getExecutor(),
+                /*cachingSearchStateExecutor*/ BackgroundThreadPool.getExecutor());
     }
 
     /**
@@ -1830,47 +2011,62 @@ public class PickerDataLayerV2 {
         final String cloudProvider = syncController.getCloudProviderOrDefault(null);
         final SearchState searchState = syncController.getSearchState();
 
-        CompletableFuture<Boolean> searchCapabilityFuture =
-                CompletableFuture.supplyAsync(() ->
-                                searchState.doesCloudProviderSupportSearch(
-                                                context, cloudProvider
-                                ), fetchSearchStateExecutor
-                        );
+        CompletableFuture<Boolean> cloudFuture = CompletableFuture.supplyAsync(
+                () -> searchState.isCloudSearchEnabled(context),
+                fetchSearchStateExecutor);
 
-        // Attempt to fetch the search capability from the future and also cache the same
-        boolean isCloudSearchEnabled = false;
-        boolean doesPickerSupportCloudSearch =
-                searchState.doesPickerSupportSearch(context, cloudProvider);
-        if (doesPickerSupportCloudSearch) {
-            try {
-                isCloudSearchEnabled = searchCapabilityFuture.get(
-                        /* timeout */ 150, TimeUnit.MILLISECONDS);
-                Log.d(TAG, "Caching the recently fetched search state:"
-                        + isCloudSearchEnabled);
-                searchCapabilityFuture.thenAcceptAsync(
-                        (searchCapability) ->
-                                syncController.cacheCloudSearchCapability(
-                                        searchCapability
-                                ),
-                        cachingSearchStateExecutor
-                );
-            }  catch (TimeoutException e) {
-                Log.e(TAG, "Could not get search capability from cloud provider in time. "
-                        + "Falling back to the cache");
-                // Fallback to the cached value in case we timeout to fetch the search capability
-                isCloudSearchEnabled = readLastKnownSearchCapability(syncController);
-            } catch (RuntimeException | ExecutionException | InterruptedException e) {
-                Log.e(TAG, ("Something went wrong, "
-                        + "could not fetch search capability from the cloud provider"), e);
-            }
+        CompletableFuture<Boolean> localFuture = CompletableFuture.supplyAsync(
+                () -> searchState.isLocalSearchEnabled(context),
+                fetchSearchStateExecutor);
+
+        try {
+            CompletableFuture.allOf(cloudFuture, localFuture).get(
+                    GET_SEARCH_PROVIDERS_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            Log.e(TAG, "Timed out waiting for search capabilities.", e);
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to get search capabilities.", e);
         }
 
-        final boolean isLocalSearchEnabled = syncController.getSearchState().isLocalSearchEnabled();
+        boolean isCloudSearchEnabled;
+        if (cloudFuture.isDone() && !cloudFuture.isCompletedExceptionally()) {
+            try {
+                isCloudSearchEnabled = cloudFuture.get();
+                final boolean finalIsCloudSearchEnabled = isCloudSearchEnabled;
+                cachingSearchStateExecutor.execute(() ->
+                        syncController.cacheCloudSearchCapability(finalIsCloudSearchEnabled));
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to get cloud search capability result, falling back to cache",
+                        e);
+                isCloudSearchEnabled = readLastKnownSearchCapability(syncController);
+            }
+        } else {
+            // Fallback to cache if the future did not complete successfully.
+            Log.w(TAG, "Cloud search capability check did not complete. Falling back to cache.");
+            isCloudSearchEnabled = readLastKnownSearchCapability(syncController);
+        }
+
+        boolean isLocalSearchEnabled;
+        if (localFuture.isDone() && !localFuture.isCompletedExceptionally()) {
+            try {
+                isLocalSearchEnabled = localFuture.get();
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to get local search capability result.", e);
+                isLocalSearchEnabled = false;
+            }
+        } else {
+            Log.w(TAG, "Local search capability check did not complete.");
+            isLocalSearchEnabled = false;
+        }
 
         // Prepare a bundle response with the result.
         final ArrayList<String> searchProviderAuthorities = new ArrayList<>();
-        if (isCloudSearchEnabled) searchProviderAuthorities.add(cloudProvider);
-        if (isLocalSearchEnabled) searchProviderAuthorities.add(syncController.getLocalProvider());
+        if (isCloudSearchEnabled) {
+            searchProviderAuthorities.add(cloudProvider);
+        }
+        if (isLocalSearchEnabled) {
+            searchProviderAuthorities.add(syncController.getLocalProvider());
+        }
 
         final Bundle result = new Bundle();
         result.putStringArrayList(
@@ -1920,7 +2116,7 @@ public class PickerDataLayerV2 {
      * @param appContext      Application context.
      * @param searchRequest   Search request for which search results need to be synced.
      * @param searchRequestId Identifier of the search request.
-     * @param extras          Bundle with input parameters.
+     * @param providers       Set of providers to sync search results with.
      * @param workManager     An instance of {@link WorkManager}
      */
     private static void scheduleSearchResultsSync(

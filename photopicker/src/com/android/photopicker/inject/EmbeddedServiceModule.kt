@@ -33,6 +33,7 @@ import com.android.photopicker.core.embedded.EmbeddedViewModelFactory
 import com.android.photopicker.core.events.Events
 import com.android.photopicker.core.events.generatePickerSessionId
 import com.android.photopicker.core.features.FeatureManager
+import com.android.photopicker.core.network.NetworkMonitor
 import com.android.photopicker.core.selection.GrantsAwareSelectionImpl
 import com.android.photopicker.core.selection.Selection
 import com.android.photopicker.core.selection.SelectionImpl
@@ -48,6 +49,9 @@ import com.android.photopicker.data.PrefetchDataService
 import com.android.photopicker.data.PrefetchDataServiceImpl
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.features.categorygrid.data.CategoryDataService
+import com.android.photopicker.features.datescrubber.data.DateScrubberDataService
+import com.android.photopicker.features.locationmetadata.LocationSharingManager
+import com.android.photopicker.features.locationmetadata.LocationSharingManagerImpl
 import com.android.photopicker.features.search.data.SearchDataService
 import dagger.Lazy
 import dagger.Module
@@ -80,6 +84,7 @@ class EmbeddedServiceModule {
     // Avoid initialization until it's actually needed.
     private lateinit var backgroundScope: CoroutineScope
     private lateinit var bannerManager: BannerManager
+    private lateinit var locationSharingManager: LocationSharingManager
     private lateinit var configurationManager: ConfigurationManager
     private lateinit var databaseManager: DatabaseManager
     private lateinit var dataService: DataService
@@ -113,15 +118,19 @@ class EmbeddedServiceModule {
     @Provides
     @SessionScoped
     fun provideViewModelFactory(
+        @ApplicationContext appContext: Context,
         @Background backgroundDispatcher: CoroutineDispatcher,
         featureManager: Lazy<FeatureManager>,
         configurationManager: Lazy<ConfigurationManager>,
         bannerManager: Lazy<BannerManager>,
+        locationSharingManager: Lazy<LocationSharingManager>,
         selection: Lazy<Selection<Media>>,
         userMonitor: Lazy<UserMonitor>,
+        @ApplicationOwned networkMonitor: Lazy<NetworkMonitor>,
         dataService: Lazy<DataService>,
         searchDataService: Lazy<SearchDataService>,
         categoryDataService: Lazy<CategoryDataService>,
+        dateScrubberDataService: Lazy<DateScrubberDataService>,
         events: Lazy<Events>,
     ): EmbeddedViewModelFactory {
         if (::embeddedViewModelFactory.isInitialized) {
@@ -130,16 +139,20 @@ class EmbeddedServiceModule {
             Log.d(TAG, "Initializing embedded view model factory.")
             embeddedViewModelFactory =
                 EmbeddedViewModelFactory(
+                    appContext,
                     backgroundDispatcher,
                     configurationManager,
                     bannerManager,
+                    locationSharingManager,
                     dataService,
                     searchDataService,
                     categoryDataService,
+                    dateScrubberDataService,
                     events,
                     featureManager,
                     selection,
                     userMonitor,
+                    networkMonitor,
                 )
             return embeddedViewModelFactory
         }
@@ -192,6 +205,7 @@ class EmbeddedServiceModule {
         featureManager: FeatureManager,
         dataService: DataService,
         userMonitor: UserMonitor,
+        @ApplicationOwned networkMonitor: NetworkMonitor,
         processOwnerHandle: UserHandle,
     ): BannerManager {
         if (::bannerManager.isInitialized) {
@@ -207,9 +221,27 @@ class EmbeddedServiceModule {
                     featureManager,
                     dataService,
                     userMonitor,
+                    networkMonitor,
                     processOwnerHandle,
                 )
             return bannerManager
+        }
+    }
+
+    /** Provider for an implementation of [LocationSharingManager]. */
+    @Provides
+    @SessionScoped
+    fun provideLocationSharingManager(
+        databaseManager: DatabaseManager,
+        @Background backgroundDispatcher: CoroutineDispatcher,
+    ): LocationSharingManager {
+        if (::locationSharingManager.isInitialized) {
+            return locationSharingManager
+        } else {
+            Log.d(TAG, "LocationSharingManager requested and initializing.")
+            locationSharingManager =
+                LocationSharingManagerImpl(databaseManager, backgroundDispatcher)
+            return locationSharingManager
         }
     }
 
@@ -444,6 +476,7 @@ class EmbeddedServiceModule {
                             scope = scope,
                             configuration = configurationManager.configuration,
                             preSelectedMedia = dataService.preSelectionMediaData,
+                            getItemSizeInBytes = { it.sizeInBytes },
                         )
                 }
             return selection

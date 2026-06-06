@@ -23,11 +23,13 @@ import com.android.photopicker.core.configuration.PhotopickerConfiguration
 import com.android.photopicker.core.events.Event
 import com.android.photopicker.core.events.RegisteredEventClass
 import com.android.photopicker.data.PrefetchDataService
-import com.android.photopicker.features.albumgrid.AlbumGridFeature
 import com.android.photopicker.features.browse.BrowseFeature
+import com.android.photopicker.features.camera.CameraFeature
 import com.android.photopicker.features.categorygrid.CategoryGridFeature
 import com.android.photopicker.features.cloudmedia.CloudMediaFeature
+import com.android.photopicker.features.datescrubber.DateScrubberFeature
 import com.android.photopicker.features.highlightmediaresults.HighlightMediaResultsFeature
+import com.android.photopicker.features.locationmetadata.LocationMetadataFeature
 import com.android.photopicker.features.navigationbar.NavigationBarFeature
 import com.android.photopicker.features.overflowmenu.OverflowMenuFeature
 import com.android.photopicker.features.photogrid.PhotoGridFeature
@@ -85,11 +87,11 @@ class FeatureManager(
         val KNOWN_FEATURE_REGISTRATIONS: Set<FeatureRegistration> =
             setOf(
                 PhotoGridFeature.Registration,
+                CameraFeature.Registration,
                 SelectionBarFeature.Registration,
                 NavigationBarFeature.Registration,
                 PreviewFeature.Registration,
                 ProfileSelectorFeature.Registration,
-                AlbumGridFeature.Registration,
                 SnackbarFeature.Registration,
                 CloudMediaFeature.Registration,
                 OverflowMenuFeature.Registration,
@@ -99,6 +101,8 @@ class FeatureManager(
                 PrepareMediaFeature.Registration,
                 CategoryGridFeature.Registration,
                 HighlightMediaResultsFeature.Registration,
+                DateScrubberFeature.Registration,
+                LocationMetadataFeature.Registration,
             )
 
         /* The list of events that the core library consumes. */
@@ -107,6 +111,7 @@ class FeatureManager(
         /* The list of events that the core library produces. */
         val CORE_EVENTS_PRODUCED: Set<RegisteredEventClass> =
             setOf(
+                Event.DismissSnackbar::class.java,
                 Event.ShowSnackbarMessage::class.java,
                 Event.ReportPhotopickerSessionInfo::class.java,
                 Event.ReportPhotopickerApiInfo::class.java,
@@ -126,6 +131,7 @@ class FeatureManager(
                 Event.ReportPickerAppMediaCapabilities::class.java,
                 Event.ReportTranscodingVideoDetails::class.java,
                 Event.ReportSearchBarStatus::class.java,
+                Event.ReportPhotopickerSelectionParams::class.java,
             )
     }
 

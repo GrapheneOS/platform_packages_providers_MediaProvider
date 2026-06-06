@@ -529,7 +529,6 @@ public class AccessCheckerTest {
         options.add(getWhereForMediaTypeMatch(MEDIA_TYPE_PLAYLIST));
         options.add(getWhereForMediaTypeMatch(MEDIA_TYPE_SUBTITLE));
         options.add(getWhereForMediaTypeMatch(MEDIA_TYPE_VIDEO));
-        options.add(getWhereForMediaTypeMatch(MEDIA_TYPE_SUBTITLE));
         options.add(getWhereForMediaTypeMatch(MEDIA_TYPE_IMAGE));
 
         return TextUtils.join(" OR ", options);

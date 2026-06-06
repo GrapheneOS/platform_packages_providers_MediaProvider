@@ -18,10 +18,12 @@ package android.graphics.pdf.models;
 
 import android.annotation.FlaggedApi;
 import android.annotation.FloatRange;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.annotation.TestApi;
 import android.graphics.Rect;
 import android.graphics.pdf.flags.Flags;
 import android.graphics.pdf.utils.Preconditions;
@@ -86,12 +88,12 @@ public final class FormWidgetInfo implements Parcelable {
     private final int mMaxLength; // Text Field only.
     private final float mFontSize; // Editable Text only.
     private final List<ListItem> mListItems; // Combo/Listbox only.
+    private final String mWidgetName;
 
     /**
      * Creates a new instance
-     *
-     * @hide
      */
+    @Hide
     public FormWidgetInfo(
             @WidgetType int widgetType,
             int widgetIndex,
@@ -104,7 +106,8 @@ public final class FormWidgetInfo implements Parcelable {
             boolean multiLineText,
             int maxLength,
             float fontSize,
-            List<ListItem> listItems) {
+            List<ListItem> listItems,
+            @Nullable String widgetName) {
         this.mWidgetType = widgetType;
         this.mWidgetIndex = widgetIndex;
         this.mWidgetRect = widgetRect;
@@ -118,6 +121,7 @@ public final class FormWidgetInfo implements Parcelable {
         this.mFontSize = fontSize;
         // Defensive copy
         this.mListItems = Collections.unmodifiableList(new ArrayList<>(listItems));
+        this.mWidgetName = Flags.enableFormWidgetName() ? widgetName : null;
     }
 
     private FormWidgetInfo(Parcel in) {
@@ -135,6 +139,7 @@ public final class FormWidgetInfo implements Parcelable {
         ArrayList<ListItem> listItems = new ArrayList<>();
         in.readTypedList(listItems, ListItem.CREATOR);
         mListItems = Collections.unmodifiableList(listItems);
+        mWidgetName = in.readString();
     }
 
     /** Returns the type of this widget */
@@ -234,6 +239,21 @@ public final class FormWidgetInfo implements Parcelable {
         return mListItems;
     }
 
+    /**
+     * Returns the field's widget name, if present, or else {@code null}.
+     *
+     * <p><strong>Note:</strong> Comes from the "T" value in the annotation dictionary, if present,
+     * else {@code null}.
+     * See <a
+     * href="https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/pdfreference1.7old.pdf">
+     * PDF Spec 1.7 Table 8.69</a>
+     */
+    @Nullable
+    @FlaggedApi(Flags.FLAG_ENABLE_FORM_WIDGET_NAME)
+    public String getWidgetName() {
+        return mWidgetName;
+    }
+
     @Override
     public int hashCode() {
         return Objects.hash(
@@ -248,7 +268,8 @@ public final class FormWidgetInfo implements Parcelable {
                 mMultiLineText,
                 mMaxLength,
                 mFontSize,
-                mListItems);
+                mListItems,
+                mWidgetName);
     }
 
     @Override
@@ -265,7 +286,8 @@ public final class FormWidgetInfo implements Parcelable {
                     && mMultiLineText == other.mMultiLineText
                     && mMaxLength == other.mMaxLength
                     && mFontSize == other.mFontSize
-                    && mListItems.equals(other.mListItems);
+                    && mListItems.equals(other.mListItems)
+                    && Objects.equals(mWidgetName, other.mWidgetName);
         }
         return false;
     }
@@ -275,10 +297,11 @@ public final class FormWidgetInfo implements Parcelable {
         return "FormWidgetInfo{"
                 + "\n\ttype=" + mWidgetType + "\n\tindex=" + mWidgetIndex + "\n\trect="
                 + mWidgetRect + "\n\treadOnly=" + mReadOnly + "\n\ttextValue=" + mTextValue
-                + "\n\taccessibilityLabel=" + mAccessibilityLabel + "\n\teditableText="
-                + mEditableText + "\n\tmultiSelect=" + mMultiSelect + "\n\tmultiLineText="
-                + mMultiLineText + "\n\tmaxLength=" + mMaxLength + "\n\tfontSize=" + mFontSize
-                + "\n\tmChoiceOptions=" + mListItems + "\n}";
+                + "\n\taccessibilityLabel=" + mAccessibilityLabel
+                + "\n\teditableText=" + mEditableText + "\n\tmultiSelect=" + mMultiSelect
+                + "\n\tmultiLineText=" + mMultiLineText + "\n\tmaxLength=" + mMaxLength
+                + "\n\tfontSize=" + mFontSize + "\n\tmChoiceOptions=" + mListItems
+                + "\n\twidgetName=" + mWidgetName + "\n}";
     }
 
     @Override
@@ -300,13 +323,13 @@ public final class FormWidgetInfo implements Parcelable {
         dest.writeInt(mMaxLength);
         dest.writeFloat(mFontSize);
         dest.writeTypedList(mListItems);
+        dest.writeString(mWidgetName);
     }
 
     /**
      * Represents the type of a form widget
-     *
-     * @hide
      */
+    @Hide
     @IntDef({
             WIDGET_TYPE_UNKNOWN,
             WIDGET_TYPE_PUSHBUTTON,
@@ -336,6 +359,7 @@ public final class FormWidgetInfo implements Parcelable {
         private int mMaxLength = -1; // Text Field only.
         private float mFontSize = 0f; // Editable Text only.
         private List<ListItem> mListItems = List.of(); // Combo/Listbox only.
+        private String mWidgetName = null;
 
         /**
          * Creates an instance
@@ -459,6 +483,21 @@ public final class FormWidgetInfo implements Parcelable {
             return this;
         }
 
+        /**
+         * Sets the internal name of this widget.
+         *
+         * <p>This API is intended exclusively for debugging and testing purposes.
+         * It is restricted to test environments because the widget name is a metadata value defined
+         * within the PDF document that should not be mutated by external developers.
+         */
+        @TestApi
+        @NonNull
+        @FlaggedApi(Flags.FLAG_ENABLE_FORM_WIDGET_NAME)
+        public Builder setWidgetName(@Nullable String widgetName) {
+            mWidgetName = widgetName;
+            return this;
+        }
+
         /** Builds a {@link FormWidgetInfo} */
         @NonNull
         public FormWidgetInfo build() {
@@ -474,7 +513,8 @@ public final class FormWidgetInfo implements Parcelable {
                     mMultiLineText,
                     mMaxLength,
                     mFontSize,
-                    mListItems);
+                    mListItems,
+                    mWidgetName);
         }
     }
 }

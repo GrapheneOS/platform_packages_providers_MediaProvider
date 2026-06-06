@@ -16,6 +16,7 @@
 
 package android.graphics.pdf.models.jni;
 
+import android.annotation.Hide;
 import android.annotation.Nullable;
 import android.graphics.pdf.PdfDocumentProxy;
 import android.graphics.pdf.utils.Preconditions;
@@ -23,9 +24,8 @@ import android.graphics.pdf.utils.Preconditions;
 /**
  * A class that holds either a successfully loaded {@link PdfDocumentProxy}, or the reason why it
  * failed.
- *
- * @hide
  */
+@Hide
 public class LoadPdfResult {
 
     public final PdfStatus status;

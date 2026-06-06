@@ -21,6 +21,7 @@ import static android.provider.OemMetadataService.EXTRA_OEM_DATA_VALUES;
 import static android.provider.OemMetadataService.EXTRA_OEM_SUPPORTED_MIME_TYPES;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
@@ -44,8 +45,8 @@ import java.util.concurrent.TimeoutException;
 
 /**
  * Wrapper defined to handle async calls to OemMetadataService.
- * @hide
  */
+@Hide
 public final class OemMetadataServiceWrapper {
 
     private static final String TAG = "OemMetadataServiceWrapper";

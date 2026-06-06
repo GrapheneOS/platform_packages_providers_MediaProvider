@@ -102,8 +102,23 @@ class PhotopickerEventLogger(val dataService: Lazy<DataService>) {
                             event.isLocalSearchEnabled,
                             event.isTranscodingRequested,
                             event.highlightQuery.query,
+                            event.thumbnailAspectRatio.ratio,
                         )
                     }
+                    is Event.ReportPhotopickerSelectionParams -> {
+                        MediaProviderStatsLog.write(
+                            MediaProviderStatsLog.PHOTOPICKER_SELECTION_PARAMS_REPORTED,
+                            event.sessionId,
+                            event.maxMediaItemSizeInBytes,
+                            event.maxVideoDurationNanos,
+                            event.minVideoDurationNanos,
+                            event.maxMediaItemResolutionInPixels,
+                            event.minMediaItemResolutionInPixels,
+                            event.mimeTypes.type,
+                            event.maxSelectionBatchSizeInBytes,
+                        )
+                    }
+
                     is Event.LogPhotopickerUIEvent -> {
                         MediaProviderStatsLog.write(
                             MediaProviderStatsLog.PHOTOPICKER_UI_EVENT_LOGGED,

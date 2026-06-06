@@ -32,11 +32,15 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.annotation.VisibleForTesting
+import androidx.compose.foundation.ComposeFoundationFlags
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.flowWithLifecycle
@@ -44,10 +48,12 @@ import androidx.lifecycle.lifecycleScope
 import com.android.modules.utils.build.SdkLevel
 import com.android.photopicker.core.Background
 import com.android.photopicker.core.PhotopickerAppWithBottomSheet
+import com.android.photopicker.core.PhotopickerDesktop
 import com.android.photopicker.core.banners.BannerManager
 import com.android.photopicker.core.configuration.ConfigurationManager
 import com.android.photopicker.core.configuration.IllegalIntentExtraException
 import com.android.photopicker.core.configuration.LocalPhotopickerConfiguration
+import com.android.photopicker.core.configuration.PhotopickerRuntimeEnv
 import com.android.photopicker.core.events.Event
 import com.android.photopicker.core.events.Events
 import com.android.photopicker.core.events.LocalEvents
@@ -68,6 +74,11 @@ import com.android.photopicker.core.user.UserMonitor
 import com.android.photopicker.data.DataService
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.extensions.canHandleGetContentIntentMimeTypes
+import com.android.photopicker.features.locationmetadata.LocationAwarePickerUriUtils
+import com.android.photopicker.features.locationmetadata.LocationConsentDialogOverlay
+import com.android.photopicker.features.locationmetadata.LocationMetadataFeature
+import com.android.photopicker.features.locationmetadata.LocationMetadataViewModel
+import com.android.photopicker.features.locationmetadata.LocationSharingState
 import com.android.photopicker.features.preparemedia.PrepareMediaFeature
 import com.android.photopicker.features.preparemedia.PrepareMediaResult
 import com.android.photopicker.features.preparemedia.PrepareMediaResult.PrepareMediaFailed
@@ -102,6 +113,7 @@ class MainActivity : Hilt_MainActivity() {
     @Inject @ActivityRetainedScoped lateinit var processOwnerUserHandle: UserHandle
     @Inject @ActivityRetainedScoped lateinit var selection: Lazy<Selection<Media>>
     @Inject @ActivityRetainedScoped lateinit var dataService: Lazy<DataService>
+
     // This needs to be injected lazily, to defer initialization until the action can be set
     // on the ConfigurationManager.
     @Inject @ActivityRetainedScoped lateinit var featureManager: Lazy<FeatureManager>
@@ -144,6 +156,12 @@ class MainActivity : Hilt_MainActivity() {
      */
     private var _prepareDeferred: CompletableDeferred<PrepareMediaResult> = CompletableDeferred()
 
+    private val isLocationMetadataFeatureEnabled: Boolean
+        get() = featureManager.get().isFeatureEnabled(LocationMetadataFeature::class.java)
+
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+    val locationMetadataViewModel: LocationMetadataViewModel by viewModels()
+
     /**
      * Public access to the deferred, behind a getter. (To ensure any access to this property always
      * obtains the latest value)
@@ -166,6 +184,7 @@ class MainActivity : Hilt_MainActivity() {
         }
     }
 
+    @OptIn(ExperimentalFoundationApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -179,8 +198,12 @@ class MainActivity : Hilt_MainActivity() {
             referToDocumentsUi(userRequested = false)
         }
 
-        // Set a Black color scrim behind the status bar.
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.Black.toArgb()))
+        // TODO b/467618852 Check if the fleeting scrim can be fixed in a better way
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb()))
+        // Ensure light status bar icons are explicitly used for optimal contrast against the
+        // greyed out background of the photopicker.
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars =
+            false
 
         // Set the action before allowing FeatureManager to be initialized, so that it receives
         // the correct config with this activity's action.
@@ -205,16 +228,8 @@ class MainActivity : Hilt_MainActivity() {
         photopickerEventLogger = PhotopickerEventLogger(dataService)
         photopickerEventLogger.start(lifecycleScope, background, events.get())
 
-        /*
-         * In single select sessions, the activity needs to end after a media object is selected,
-         * so register a listener to the selection so the activity can handle calling
-         * [onMediaSelectionConfirmed] itself.
-         *
-         * For multi-select, the activity has to wait for onMediaSelectionConfirmed to be called
-         * by the selection bar click handler, or for the [Event.MediaSelectionConfirmed], in
-         * the event the user ends the session from the [PreviewFeature]
-         */
-        listenForSelectionIfSingleSelect()
+        // TODO(b/489370878): Remove disabling Compose Prefetch once it is stable
+        ComposeFoundationFlags.isPausableCompositionInPrefetchEnabled = false
 
         setContent {
             val photopickerConfiguration by
@@ -228,18 +243,72 @@ class MainActivity : Hilt_MainActivity() {
                 LocalLocalizationHelper provides rememberLocalizationHelper(),
             ) {
                 PhotopickerTheme(config = photopickerConfiguration) {
-                    PhotopickerAppWithBottomSheet(
-                        onDismissRequest = ::finish,
-                        onMediaSelectionConfirmed = {
-                            lifecycleScope.launch {
-                                // Move the work off the UI dispatcher.
-                                withContext(background) { onMediaSelectionConfirmed() }
-                            }
-                        },
-                        prepareMedia = prepareMedia,
-                        obtainPreparerDeferred = { prepareDeferred },
-                        disruptiveDataNotification,
-                    )
+                    if (photopickerConfiguration.runtimeEnv == PhotopickerRuntimeEnv.DESKTOP) {
+                        PhotopickerDesktop(
+                            onDismissRequest = {
+                                // User dismisses the Desktop window (e.g., Back button).
+                                // Intercept the exit to save the location preference before closing
+                                // the Activity.
+                                lifecycleScope.launch {
+                                    if (isLocationMetadataFeatureEnabled) {
+                                        locationMetadataViewModel.persistLocationSharingChoice()
+                                    }
+                                    setResult(RESULT_CANCELED)
+                                    finish()
+                                }
+                            },
+                            onMediaSelectionConfirmed = {
+                                lifecycleScope.launch {
+                                    // Move the work off the UI dispatcher.
+                                    withContext(background) { onMediaSelectionConfirmed() }
+                                }
+                            },
+                            prepareMedia = prepareMedia,
+                            obtainPreparerDeferred = { prepareDeferred },
+                            disruptiveDataNotification,
+                        )
+                    } else {
+                        PhotopickerAppWithBottomSheet(
+                            onDismissRequest = {
+                                // User dismisses the Bottom Sheet (Swipe down or Back button).
+                                // Intercept the exit to safely wait to save the location preference
+                                // before finishing the Activity.
+                                lifecycleScope.launch {
+                                    if (isLocationMetadataFeatureEnabled) {
+                                        locationMetadataViewModel.persistLocationSharingChoice()
+                                    }
+                                    setResult(RESULT_CANCELED)
+                                    finish()
+                                }
+                            },
+                            onMediaSelectionConfirmed = {
+                                lifecycleScope.launch {
+                                    // Move the work off the UI dispatcher.
+                                    withContext(background) { onMediaSelectionConfirmed() }
+                                }
+                            },
+                            prepareMedia = prepareMedia,
+                            obtainPreparerDeferred = { prepareDeferred },
+                            disruptiveDataNotification,
+                        )
+                    }
+
+                    /**
+                     * Shows a user consent dialog when the calling app requests location metadata
+                     * for the first time.
+                     *
+                     * This dialog is shown only once per app upon its first request for location
+                     * metadata, asking the user for their location sharing preference. While this
+                     * dialog is visible, and until the user makes a choice, all interactions with
+                     * the underlying PhotoPicker surface are blocked.
+                     *
+                     * After the user makes their choice, the location button status is updated
+                     * accordingly. The user can subsequently change their choice at any time using
+                     * the location button on the PhotoPicker.
+                     */
+                    if (isLocationMetadataFeatureEnabled) {
+                        LocationConsentDialogOverlay(locationMetadataViewModel)
+                    }
                 }
             }
         }
@@ -273,6 +342,7 @@ class MainActivity : Hilt_MainActivity() {
                 Intent.ACTION_GET_CONTENT -> Telemetry.PickerIntentAction.ACTION_GET_CONTENT
                 MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP ->
                     Telemetry.PickerIntentAction.ACTION_USER_SELECT
+
                 else -> Telemetry.PickerIntentAction.UNSET_PICKER_INTENT_ACTION
             }
 
@@ -298,25 +368,6 @@ class MainActivity : Hilt_MainActivity() {
         )
     }
 
-    /**
-     * A collector that starts when Photopicker is running in single-select mode. This collector
-     * will trigger [onMediaSelectionConfirmed] when the first (and only) item is selected.
-     */
-    private fun listenForSelectionIfSingleSelect() {
-
-        // Only set up a collector if the selection limit is 1, otherwise the [SelectionBarFeature]
-        // will be enabled for the user to confirm the selection.
-        if (configurationManager.configuration.value.selectionLimit == 1) {
-            lifecycleScope.launch {
-                selection.get().flow.flowWithLifecycle(lifecycle, Lifecycle.State.STARTED).collect {
-                    if (it.size == 1) {
-                        launch { onMediaSelectionConfirmed() }
-                    }
-                }
-            }
-        }
-    }
-
     /** Setup an [Event] listener for the [MainActivity] to monitor the event bus. */
     private fun listenForEvents() {
         lifecycleScope.launch {
@@ -324,6 +375,7 @@ class MainActivity : Hilt_MainActivity() {
                 ->
                 when (event) {
                     is Event.BrowseToDocumentsUi -> referToDocumentsUi(userRequested = true)
+                    is Event.MediaSelectionConfirmed -> launch { onMediaSelectionConfirmed() }
                     else -> {}
                 }
             }
@@ -451,6 +503,12 @@ class MainActivity : Hilt_MainActivity() {
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     suspend fun onMediaSelectionConfirmed() {
 
+        // When the user confirms their selection, safely save their
+        // location sharing preference to the database before closing the activity.
+        if (isLocationMetadataFeatureEnabled) {
+            locationMetadataViewModel.persistLocationSharingChoice()
+        }
+
         val snapshot = selection.get().snapshot()
         var selection = snapshot
         // Determine if any prepare of the selected media needs to happen, and
@@ -503,6 +561,7 @@ class MainActivity : Hilt_MainActivity() {
             MediaStore.ACTION_PICK_IMAGES,
             Intent.ACTION_GET_CONTENT ->
                 setResultForApp(selection, canSelectMultiple = configuration.selectionLimit > 1)
+
             MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP -> {
                 val uid =
                     getIntent().getExtras()?.getInt(Intent.EXTRA_UID)
@@ -513,6 +572,7 @@ class MainActivity : Hilt_MainActivity() {
                         )
                 updateGrantsForApp(selection, deselection, uid)
             }
+
             else -> {}
         }
 
@@ -535,7 +595,33 @@ class MainActivity : Hilt_MainActivity() {
 
         val resultData = Intent()
 
-        val uris: MutableList<Uri> = selection.map { it.mediaUri }.toMutableList()
+        val config = configurationManager.configuration.value
+
+        val locationState =
+            if (isLocationMetadataFeatureEnabled) {
+                locationMetadataViewModel.locationSharingState.value
+            } else null
+
+        // If the user's location sharing preference is not yet initialized (Uninitialized),
+        // is still loading (Loading), or no user choice preference is found yet (Crash/NoState),
+        // location sharing will default to false.
+        val isLocationSharedByUser =
+            (locationState as? LocationSharingState.Loaded)?.isLocationEnabled ?: false
+
+        val shouldModifyUrisForLocation =
+            isLocationMetadataFeatureEnabled &&
+                config.locationMetadataAccessRequested &&
+                isLocationSharedByUser
+
+        // Map the selected Media objects to their modified URIs
+        val uris: MutableList<Uri> =
+            selection
+                .map { item ->
+                    if (shouldModifyUrisForLocation)
+                        LocationAwarePickerUriUtils.modifyUriForLocation(item.mediaUri)
+                    else item.mediaUri
+                }
+                .toMutableList()
 
         if (!canSelectMultiple) {
             // For Single selection set the Uri on the intent directly.

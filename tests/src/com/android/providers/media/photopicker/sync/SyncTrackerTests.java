@@ -79,13 +79,15 @@ public class SyncTrackerTests {
     public void getSyncTrackerFromRegistry() {
         assertThat(SyncTrackerRegistry.getGrantsSyncTracker())
                 .isNotNull();
+        assertThat(SyncTrackerRegistry.getLocalFirstPageSyncTracker())
+                .isNotNull();
         assertThat(SyncTrackerRegistry.getSyncTracker(/* isLocal */ true))
                 .isEqualTo(SyncTrackerRegistry.getLocalSyncTracker());
         assertThat(SyncTrackerRegistry.getSyncTracker(/* isLocal */ false))
                 .isEqualTo(SyncTrackerRegistry.getCloudSyncTracker());
-        assertThat(SyncTrackerRegistry.getAlbumSyncTracker(/* isLocal */ true))
-                .isEqualTo(SyncTrackerRegistry.getLocalAlbumSyncTracker());
-        assertThat(SyncTrackerRegistry.getAlbumSyncTracker(/* isLocal */ false))
-                .isEqualTo(SyncTrackerRegistry.getCloudAlbumSyncTracker());
+        assertThat(SyncTrackerRegistry.getAlbumFullSyncTracker(/* isLocal */ true))
+                .isEqualTo(SyncTrackerRegistry.getLocalAlbumFullSyncTracker());
+        assertThat(SyncTrackerRegistry.getAlbumFullSyncTracker(/* isLocal */ false))
+                .isEqualTo(SyncTrackerRegistry.getCloudAlbumFullSyncTracker());
     }
 }

@@ -37,6 +37,7 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 import android.mtp.MtpConstants;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.RemoteException;
@@ -63,6 +64,7 @@ import android.util.SparseArray;
 import androidx.annotation.GuardedBy;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
 
 import com.android.modules.utils.BackgroundThread;
@@ -384,7 +386,7 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
         db.setCustomScalarFunction("_INSERT", (arg) -> {
             if (arg != null && mFilesListener != null
                     && !mSchemaLock.isWriteLockedByCurrentThread()) {
-                final String[] split = arg.split(":", 11);
+                final String[] split = arg.split(":", 12);
                 final String volumeName = split[0];
                 final long id = Long.parseLong(split[1]);
                 final int mediaType = Integer.parseInt(split[2]);
@@ -393,9 +395,11 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
                 final boolean isTrashed = Integer.parseInt(split[5]) != 0;
                 final boolean isFavorite = Integer.parseInt(split[6]) != 0;
                 final int userId = Integer.parseInt(split[7]);
-                final String dateExpires = split[8];
-                final String ownerPackageName = split[9];
-                final String path = split[10];
+                final long generationModified = Long.parseLong(split[8]);
+                final String dateExpires = split[9];
+                final String ownerPackageName = split[10];
+                final String path = split[11];
+
 
                 FileRow insertedRow = FileRow.newBuilder(id)
                         .setVolumeName(volumeName)
@@ -407,6 +411,7 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
                         .setUserId(userId)
                         .setDateExpires(dateExpires)
                         .setOwnerPackageName(ownerPackageName)
+                        .setGenerationModified(generationModified)
                         .setPath(path)
                         .build();
                 Trace.beginSection(traceSectionName("_INSERT"));
@@ -483,13 +488,14 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
         db.setCustomScalarFunction("_DELETE", (arg) -> {
             if (arg != null && mFilesListener != null
                     && !mSchemaLock.isWriteLockedByCurrentThread()) {
-                final String[] split = arg.split(":", 6);
+                final String[] split = arg.split(":", 7);
                 final String volumeName = split[0];
                 final long id = Long.parseLong(split[1]);
                 final int mediaType = Integer.parseInt(split[2]);
                 final boolean isDownload = Integer.parseInt(split[3]) != 0;
                 final String ownerPackage = split[4];
-                final String path = split[5];
+                final int format = Integer.parseInt(split[5]);
+                final String path = split[6];
 
                 FileRow deletedRow = FileRow.newBuilder(id)
                         .setVolumeName(volumeName)
@@ -497,6 +503,7 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
                         .setIsDownload(isDownload)
                         .setOwnerPackageName(ownerPackage)
                         .setPath(path)
+                        .setFormat(format)
                         .build();
                 Trace.beginSection(traceSectionName("_DELETE"));
                 try {
@@ -597,7 +604,7 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
             final SQLiteDatabase db = super.getWritableDatabase();
             mIsRecovering.set(true);
             try {
-                mDatabaseBackupAndRecovery.recoverData(db, volumeName);
+                mDatabaseBackupAndRecovery.recoverData(db, volumeName, isExternal());
             } catch (Exception exception) {
                 Log.e(TAG, "Error in recovering data", exception);
             } finally {
@@ -647,7 +654,7 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
             // Ensure we do not back up in case of recovery.
             mIsRecovering.set(true);
             try {
-                mDatabaseBackupAndRecovery.recoverData(db, volumeName);
+                mDatabaseBackupAndRecovery.recoverData(db, volumeName, isExternal());
             } catch (Exception exception) {
                 Log.e(TAG, "Error in recovering data", exception);
             } finally {
@@ -845,6 +852,40 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
         db.execSQL("UPDATE local_metadata SET generation=generation+1;");
     }
 
+    /**
+     * Begins a transaction in read-only mode on Android V+ devices.
+     * <p>
+     * This starts a DEFERRED transaction at the SQLite engine level with read-only constraints,
+     * preventing database modifications while allowing temporary table schema changes.
+     * Like standard transactions, this sets up internal tracking state for post-transaction
+     * callbacks.
+     * <p>
+     * Note: Explicit nested transactions via manual begin calls are not supported and will throw
+     * an {@link IllegalStateException}.
+     */
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    public void beginTransactionReadOnly() {
+        Trace.beginSection(traceSectionName("transaction"));
+        Trace.beginSection(traceSectionName("beginTransactionReadOnly"));
+        try {
+            beginTransactionReadOnlyInternal();
+        } finally {
+            Trace.endSection();
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+    private void beginTransactionReadOnlyInternal() {
+        if (mTransactionState.get() != null) {
+            throw new IllegalStateException("Nested transactions not supported");
+        }
+        mTransactionState.set(new TransactionState());
+
+        final SQLiteDatabase db = super.getWritableDatabase();
+        mSchemaLock.readLock().lock();
+        db.beginTransactionReadOnly();
+    }
+
     public void setTransactionSuccessful() {
         final TransactionState state = mTransactionState.get();
         if (state == null) {
@@ -902,9 +943,28 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
     }
 
     /**
-     * Execute the given operation inside a transaction. If the calling thread
-     * is not already in an active transaction, this method will wrap the given
-     * runnable inside a new transaction.
+     * Executes the given operation inside a standard read-write database transaction.
+     * <p>
+     * If the calling thread is not already operating within an active transaction, this method
+     * wraps the execution inside a new transaction block, acquiring necessary schema read locks
+     * and advancing metadata modification generations.
+     * <p>
+     * <b>Nested Transaction Optimization:</b> If the calling thread is already operating inside
+     * an active transaction boundary (established by an outer wrapper call or manual begin),
+     * this method optimizes execution by bypassing the creation of a new transaction block and
+     * executing the operation inline within the active context. Consequently:
+     * <ul>
+     * <li>If called inside an outer read-write transaction, operations run directly inline as
+     * intended.</li>
+     * <li>Conversely, if called inside an active read-only transaction boundary (e.g.
+     * established by {@link #runWithReadOnlyTransaction}), the operations execute inline under
+     * the established read-only constraints. Any attempt to execute database modifications
+     * inside the provided lambda will be caught and rejected by the underlying SQLite engine,
+     * throwing a runtime exception.</li>
+     * </ul>
+     *
+     * @param op The database operation to execute.
+     * @return The result returned by the operation.
      */
     public @NonNull <T> T runWithTransaction(@NonNull Function<SQLiteDatabase, T> op) {
         // We carefully acquire the database here so that any schema changes can
@@ -924,6 +984,46 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
             } finally {
                 endTransaction();
             }
+        }
+    }
+
+    /**
+     * Executes the given operation inside a read-only database transaction when running on
+     * Android V+ with the {@link Flags#photopickerLatencyImprovementsPhaseOne()} flag enabled,
+     * automatically falling back to a standard read-write transaction otherwise.
+     * <p>
+     * <b>Nested Transaction Optimization:</b> If the calling thread is already operating inside
+     * an active transaction boundary (established by an outer wrapper call or manual begin),
+     * this method optimizes execution by bypassing the creation of a new read-only transaction
+     * block and executing the operation inline. Consequently:
+     * <ul>
+     * <li>If called inside an outer read-write transaction, the inner lambda inherits write
+     * permissions without error.</li>
+     * <li>Conversely, if an outer boundary establishes read-only constraints, any nested
+     * attempts to execute modifications (even if wrapped in {@link #runWithTransaction}) will
+     * be blocked by the underlying SQLite engine, throwing a runtime exception.</li>
+     * </ul>
+     *
+     * @param op The database operation to execute.
+     * @return The result returned by the operation.
+     */
+    public @NonNull <T> T runWithReadOnlyTransaction(@NonNull Function<SQLiteDatabase, T> op) {
+        if (SdkLevel.isAtLeastV() && Flags.photopickerLatencyImprovementsPhaseOne()) {
+            final SQLiteDatabase db = super.getWritableDatabase();
+            if (mTransactionState.get() != null) {
+                return op.apply(db);
+            } else {
+                beginTransactionReadOnly();
+                try {
+                    final T res = op.apply(db);
+                    setTransactionSuccessful();
+                    return res;
+                } finally {
+                    endTransaction();
+                }
+            }
+        } else {
+            return runWithTransaction(op);
         }
     }
 
@@ -1171,7 +1271,8 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
                 + "oem_metadata BLOB DEFAULT NULL,"
                 + "inferred_media_date INTEGER,"
                 + "bits_per_sample INTEGER DEFAULT NULL, samplerate INTEGER DEFAULT NULL,"
-                + "inferred_date INTEGER)");
+                + "inferred_date INTEGER,"
+                + "has_gain_map INTEGER DEFAULT 0)");
         db.execSQL("CREATE TABLE log (time DATETIME, message TEXT)");
         db.execSQL("CREATE TABLE deleted_media (_id INTEGER PRIMARY KEY AUTOINCREMENT,"
                 + "old_id INTEGER UNIQUE, generation_modified INTEGER NOT NULL)");
@@ -1181,7 +1282,9 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
                     + "audio_id INTEGER NOT NULL,playlist_id INTEGER NOT NULL,"
                     + "play_order INTEGER NOT NULL)");
             updateAddMediaGrantsTable(db);
+            createMediaProcessingStatusTable(db);
             createSearchIndexProcessingStatusTable(db);
+            createDeletedFilesTable(db);
         }
 
         createLatestViews(db);
@@ -1228,6 +1331,14 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
         db.execSQL(
                 "CREATE INDEX generation_granted_index ON media_grants"
                         + "(generation_granted)");
+    }
+
+    private static void createMediaProcessingStatusTable(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS media_processing_status ("
+                + "file_id INTEGER PRIMARY KEY, " + "media_type INTEGER, "
+                + "generation_modified INTEGER, " + "is_media_label_processed INTEGER DEFAULT 0, "
+                + "is_location_label_processed INTEGER DEFAULT 0, "
+                + "is_metadata_label_processed INTEGER DEFAULT 0" + ")");
     }
 
     /**
@@ -1681,13 +1792,16 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
         makePristineTriggers(db);
 
         final String insertArg =
-                "new.volume_name||':'||new._id||':'||new.media_type||':'||new"
+                "new.volume_name||':'||new._id||':'||ifnull(new.media_type,0)||':'||new"
                         + ".is_download||':'||new.is_pending||':'||new.is_trashed||':'||new"
-                        + ".is_favorite||':'||new._user_id||':'||ifnull(new.date_expires,'null')"
-                        + "||':'||ifnull(new.owner_package_name,'null')||':'||new._data";
+                        + ".is_favorite||':'||new._user_id"
+                        + "||':'||new.generation_modified"
+                        + "||':'||ifnull(new.date_expires,'null')"
+                        + "||':'||ifnull(new.owner_package_name,'null')"
+                        + "||':'||new._data";
         final String updateArg =
-                "old.volume_name||':'||old._id||':'||old.media_type||':'||old.is_download"
-                        + "||':'||new._id||':'||new.media_type||':'||new.is_download"
+                "old.volume_name||':'||old._id||':'||ifnull(old.media_type,0)||':'||old.is_download"
+                        + "||':'||new._id||':'||ifnull(new.media_type,0)||':'||new.is_download"
                         + "||':'||old.is_trashed||':'||new.is_trashed"
                         + "||':'||old.is_pending||':'||new.is_pending"
                         + "||':'||ifnull(old.is_favorite,0)"
@@ -1702,8 +1816,9 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
                         + "||':'||ifnull(new.date_expires,'null')"
                         + "||':'||old._data";
         final String deleteArg =
-                "old.volume_name||':'||old._id||':'||old.media_type||':'||old.is_download"
-                        + "||':'||ifnull(old.owner_package_name,'null')||':'||old._data";
+                "old.volume_name||':'||old._id||':'||ifnull(old.media_type,0)||':'||old.is_download"
+                        + "||':'||ifnull(old.owner_package_name,'null')||':'||ifnull(old.format,0)"
+                        + "||':'||old._data";
 
         db.execSQL("CREATE TRIGGER files_insert AFTER INSERT ON files"
                 + " BEGIN SELECT _INSERT(" + insertArg + "); END");
@@ -2038,6 +2153,20 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
                 new String[]{String.valueOf(FileColumns.MEDIA_TYPE_VIDEO)});
     }
 
+    private static void updateAddHasGainMap(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE files ADD COLUMN has_gain_map INTEGER DEFAULT 0;");
+    }
+
+    private void createDeletedFilesTable(SQLiteDatabase db) {
+        if (!isExternal()) {
+            return;
+        }
+
+        db.execSQL("CREATE TABLE IF NOT EXISTS deleted_files (_id INTEGER PRIMARY KEY,"
+                + "media_type INTEGER, deleted_generation INTEGER, "
+                + "volume_name TEXT)");
+    }
+
     private static void recomputeDataValues(SQLiteDatabase db) {
         try (Cursor c = db.query("files", new String[] { FileColumns._ID, FileColumns.DATA },
                 null, null, null, null, null, null)) {
@@ -2096,7 +2225,9 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
     // to go independent of U schema changes.
     static final int VERSION_U = 1409;
     static final int VERSION_V = 1506;
-    public static final int VERSION_LATEST = VERSION_V;
+    static final int VERSION_B = 1604;
+    static final int VERSION_C = 1702;
+    public static final int VERSION_LATEST = VERSION_C;
 
     /**
      * This method takes care of updating all the tables in the database to the
@@ -2351,6 +2482,26 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
 
             if (fromVersion < 1506) {
                 createSearchIndexProcessingStatusTable(db);
+            }
+
+            if (fromVersion < 1603) {
+                // Empty version bump to ensure triggers are recreated
+            }
+
+            if (fromVersion < 1604) {
+                createMediaProcessingStatusTable(db);
+            }
+
+            if (fromVersion < 1700) {
+                updateAddHasGainMap(db);
+            }
+
+            if (fromVersion < 1701) {
+                createDeletedFilesTable(db);
+            }
+
+            if (fromVersion < 1702) {
+                // Empty version bump to ensure triggers are recreated
             }
 
             // If this is the legacy database, it's not worth recomputing data

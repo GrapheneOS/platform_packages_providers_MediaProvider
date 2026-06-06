@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 
+ Copyright 2026 The Android Open Source Project
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+ -->
+
+<resources xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="signature_application_label" msgid="2165514625410136890">"स्वाक्षरी"</string>
+    <string name="title_activity_settings" msgid="2027968183034900900">"स्वाक्षरी सेटिंग्ज"</string>
+    <string name="title_activity_create_signature" msgid="5731623895687807258">"स्वाक्षरी तयार करा"</string>
+    <string name="manage_signatures_title" msgid="2048802605316814543">"स्वाक्षरी व्यवस्थापित करा"</string>
+    <string name="no_signatures_saved" msgid="6010088180603151224">"कोणत्याही स्वाक्षऱ्या सेव्ह केलेल्या नाहीत."</string>
+    <string name="delete_signature_title" msgid="4344529382215682683">"स्वाक्षरी हटवा"</string>
+    <string name="delete_signature_message" msgid="1123315908697286809">"तुमची खात्री आहे की तुम्ही हा फोटो कायमचा हटवू इच्छिता?"</string>
+    <string name="delete_action" msgid="4988241346510490913">"हटवा"</string>
+    <string name="cancel_action" msgid="1513533057071552402">"रद्द करा"</string>
+    <string name="back_content_description" msgid="3424363456229458016">"मागे जा"</string>
+    <string name="drawn_signature_content_description" msgid="441057598353735826">"काढलेली स्वाक्षरी"</string>
+    <string name="delete_signature_content_description" msgid="3012748259309806715">"स्वाक्षरी हटवा"</string>
+    <string name="settings_description" msgid="8169934363160354887">"डिव्हाइसमध्ये वापरल्या जातात, तेव्हा सेव्ह केलेल्या स्वाक्षऱ्या व्यवस्थापित करा"</string>
+    <string name="settings_subheader" msgid="5101352403141361475">"सेव्ह केलेल्या स्वाक्षऱ्या"</string>
+    <string name="settings_item_title_format" msgid="264810772050965877">"सेव्ह केलेली स्वाक्षरी %1$d"</string>
+    <string name="picker_title" msgid="5513714008007561495">"स्वाक्षऱ्या"</string>
+    <string name="picker_add_new" msgid="2590444102822678954">"स्वाक्षरी जोडा"</string>
+    <string name="error_load_signature" msgid="29050103605867160">"स्वाक्षरीसंबंधित आयटम लोड करता आला नाही"</string>
+    <string name="picker_no_signatures" msgid="7560452872095947936">"कोणत्याही स्वाक्षऱ्या आढळल्या नाहीत.\nसुरुवात करण्यासाठी नवीन स्वाक्षरी जोडा."</string>
+    <string name="create_signature_title" msgid="7616494023737147010">"स्वाक्षरी जोडा"</string>
+    <string name="tab_draw" msgid="4258715769815399593">"ड्रॉ करा"</string>
+    <string name="tab_type" msgid="3264705813758141873">"प्रकार"</string>
+    <string name="tab_upload" msgid="8692266580214096192">"अपलोड करा"</string>
+    <string name="add_action" msgid="7182335431525262385">"जोडा"</string>
+    <string name="back_action" msgid="6367965969403409704">"मागे जा"</string>
+    <string name="enter_name_hint" msgid="2568780632950983745">"नाव एंटर करा"</string>
+    <string name="type_preview_hint" msgid="5659910204541849319">"फाँटची पूर्वावलोकने पाहण्यासाठी वरती तुमचे नाव एंटर करा"</string>
+    <string name="select_image" msgid="2081090471909417669">"इमेज निवडा"</string>
+    <string name="no_image_selected" msgid="5939052790341353005">"कोणतीही इमेज निवडली नाही"</string>
+    <string name="uploaded_signature_content_description" msgid="2850671857073378289">"अपलोड केलेली स्वाक्षरी"</string>
+    <string name="error_image_size_limit" msgid="3837718354299508167">"इमेजच्या आकाराने %1$dMB ची मर्यादा ओलांडली आहे"</string>
+    <string name="error_image_load" msgid="6747174825121177117">"इमेज लोड करता आली नाही"</string>
+    <string name="signature_draw_hint" msgid="1312226853855388293">"या भागात तुमची स्वाक्षरी करा"</string>
+    <string name="signature_x_mark" msgid="6929806098731463202">"X"</string>
+    <string name="error_save_signature" msgid="1348842158559996845">"स्वाक्षरी सेव्ह करता आली नाही"</string>
+    <string name="error_max_signatures_reached" msgid="8996308394883219616">"स्वाक्षऱ्यांची कमाल संख्या (%1$d) गाठली आहे."</string>
+    <string name="signature_preview_default" msgid="1502538040023384495">"स्वाक्षरी"</string>
+</resources>

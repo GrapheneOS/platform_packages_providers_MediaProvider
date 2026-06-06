@@ -17,6 +17,7 @@
 package com.android.photopicker.core.events
 
 import com.android.photopicker.core.banners.BannerDeclaration
+import com.android.photopicker.core.banners.BannerDefinition
 import com.android.photopicker.core.banners.BannerDefinitions
 import com.android.photopicker.data.model.Group
 import com.android.providers.media.MediaProviderStatsLog
@@ -52,12 +53,21 @@ interface Event {
     data class BrowseToDocumentsUi(override val dispatcherToken: String) : Event
 
     /**
+     * Fired when the user confirms their media selection from the preview screen. This is used in
+     * single-select mode to finish the activity.
+     */
+    data class MediaSelectionConfirmed(override val dispatcherToken: String) : Event
+
+    /**
      * For showing a message to the user in a snackbar.
      *
      * @see [SnackbarFeature] for snackbar implementation details.
      */
     data class ShowSnackbarMessage(override val dispatcherToken: String, val message: String) :
         Event
+
+    /** For dismissing any snackbar that is currently visible to the user. */
+    data class DismissSnackbar(override val dispatcherToken: String) : Event
 
     // Each of the following data classes is an Event representation of their corresponding
     // atom proto
@@ -98,6 +108,20 @@ interface Event {
         val isLocalSearchEnabled: Boolean,
         val isTranscodingRequested: Boolean,
         val highlightQuery: Telemetry.HighlightQuery,
+        val thumbnailAspectRatio: Telemetry.ThumbnailAspectRatio,
+    ) : Event
+
+    /** Logs details about the selection params set by the app */
+    data class ReportPhotopickerSelectionParams(
+        override val dispatcherToken: String,
+        val sessionId: Int,
+        val maxMediaItemSizeInBytes: Long,
+        val maxVideoDurationNanos: Long,
+        val minVideoDurationNanos: Long,
+        val maxMediaItemResolutionInPixels: Long,
+        val minMediaItemResolutionInPixels: Long,
+        val mimeTypes: Telemetry.MediaType,
+        val maxSelectionBatchSizeInBytes: Long,
     ) : Event
 
     /**
@@ -514,6 +538,28 @@ interface Telemetry {
     }
 
     /*
+    Different aspect ratios for photopicker thumbnails
+    */
+    enum class ThumbnailAspectRatio(val ratio: Int) {
+        UNKNOWN(
+            MediaProviderStatsLog
+                .PHOTOPICKER_API_INFO_REPORTED__THUMBNAIL_ASPECT_RATIO__THUMBNAIL_ASPECT_RATIO_UNKNOWN
+        ),
+        UNSET(
+            MediaProviderStatsLog
+                .PHOTOPICKER_API_INFO_REPORTED__THUMBNAIL_ASPECT_RATIO__THUMBNAIL_ASPECT_RATIO_UNSET
+        ),
+        SQUARE_1_1(
+            MediaProviderStatsLog
+                .PHOTOPICKER_API_INFO_REPORTED__THUMBNAIL_ASPECT_RATIO__THUMBNAIL_ASPECT_RATIO_SQUARE_1_1
+        ),
+        PORTRAIT_9_16(
+            MediaProviderStatsLog
+                .PHOTOPICKER_API_INFO_REPORTED__THUMBNAIL_ASPECT_RATIO__THUMBNAIL_ASPECT_RATIO_PORTRAIT_9_16
+        ),
+    }
+
+    /*
     Holds multiple user interactions with the picker
     */
     enum class UiEvent(val event: Int) {
@@ -796,6 +842,17 @@ interface Telemetry {
         UNSET_BANNER_TYPE(
             MediaProviderStatsLog
                 .PHOTOPICKER_BANNER_INTERACTION_LOGGED__BANNER_TYPE__UNSET_BANNER_TYPE
+        ),
+        PRIVACY_EXPLAINER(
+            MediaProviderStatsLog
+                .PHOTOPICKER_BANNER_INTERACTION_LOGGED__BANNER_TYPE__PRIVACY_EXPLAINER
+        ),
+        PRIVACY_EXPLAINER_LIMITED_ACCESS(
+            MediaProviderStatsLog
+                .PHOTOPICKER_BANNER_INTERACTION_LOGGED__BANNER_TYPE__PRIVACY_EXPLAINER_LIMITED_ACCESS
+        ),
+        SWITCH_PROFILE(
+            MediaProviderStatsLog.PHOTOPICKER_BANNER_INTERACTION_LOGGED__BANNER_TYPE__SWITCH_PROFILE
         );
 
         companion object {
@@ -815,9 +872,21 @@ interface Telemetry {
                     BannerDefinitions.CLOUD_CHOOSE_PROVIDER.id -> BannerType.CHOOSE_APP
                     BannerDefinitions.CLOUD_MEDIA_AVAILABLE.id -> BannerType.CLOUD_MEDIA_AVAILABLE
                     BannerDefinitions.CLOUD_UPDATED_ACCOUNT.id -> BannerType.ACCOUNT_UPDATED
-                    // TODO(b/357010907): add a BannerType enum for the PRIVACY_EXPLAINER
-                    BannerDefinitions.PRIVACY_EXPLAINER.id -> BannerType.UNSET_BANNER_TYPE
+                    BannerDefinitions.PRIVACY_EXPLAINER.id -> BannerType.PRIVACY_EXPLAINER
+                    BannerDefinitions.SWITCH_PROFILE.id -> BannerType.SWITCH_PROFILE
                     else -> BannerType.UNSET_BANNER_TYPE
+                }
+            }
+
+            fun fromBannerDefinition(definition: BannerDefinition): BannerType {
+                return when (definition) {
+                    BannerDefinition.CLOUD_CHOOSE_ACCOUNT -> BannerType.CHOOSE_ACCOUNT
+                    BannerDefinition.CLOUD_CHOOSE_PROVIDER -> BannerType.CHOOSE_APP
+                    BannerDefinition.CLOUD_MEDIA_AVAILABLE -> BannerType.CLOUD_MEDIA_AVAILABLE
+                    BannerDefinition.PRIVACY_EXPLAINER -> BannerType.PRIVACY_EXPLAINER
+                    BannerDefinition.PRIVACY_EXPLAINER_LIMITED_ACCESS ->
+                        BannerType.PRIVACY_EXPLAINER_LIMITED_ACCESS
+                    BannerDefinition.SWITCH_PROFILE -> BannerType.SWITCH_PROFILE
                 }
             }
         }
@@ -836,13 +905,13 @@ interface Telemetry {
             MediaProviderStatsLog
                 .PHOTOPICKER_BANNER_INTERACTION_LOGGED__USER_BANNER_INTERACTION__CLICK_BANNER_DISMISS_BUTTON
         ),
-        CLICK_BANNER(
-            MediaProviderStatsLog
-                .PHOTOPICKER_BANNER_INTERACTION_LOGGED__USER_BANNER_INTERACTION__CLICK_BANNER
-        ),
         UNSET_BANNER_INTERACTION(
             MediaProviderStatsLog
                 .PHOTOPICKER_BANNER_INTERACTION_LOGGED__BANNER_TYPE__UNSET_BANNER_TYPE
+        ),
+        BANNER_SHOWN(
+            MediaProviderStatsLog
+                .PHOTOPICKER_BANNER_INTERACTION_LOGGED__USER_BANNER_INTERACTION__BANNER_SHOWN
         ),
     }
 

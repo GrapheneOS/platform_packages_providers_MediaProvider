@@ -48,6 +48,7 @@ import static android.provider.CloudMediaProviderContract.URI_PATH_SURFACE_CONTR
 
 import android.annotation.DurationMillisLong;
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
@@ -174,9 +175,8 @@ public abstract class CloudMediaProvider extends ContentProvider {
 
     /**
      * Returns {@link Bundle} containing binder to {@link IAsyncContentProvider}.
-     *
-     * @hide
      */
+    @Hide
     @NonNull
     public final Bundle onGetAsyncContentProvider() {
         Bundle bundle = new Bundle();
@@ -217,6 +217,9 @@ public abstract class CloudMediaProvider extends ContentProvider {
      * <p>
      * If the provider handled any filters in {@code extras}, it must add the key to the
      * {@link ContentResolver#EXTRA_HONORED_ARGS} as part of the returned {@link Bundle}.
+     * Consistent failures to return valid media collection info may result in changing the active
+     * cloud media provider serving the photopicker.
+     *
      *
      * @param extras containing keys to filter result:
      * <ul>
@@ -456,7 +459,7 @@ public abstract class CloudMediaProvider extends ContentProvider {
      *                           </ul>
      * @param cancellationSignal {@link CancellationSignal} to check if request has been cancelled.
      * @return cursor representing search suggestions containing all
-     * {@see CloudMediaProviderContract.SearchSuggestionColumns} columns
+     * {@link CloudMediaProviderContract.SearchSuggestionColumns} columns
      */
     @FlaggedApi(Flags.FLAG_CLOUD_MEDIA_PROVIDER_SEARCH)
     @NonNull
@@ -661,7 +664,10 @@ public abstract class CloudMediaProvider extends ContentProvider {
      * already locally on the device and doesn't require downloading from the cloud.
      * @param extras to modify the way the fd is opened, e.g. for video files we may request a
      * thumbnail image instead of a video with
-     * {@link CloudMediaProviderContract#EXTRA_PREVIEW_THUMBNAIL}
+     * {@link CloudMediaProviderContract#EXTRA_PREVIEW_THUMBNAIL}. In the absence of this extra,
+     * this method must return a descriptor representing the actual media file, otherwise it should
+     * return the thumbnail. Failure in returning the same may cause unexpected media preview
+     * behaviour in the photopicker.
      * @param signal used by the OS to signal if the request should be cancelled
      * @return read-only file descriptor for accessing the thumbnail for the media file
      *
@@ -1064,6 +1070,8 @@ public abstract class CloudMediaProvider extends ContentProvider {
      * any heavy operation.
      * <p>Note that a single CloudMediaSurfaceController instance would be responsible for
      * rendering multiple media items associated with multiple surfaces.
+     * <p>Note: For an optimal media preview experience in the photopicker, this class must be
+     * implemented by the Cloud Media Provider.
      */
     @SuppressLint("PackageLayering") // We need to pass in a Surface which can be prepared for
     // rendering a media item.
@@ -1182,7 +1190,7 @@ public abstract class CloudMediaProvider extends ContentProvider {
      */
     public static final class CloudMediaSurfaceStateChangedCallback {
 
-        /** {@hide} */
+        @Hide
         @IntDef(flag = true, prefix = { "PLAYBACK_STATE_" }, value = {
                 PLAYBACK_STATE_BUFFERING,
                 PLAYBACK_STATE_READY,
@@ -1271,9 +1279,8 @@ public abstract class CloudMediaProvider extends ContentProvider {
 
         /**
          * Returns the underliying {@link IBinder} object.
-         *
-         * @hide
          */
+        @Hide
         public IBinder getIBinder() {
             return mCallback.asBinder();
         }
@@ -1281,9 +1288,8 @@ public abstract class CloudMediaProvider extends ContentProvider {
 
     /**
      * {@link Binder} object backing a {@link CloudMediaSurfaceController} instance.
-     *
-     * @hide
      */
+    @Hide
     public static class CloudMediaSurfaceControllerWrapper
             extends ICloudMediaSurfaceController.Stub {
 
@@ -1357,9 +1363,7 @@ public abstract class CloudMediaProvider extends ContentProvider {
         }
     }
 
-    /**
-     * @hide
-     */
+    @Hide
     private class AsyncContentProviderWrapper extends IAsyncContentProvider.Stub {
 
         @Override

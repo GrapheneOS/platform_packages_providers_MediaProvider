@@ -41,6 +41,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
+import com.android.providers.media.backupandrestore.BackupExecutor;
+import com.android.providers.media.backupandrestore.TestBackupExecutor;
 import com.android.providers.media.cloudproviders.CloudProviderPrimary;
 import com.android.providers.media.cloudproviders.FlakyCloudProvider;
 import com.android.providers.media.dao.FileRow;
@@ -68,6 +70,7 @@ public class IsolatedContext extends ContextWrapper {
     private Map<String, ApplicationInfo> mPackageNameToAppInfoMap = new HashMap<>();
     private boolean mByPassTargetSdkCheckForTrash;
     private boolean mByPassManageExternalStorageCheckForTrash;
+    private PhotoPickerProvider mPhotoPickerProvider;
 
     public IsolatedContext(Context base, String tag, boolean asFuseThread) {
         this(base, tag, asFuseThread, base.getUser());
@@ -112,8 +115,8 @@ public class IsolatedContext extends ContextWrapper {
             }
         });
 
-        PhotoPickerProvider photoPickerProvider = new PhotoPickerProvider();
-        attachInfoAndAddProvider(getBaseContext(), photoPickerProvider,
+        mPhotoPickerProvider = new PhotoPickerProvider();
+        attachInfoAndAddProvider(getBaseContext(), mPhotoPickerProvider,
                 PickerSyncController.LOCAL_PICKER_PROVIDER_AUTHORITY);
 
         final CloudMediaProvider cmp = new CloudProviderPrimary();
@@ -127,6 +130,10 @@ public class IsolatedContext extends ContextWrapper {
         mSpyPackageManager = spy(base.getPackageManager());
 
         mLauncherApps = launcherApps;
+    }
+
+    public PhotoPickerProvider getPhotoPickerProvider() {
+        return mPhotoPickerProvider;
     }
 
     private MediaProvider getMockedMediaProvider(boolean asFuseThread,
@@ -145,6 +152,12 @@ public class IsolatedContext extends ContextWrapper {
             @Override
             protected DatabaseBackupAndRecovery createDatabaseBackupAndRecovery() {
                 return new TestDatabaseBackupAndRecovery(configStore, getVolumeCache());
+            }
+
+            @Override
+            protected BackupExecutor createBackupExecutor(Context context,
+                    DatabaseHelper databaseHelper) {
+                return new TestBackupExecutor(getContext(), databaseHelper);
             }
 
             @Override

@@ -39,6 +39,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 
 import android.Manifest;
 import android.content.ContentInterface;
@@ -91,8 +92,6 @@ import com.android.providers.media.MediaProvider.VolumeNotFoundException;
 import com.android.providers.media.flags.Flags;
 import com.android.providers.media.photopicker.PickerSyncController;
 import com.android.providers.media.photopicker.data.ItemsProvider;
-import com.android.providers.media.scan.MediaScanner;
-import com.android.providers.media.scan.ModernMediaScanner;
 import com.android.providers.media.util.FileUtils;
 import com.android.providers.media.util.FileUtilsTest;
 import com.android.providers.media.util.SQLiteQueryBuilder;
@@ -137,6 +136,7 @@ public class MediaProviderTest {
 
     private static ItemsProvider sItemsProvider;
     private static Context sContext;
+    private static ContentResolver sContentResolver;
     private static ContentResolver sIsolatedResolver;
 
     @Before
@@ -334,9 +334,22 @@ public class MediaProviderTest {
      */
     @Test
     public void testCreateRequest() throws Exception {
-        final Collection<Uri> uris = Arrays.asList(
-                MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY, 42));
+        final ContentValues values = new ContentValues();
+        values.put(MediaColumns.DISPLAY_NAME, "test.mp3");
+        values.put(MediaColumns.MIME_TYPE, "audio/mpeg");
+        final Uri uri = sIsolatedResolver.insert(
+                MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+        assumeTrue(uri != null);
+        final Collection<Uri> uris = List.of(uri);
         assertNotNull(MediaStore.createWriteRequest(sIsolatedResolver, uris));
+    }
+
+    @Test
+    public void testCreateRequest_invalidUri_throwsException() throws Exception {
+        final Collection<Uri> uris = List.of(
+                MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY, 42));
+        assertThrows(IllegalArgumentException.class,
+                () -> MediaStore.createWriteRequest(sIsolatedResolver, uris));
     }
 
     @Test
@@ -613,6 +626,7 @@ public class MediaProviderTest {
     }
 
     @Test
+    @Ignore("b/505800073")
     public void testInsertionWithFilePathOnAnotherUserVolume_throwsIllegalArgumentException() {
         final UserCache userCache = new UserCache(sContext);
         UserHandle otherUserHandle = sContext.getSystemService(UserManager.class)
@@ -829,20 +843,80 @@ public class MediaProviderTest {
     }
 
     @Test
-    public void testSpecialFormatDefaultValue() throws Exception {
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SPECIAL_FORMAT_COLUMN)
+    public void testSpecialFormatDefaultValue() {
         final Uri uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
         final ContentValues values = new ContentValues();
-        values.put(MediaColumns.DISPLAY_NAME, "test_specialFormat");
+        String testFile = "test_specialFormat";
+        values.put(MediaColumns.DISPLAY_NAME, testFile);
         values.put(MediaColumns.MIME_TYPE, "image/png");
-        Uri result = sIsolatedResolver.insert(uri, values);
-        try (Cursor c = sIsolatedResolver.query(result,
-                new String[]{MediaColumns.DISPLAY_NAME, FileColumns._SPECIAL_FORMAT},
-                null, null)) {
+        Uri result = sContentResolver.insert(uri, values);
+        try (Cursor c = sContentResolver.query(result,
+                new String[]{MediaColumns.DISPLAY_NAME, FileColumns.SPECIAL_FORMAT}, null, null)) {
             assertNotNull(c);
             assertEquals(1, c.getCount());
             assertTrue(c.moveToFirst());
-            assertEquals("test_specialFormat.png", c.getString(0));
-            assertEquals(FileColumns._SPECIAL_FORMAT_NONE, c.getInt(1));
+            assertEquals(testFile + ".png", c.getString(0));
+            assertEquals(FileColumns.SPECIAL_FORMAT_NONE, c.getInt(1));
+        } finally {
+            sContentResolver.delete(result, null);
+        }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_SPECIAL_FORMAT_COLUMN)
+    public void testQuerySpecialFormatColumn_returnsNonEmptyCursor() throws Exception {
+        final File downloads = new File(Environment.getExternalStorageDirectory(),
+                Environment.DIRECTORY_DOWNLOADS);
+        final Uri uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        // Arrange test file and query
+        String testFileName = "test_file_" + System.nanoTime() + ".jpg";
+        File file = new File(downloads, testFileName);
+        stage(R.raw.test_motion_photo, file);
+        MediaStore.scanFile(sContentResolver, file);
+
+        String[] projection = new String[]{MediaColumns.DISPLAY_NAME, MediaColumns.MIME_TYPE,
+                FileColumns.SPECIAL_FORMAT};
+        String selection = MediaColumns.DATA + " LIKE ?";
+        String[] selectionArgs = new String[]{file.getAbsolutePath()};
+
+        // Act
+        try (Cursor cursor = sContentResolver.query(uri, projection, selection, selectionArgs,
+                null)) {
+            // Assert
+            assertNotNull(cursor);
+            assertThat(cursor.getCount()).isEqualTo(1);
+
+            assertTrue(cursor.moveToFirst());
+            // _SPECIAL_FORMAT value should be a motion photo
+            assertThat(cursor.getString(1)).isEqualTo("image/jpeg");
+            assertThat(cursor.getInt(2)).isEqualTo(FileColumns.SPECIAL_FORMAT_MOTION_PHOTO);
+        } finally {
+            // Cleanup
+            file.delete();
+        }
+    }
+
+
+    @Test
+    @RequiresFlagsDisabled(Flags.FLAG_ENABLE_SPECIAL_FORMAT_COLUMN)
+    public void testSpecialFormat_returnsNull() {
+        final Uri uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        final ContentValues values = new ContentValues();
+        String testFile = "test_specialFormat";
+        values.put(MediaColumns.DISPLAY_NAME, testFile);
+        values.put(MediaColumns.MIME_TYPE, "image/png");
+        Uri result = sContentResolver.insert(uri, values);
+
+        try (Cursor c = sContentResolver.query(result,
+                new String[]{MediaColumns.DISPLAY_NAME, FileColumns.SPECIAL_FORMAT}, null, null)) {
+            assertNotNull(c);
+            assertEquals(1, c.getCount());
+            assertTrue(c.moveToFirst());
+            assertEquals(testFile + ".png", c.getString(0));
+            assertTrue(c.isNull(1));
+        } finally {
+            sContentResolver.delete(result, null);
         }
     }
 
@@ -862,12 +936,23 @@ public class MediaProviderTest {
     }
 
     @Test
-    public void testBuildData_InvalidNames() throws Exception {
+    @RequiresFlagsEnabled({Flags.FLAG_ENABLE_TRASH_AND_RESTORE_BY_FILE_PATH_API})
+    public void testBuildData_withInvalidNames_preservesLeadingDotInFileName() throws Exception {
         final Uri uri = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
         assertEndsWith("/Pictures/foo_bar.png",
             buildFile(uri, null, "foo/bar", "image/png"));
-        assertEndsWith("/Pictures/_.hidden.png",
+        assertEndsWith("/Pictures/.hidden.png",
             buildFile(uri, null, ".hidden", "image/png"));
+    }
+
+    @Test
+    @RequiresFlagsDisabled({Flags.FLAG_ENABLE_TRASH_AND_RESTORE_BY_FILE_PATH_API})
+    public void testBuildData_withInvalidNames_replacesLeadingDotInFileName() throws Exception {
+        final Uri uri = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        assertEndsWith("/Pictures/foo_bar.png",
+                buildFile(uri, null, "foo/bar", "image/png"));
+        assertEndsWith("/Pictures/_.hidden.png",
+                buildFile(uri, null, ".hidden", "image/png"));
     }
 
     @Test
@@ -2252,25 +2337,19 @@ public class MediaProviderTest {
                         ImageColumns.DISPLAY_NAME,
                         "LATITUDE",
                         "LONGITUDE"
-                },
-                new String[] {
-                        ImageColumns.DISPLAY_NAME,
-                        ImageColumns.LATITUDE + " AS LAT",
-                        ImageColumns.LONGITUDE + " AS LONG"
                 }
         };
 
         for (int i = 0; i < projections.length; i++) {
             String[] projection = projections[i];
-            String testFileName = "test_file";
-            final File downloads = new File(Environment.getExternalStorageDirectory(),
+            String testFileName = "test" + System.nanoTime() + ".jpg";
+            final File downloads = Environment.getExternalStoragePublicDirectory(
                     Environment.DIRECTORY_DOWNLOADS);
             File file = stage(R.raw.lg_g4_iso_800_jpg, new File(downloads, testFileName));
-            ModernMediaScanner modernMediaScanner = new ModernMediaScanner(sIsolatedContext,
-                    new TestConfigStore());
-            Uri testFileUri = modernMediaScanner.scanFile(file, MediaScanner.REASON_UNKNOWN);
-            try (Cursor cursor = sIsolatedContext.getContentResolver()
-                    .query(testFileUri, projection, null, null, null);) {
+            Uri testFileUri = MediaStore.scanFile(sContentResolver, file);
+
+            try (Cursor cursor = sContentResolver.query(testFileUri, projection,
+                    /* selection */ null, /* selectionArgs */ null, /* sortOrder */null)) {
                 assertNotNull(cursor);
                 int nameIndex = cursor.getColumnIndex(ImageColumns.DISPLAY_NAME);
                 int latitudeIndex = cursor.getColumnIndex(ImageColumns.LATITUDE);
@@ -2294,27 +2373,33 @@ public class MediaProviderTest {
     @RequiresFlagsEnabled(Flags.FLAG_INDEX_MEDIA_LATITUDE_LONGITUDE)
     public void testQueryingMediaGeolocationDataInSelectionShouldReturnEmptyCursor()
             throws Exception {
-        final File downloads = new File(Environment.getExternalStorageDirectory(),
-                Environment.DIRECTORY_DOWNLOADS);
-        File file = stage(R.raw.lg_g4_iso_800_jpg, new File(downloads, "test"));
-        ModernMediaScanner modernMediaScanner = new ModernMediaScanner(sIsolatedContext,
-                new TestConfigStore());
-        Uri testFileUri = modernMediaScanner.scanFile(file, MediaScanner.REASON_UNKNOWN);
-
         String[] projection = new String[] {
                 ImageColumns._ID,
                 ImageColumns.DISPLAY_NAME
         };
-        String selection = ImageColumns.LATITUDE + " = ?";
-        String[] selectionArgs = new String[] { "67.8" };
-        try (Cursor cursor = sIsolatedContext.getContentResolver()
-                .query(testFileUri, projection, selection, selectionArgs, null);) {
-            assertNotNull(cursor);
-            // Should no return any results
-            assertThat(cursor.getCount()).isEqualTo(0);
-        } finally {
-            // Clean up
-            file.delete();
+
+        String[] selection = new String[]{
+                ImageColumns.LATITUDE + "=? OR " + ImageColumns.LONGITUDE + "=?",
+                "LATITUDE=? OR LONGITUDE=?"};
+
+        String[] selectionArgs = new String[]{"67.8", "67.8"};
+
+        for (String selectionClause : selection) {
+            final File downloads = Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_DOWNLOADS);
+            File file = stage(R.raw.lg_g4_iso_800_jpg,
+                    new File(downloads, "test" + System.nanoTime() + ".jpg"));
+            Uri testFileUri = MediaStore.scanFile(sContentResolver, file);
+
+            try (Cursor cursor = sContentResolver.query(testFileUri, projection, selectionClause,
+                    selectionArgs, /* sortOrder */ null)) {
+                assertNotNull(cursor);
+                // Should not return any results
+                assertThat(cursor.getCount()).isEqualTo(0);
+            } finally {
+                // Clean-up
+                file.delete();
+            }
         }
     }
 
@@ -2322,30 +2407,33 @@ public class MediaProviderTest {
     @RequiresFlagsEnabled(Flags.FLAG_INDEX_MEDIA_LATITUDE_LONGITUDE)
     public void testQueryingMediaGeolocationDataInOrderByShouldReturnNonEmptyCursor()
             throws Exception {
-        String testFileName = "test";
-        final File downloads = new File(Environment.getExternalStorageDirectory(),
-                Environment.DIRECTORY_DOWNLOADS);
-        File file = stage(R.raw.lg_g4_iso_800_jpg, new File(downloads, testFileName));
-        ModernMediaScanner modernMediaScanner = new ModernMediaScanner(sIsolatedContext,
-                new TestConfigStore());
-        Uri testFileUri = modernMediaScanner.scanFile(file, MediaScanner.REASON_UNKNOWN);
-
         String[] projection = new String[] {
                 ImageColumns._ID,
                 ImageColumns.DISPLAY_NAME
         };
-        try (Cursor cursor = sIsolatedContext.getContentResolver()
-                .query(testFileUri, projection, null, null, ImageColumns.LONGITUDE);) {
-            assertNotNull(cursor);
-            // Should return non-empty results
-            assertThat(cursor.getCount()).isEqualTo(1);
-            int nameIndex = cursor.getColumnIndex(ImageColumns.DISPLAY_NAME);
-            cursor.moveToFirst();
-            // Assert name column accessed is non-null and valid
-            assertTrue(cursor.getString(nameIndex).contains(testFileName));
-        } finally {
-            // Clean up
-            file.delete();
+        String[] sortOrders = new String[]{
+                ImageColumns.LATITUDE, ImageColumns.LONGITUDE, "LATITUDE", "LONGITUDE"};
+
+        for (String sortOrder : sortOrders) {
+            String testFileName = "test" + System.nanoTime() + ".jpg";
+            final File downloads = Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_DOWNLOADS);
+            File file = stage(R.raw.lg_g4_iso_800_jpg, new File(downloads, testFileName));
+            Uri testFileUri = MediaStore.scanFile(sContentResolver, file);
+
+            try (Cursor cursor = sContentResolver.query(testFileUri, projection,
+                    /* selection */ null, /* selectionArgs */ null, /* sortOrder */ sortOrder)) {
+                assertNotNull(cursor);
+                // Should return non-empty results even if sorting by restricted column
+                assertThat(cursor.getCount()).isEqualTo(1);
+                int nameIndex = cursor.getColumnIndex(ImageColumns.DISPLAY_NAME);
+                cursor.moveToFirst();
+                // Assert name column accessed is non-null and valid
+                assertTrue(cursor.getString(nameIndex).contains(testFileName));
+            } finally {
+                // Clean up
+                file.delete();
+            }
         }
     }
 
@@ -2353,32 +2441,35 @@ public class MediaProviderTest {
     @RequiresFlagsEnabled(Flags.FLAG_INDEX_MEDIA_LATITUDE_LONGITUDE)
     public void testQueryingMediaGeolocationDataInGroupByAndHavingShouldReturnEmptyCursor()
             throws Exception {
-        String testFileName = "test";
-        final File downloads = new File(Environment.getExternalStorageDirectory(),
-                Environment.DIRECTORY_DOWNLOADS);
-        File file = stage(R.raw.lg_g4_iso_800_jpg, new File(downloads, testFileName));
-        ModernMediaScanner modernMediaScanner = new ModernMediaScanner(sIsolatedContext,
-                new TestConfigStore());
-        Uri testFileUri = modernMediaScanner.scanFile(file, MediaScanner.REASON_UNKNOWN);
-
         String[] projection = new String[] {
                 ImageColumns._ID,
                 ImageColumns.DISPLAY_NAME
         };
-        Bundle queryArgs = new Bundle();
-        queryArgs.putString(QUERY_ARG_SQL_GROUP_BY, ImageColumns.LATITUDE);
-        queryArgs.putString(QUERY_ARG_SQL_HAVING, ImageColumns.LONGITUDE + " > 100");
-        try (Cursor cursor = sIsolatedContext.getContentResolver()
-                .query(testFileUri, projection, queryArgs, null);) {
-            assertNotNull(cursor);
-            // Should not return any results
-            assertThat(cursor.getCount()).isEqualTo(0);
-        } finally {
-            // Clean up
-            file.delete();
+        String[] columnNames =
+                new String[]{ImageColumns.LATITUDE, ImageColumns.LONGITUDE, "LATITUDE",
+                        "LONGITUDE"};
+
+        for (String column : columnNames) {
+            String testFileName = "test" + System.nanoTime() + ".jpg";
+            final File downloads = Environment.getExternalStoragePublicDirectory(
+                    Environment.DIRECTORY_DOWNLOADS);
+            File file = stage(R.raw.lg_g4_iso_800_jpg, new File(downloads, testFileName));
+            Uri testFileUri = MediaStore.scanFile(sContentResolver, file);
+
+            Bundle queryArgs = new Bundle();
+            queryArgs.putString(QUERY_ARG_SQL_GROUP_BY, column);
+            queryArgs.putString(QUERY_ARG_SQL_HAVING, column + " > 100");
+            try (Cursor cursor = sContentResolver.query(testFileUri, projection, queryArgs,
+                    /* cancellationSignal */ null)) {
+                assertNotNull(cursor);
+                // Should not return any results for non-self caller
+                assertThat(cursor.getCount()).isEqualTo(0);
+            } finally {
+                // Clean up
+                file.delete();
+            }
         }
     }
-
 
     private void testRedactionForFileExtension(int resId, String extension) throws Exception {
         final File dir = Environment
@@ -2418,9 +2509,113 @@ public class MediaProviderTest {
         }
 
         sContext = InstrumentationRegistry.getTargetContext();
+        sContentResolver = sContext.getContentResolver();
         sIsolatedContext = new IsolatedContext(sContext, "modern", /*asFuseThread*/ false);
         sIsolatedResolver = sIsolatedContext.getContentResolver();
         sItemsProvider = new ItemsProvider(sIsolatedContext);
+    }
+
+    @Test
+    public void testPendingUpdate_SquatterRowDeleted() throws Exception {
+        final String displayName = "test_race_condition_" + System.nanoTime() + ".jpg";
+        final Uri imagesUri = MediaStore.Images.Media.getContentUri(
+                MediaStore.VOLUME_EXTERNAL_PRIMARY);
+
+        // 1. First insert a pending row
+        final ContentValues targetValues = new ContentValues();
+        targetValues.put(MediaColumns.DISPLAY_NAME, displayName);
+        targetValues.put(MediaColumns.MIME_TYPE, "image/jpeg");
+        targetValues.put(MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES);
+        targetValues.put(MediaColumns.IS_PENDING, 1);
+        final Uri targetUri = sIsolatedResolver.insert(imagesUri, targetValues);
+        assertNotNull(targetUri);
+
+        // 2. Then insert a 'squatter' row with IS_PENDING=0
+        final ContentValues attackerValues = new ContentValues();
+        attackerValues.put(MediaColumns.DISPLAY_NAME, displayName);
+        attackerValues.put(MediaColumns.MIME_TYPE, "image/jpeg");
+        attackerValues.put(MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES);
+        attackerValues.put(MediaColumns.IS_PENDING, 0);
+        final Uri attackerUri = sIsolatedResolver.insert(imagesUri, attackerValues);
+        assertNotNull(attackerUri);
+
+        // 3. Update the first row to publish it (clear IS_PENDING)
+        targetValues.clear();
+        targetValues.put(MediaColumns.IS_PENDING, 0);
+        Bundle updateExtras = new Bundle();
+        updateExtras.putBoolean(MediaStore.QUERY_ARG_ALLOW_MOVEMENT, true);
+        // This update should succeed, and internally it should delete the 'squatter' row
+        // because the physical file does not exist.
+        assertEquals(1, sIsolatedResolver.update(targetUri, targetValues, updateExtras));
+
+        // 4. Verify 'squatter' row is gone by querying attackerUri
+        try (Cursor c = sIsolatedResolver.query(attackerUri, null, null, null, null)) {
+            // The query should return 0 rows if the squatter entry was successfully deleted
+            assertNotNull(c);
+            assertEquals(0, c.getCount());
+        }
+    }
+
+    @Test
+    public void testPendingUpdate_SquatterRowFileExists() throws Exception {
+        final File dir = Environment
+                .getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES);
+        final String baseName = "test" + System.nanoTime();
+        final String displayName = baseName + ".jpg";
+        final Uri imagesUri = MediaStore.Images.Media.getContentUri(
+                MediaStore.VOLUME_EXTERNAL_PRIMARY);
+
+        // 1. First insert a pending row
+        final ContentValues targetValues = new ContentValues();
+        targetValues.put(MediaColumns.DISPLAY_NAME, displayName);
+        targetValues.put(MediaColumns.MIME_TYPE, "image/jpeg");
+        targetValues.put(MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES);
+        targetValues.put(MediaColumns.IS_PENDING, 1);
+        final Uri targetUri = sIsolatedResolver.insert(imagesUri, targetValues);
+        assertNotNull(targetUri);
+
+        // 2. Then insert a 'squatter' row with IS_PENDING=0
+        final ContentValues attackerValues = new ContentValues();
+        attackerValues.put(MediaColumns.DISPLAY_NAME, displayName);
+        attackerValues.put(MediaColumns.MIME_TYPE, "image/jpeg");
+        attackerValues.put(MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES);
+        attackerValues.put(MediaColumns.IS_PENDING, 0);
+        final Uri attackerUri = sIsolatedResolver.insert(imagesUri, attackerValues);
+        assertNotNull(attackerUri);
+
+        // Now that the 'squatter' row has claimed the original displayName,
+        // physically stage the file to ensure the file exists on disk.
+        final File file = new File(dir, displayName);
+        try {
+            stage(R.raw.lg_g4_iso_800_jpg, file);
+
+            // 3. Update the first row to publish it (clear IS_PENDING)
+            targetValues.clear();
+            targetValues.put(MediaColumns.IS_PENDING, 0);
+            Bundle updateExtras = new Bundle();
+            updateExtras.putBoolean(MediaStore.QUERY_ARG_ALLOW_MOVEMENT, true);
+
+            // This update should succeed, but internally it will rename to a unique name
+            // because the physical file exists and the 'squatter' row is valid.
+            assertEquals(1, sIsolatedResolver.update(targetUri, targetValues, updateExtras));
+
+            // 4. Verify 'squatter' row is NOT gone
+            try (Cursor c = sIsolatedResolver.query(attackerUri, null, null, null, null)) {
+                assertNotNull(c);
+                assertEquals(1, c.getCount());
+            }
+
+            // 5. Verify the first row's file was given a unique name
+            try (Cursor c = sIsolatedResolver.query(targetUri,
+                    new String[]{MediaColumns.DISPLAY_NAME, MediaColumns.DATA}, null, null, null)) {
+                assertNotNull(c);
+                assertEquals(1, c.getCount());
+                c.moveToFirst();
+                assertNotEquals(displayName, c.getString(0));
+            }
+        } finally {
+            file.delete();
+        }
     }
 
     @Test

@@ -19,6 +19,7 @@ package android.graphics.pdf;
 import static android.graphics.pdf.PdfLinearizationTypes.PDF_DOCUMENT_TYPE_LINEARIZED;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -317,14 +318,14 @@ public final class PdfRendererPreV implements AutoCloseable {
         }
     }
 
-    /** @hide */
+    @Hide
     @IntDef({PDF_FORM_TYPE_NONE, PDF_FORM_TYPE_ACRO_FORM, PDF_FORM_TYPE_XFA_FULL,
             PDF_FORM_TYPE_XFA_FOREGROUND})
     @Retention(RetentionPolicy.SOURCE)
     public @interface PdfFormType {
     }
 
-    /** @hide */
+    @Hide
     @RestrictTo(RestrictTo.Scope.LIBRARY)
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"PDF_DOCUMENT_TYPE_"}, value = {DOCUMENT_LINEARIZED_TYPE_NON_LINEARIZED,

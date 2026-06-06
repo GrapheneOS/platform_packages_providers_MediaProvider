@@ -19,6 +19,7 @@ package android.provider;
 import static java.lang.annotation.ElementType.FIELD;
 import static java.lang.annotation.RetentionPolicy.RUNTIME;
 
+import android.annotation.Hide;
 import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.database.Cursor;
@@ -31,9 +32,8 @@ import java.lang.annotation.Target;
  * Denotes that a field is a {@link ContentProvider} column. It can be used as a
  * key for {@link ContentValues} when inserting or updating data, or as a
  * projection when querying.
- *
- * @hide
  */
+@Hide
 @Documented
 @Retention(RUNTIME)
 @Target({FIELD})

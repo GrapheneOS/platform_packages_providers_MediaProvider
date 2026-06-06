@@ -25,6 +25,7 @@
     <string name="root_videos" msgid="8792703517064649453">"Videi"</string>
     <string name="root_audio" msgid="3505830755201326018">"Zvuk"</string>
     <string name="root_documents" msgid="3829103301363849237">"Dokumenti"</string>
+    <string name="root_files" msgid="810859400391992870">"Fajlovi"</string>
     <string name="permission_required" msgid="1460820436132943754">"Potrebna je dozvola za izmenu ili brisanje ove stavke."</string>
     <string name="permission_required_action" msgid="706370952366113539">"Nastavi"</string>
     <string name="grant_dialog_button_allow" msgid="1644287024501033471">"Dozvoli"</string>
@@ -45,6 +46,7 @@
     <string name="picker_settings_selection_message" msgid="245453573086488596">"Pristupajte medijima u klaudu iz"</string>
     <string name="picker_settings_no_provider" msgid="2582311853680058223">"Ništa"</string>
     <string name="picker_settings_toast_error" msgid="697274445512467469">"Promena aplikacije za medije u klaudu nije uspela."</string>
+    <string name="picker_settings_no_account_access_summary" msgid="7529782752439588436">"Nema pristupa nalogu"</string>
     <string name="picker_sync_notification_channel" msgid="1867105708912627993">"Birač medija"</string>
     <string name="picker_sync_notification_title" msgid="1122713382122055246">"Birač medija"</string>
     <string name="picker_sync_notification_text" msgid="8204423917712309382">"Mediji se sinhronizuju…"</string>
@@ -169,9 +171,27 @@
     <string name="permdesc_accessMediaOwnerPackageName" msgid="7381563109363105371">"Dozvoljava da aplikacija pristupa nazivima paketa vlasnika svih dostupnih medijskih fajlova."</string>
     <string name="device_folders_collection_display_name" msgid="3792747330533159857">"Sa ovog uređaja"</string>
     <string name="app_folders_collection_display_name" msgid="2606436050952788816">"Iz aplikacija"</string>
+    <string name="sd_card_collection_display_name" msgid="8216393762576543130">"Sa SD kartice"</string>
     <string name="camera_album_display_name" msgid="1093891161978593789">"Kamera"</string>
     <string name="screenshots_album_display_name" msgid="3614860974116695364">"Snimci ekrana"</string>
     <string name="downloads_album_display_name" msgid="3297383597164642280">"Preuzimanja"</string>
     <string name="favorites_album_display_name" msgid="3533041926539268094">"Omiljeno"</string>
     <string name="videos_album_display_name" msgid="4274973715629315179">"Videi"</string>
+    <string name="sd_card_album_display_name" msgid="8772277114579657928">"SD kartica"</string>
+    <string name="metadata_label_image" msgid="5542914517297217849">"slika"</string>
+    <string name="metadata_label_images" msgid="5769988966653750074">"slike"</string>
+    <string name="metadata_label_photo" msgid="752239560662183633">"slika"</string>
+    <string name="metadata_label_photos" msgid="5804059253018729171">"slike"</string>
+    <string name="metadata_label_video" msgid="1681011352511431442">"video"</string>
+    <string name="metadata_label_videos" msgid="8685150696667173929">"videi"</string>
+    <string name="metadata_label_audio" msgid="3724593785685001279">"audio snimak"</string>
+    <string name="metadata_label_audios" msgid="4943837840858009245">"audio snimci"</string>
+    <string name="metadata_label_document" msgid="5011954458510109081">"dokument"</string>
+    <string name="metadata_label_documents" msgid="9177717172035306794">"dokumenti"</string>
+    <string name="metadata_label_animated" msgid="4327015383258074850">"animirano"</string>
+    <string name="metadata_label_motion_photo" msgid="8159307110423547950">"slika u pokretu"</string>
+    <string name="metadata_label_favorite" msgid="2639980508687038282">"omiljena stavka"</string>
+    <string name="metadata_label_favorites" msgid="988700440602580910">"omiljene stavke"</string>
+    <string name="metadata_label_download" msgid="241656409839042219">"preuzeta stavka"</string>
+    <string name="metadata_label_downloads" msgid="2066270411527427600">"preuzete stavke"</string>
 </resources>

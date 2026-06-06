@@ -21,16 +21,24 @@ import static org.junit.Assert.assertThrows;
 
 import android.content.UriMatcher;
 import android.net.Uri;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.provider.MediaStore;
 
 import androidx.test.runner.AndroidJUnit4;
 
+import com.android.providers.media.flags.Flags;
+
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public class LocalUriMatcherTest {
 
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
     private LocalUriMatcher mMatcher = new LocalUriMatcher(MediaStore.AUTHORITY);
     private static final String CONTENT_SCHEME = "content";
 
@@ -396,6 +404,67 @@ public class LocalUriMatcherTest {
                 /* allowHidden */ true,
                 /* isCallerPhotoPicker */ false)
         );
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    public void testPickerUris_locationMetadataFlagEnabled_matchesDynamicAttributes() {
+        // Test "picker" URI with a single attribute
+        assertMatchesPublic(LocalUriMatcher.PICKER_ID,
+                assembleTestUri(
+                        new String[]{"picker.location-true", "0", "com.example", "media", "123"}));
+
+        // Test "picker_get_content" URI with a single attribute
+        assertMatchesPublic(LocalUriMatcher.PICKER_GET_CONTENT_ID,
+                assembleTestUri(new String[]{
+                        "picker_get_content.location-false", "0", "com.example", "media", "456"}));
+
+        // Test "picker_transcoded" URI with multiple chained attributes
+        assertMatchesPublic(LocalUriMatcher.PICKER_TRANSCODED_ID,
+                assembleTestUri(new String[]{
+                        "picker_transcoded.location-true.attribute2-xxxx",
+                        "0", "com.example", "media", "789"}));
+
+        // Ensure legacy URIs without attributes STILL match correctly when the flag is enabled
+        assertMatchesPublic(LocalUriMatcher.PICKER_ID,
+                assembleTestUri(new String[]{"picker", "0", "com.example", "media", "123"}));
+        assertMatchesPublic(LocalUriMatcher.PICKER_GET_CONTENT_ID,
+                assembleTestUri(
+                        new String[]{"picker_get_content", "0", "com.example", "media", "456"}));
+        assertMatchesPublic(LocalUriMatcher.PICKER_TRANSCODED_ID,
+                assembleTestUri(
+                        new String[]{"picker_transcoded", "0", "com.example", "media", "789"}));
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    public void testPickerUris_locationMetadataFlagDisabled_returnsNoMatchForAttributes() {
+        // When the flag is disabled, the LocalUriMatcher should not strip attributes.
+        // Therefore, "picker.location-true" will not map to any known pattern in mPublic,
+        // and should safely return UriMatcher.NO_MATCH (-1).
+
+        assertMatchesPublic(UriMatcher.NO_MATCH,
+                assembleTestUri(new String[]{
+                        "picker.location-true", "0", "com.example", "media", "123"}));
+
+        assertMatchesPublic(UriMatcher.NO_MATCH,
+                assembleTestUri(new String[]{
+                        "picker_get_content.location-false", "0", "com.example", "media", "456"}));
+
+        assertMatchesPublic(UriMatcher.NO_MATCH,
+                assembleTestUri(new String[]{
+                        "picker_transcoded.location-true.attribute2-xxxx",
+                        "0", "com.example", "media", "789"}));
+
+        // Ensure legacy URIs still match normally when the flag is disabled
+        assertMatchesPublic(LocalUriMatcher.PICKER_ID,
+                assembleTestUri(new String[]{"picker", "0", "com.example", "media", "123"}));
+        assertMatchesPublic(LocalUriMatcher.PICKER_GET_CONTENT_ID,
+                assembleTestUri(new String[]{
+                        "picker_get_content", "0", "com.example", "media", "456"}));
+        assertMatchesPublic(LocalUriMatcher.PICKER_TRANSCODED_ID,
+                assembleTestUri(new String[]{
+                        "picker_transcoded", "0", "com.example", "media", "789"}));
     }
 
     private void assertMatchesHidden(int match, Uri uri) {

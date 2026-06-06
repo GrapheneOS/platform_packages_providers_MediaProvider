@@ -192,6 +192,8 @@ public class PermissionActivity extends Activity {
         getWindow().setDimAmount(0.0f);
 
         boolean isTargetSdkAtLeastT = false;
+        boolean hasFlagGrantReadUriPermission = false;
+
         // All untrusted input values here were validated when generating the
         // original PendingIntent
         try {
@@ -205,6 +207,8 @@ public class PermissionActivity extends Activity {
             mShouldCheckMediaPermissions = isTargetSdkAtLeastT && SdkLevel.isAtLeastT();
             data = resolveData();
             volumeName = MediaStore.getVolumeName(uris.get(0));
+            hasFlagGrantReadUriPermission =
+                    checkHasFlagGrantReadUriPermission(/*pid*/-1, appInfo.uid);
         } catch (Exception e) {
             Log.w(TAG, e);
             finish();
@@ -224,7 +228,7 @@ public class PermissionActivity extends Activity {
                         appInfo.packageName, null /* attributionTag */, verb,
                         mShouldCheckMediaPermissions, mShouldCheckReadAudio, mShouldCheckReadImages,
                         mShouldCheckReadVideo, mShouldCheckReadAudioOrReadVideo,
-                        isTargetSdkAtLeastT);
+                        hasFlagGrantReadUriPermission, isTargetSdkAtLeastT);
             }
         } else {
             shouldShowActionDialog = shouldShowActionDialog(this, -1 /* pid */, appInfo.uid,
@@ -278,6 +282,14 @@ public class PermissionActivity extends Activity {
                 });
     }
 
+    boolean checkHasFlagGrantReadUriPermission(int pid, int uid) {
+        int[] results = checkUriPermissions(uris, pid, uid, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        for (int uriCheck : results) {
+            if (uriCheck == PackageManager.PERMISSION_DENIED) return false;
+        }
+        return true;
+    }
+
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
@@ -301,7 +313,7 @@ public class PermissionActivity extends Activity {
         // Resizing the alert dialog thumbnail is needed only when all the following are true:
         // 2. R.id.thumb_full has its visibility set to View.VISIBLE
         // 3. Activity's height is less than the screen height
-        if (mThumbFull.getVisibility() == View.VISIBLE
+        if (mThumbFull != null && mThumbFull.getVisibility() == View.VISIBLE
                 && isHeightLessThanScreenHeight) {
             int newHeight = (int) (mHeightRatio * mCurrentWindowMetrics.getBounds().height());
             float aspectRatio = (float) mOriginalWidth / mOriginalHeight;
@@ -310,7 +322,7 @@ public class PermissionActivity extends Activity {
             mThumbFull.getLayoutParams().width = newWidth;
             // This handles all the cases when the activity is destroyed and then recreated
             // but resizing the thumbnail is not needed
-        } else if (mOriginalWidth != 0 || isHeightEqualToScreenHeight) {
+        } else if (mThumbFull != null && (mOriginalWidth != 0 || isHeightEqualToScreenHeight)) {
             mThumbFull.getLayoutParams().height = mOriginalHeight;
             mThumbFull.getLayoutParams().width = mOriginalWidth;
         }
@@ -336,7 +348,7 @@ public class PermissionActivity extends Activity {
         // Save original dimensions when the activity is in full-screen mode on the first launch
         // In subsequent calls of this method it is ensured that the saved dimensions stay the same
         // throughout, i.e. the newly calculated dimensions are never stored
-        if (mOriginalWidth == 0) {
+        if (mThumbFull != null && mOriginalWidth == 0) {
             outState.putInt(HEIGHT, mThumbFull.getHeight());
             outState.putInt(WIDTH, mThumbFull.getWidth());
             // Ideally, we should calculate this ratio using the AlertDialog's height instead of the
@@ -495,7 +507,8 @@ public class PermissionActivity extends Activity {
         return shouldShowActionDialog(context, pid, uid, packageName, attributionTag,
                 verb, /* shouldCheckMediaPermissions */ false, /* shouldCheckReadAudio */ false,
                 /* shouldCheckReadImages */ false, /* shouldCheckReadVideo */ false,
-                /* mShouldCheckReadAudioOrReadVideo */ false, /* isTargetSdkAtLeastT */ false);
+                /* mShouldCheckReadAudioOrReadVideo */ false,
+                /* hasFlagGrantReadUriPermission */ false, /* isTargetSdkAtLeastT */ false);
     }
 
     @VisibleForTesting
@@ -503,7 +516,8 @@ public class PermissionActivity extends Activity {
             @NonNull String packageName, @Nullable String attributionTag, @NonNull String verb,
             boolean shouldCheckMediaPermissions, boolean shouldCheckReadAudio,
             boolean shouldCheckReadImages, boolean shouldCheckReadVideo,
-            boolean mShouldCheckReadAudioOrReadVideo, boolean isTargetSdkAtLeastT) {
+            boolean mShouldCheckReadAudioOrReadVideo, boolean hasFlagGrantReadUriPermission,
+            boolean isTargetSdkAtLeastT) {
         // Favorite-related requests are automatically granted for now; we still
         // make developers go through this no-op dialog flow to preserve our
         // ability to start prompting in the future
@@ -511,50 +525,9 @@ public class PermissionActivity extends Activity {
             return false;
         }
 
-        // no MANAGE_EXTERNAL_STORAGE permission
-        if (!checkPermissionManager(context, pid, uid, packageName, attributionTag)) {
-            if (shouldCheckMediaPermissions) {
-                // check READ_MEDIA_AUDIO
-                if (shouldCheckReadAudio && !checkPermissionReadAudio(context, pid, uid,
-                        packageName, attributionTag, isTargetSdkAtLeastT,
-                        /* forDataDelivery */ true)) {
-                    Log.d(TAG, "No permission READ_MEDIA_AUDIO or MANAGE_EXTERNAL_STORAGE");
-                    return true;
-                }
-
-                // check READ_MEDIA_IMAGES
-                if (shouldCheckReadImages && !checkPermissionReadImages(context, pid, uid,
-                        packageName, attributionTag, isTargetSdkAtLeastT,
-                        /* forDataDelivery */ true)) {
-                    Log.d(TAG, "No permission READ_MEDIA_IMAGES or MANAGE_EXTERNAL_STORAGE");
-                    return true;
-                }
-
-                // check READ_MEDIA_VIDEO
-                if (shouldCheckReadVideo && !checkPermissionReadVideo(context, pid, uid,
-                        packageName, attributionTag, isTargetSdkAtLeastT,
-                        /* forDataDelivery */ true)) {
-                    Log.d(TAG, "No permission READ_MEDIA_VIDEO or MANAGE_EXTERNAL_STORAGE");
-                    return true;
-                }
-
-                // For subtitle case, check READ_MEDIA_AUDIO or READ_MEDIA_VIDEO
-                if (mShouldCheckReadAudioOrReadVideo
-                        && !checkPermissionReadAudio(context, pid, uid, packageName, attributionTag,
-                        isTargetSdkAtLeastT, /* forDataDelivery */ true)
-                        && !checkPermissionReadVideo(context, pid, uid, packageName, attributionTag,
-                        isTargetSdkAtLeastT, /* forDataDelivery */  true)) {
-                    Log.d(TAG, "No permission READ_MEDIA_AUDIO, READ_MEDIA_VIDEO or "
-                            + "MANAGE_EXTERNAL_STORAGE");
-                    return true;
-                }
-            } else {
-                // check READ_EXTERNAL_STORAGE
-                if (!checkPermissionReadStorage(context, pid, uid, packageName, attributionTag)) {
-                    Log.d(TAG, "No permission READ_EXTERNAL_STORAGE or MANAGE_EXTERNAL_STORAGE");
-                    return true;
-                }
-            }
+        // check MANAGE_EXTERNAL_STORAGE permission
+        if (checkPermissionManager(context, pid, uid, packageName, attributionTag)) {
+            return false;
         }
 
         // check MANAGE_MEDIA permission
@@ -563,12 +536,64 @@ public class PermissionActivity extends Activity {
             return true;
         }
 
+        if (hasFlagGrantReadUriPermission) {
+            // If application has MANAGE_MEDIA and FLAG_GRANT_READ_URI_PERMISSION, don't
+            // show permission dialog regardless of whether the application has
+            // R_M_I/R_M_A/R_M_V.
+            Log.d(TAG, "Application has FLAG_GRANT_READ_URI_PERMISSION granted for "
+                    + "the set of uris");
+            return false;
+        }
+
+        if (shouldCheckMediaPermissions) {
+            // check READ_MEDIA_AUDIO
+            if (shouldCheckReadAudio && !checkPermissionReadAudio(context, pid, uid, packageName,
+                    attributionTag, isTargetSdkAtLeastT,
+                    /* forDataDelivery */ true)) {
+                Log.d(TAG, "No permission READ_MEDIA_AUDIO or MANAGE_EXTERNAL_STORAGE");
+                return true;
+            }
+
+            // check READ_MEDIA_IMAGES
+            if (shouldCheckReadImages && !checkPermissionReadImages(context, pid, uid, packageName,
+                    attributionTag, isTargetSdkAtLeastT,
+                    /* forDataDelivery */ true)) {
+                Log.d(TAG, "No permission READ_MEDIA_IMAGES or MANAGE_EXTERNAL_STORAGE");
+                return true;
+            }
+
+            // check READ_MEDIA_VIDEO
+            if (shouldCheckReadVideo && !checkPermissionReadVideo(context, pid, uid, packageName,
+                    attributionTag, isTargetSdkAtLeastT,
+                    /* forDataDelivery */ true)) {
+                Log.d(TAG, "No permission READ_MEDIA_VIDEO or MANAGE_EXTERNAL_STORAGE");
+                return true;
+            }
+
+            // For subtitle case, check READ_MEDIA_AUDIO or READ_MEDIA_VIDEO
+            if (mShouldCheckReadAudioOrReadVideo && !checkPermissionReadAudio(context, pid, uid,
+                    packageName, attributionTag, isTargetSdkAtLeastT, /* forDataDelivery */ true)
+                    && !checkPermissionReadVideo(context, pid, uid, packageName, attributionTag,
+                    isTargetSdkAtLeastT, /* forDataDelivery */  true)) {
+                Log.d(TAG, "No permission READ_MEDIA_AUDIO, READ_MEDIA_VIDEO or "
+                        + "MANAGE_EXTERNAL_STORAGE");
+                return true;
+            }
+        } else {
+            // check READ_EXTERNAL_STORAGE
+            if (!checkPermissionReadStorage(context, pid, uid, packageName, attributionTag)) {
+                Log.d(TAG, "No permission READ_EXTERNAL_STORAGE or MANAGE_EXTERNAL_STORAGE");
+                return true;
+            }
+        }
+
         // if verb is write, check ACCESS_MEDIA_LOCATION permission
         if (TextUtils.equals(verb, VERB_WRITE) && !checkPermissionAccessMediaLocation(context, pid,
                 uid, packageName, attributionTag, isTargetSdkAtLeastT)) {
             Log.d(TAG, "No permission ACCESS_MEDIA_LOCATION");
             return true;
         }
+
         return false;
     }
 

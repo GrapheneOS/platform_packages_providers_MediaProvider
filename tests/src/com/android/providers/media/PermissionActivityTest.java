@@ -54,6 +54,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
+import android.os.Process;
 import android.provider.MediaStore;
 import android.text.TextUtils;
 
@@ -192,6 +193,7 @@ public class PermissionActivityTest {
                     /* shouldCheckMediaPermissions */ true, /* shouldCheckReadAudio */ true,
                     /* shouldCheckReadImages */ false, /* shouldCheckReadVideo */ false,
                     /* mShouldCheckReadAudioOrReadVideo */ false,
+                    /* hasFlagGrantReadUriPermission */ false,
                     /* isTargetSdkAtLeastT */ true)).isTrue();
         } finally {
             restoreDefaultAppOpPermissions(mTestAppUid33);
@@ -216,6 +218,7 @@ public class PermissionActivityTest {
                     /* shouldCheckMediaPermissions */ true, /* shouldCheckReadAudio */ false,
                     /* shouldCheckReadImages */ true, /* shouldCheckReadVideo */ false,
                     /* mShouldCheckReadAudioOrReadVideo */ false,
+                    /* hasFlagGrantReadUriPermission */ false,
                     /* isTargetSdkAtLeastT */ true)).isTrue();
         } finally {
             restoreDefaultAppOpPermissions(mTestAppUid33);
@@ -240,6 +243,7 @@ public class PermissionActivityTest {
                     /* shouldCheckMediaPermissions */ true, /* shouldCheckReadAudio */ false,
                     /* shouldCheckReadImages */ false, /* shouldCheckReadVideo */ true,
                     /* mShouldCheckReadAudioOrReadVideo */ false,
+                    /* hasFlagGrantReadUriPermission */ false,
                     /* isTargetSdkAtLeastT */ true)).isTrue();
         } finally {
             restoreDefaultAppOpPermissions(mTestAppUid33);
@@ -265,6 +269,7 @@ public class PermissionActivityTest {
                     /* shouldCheckMediaPermissions */ true, /* shouldCheckReadAudio */ false,
                     /* shouldCheckReadImages */ false, /* shouldCheckReadVideo */ false,
                     /* mShouldCheckReadAudioOrReadVideo */ true,
+                    /* hasFlagGrantReadUriPermission */ false,
                     /* isTargetSdkAtLeastT */ true)).isTrue();
         } finally {
             restoreDefaultAppOpPermissions(mTestAppUid33);
@@ -274,9 +279,9 @@ public class PermissionActivityTest {
 
     @Test
     @SdkSuppress(minSdkVersion = 31, codeName = "S")
-    public void testShouldShowActionDialog_noMANAGE_MEDIA_true() throws Exception {
-        final String[] enableAppOpsList = {OP_MANAGE_EXTERNAL_STORAGE, OP_READ_EXTERNAL_STORAGE};
-        final String[] disableAppOpsList = {OP_MANAGE_MEDIA};
+    public void testShouldShowActionDialog_noMESOrMANAGE_MEDIA_true() throws Exception {
+        final String[] enableAppOpsList = {OP_READ_EXTERNAL_STORAGE};
+        final String[] disableAppOpsList = {OP_MANAGE_EXTERNAL_STORAGE, OP_MANAGE_MEDIA};
         adoptShellPermission(UPDATE_APP_OPS_STATS, MANAGE_APP_OPS_MODES);
 
         try {
@@ -293,14 +298,13 @@ public class PermissionActivityTest {
 
     @Test
     @SdkSuppress(minSdkVersion = 33, codeName = "T")
-    public void testShouldShowActionDialog_noMANAGE_MEDIA_true_33() throws Exception {
+    public void testShouldShowActionDialog_noMESOrMANAGE_MEDIA_true_33() throws Exception {
         final String[] enableAppOpsList = {
-            OP_MANAGE_EXTERNAL_STORAGE,
             OP_READ_MEDIA_AUDIO,
             OP_READ_MEDIA_VIDEO,
             OP_READ_MEDIA_IMAGES
         };
-        final String[] disableAppOpsList = {OP_MANAGE_MEDIA};
+        final String[] disableAppOpsList = {OP_MANAGE_EXTERNAL_STORAGE, OP_MANAGE_MEDIA};
         adoptShellPermission(UPDATE_APP_OPS_STATS, MANAGE_APP_OPS_MODES);
 
         try {
@@ -312,6 +316,7 @@ public class PermissionActivityTest {
                     /* shouldCheckMediaPermissions */ true, /* shouldCheckReadAudio */ true,
                     /* shouldCheckReadImages */ true, /* shouldCheckReadVideo */ true,
                     /* mShouldCheckReadAudioOrReadVideo */ true,
+                    /* hasFlagGrantReadUriPermission */ false,
                     /* isTargetSdkAtLeastT */ true)).isTrue();
         } finally {
             restoreDefaultAppOpPermissions(mTestAppUid33);
@@ -356,6 +361,7 @@ public class PermissionActivityTest {
                     /* shouldCheckMediaPermissions */ true, /* shouldCheckReadAudio */ true,
                     /* shouldCheckReadImages */ true, /* shouldCheckReadVideo */ true,
                     /* mShouldCheckReadAudioOrReadVideo */ true,
+                    /* hasFlagGrantReadUriPermission */ false,
                     /* isTargetSdkAtLeastT */ true)).isFalse();
         } finally {
             restoreDefaultAppOpPermissions(mTestAppUid33);
@@ -365,9 +371,9 @@ public class PermissionActivityTest {
 
     @Test
     @SdkSuppress(minSdkVersion = 31, codeName = "S")
-    public void testShouldShowActionDialog_hasMMWithMES_false() throws Exception {
-        final String[] enableAppOpsList = {OP_MANAGE_EXTERNAL_STORAGE, OP_MANAGE_MEDIA};
-        final String[] disableAppOpsList = {OP_READ_EXTERNAL_STORAGE};
+    public void testShouldShowActionDialog_hasMES_false() throws Exception {
+        final String[] enableAppOpsList = {OP_MANAGE_EXTERNAL_STORAGE};
+        final String[] disableAppOpsList = {OP_MANAGE_MEDIA, OP_READ_EXTERNAL_STORAGE};
         adoptShellPermission(UPDATE_APP_OPS_STATS, MANAGE_APP_OPS_MODES);
 
         try {
@@ -384,10 +390,10 @@ public class PermissionActivityTest {
 
     @Test
     @SdkSuppress(minSdkVersion = 33, codeName = "T")
-    public void testShouldShowActionDialog_hasMMWithMES_false_33() throws Exception {
-        final String[] enableAppOpsList = {OP_MANAGE_EXTERNAL_STORAGE, OP_MANAGE_MEDIA};
+    public void testShouldShowActionDialog_hasMES_false_33() throws Exception {
+        final String[] enableAppOpsList = {OP_MANAGE_EXTERNAL_STORAGE};
         final String[] disableAppOpsList = {
-            OP_READ_MEDIA_AUDIO, OP_READ_MEDIA_VIDEO, OP_READ_MEDIA_IMAGES
+                OP_MANAGE_MEDIA, OP_READ_MEDIA_AUDIO, OP_READ_MEDIA_VIDEO, OP_READ_MEDIA_IMAGES
         };
 
         adoptShellPermission(UPDATE_APP_OPS_STATS, MANAGE_APP_OPS_MODES);
@@ -401,6 +407,7 @@ public class PermissionActivityTest {
                     /* shouldCheckMediaPermissions */ true, /* shouldCheckReadAudio */ true,
                     /* shouldCheckReadImages */ true, /* shouldCheckReadVideo */ true,
                     /* mShouldCheckReadAudioOrReadVideo */ true,
+                    /* hasFlagGrantReadUriPermission */ false,
                     /* isTargetSdkAtLeastT */ true)).isFalse();
         } finally {
             restoreDefaultAppOpPermissions(mTestAppUid33);
@@ -412,8 +419,8 @@ public class PermissionActivityTest {
     @SdkSuppress(minSdkVersion = 31, codeName = "S")
     public void testShouldShowActionDialog_writeNoACCESS_MEDIA_LOCATION_true() throws Exception {
         final String[] enableAppOpsList =
-                {OP_MANAGE_EXTERNAL_STORAGE, OP_MANAGE_MEDIA, OP_READ_EXTERNAL_STORAGE};
-        final String[] disableAppOpsList = {OP_ACCESS_MEDIA_LOCATION};
+                {OP_MANAGE_MEDIA, OP_READ_EXTERNAL_STORAGE};
+        final String[] disableAppOpsList = {OP_MANAGE_EXTERNAL_STORAGE, OP_ACCESS_MEDIA_LOCATION};
         adoptShellPermission(UPDATE_APP_OPS_STATS, MANAGE_APP_OPS_MODES);
 
         try {
@@ -433,10 +440,9 @@ public class PermissionActivityTest {
     public void testShouldShowActionDialog_writeHasACCESS_MEDIA_LOCATION_false() throws Exception {
         final String[] enableAppOpsList = {
                 OP_ACCESS_MEDIA_LOCATION,
-                OP_MANAGE_EXTERNAL_STORAGE,
                 OP_MANAGE_MEDIA,
                 OP_READ_EXTERNAL_STORAGE};
-        final String[] disableAppOpsList = new String[]{};
+        final String[] disableAppOpsList = new String[]{OP_MANAGE_EXTERNAL_STORAGE};
         adoptShellPermission(UPDATE_APP_OPS_STATS, MANAGE_APP_OPS_MODES);
 
         try {
@@ -449,6 +455,29 @@ public class PermissionActivityTest {
             restoreDefaultAppOpPermissions(mTestAppUid);
             dropShellPermission();
         }
+    }
+
+    @Test
+    public void testRecreate_noThumbFull_noCrash() throws Exception {
+        final Instrumentation inst = InstrumentationRegistry.getInstrumentation();
+        final Intent intent = createFavoriteIntent();
+
+        final ActivityTestRule<PermissionActivity> activityTestRule = new ActivityTestRule<>(
+                PermissionActivity.class, /* initialTouchMode */ true, /* launchActivity */ false);
+        final PermissionActivity activity = activityTestRule.launchActivity(intent);
+        inst.waitForIdleSync();
+
+        // For a favorite request, shouldShowActionDialog() is false, so the dialog is not shown
+        // and mThumbFull is not initialized. Recreating the activity triggers onSaveInstanceState()
+        // on the current instance, and onCreate() on the new one. With the fixes, this should not
+        // crash.
+        inst.runOnMainSync(activity::recreate);
+
+        // Wait for activity to be recreated and idle.
+        inst.waitForIdleSync();
+
+        // Test passes if there was no crash.
+        activityTestRule.finishActivity();
     }
 
     private static void setupPermissions(int uid, @NonNull String[] enableAppOpsList,
@@ -490,6 +519,26 @@ public class PermissionActivityTest {
                 context, PermissionActivity.class);
         intent.putExtra(MediaStore.EXTRA_CLIP_DATA, ClipData.newRawUri("", uri));
         intent.putExtra(MediaStore.EXTRA_CONTENT_VALUES, new ContentValues());
+        return intent;
+    }
+
+    private static Intent createFavoriteIntent() throws Exception {
+        final Context context = getContext();
+
+        final File dir = Environment
+                .getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES);
+        dir.mkdirs();
+        final File file = MediaScannerTest.stage(R.raw.test_image,
+                new File(dir, "test" + System.nanoTime() + ".jpg"));
+        final Uri uri = MediaStore.scanFile(context.getContentResolver(), file);
+
+        final Intent intent = new Intent(MediaStore.CREATE_FAVORITE_REQUEST_CALL, null,
+                context, PermissionActivity.class);
+        intent.putExtra(MediaStore.EXTRA_CLIP_DATA, ClipData.newRawUri("", uri));
+        ContentValues values = new ContentValues();
+        values.put(MediaStore.MediaColumns.IS_FAVORITE, 1);
+        intent.putExtra(MediaStore.EXTRA_CONTENT_VALUES, values);
+        intent.putExtra(MediaStore.EXTRA_CALLING_PACKAGE_UID, Process.myUid());
         return intent;
     }
 

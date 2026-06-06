@@ -68,6 +68,14 @@ flag {
 }
 
 flag {
+    name: "enable_media_search"
+    is_exported: true
+    namespace: "mediaprovider"
+    description: "This flag exposes the API contract for media search"
+    bug: "442600609"
+}
+
+flag {
     name: "version_lockdown"
     is_exported: true
     namespace: "mediaprovider"
@@ -164,6 +172,14 @@ flag {
     description: "This flag controls whether to enable datescrubber feature in photopicker"
     bug: "312640456"
     is_fixed_read_only: true
+}
+
+flag {
+    name: "enable_photopicker_location_metadata"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag controls whether to enable location metadata feature in photopicker"
+    bug: "462002765"
 }
 
 flag {
@@ -293,15 +309,6 @@ flag {
 }
 
 flag {
-    name: "enable_appop_permission_checks_cache"
-    namespace: "mediaprovider"
-    description: "This flag enables caching appop checks to optimize noteOp calls and use checkOp wherever possible."
-    is_fixed_read_only: true
-    is_exported: false
-    bug: "323574186"
-}
-
-flag {
     name: "enable_oem_metadata_using_mimetype"
     namespace: "mediaprovider"
     description: "Controls ability to fetch OEM metadata using file mime type"
@@ -317,24 +324,6 @@ flag {
     is_fixed_read_only: true
     is_exported: false
     bug: "388432933"
-}
-
-flag {
-    name: "highlight_search_results_feature"
-    namespace: "mediaprovider"
-    description: "This flag will enable highlighting search results feature in the photopicker."
-    is_fixed_read_only: true
-    is_exported: false
-    bug: "412586210"
-}
-
-flag {
-    name: "enable_media_service_v2"
-    namespace: "mediaprovider"
-    description: "MediaService now upgraded to MediaServiceV2 with WorkManager, replacing deprecated JobIntentService."
-    is_fixed_read_only: true
-    is_exported: false
-    bug: "366095772"
 }
 
 flag {
@@ -356,41 +345,6 @@ flag {
 }
 
 flag {
-    name: "fetch_cloud_albums_as_categories"
-    is_exported: false
-    namespace: "mediaprovider"
-    description: "This flag will enable querying cloud albums as a category in the photopicker."
-    is_fixed_read_only: true
-    bug: "416012542"
-}
-
-flag {
-    name: "enable_versioning_for_backup_and_restore"
-    namespace: "mediaprovider"
-    description: "This flag will enable level db versioning for backup and restore feature"
-    bug: "411073246"
-    is_fixed_read_only: true
-}
-
-flag {
-    name: "enable_media_grid_touch_features"
-    is_exported: false
-    namespace: "mediaprovider"
-    description: "This flag controls the advanced touch features in com.android.photopicker such as drag-to-select and pinch-to-zoom."
-    is_fixed_read_only: true
-    bug: "382684468"
-}
-
-flag {
-    name: "enable_path_sanitization"
-    is_exported: false
-    namespace: "mediaprovider"
-    description: "This flag enables file path sanitization before regex checks"
-    is_fixed_read_only: true
-    bug: "377888957"
-}
-
-flag {
     name: "enable_trash_and_restore_by_file_path_api"
     namespace: "mediaprovider"
     description: "Enables new APIs for trashing and restoring files/folders by file path"
@@ -400,12 +354,19 @@ flag {
 }
 
 flag {
-    name: "enable_custom_work_manager_thread_pool"
-    is_exported: false
+    name: "enable_next_generation_number"
     namespace: "mediaprovider"
-    description: "This flag enables custom thread pool executor for work manager "
+    description: "This change enables saving next generation in level db. Will be used to recover data during rollback"
     is_fixed_read_only: true
-    bug: "421129366"
+    bug: "366245256"
+}
+
+flag {
+    name: "enable_generation_number_recovery"
+    namespace: "mediaprovider"
+    description: "This change enables generation number recover data during rollback"
+    is_fixed_read_only: true
+    bug: "445895660"
 }
 
 flag {
@@ -414,15 +375,6 @@ flag {
     description: "Enables MediaBackgroundThread to do all mediaprovider related background tasks"
     is_fixed_read_only: true
     bug: "432208806"
-}
-
-flag {
-    name: "enable_sd_card_category"
-    namespace: "mediaprovider"
-    description: "Enables displaying of media in sd card in a separate collection in photpicker"
-    is_fixed_read_only: true
-    is_exported: false
-    bug: "431958913"
 }
 
 flag {
@@ -440,4 +392,253 @@ flag {
     namespace: "mediaprovider"
     description: "This flag enables image thumbnail preloading in photopicker"
     bug: "407099745"
+}
+
+flag {
+    name: "enable_special_format_column"
+    is_exported: true
+    is_fixed_read_only: true
+    namespace: "mediaprovider"
+    description: "This flag will enable support for the special format column"
+    bug: "346244100"
+}
+
+flag {
+    name: "photopicker_polaroid"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag controls the camera feature in photopicker"
+    bug: "303784048"
+}
+
+flag {
+    name: "enable_media_documents_provider_allfiles_root"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables a new Root in MediaDocumentsProvider that surfaces all file types"
+    bug: "444316005"
+}
+
+flag {
+    name: "enable_embedded_picker_expanded_highlight_type_api"
+    is_exported: true
+    namespace: "mediaprovider"
+    description: "This flag will enable expanded highlight type for the embedded picker."
+    bug: "435395584"
+}
+
+flag {
+    name: "enable_modern_photopicker_cloud_settings_page"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables cloud settings page implementation in modern photopicker"
+    bug: "445045054"
+}
+
+flag {
+    name: "enable_xattr_removal_for_removed_users"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables removal of xattr recovery data for removed users"
+    bug: "424426960"
+}
+
+flag {
+    name: "enable_media_processing_service"
+    is_exported: true
+    namespace: "mediaprovider"
+    description: "This flag exposes the API contract for abstract Media Processing Service"
+    bug: "428139451"
+}
+
+flag {
+  name: "enable_photopicker_desktop"
+  namespace: "mediaprovider"
+  description: "Enables desktop UI in photopicker"
+  is_exported: false
+  bug: "438571449"
+}
+
+flag {
+    name: "enable_picker_location_metadata_api"
+    is_exported: true
+    namespace: "mediaprovider"
+    description: "This flag will control the rollout of the photopicker location metadata feature."
+    bug: "457454437"
+}
+
+flag {
+    name: "enable_photopicker_delete_history_suggestion"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables option to delete photopicker search history suggestions"
+    bug: "412985514"
+}
+
+flag {
+    name: "enable_photopicker_offline_banners"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "Enables offline banners shown when there is no network connection available on the device."
+    bug: "412985507"
+}
+
+flag {
+    name: "enable_media_processing"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables media processing - location, metadata and media labels - for local search"
+    bug: "428140009"
+}
+
+flag {
+    name: "enable_photopicker_selection_params_usage"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "Enables usage of selection params api in photopicker."
+    bug: "467334899"
+}
+
+flag {
+    name: "enable_photopicker_ui_customization_params_usage"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "Enables usage of ui customization params api in photopicker."
+    bug: "467914970"
+}
+
+flag {
+    name: "enable_photopicker_selection_params_api"
+    is_exported: true
+    namespace: "mediaprovider"
+    description: "This flag exposes the APIs for applying constraints on selectable media items."
+    bug: "467334899"
+}
+
+flag {
+    name: "enable_photopicker_ui_customization_params_api"
+    is_exported: true
+    namespace: "mediaprovider"
+    description: "This flag exposes the APIs for UI customization in the Photo Picker."
+    bug: "462035251"
+}
+
+flag {
+    name: "enable_photopicker_banner_redesign"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables the refactored photopicker banner design"
+    bug: "477014801"
+}
+
+flag {
+    name: "enable_local_search_for_photopicker"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables local search for photopicker"
+    bug: "477829610"
+}
+
+flag {
+    name: "enable_cmp_improvements"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag pushes the missing CMP requirements to implement cloud media provider."
+    bug: "478186126"
+}
+
+flag {
+    name: "enable_mime_type_update_on_rename"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables updating the mime type when renaming a file."
+    bug: "481516249"
+}
+
+flag {
+    name: "enable_embedded_picker_v2_apis"
+    is_exported: true
+    namespace: "mediaprovider"
+    description: "This flag exposes the apis for embedded picker v2."
+    bug: "492382057"
+}
+
+flag {
+    name: "enable_embedded_picker_v2"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables the usage of apis added for embedded picker v2."
+    bug: "492382057"
+}
+
+flag {
+    name: "enable_async_thumbnails"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables async thumbnail generation."
+    bug: "484046262"
+}
+
+flag {
+    name: "enable_gainmap_detection"
+    is_exported: true
+    namespace: "mediaprovider"
+    description: "This flag enables Gain Map detection support in MediaStore for JPEG, PNG, HEIF, HEIC, and AVIF image formats."
+    bug: "301441740"
+}
+
+flag {
+    name: "enable_selection_params_follow_ups"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables selection params follow ups."
+    bug: "498827724"
+}
+
+flag {
+    name: "enable_location_processing_for_search"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables location processing of media files' location metadata."
+    bug: "498145438"
+}
+
+flag {
+    name: "enable_media_label_processing"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables semantic description and embedding processing for media files"
+    bug: "428140364"
+}
+
+flag {
+    name: "photopicker_latency_improvements_phase_one"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables the first phase of latency improvements in photopicker"
+    bug: "436181960"
+}
+
+flag {
+    name: "enable_deleted_files_api"
+    is_exported: true
+    namespace: "mediaprovider"
+    description: "Enables the MediaStore API for recently deleted files"
+    bug: "445622662"
+}
+
+flag {
+    name: "enable_cmp_improvements_banners_reset_followup"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag enables the banner changes required as a follow-up for the added CloudMediaProvider implementation improvements."
+    bug: "513563191"
+}
+
+flag {
+    name: "enable_photopicker_heif_image_transcoding"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag controls whether to enable HEIF to JPG transcoding feature in photopicker."
+    bug: "513580474"
 }

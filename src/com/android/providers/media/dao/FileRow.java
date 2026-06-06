@@ -30,8 +30,10 @@ public class FileRow {
     private boolean mIsFavorite;
     private int mSpecialFormat;
     private int mUserId;
+    private long mGenerationModified;
     // String data type used as value can be null
     private String mDateExpires;
+    private int mFormat;
 
     public static class Builder {
         private final long mId;
@@ -45,7 +47,9 @@ public class FileRow {
         private boolean mIsFavorite;
         private int mSpecialFormat;
         private int mUserId;
+        private long mGenerationModified;
         private String mDateExpires;
+        private int mFormat;
 
         Builder(long id) {
             this.mId = id;
@@ -101,8 +105,24 @@ public class FileRow {
             return this;
         }
 
+        /**
+         * Set generation_modified for FileRow
+         */
+        public Builder setGenerationModified(long generationModified) {
+            this.mGenerationModified = generationModified;
+            return this;
+        }
+
         public Builder setDateExpires(String dateExpires) {
             this.mDateExpires = dateExpires;
+            return this;
+        }
+
+        /**
+         * Sets the MTP format code of the file/folder.
+         */
+        public Builder setFormat(int format) {
+            this.mFormat = format;
             return this;
         }
 
@@ -119,6 +139,8 @@ public class FileRow {
             fileRow.mSpecialFormat = this.mSpecialFormat;
             fileRow.mUserId = this.mUserId;
             fileRow.mDateExpires = this.mDateExpires;
+            fileRow.mGenerationModified = this.mGenerationModified;
+            fileRow.mFormat = this.mFormat;
 
             return fileRow;
         }
@@ -176,7 +198,15 @@ public class FileRow {
         return mUserId;
     }
 
+    public long getGenerationModified() {
+        return mGenerationModified;
+    }
     public String getDateExpires() {
         return mDateExpires;
     }
+
+    public int getFormat() {
+        return mFormat;
+    }
+
 }

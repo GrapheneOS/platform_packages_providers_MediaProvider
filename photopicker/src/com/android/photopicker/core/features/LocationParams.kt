@@ -16,7 +16,8 @@
 
 package com.android.photopicker.core.features
 
-import com.android.photopicker.core.components.MediaGridItem
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.runtime.State
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.features.preparemedia.PrepareMediaResult
 import kotlinx.coroutines.CompletableDeferred
@@ -51,14 +52,13 @@ sealed interface LocationParams {
     }
 
     /**
-     * A generic long click handler parameter. Including this as a parameter doesn't attach the
-     * click handler to anything, the implementer must call this method in response to the long
-     * click action.
-     *
-     * @param item MediaGridItem which is long pressed
+     * Parameter used to pass the location button expansion state from the
+     * [SelectionBarAndLocationButtonWrapper] container down to the SelectionBar, so it can animate
+     * its width accordingly.
      */
-    fun interface WithLongClickAction : LocationParams {
-        fun onLongClick(item: MediaGridItem)
+    interface WithLocationButtonExpansionState : LocationParams {
+        val isLocationButtonExpanded: Boolean
+            get() = false
     }
 
     /**
@@ -78,5 +78,34 @@ sealed interface LocationParams {
 
         // Flow to trigger the start of media prepares.
         val prepareMedia: Flow<Set<Media>>
+    }
+
+    /** Requirements for attaching the Date Scrubber to the compose UI. */
+    interface WithDateScrubber : LocationParams {
+        // Height of the UI container (as State), used to define
+        // the scrollable range for the date scrubber cursor
+        val parentHeight: State<Float>
+
+        // Grid state for the grid that supports fast scrolling through the date scrubber
+        val gridState: LazyGridState
+    }
+
+    /**
+     * Parameter passed to [Location.NAVIGATION_BAR] for passing through click handlers.
+     *
+     * @property onSearchBarClicked A callback to be invoked when the search bar is clicked.
+     * @property onCloseButtonClicked A callback to be invoked when the close button is clicked.
+     */
+    interface WithNavigationBar : LocationParams {
+        fun onSearchBarClicked()
+
+        fun onCloseButtonClicked()
+    }
+
+    /** Parameters for the Location Metadata feature in the Selection Bar. */
+    fun interface WithLocationMetadata : LocationParams {
+
+        /** Invoked when the location button changes its expansion state. */
+        fun onLocationButtonExpansionStateChange(isExpanded: Boolean)
     }
 }

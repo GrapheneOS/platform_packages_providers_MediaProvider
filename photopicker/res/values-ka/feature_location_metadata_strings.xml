@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 
+  ~ Copyright (C) 2026 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+   -->
+
+<resources xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="photopicker_location_included" msgid="3883661194757596779">"მდებარეობა მითითებულია"</string>
+    <string name="photopicker_location_not_included" msgid="1092307223034905627">"მდებარეობა არ არის მითითებული"</string>
+    <string name="photopicker_location_enabled_description" msgid="1477258638440812978">"მდებარეობის გაზიარება ჩართულია"</string>
+    <string name="photopicker_location_disabled_description" msgid="8617624526962773044">"მდებარეობის გაზიარება გათიშულია"</string>
+    <string name="photopicker_location_consent_dialog_heading" msgid="4742218958010380922">"გსურთ მდებარეობის ინფორმაციის დამატება?"</string>
+    <string name="photopicker_location_consent_request_desc" msgid="7382841478433987706">"<xliff:g id="APP_NAME">%1$s</xliff:g> ითხოვს მდებარეობის ინფორმაციას, თქვენ მიერ არჩეულ ფოტოებსა და ვიდეოებთან ერთად"</string>
+    <string name="photopicker_location_dont_include" msgid="6383376008723552388">"არ მსურს დამატება"</string>
+    <string name="photopicker_location_include" msgid="436001203396264693">"მდებარეობის მითითება"</string>
+    <string name="photopicker_this_app" msgid="4676102839338459073">"ეს აპი"</string>
+</resources>

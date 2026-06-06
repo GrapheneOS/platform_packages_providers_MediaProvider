@@ -23,9 +23,10 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.util.Log
+import android.widget.photopicker.PhotoPickerSelectionParams
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FolderCopy
 import androidx.compose.material.icons.outlined.FolderCopy
+import androidx.compose.material.icons.outlined.SdCard
 import androidx.core.net.toUri
 import androidx.core.os.bundleOf
 import androidx.paging.PagingSource.LoadResult
@@ -73,6 +74,9 @@ open class MediaProviderClient {
         const val GET_SEARCH_PROVIDERS_CALL_METHOD = "picker_internal_get_search_providers"
         const val SEARCH_PROVIDER_AUTHORITIES = "search_provider_authorities"
         const val SEARCH_REQUEST_ID = "search_request_id"
+        const val GET_CLOUD_PROVIDER_METHOD = "get_cloud_provider"
+        const val GET_CLOUD_PROVIDER_RESULT = "get_cloud_provider_result"
+        const val UNKNOWN_CLOUD_PROVIDER_VALUE = "-"
     }
 
     /** Contains all optional and mandatory keys required to make a Media query */
@@ -88,6 +92,11 @@ open class MediaProviderClient {
     /** Contains all optional and mandatory keys required to make a Media page key query */
     private enum class MediaPageKeyQuery(val key: String) {
         ITEM_POSITION("item_position")
+    }
+
+    /** Contains all optional and mandatory keys required to make a Media page key List query */
+    private enum class MediaPageKeyListQuery(val key: String) {
+        ITEM_INDEX_INTERVAL("item_index_interval")
     }
 
     /**
@@ -153,6 +162,8 @@ open class MediaProviderClient {
         MIME_TYPE("mime_type"),
         STANDARD_MIME_TYPE_EXT("standard_mime_type_extension"),
         DURATION("duration_millis"),
+        WIDTH("width"),
+        HEIGHT("height"),
         IS_PRE_GRANTED("is_pre_granted"),
     }
 
@@ -268,6 +279,34 @@ open class MediaProviderClient {
         }
     }
 
+    /**
+     * Fetches the cloud provider currently selected by the user using the available
+     * [ContentResolver]. This provider may or may not be present in the providers list available to
+     * the picker UI. The value returned here is the cached value stored in the picker backend and
+     * always reflects the actual user choice. This value could be null in case no cloud provider is
+     * selected by the user.
+     *
+     * @param contentResolver The [ContentResolver] that resolves to the desired instance of
+     *   MediaProvider. (This may resolve in a cross profile instance of MediaProvider).
+     */
+    fun fetchCloudProviderSelectedByUser(contentResolver: ContentResolver): String? {
+        try {
+            val bundle =
+                contentResolver.call(
+                    MEDIA_PROVIDER_AUTHORITY,
+                    GET_CLOUD_PROVIDER_METHOD,
+                    null,
+                    null,
+                )
+            return bundle?.getString(GET_CLOUD_PROVIDER_RESULT)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to fetch user selected cloud provider authority", e)
+            // Null is a 'valid' provider value that will be identified by the UI. Returning a
+            // pre-defined invalid value instead.
+            return UNKNOWN_CLOUD_PROVIDER_VALUE
+        }
+    }
+
     /** Ensure that available providers are up to date. */
     suspend fun ensureProviders(contentResolver: ContentResolver) {
         try {
@@ -294,6 +333,7 @@ open class MediaProviderClient {
         shouldEnableItemsAfterCount: Boolean = false,
     ): LoadResult<MediaPageKey, Media> {
         val input: Bundle =
+            @Suppress("DEPRECATION") // bundleOf is deprecated
             bundleOf(
                 MediaQuery.PICKER_ID.key to pageKey.pickerId,
                 MediaQuery.DATE_TAKEN.key to pageKey.dateTakenMillis,
@@ -321,7 +361,7 @@ open class MediaProviderClient {
                 .use { cursor ->
                     cursor?.let {
                         LoadResult.Page(
-                            data = cursor.getListOfMedia(),
+                            data = cursor.getListOfMedia(config.selectionParams),
                             prevKey = cursor.getPrevMediaPageKey(),
                             nextKey = cursor.getNextMediaPageKey(),
                             itemsBefore =
@@ -352,6 +392,7 @@ open class MediaProviderClient {
         shouldEnableItemsBeforeAndAfterCounts: Boolean = false,
     ): LoadResult<MediaPageKey, Media> {
         val input: Bundle =
+            @Suppress("DEPRECATION") // bundleOf is deprecated
             bundleOf(
                 MediaQuery.PICKER_ID.key to pageKey.pickerId,
                 MediaQuery.DATE_TAKEN.key to pageKey.dateTakenMillis,
@@ -379,7 +420,7 @@ open class MediaProviderClient {
                 .use { cursor ->
                     cursor?.let {
                         LoadResult.Page(
-                            data = cursor.getListOfMedia(),
+                            data = cursor.getListOfMedia(config.selectionParams),
                             prevKey = cursor.getPrevMediaPageKey(),
                             nextKey = cursor.getNextMediaPageKey(),
                             itemsBefore =
@@ -410,6 +451,7 @@ open class MediaProviderClient {
         isFirstPage: Boolean = false,
     ): LoadResult<MediaPageKey, Media> {
         val input: Bundle =
+            @Suppress("DEPRECATION") // bundleOf is deprecated
             bundleOf(
                 MediaQuery.PICKER_ID.key to pageKey.pickerId,
                 MediaQuery.DATE_TAKEN.key to pageKey.dateTakenMillis,
@@ -438,7 +480,7 @@ open class MediaProviderClient {
                 .use { cursor ->
                     cursor?.let {
                         LoadResult.Page(
-                            data = cursor.getListOfMedia(),
+                            data = cursor.getListOfMedia(config.selectionParams),
                             prevKey = cursor.getPrevMediaPageKey(),
                             nextKey = cursor.getNextMediaPageKey(),
                         )
@@ -461,6 +503,7 @@ open class MediaProviderClient {
         config: PhotopickerConfiguration,
     ): LoadResult<MediaPageKey, Group.Album> {
         val input: Bundle =
+            @Suppress("DEPRECATION") // bundleOf is deprecated
             bundleOf(
                 MediaQuery.PICKER_ID.key to pageKey.pickerId,
                 MediaQuery.DATE_TAKEN.key to pageKey.dateTakenMillis,
@@ -511,6 +554,7 @@ open class MediaProviderClient {
         shouldEnableItemsBeforeAndAfterCounts: Boolean = false,
     ): LoadResult<MediaPageKey, Media> {
         val input: Bundle =
+            @Suppress("DEPRECATION") // bundleOf is deprecated
             bundleOf(
                 AlbumMediaQuery.ALBUM_AUTHORITY.key to albumAuthority,
                 MediaQuery.PICKER_ID.key to pageKey.pickerId,
@@ -539,7 +583,7 @@ open class MediaProviderClient {
                 .use { cursor ->
                     cursor?.let {
                         LoadResult.Page(
-                            data = cursor.getListOfMedia(),
+                            data = cursor.getListOfMedia(config.selectionParams),
                             prevKey = cursor.getPrevMediaPageKey(),
                             nextKey = cursor.getNextMediaPageKey(),
                             itemsBefore =
@@ -605,7 +649,9 @@ open class MediaProviderClient {
         }
         // Create a Bundle containing the calling package's UID. This is used as a selection
         // argument for the query.
-        val input: Bundle = bundleOf(Intent.EXTRA_UID to callingPackageUid)
+        val input: Bundle =
+            @Suppress("DEPRECATION") // bundleOf is deprecated
+            bundleOf(Intent.EXTRA_UID to callingPackageUid)
 
         try {
             contentResolver.query(MEDIA_GRANTS_COUNT_URI, /* projection */ null, input, null).use {
@@ -634,6 +680,7 @@ open class MediaProviderClient {
         uris: List<Uri>,
     ): List<Media> {
         val input: Bundle =
+            @Suppress("DEPRECATION") // bundleOf is deprecated
             bundleOf(
                 MediaQuery.PICKER_ID.key to pageKey.pickerId,
                 MediaQuery.DATE_TAKEN.key to pageKey.dateTakenMillis,
@@ -657,9 +704,25 @@ open class MediaProviderClient {
                     input,
                     /* cancellationSignal */ null, // TODO(b/405340486)
                 )
-                ?.getListOfMedia() ?: ArrayList()
+                ?.getListOfMedia(config.selectionParams) ?: ArrayList()
         } catch (e: Exception) {
             throw RuntimeException("Could not fetch media", e)
+        }
+    }
+
+    /** Deletes a search suggestion from the search history suggestions. */
+    suspend fun deleteHistorySuggestion(resolver: ContentResolver, suggestion: SearchSuggestion) {
+        try {
+            val input =
+                Bundle().apply {
+                    putString(SearchSuggestionsResponse.AUTHORITY.key, suggestion.authority)
+                    putString(SearchSuggestionsResponse.MEDIA_SET_ID.key, suggestion.mediaSetId)
+                    putString(SearchSuggestionsResponse.SEARCH_TEXT.key, suggestion.displayText)
+                }
+
+            resolver.delete(SEARCH_SUGGESTIONS_URI, input)
+        } catch (e: Exception) {
+            throw RuntimeException("Could not delete search history", e)
         }
     }
 
@@ -676,6 +739,7 @@ open class MediaProviderClient {
     ): List<SearchSuggestion> {
         try {
             val input: Bundle =
+                @Suppress("DEPRECATION") // bundleOf is deprecated
                 bundleOf(
                     SearchSuggestionsQuery.PREFIX.key to prefix,
                     SearchSuggestionsQuery.LIMIT.key to limit,
@@ -709,6 +773,7 @@ open class MediaProviderClient {
         providerToIconMap: Map<Provider, Icon>,
     ): LoadResult<GroupPageKey, Group> {
         val input: Bundle =
+            @Suppress("DEPRECATION") // bundleOf is deprecated
             bundleOf(
                 MediaQuery.PICKER_ID.key to pageKey.pickerId,
                 MediaQuery.CURRENT_PAGE_SIZE.key to pageSize,
@@ -768,6 +833,7 @@ open class MediaProviderClient {
         providerToIconMap: Map<Provider, Icon>,
     ): LoadResult<GroupPageKey, Group.MediaSet> {
         val input: Bundle =
+            @Suppress("DEPRECATION") // bundleOf is deprecated
             bundleOf(
                 MediaQuery.PICKER_ID.key to pageKey.pickerId,
                 MediaQuery.CURRENT_PAGE_SIZE.key to pageSize,
@@ -820,6 +886,7 @@ open class MediaProviderClient {
         shouldEnableItemsBeforeAndAfterCounts: Boolean = false,
     ): LoadResult<MediaPageKey, Media> {
         val input: Bundle =
+            @Suppress("DEPRECATION") // bundleOf is deprecated
             bundleOf(
                 MediaQuery.PICKER_ID.key to pageKey.pickerId,
                 MediaQuery.DATE_TAKEN.key to pageKey.dateTakenMillis,
@@ -840,7 +907,7 @@ open class MediaProviderClient {
                 .use { cursor ->
                     cursor?.let {
                         LoadResult.Page(
-                            data = cursor.getListOfMedia(),
+                            data = cursor.getListOfMedia(config.selectionParams),
                             prevKey = cursor.getPrevMediaPageKey(),
                             nextKey = cursor.getNextMediaPageKey(),
                             itemsBefore =
@@ -918,6 +985,7 @@ open class MediaProviderClient {
         providers: List<Provider>,
     ) {
         val extras =
+            @Suppress("DEPRECATION") // bundleOf is deprecated
             bundleOf(
                 EXTRA_MIME_TYPES to config.mimeTypes,
                 MediaSetsQuery.PARENT_CATEGORY_ID.key to category.id,
@@ -952,6 +1020,7 @@ open class MediaProviderClient {
         providers: List<Provider>,
     ) {
         val extras =
+            @Suppress("DEPRECATION") // bundleOf is deprecated
             bundleOf(
                 EXTRA_MIME_TYPES to config.mimeTypes,
                 MediaSetContentsQuery.PARENT_MEDIA_SET_PICKER_ID.key to mediaSet.pickerId,
@@ -1057,6 +1126,7 @@ open class MediaProviderClient {
         config: PhotopickerConfiguration,
     ): Bundle {
         val extras =
+            @Suppress("DEPRECATION") // bundleOf is deprecated
             bundleOf(
                 EXTRA_MIME_TYPES to config.mimeTypes,
                 EXTRA_INTENT_ACTION to config.action,
@@ -1144,12 +1214,13 @@ open class MediaProviderClient {
      *   the corresponding item count (all in local time)
      * @throws RuntimeException if an error occurs during the query or fetching the items counts
      */
-    fun fetchItemsPerMonth(
+    open suspend fun fetchItemsPerMonth(
         contentResolver: ContentResolver,
         availableProviders: List<Provider>,
         config: PhotopickerConfiguration,
     ): List<ItemsPerMonth> {
         val input: Bundle =
+            @Suppress("DEPRECATION") // bundleOf is deprecated
             bundleOf(
                 EXTRA_PROVIDERS to
                     ArrayList<String>().apply {
@@ -1200,6 +1271,7 @@ open class MediaProviderClient {
             throw IllegalArgumentException("Received invalid itemPosition $itemPosition ")
         }
         val input: Bundle =
+            @Suppress("DEPRECATION") // bundleOf is deprecated
             bundleOf(
                 MediaPageKeyQuery.ITEM_POSITION.key to itemPosition,
                 EXTRA_PROVIDERS to
@@ -1224,6 +1296,81 @@ open class MediaProviderClient {
                             "from Content Provider"
                     )
             }
+    }
+
+    /**
+     * Fetches the list of [MediaPageKey] for all the items coming at the given
+     * [mediaPageKeyCacheInterval] interval in MediaProvider.
+     *
+     * @param contentResolver The ContentResolver used to interact with the MediaProvider.
+     * @param mediaPageKeyCacheInterval The interval between the item indexes to fetch
+     *   [MediaPageKey]s.
+     * @param availableProviders Available providers to get the media items
+     * @param config Given photopicker configurations
+     * @return The List of [MediaPageKey] for all the items coming at the given
+     *   [mediaPageKeyCacheInterval] interval. For example if [itemIndexInterval] = 100, then the
+     *   returned list will contain all the [MediaPageKey] of items available at 0th, 100th 200th ..
+     *   etc positions
+     * @throws IllegalArgumentException If invalid [mediaPageKeyCacheInterval] is given in the input
+     * @throws IllegalStateException If the Content Provider returns a null Cursor or if the Cursor
+     *   does not contain a valid list of MediaPageKeys.
+     */
+    open suspend fun fetchMediaPageKeyList(
+        contentResolver: ContentResolver,
+        mediaPageKeyCacheInterval: Int,
+        availableProviders: List<Provider>,
+        config: PhotopickerConfiguration,
+    ): List<MediaPageKey> {
+        if (mediaPageKeyCacheInterval < 1) {
+            throw IllegalArgumentException(
+                "Received invalid itemIndexInterval $mediaPageKeyCacheInterval "
+            )
+        }
+        val input: Bundle =
+            @Suppress("DEPRECATION") // bundleOf is deprecated
+            bundleOf(
+                MediaPageKeyListQuery.ITEM_INDEX_INTERVAL.key to mediaPageKeyCacheInterval,
+                EXTRA_PROVIDERS to
+                    ArrayList<String>().apply {
+                        availableProviders.forEach { provider -> add(provider.authority) }
+                    },
+                EXTRA_MIME_TYPES to config.mimeTypes,
+                EXTRA_INTENT_ACTION to config.action,
+                Intent.EXTRA_UID to config.callingPackageUid,
+            )
+        return contentResolver
+            .query(
+                MEDIA_PAGE_KEY_LIST_URI,
+                /* projection= */ null,
+                input,
+                /* cancellationSignal= */ null, // TODO(b/405340486)
+            )
+            .use { cursor ->
+                cursor?.getMediaPageKeyList()
+                    ?: throw IllegalStateException(
+                        "Received a null response for MediaPageKeyList from Content Provider"
+                    )
+            }
+    }
+
+    /**
+     * Parses this Cursor to create a list of [MediaPageKey]s, sampling one key at a specified
+     * regular interval.
+     *
+     * @param mediaPageKeyCacheInterval The interval at which to select rows (e.g., 100 selects rows
+     *   0, 100, 200, etc.).
+     * @return A [List] of the sampled [MediaPageKey]s.
+     */
+    private fun Cursor.getMediaPageKeyList(): List<MediaPageKey> {
+        val result: MutableList<MediaPageKey> = mutableListOf()
+        if (this.moveToFirst()) {
+            do {
+                val pickerId = getLong(getColumnIndexOrThrow(MediaResponse.PICKER_ID.key))
+                val dateTaken = getLong(getColumnIndexOrThrow(MediaResponse.DATE_TAKEN.key))
+                result.add(MediaPageKey(pickerId = pickerId, dateTakenMillis = dateTaken))
+            } while (moveToNext())
+        }
+        return result
     }
 
     /** Creates a list of [Provider] from the given [Cursor]. */
@@ -1311,7 +1458,9 @@ open class MediaProviderClient {
      *
      * [Media] can be of type [Media.Image] or [Media.Video].
      */
-    private fun Cursor.getListOfMedia(): List<Media> {
+    private fun Cursor.getListOfMedia(
+        selectionParams: PhotoPickerSelectionParams? = null
+    ): List<Media> {
         val result: MutableList<Media> = mutableListOf<Media>()
         val itemsBeforeCount: Int? = getItemsBeforeCount()
         var indexCounter: Int? = itemsBeforeCount
@@ -1338,6 +1487,9 @@ open class MediaProviderClient {
                     getInt(getColumnIndexOrThrow(MediaResponse.STANDARD_MIME_TYPE_EXT.key))
                 val isPregranted: Int =
                     getInt(getColumnIndexOrThrow(MediaResponse.IS_PRE_GRANTED.key))
+                val width = getInt(getColumnIndexOrThrow(MediaResponse.WIDTH.key))
+                val height = getInt(getColumnIndexOrThrow(MediaResponse.HEIGHT.key))
+
                 if (mimeType.startsWith("image/")) {
                     result.add(
                         Media.Image(
@@ -1353,9 +1505,13 @@ open class MediaProviderClient {
                             mimeType = mimeType,
                             standardMimeTypeExtension = standardMimeTypeExtension,
                             isPreGranted = (isPregranted == 1), // here 1 denotes true else false
+                            width = width,
+                            height = height,
+                            selectionParams = selectionParams,
                         )
                     )
                 } else if (mimeType.startsWith("video/")) {
+                    val duration = getInt(getColumnIndexOrThrow(MediaResponse.DURATION.key))
                     result.add(
                         Media.Video(
                             mediaId = mediaId,
@@ -1369,8 +1525,11 @@ open class MediaProviderClient {
                             sizeInBytes = sizeInBytes,
                             mimeType = mimeType,
                             standardMimeTypeExtension = standardMimeTypeExtension,
-                            duration = getInt(getColumnIndexOrThrow(MediaResponse.DURATION.key)),
+                            duration = duration,
                             isPreGranted = (isPregranted == 1), // here 1 denotes true else false
+                            width = width,
+                            height = height,
+                            selectionParams = selectionParams,
                         )
                     )
                 } else {
@@ -1826,6 +1985,7 @@ open class MediaProviderClient {
         return when (categoryType) {
             CategoryType.DEVICE_FOLDERS -> Icon(Icons.Outlined.FolderCopy)
             CategoryType.APP_FOLDERS -> null
+            CategoryType.SD_CARD -> Icon(Icons.Outlined.SdCard)
             else -> providerToIconMap.getOrDefault(provider, null)
         }
     }

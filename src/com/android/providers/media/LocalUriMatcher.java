@@ -19,6 +19,7 @@ package com.android.providers.media;
 import android.content.UriMatcher;
 import android.net.Uri;
 
+import com.android.providers.media.flags.Flags;
 import com.android.providers.media.photopicker.v2.PickerUriResolverV2;
 
 class LocalUriMatcher {
@@ -73,6 +74,8 @@ class LocalUriMatcher {
     static final int DOWNLOADS = 800;
     static final int DOWNLOADS_ID = 801;
 
+    static final int DELETED_FILES = 802;
+
     static final int PICKER = 900;
     public static final int PICKER_ID = 901;
     static final int PICKER_INTERNAL_MEDIA_ALL = 902;
@@ -103,19 +106,30 @@ class LocalUriMatcher {
     }
 
     int matchUri(Uri uri, boolean allowHidden, boolean isCallerPhotoPicker) {
-        final int publicMatch = mPublic.match(uri);
+        Uri uriToMatch = uri;
+
+        // If the location metadata feature is enabled, it strips any picker segment attributes
+        // from the URI before matching so the standard UriMatcher can identify the base action.
+        // For example, a picker URI may contain attributes like:
+        // content://media/picker.attribute1-value1.attribute2-value2/0/com.example/media/123
+        // This will be stripped to its base action (e.g., "picker") for matching purposes.
+        if (Flags.enablePhotopickerLocationMetadata()) {
+            uriToMatch = PickerUriResolver.getUriWithoutPickerSegmentAttributes(uri);
+        }
+
+        final int publicMatch = mPublic.match(uriToMatch);
         if (publicMatch != UriMatcher.NO_MATCH) {
             return publicMatch;
         }
 
         if (isCallerPhotoPicker) {
-            final int pickerInternalMatch = mPickerInternalV2.match(uri);
+            final int pickerInternalMatch = mPickerInternalV2.match(uriToMatch);
             if (pickerInternalMatch != UriMatcher.NO_MATCH) {
                 return pickerInternalMatch;
             }
         }
 
-        final int hiddenMatch = mHidden.match(uri);
+        final int hiddenMatch = mHidden.match(uriToMatch);
         if (hiddenMatch != UriMatcher.NO_MATCH) {
             // Detect callers asking about hidden behavior by looking closer when
             // the matchers diverge; we only care about apps that are explicitly
@@ -217,5 +231,7 @@ class LocalUriMatcher {
 
         mPublic.addURI(auth, "*/downloads", DOWNLOADS);
         mPublic.addURI(auth, "*/downloads/#", DOWNLOADS_ID);
+
+        mPublic.addURI(auth, "*/deleted_files", DELETED_FILES);
     }
 }

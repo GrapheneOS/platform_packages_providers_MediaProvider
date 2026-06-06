@@ -16,6 +16,7 @@
 
 package android.graphics.pdf;
 
+import android.annotation.Hide;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
 import android.graphics.Bitmap;
@@ -43,9 +44,8 @@ import java.util.List;
  * reference to the resulting object, to be re-used in subsequent calls.
  *
  * <p>This class is mostly a JNI gateway to PdfClient.
- *
- * @hide
  */
+@Hide
 public class PdfDocumentProxy {
     private static final String TAG = "PdfDocument";
 
@@ -148,7 +148,8 @@ public class PdfDocumentProxy {
             float[] transform,
             int renderMode,
             int showAnnotTypes,
-            boolean renderFormFields);
+            boolean renderFormFields,
+            int hidePageObjectTypes);
 
     /**
      * Clones the currently loaded document using the provided file descriptor.

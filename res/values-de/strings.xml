@@ -25,6 +25,7 @@
     <string name="root_videos" msgid="8792703517064649453">"Videos"</string>
     <string name="root_audio" msgid="3505830755201326018">"Audio"</string>
     <string name="root_documents" msgid="3829103301363849237">"Dokumente"</string>
+    <string name="root_files" msgid="810859400391992870">"Dateien"</string>
     <string name="permission_required" msgid="1460820436132943754">"Zum Ändern oder Löschen dieses Elements ist eine Berechtigung erforderlich."</string>
     <string name="permission_required_action" msgid="706370952366113539">"Weiter"</string>
     <string name="grant_dialog_button_allow" msgid="1644287024501033471">"Zulassen"</string>
@@ -45,6 +46,7 @@
     <string name="picker_settings_selection_message" msgid="245453573086488596">"Zugriff auf Cloud-Medien aus folgenden Apps:"</string>
     <string name="picker_settings_no_provider" msgid="2582311853680058223">"Keine"</string>
     <string name="picker_settings_toast_error" msgid="697274445512467469">"Ändern der Cloud-Medien-App derzeit nicht möglich."</string>
+    <string name="picker_settings_no_account_access_summary" msgid="7529782752439588436">"Kein Kontozugriff"</string>
     <string name="picker_sync_notification_channel" msgid="1867105708912627993">"Media-Auswahl"</string>
     <string name="picker_sync_notification_title" msgid="1122713382122055246">"Media-Auswahl"</string>
     <string name="picker_sync_notification_text" msgid="8204423917712309382">"Medien werden synchronisiert…"</string>
@@ -169,9 +171,27 @@
     <string name="permdesc_accessMediaOwnerPackageName" msgid="7381563109363105371">"App darf auf Paketnamen des Inhabers aller zugänglichen Mediendateien zugreifen."</string>
     <string name="device_folders_collection_display_name" msgid="3792747330533159857">"Von diesem Gerät"</string>
     <string name="app_folders_collection_display_name" msgid="2606436050952788816">"Aus meinen Apps"</string>
+    <string name="sd_card_collection_display_name" msgid="8216393762576543130">"Von SD‑Karte"</string>
     <string name="camera_album_display_name" msgid="1093891161978593789">"Kamera"</string>
     <string name="screenshots_album_display_name" msgid="3614860974116695364">"Screenshots"</string>
     <string name="downloads_album_display_name" msgid="3297383597164642280">"Downloads"</string>
     <string name="favorites_album_display_name" msgid="3533041926539268094">"Favoriten"</string>
     <string name="videos_album_display_name" msgid="4274973715629315179">"Videos"</string>
+    <string name="sd_card_album_display_name" msgid="8772277114579657928">"SD‑Karte"</string>
+    <string name="metadata_label_image" msgid="5542914517297217849">"Bild"</string>
+    <string name="metadata_label_images" msgid="5769988966653750074">"Bilder"</string>
+    <string name="metadata_label_photo" msgid="752239560662183633">"Foto"</string>
+    <string name="metadata_label_photos" msgid="5804059253018729171">"Fotos"</string>
+    <string name="metadata_label_video" msgid="1681011352511431442">"Video"</string>
+    <string name="metadata_label_videos" msgid="8685150696667173929">"Videos"</string>
+    <string name="metadata_label_audio" msgid="3724593785685001279">"Audiodatei"</string>
+    <string name="metadata_label_audios" msgid="4943837840858009245">"Audiodateien"</string>
+    <string name="metadata_label_document" msgid="5011954458510109081">"Dokument"</string>
+    <string name="metadata_label_documents" msgid="9177717172035306794">"Dokumente"</string>
+    <string name="metadata_label_animated" msgid="4327015383258074850">"Animiert"</string>
+    <string name="metadata_label_motion_photo" msgid="8159307110423547950">"Foto mit Bewegtbild"</string>
+    <string name="metadata_label_favorite" msgid="2639980508687038282">"Favorit"</string>
+    <string name="metadata_label_favorites" msgid="988700440602580910">"Favoriten"</string>
+    <string name="metadata_label_download" msgid="241656409839042219">"Download"</string>
+    <string name="metadata_label_downloads" msgid="2066270411527427600">"Downloads"</string>
 </resources>

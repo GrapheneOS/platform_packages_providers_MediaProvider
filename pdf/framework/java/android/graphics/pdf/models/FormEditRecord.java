@@ -17,6 +17,7 @@
 package android.graphics.pdf.models;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.IntRange;
 import android.annotation.NonNull;
@@ -199,9 +200,8 @@ public final class FormEditRecord implements Parcelable {
 
     /**
      * Form edit operation type
-     *
-     * @hide
      */
+    @Hide
     @IntDef({
             EDIT_TYPE_CLICK,
             EDIT_TYPE_SET_INDICES,

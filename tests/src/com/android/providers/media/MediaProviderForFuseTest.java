@@ -32,6 +32,9 @@ import android.database.Cursor;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.UserHandle;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.provider.MediaStore;
 import android.system.OsConstants;
 import android.util.Log;
@@ -40,11 +43,14 @@ import androidx.annotation.NonNull;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
+import com.android.providers.media.flags.Flags;
+
 import com.google.common.io.ByteStreams;
 import com.google.common.truth.Truth;
 
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -63,6 +69,9 @@ import java.util.Locale;
 public class MediaProviderForFuseTest {
 
     private static final String TAG = "MediaProviderForFuseTest";
+
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     private static Context sIsolatedContext;
     private static ContentResolver sIsolatedResolver;
@@ -256,6 +265,84 @@ public class MediaProviderForFuseTest {
             fail("This test should throw a security exception");
         } catch (SecurityException se) {
             // no-op.
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    public void test_syntheticPathLookUp_withLocationAttribute_invalidUid_throwsSecurityException()
+            throws Exception {
+        final String[] segments = {
+                "picker.location-true",
+                "picker.location-false",
+                "picker_get_content.location-true",
+                "picker_get_content.location-false",
+                "picker_transcoded.location-true",
+                "picker_transcoded.location-false",
+                // Also include legacy URIs to ensure they still throw correctly
+                "picker",
+                "picker_get_content",
+                "picker_transcoded"
+        };
+
+        for (String segment : segments) {
+            try {
+                // Attempt a lookup for path that is synthetic and is a picker uri. Since the test
+                // uid is not the owner of the directory, the lookup should fail in first step of
+                // the process that is, mContext.checkUriPermission and should throw a security
+                // exception.
+                sMediaProvider.onFileLookupForFuse(
+                        String.format(
+                                Locale.ROOT,
+                                "/storage/emulated/%d/.transforms/synthetic"
+                                        + "/%s/%d/com.android.providers"
+                                        + ".media.photopicker/media/1000000.jpg",
+                                UserHandle.myUserId(),
+                                segment,
+                                UserHandle.myUserId()
+                        ),
+                        sTestUid /* uid */,
+                        0 /* tid */);
+                fail("This test should throw a security exception for segment: " + segment);
+            } catch (SecurityException se) {
+                // no-op.
+            }
+        }
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    public void test_syntheticPathLookUp_legacy_flagDisabled_throwsSecurityException()
+            throws Exception {
+        // Test legacy segment combinations without location attributes
+        final String[] segments = {
+                "picker",
+                "picker_get_content",
+                "picker_transcoded"
+        };
+
+        for (String segment : segments) {
+            try {
+                // Attempt a lookup for path that is synthetic and is a picker uri. Since the test
+                // uid is not the owner of the directory, the lookup should fail in first step of
+                // the process that is, mContext.checkUriPermission and should throw a security
+                // exception.
+                sMediaProvider.onFileLookupForFuse(
+                        String.format(
+                                Locale.ROOT,
+                                "/storage/emulated/%d/.transforms/synthetic"
+                                        + "/%s/%d/com.android.providers"
+                                        + ".media.photopicker/media/1000000.jpg",
+                                UserHandle.myUserId(),
+                                segment,
+                                UserHandle.myUserId()
+                        ),
+                        sTestUid /* uid */,
+                        0 /* tid */);
+                fail("This test should throw a security exception for segment: " + segment);
+            } catch (SecurityException se) {
+                // no-op.
+            }
         }
     }
 

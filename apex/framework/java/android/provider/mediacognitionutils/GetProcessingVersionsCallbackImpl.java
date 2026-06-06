@@ -16,6 +16,7 @@
 
 package android.provider.mediacognitionutils;
 
+import android.annotation.Hide;
 import android.os.RemoteException;
 import android.provider.MediaCognitionGetVersionsCallback;
 import android.provider.MediaCognitionProcessingVersions;
@@ -25,9 +26,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 
 
-/**
- * @hide
- */
+@Hide
 public final class GetProcessingVersionsCallbackImpl implements MediaCognitionGetVersionsCallback {
 
     private final ICognitionGetVersionsCallbackInternal mBinderCallback;

@@ -200,6 +200,21 @@ public final class FuseDaemon extends Thread {
         }
     }
 
+    /**
+     * Marks path as deleted and invalidates FUSE VFS dentry cache for {@code path}.
+     */
+    public void markPathAsDeletedAndInvalidateFuseDentry(String path) {
+        synchronized (mLock) {
+            if (mPtr == 0) {
+                Log.i(TAG,
+                        "markPathAsDeletedAndInvalidateFuseDentry failed, FUSE daemon "
+                                + "unavailable");
+                return;
+            }
+            native_mark_path_as_deleted_and_invalidate_fuse_dentry(mPtr, path);
+        }
+    }
+
     public FdAccessResult checkFdAccess(ParcelFileDescriptor fileDescriptor, int uid)
             throws IOException {
         synchronized (mLock) {
@@ -259,6 +274,66 @@ public final class FuseDaemon extends Thread {
     }
 
     /**
+     * Deletes entry for given key from the specified leveldb instance.
+     */
+    public void deleteVolumeDbData(String instanceName, String key) throws IOException {
+        synchronized (mLock) {
+            if (mPtr == 0) {
+                throw new IOException("FUSE daemon unavailable");
+            }
+            native_delete_volume_db_data(mPtr, instanceName, key);
+        }
+    }
+
+    /**
+     * Backs up given next generation number for provided volume.
+     */
+    public void backupNextGenerationNumber(String volumeName, String value) throws IOException {
+        synchronized (mLock) {
+            if (mPtr == 0) {
+                throw new IOException("FUSE daemon unavailable");
+            }
+            native_backup_next_generation_number(mPtr, volumeName, value);
+        }
+    }
+
+    /**
+     * Reads next generation number for provided volume.
+     */
+    public String readNextGenerationNumber(String volumeName) throws IOException {
+        synchronized (mLock) {
+            if (mPtr == 0) {
+                throw new IOException("FUSE daemon unavailable");
+            }
+            return native_read_next_generation_number(mPtr, volumeName);
+        }
+    }
+
+    /**
+     * Saves level db version for provided volume.
+     */
+    public void saveLevelDbVersion(String volumeName, String value) throws IOException {
+        synchronized (mLock) {
+            if (mPtr == 0) {
+                throw new IOException("FUSE daemon unavailable");
+            }
+            native_save_level_db_version(mPtr, volumeName, value);
+        }
+    }
+
+    /**
+     * Reads level db version for provided volume.
+     */
+    public String readLevelDbVersion(String volumeName) throws IOException {
+        synchronized (mLock) {
+            if (mPtr == 0) {
+                throw new IOException("FUSE daemon unavailable");
+            }
+            return native_read_level_db_version(mPtr, volumeName);
+        }
+    }
+
+    /**
      * Reads backed up file paths for given volume from external storage.
      */
     public String[] readBackedUpFilePaths(String volumeName, String lastReadValue, int limit)
@@ -293,6 +368,18 @@ public final class FuseDaemon extends Thread {
                 throw new IOException("FUSE daemon unavailable");
             }
             return native_read_backed_up_data(mPtr, filePath);
+        }
+    }
+
+    /**
+     * Reads backed up data for given key from specific leveldb instance.
+     */
+    public String readFromLevelDb(String instanceName, String key) throws IOException {
+        synchronized (mLock) {
+            if (mPtr == 0) {
+                throw new IOException("FUSE daemon unavailable");
+            }
+            return native_read_from_leveldb(mPtr, instanceName, key);
         }
     }
 
@@ -359,6 +446,8 @@ public final class FuseDaemon extends Thread {
             int fd);
     private native boolean native_uses_fuse_passthrough(long daemon);
     private native void native_invalidate_fuse_dentry_cache(long daemon, String path);
+    private native void native_mark_path_as_deleted_and_invalidate_fuse_dentry(long daemon,
+            String path);
     private native boolean native_is_started(long daemon);
     private native FdAccessResult native_check_fd_access(long daemon, int fd, int uid);
     private native void native_initialize_device_id(long daemon, String path);
@@ -367,11 +456,18 @@ public final class FuseDaemon extends Thread {
     private native void native_delete_db_backup(long daemon, String key);
     private native void native_backup_volume_db_data(long daemon, String volumeName, String key,
             String value);
+    private native void native_delete_volume_db_data(long daemon, String instanceName, String key);
+    private native void native_backup_next_generation_number(long daemon, String volumeName,
+            String value);
+    private native String native_read_next_generation_number(long daemon, String volumeName);
+    private native void native_save_level_db_version(long daemon, String volumeName, String value);
+    private native String native_read_level_db_version(long daemon, String volumeName);
     private native String[] native_read_backed_up_file_paths(long daemon, String volumeName,
             String lastReadValue, int limit);
     private native FileAccessAttributes native_query_file_access_attributes(long daemon,
             String path);
     private native String native_read_backed_up_data(long daemon, String key);
+    private native String native_read_from_leveldb(long daemon, String instanceName, String key);
     private native String native_read_ownership(long daemon, String ownerPackageIdentifier);
     private native void native_create_owner_id_relation(long daemon, String ownerId,
             String ownerPackageIdentifier);

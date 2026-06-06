@@ -21,11 +21,17 @@
     <string name="photopicker_search_photos_placeholder_text" msgid="4193624269605283280">"Fotók keresése"</string>
     <string name="photopicker_search_videos_placeholder_text" msgid="6373176950925263103">"Keresés a saját videók között"</string>
     <string name="photopicker_search_clear_text" msgid="864128584605615045">"Keresési szöveg törlése"</string>
+    <string name="photopicker_search_voice_search_button_description" msgid="6125285733831487821">"Hangbevitel"</string>
     <string name="photopicker_search_result_empty_state_title" msgid="5464851093908453867">"Nincs találat"</string>
     <string name="photopicker_search_result_empty_state_body" msgid="1732249539645056618">"Próbálkozzon hasonló szavak keresésével"</string>
     <string name="photopicker_search_suggestions_text" msgid="1758802235973720586">"Javaslatok"</string>
-    <string name="photopicker_search_disabled_hint" msgid="4049451515025551462">"Keresés letiltva."</string>
-    <string name="photopicker_search_result_empty_state_message" msgid="2834353361038395730">"Próbálkozzon hasonló szavak keresésével.\n\nCsak azok az elemek jelennek meg a keresési találatok között, amelyekről készült biztonsági másolat."</string>
-    <string name="photopicker_search_provider_placeholder_text" msgid="1336430915166074865">"<xliff:g id="PROVIDER_NAME">%1$s</xliff:g> keresése"</string>
+    <string name="photopicker_search_disabled_hint" msgid="8129227115118600974">"Keresés letiltva"</string>
+    <string name="photopicker_search_result_empty_state_message_when_local_search_disabled" msgid="6417755971601455474">"Próbálkozzon hasonló szavak keresésével.\n\nCsak azok a fotók és videók jelennek meg a keresési találatok között, amelyekről készült biztonsági másolat."</string>
+    <string name="photopicker_search_result_empty_state_message_when_local_search_enabled" msgid="5992947606525069374">"Próbálkozzon hasonló szavak keresésével"</string>
+    <string name="photopicker_search_provider_placeholder_text" msgid="1336430915166074865">"Keresés: <xliff:g id="PROVIDER_NAME">%1$s</xliff:g>"</string>
     <string name="photopicker_search_with_provider_placeholder_text" msgid="1821869425999804589">"Keresés a következővel: <xliff:g id="PROVIDER_NAME">%1$s</xliff:g>"</string>
+    <string name="photopicker_search_results_grid_content_description" msgid="5033811518404524691">"A keresési találatok rácsnézete"</string>
+    <string name="photopicker_banner_search_result_no_network_connection" msgid="1769836145678523602">"A(z) <xliff:g id="APP_NAME">%1$s</xliff:g> szolgáltatásban lévő fotók és videók kiválasztásához csatlakozzon az internethez"</string>
+    <string name="photopicker_banner_search_result_no_network_title" msgid="5432357373862633740">"Internetkapcsolatra van szükség"</string>
+    <string name="photopicker_history_suggestion_delete_text" msgid="3014988744228807747">"Törlés"</string>
 </resources>

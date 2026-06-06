@@ -21,11 +21,17 @@
     <string name="photopicker_search_photos_placeholder_text" msgid="4193624269605283280">"ፎቶዎችዎን ይፈልጉ"</string>
     <string name="photopicker_search_videos_placeholder_text" msgid="6373176950925263103">"ቪድዮዎችዎን ይፈልጉ"</string>
     <string name="photopicker_search_clear_text" msgid="864128584605615045">"የፍለጋ ጽሑፍን አጽዳ"</string>
+    <string name="photopicker_search_voice_search_button_description" msgid="6125285733831487821">"የድምፅ ግቤት"</string>
     <string name="photopicker_search_result_empty_state_title" msgid="5464851093908453867">"ምንም ውጤቶች አልተገኙም"</string>
     <string name="photopicker_search_result_empty_state_body" msgid="1732249539645056618">"ተመሳሳይ ቃላትን ለመፈለግ ይሞክሩ"</string>
     <string name="photopicker_search_suggestions_text" msgid="1758802235973720586">"ጥቆማዎች"</string>
-    <string name="photopicker_search_disabled_hint" msgid="4049451515025551462">"ፍለጋ ተሰናክሏል።"</string>
-    <string name="photopicker_search_result_empty_state_message" msgid="2834353361038395730">"ተመሳሳይ ቃላትን ለመፈለግ ይሞክሩ።\n\nምትኬ የተቀመጠላቸው ንጥሎች ብቻ በእርስዎ የፍለጋ ውጤቶች ውስጥ ይታያሉ።"</string>
+    <string name="photopicker_search_disabled_hint" msgid="8129227115118600974">"ፍለጋ ተሰናክሏል"</string>
+    <string name="photopicker_search_result_empty_state_message_when_local_search_disabled" msgid="6417755971601455474">"ተመሳሳይ ቃላትን ለመፈለግ ይሞክሩ።\n\nምትኬ የተቀመጠላቸው ፎቶዎች እና ቪድዮዎች ብቻ በእርስዎ የፍለጋ ውጤቶች ውስጥ ይታያሉ።"</string>
+    <string name="photopicker_search_result_empty_state_message_when_local_search_enabled" msgid="5992947606525069374">"ተመሳሳይ ቃላትን ለመፈለግ ይሞክሩ"</string>
     <string name="photopicker_search_provider_placeholder_text" msgid="1336430915166074865">"<xliff:g id="PROVIDER_NAME">%1$s</xliff:g>ን ይፈልጉ"</string>
     <string name="photopicker_search_with_provider_placeholder_text" msgid="1821869425999804589">"በ<xliff:g id="PROVIDER_NAME">%1$s</xliff:g> ይፈልጉ"</string>
+    <string name="photopicker_search_results_grid_content_description" msgid="5033811518404524691">"የፍለጋ ውጤቶች ፍርግርግ"</string>
+    <string name="photopicker_banner_search_result_no_network_connection" msgid="1769836145678523602">"ከ<xliff:g id="APP_NAME">%1$s</xliff:g> ላይ የእርስዎን ፎቶዎች እና ቪድዮዎች ለመምረጥ ያገናኙ"</string>
+    <string name="photopicker_banner_search_result_no_network_title" msgid="5432357373862633740">"የበይነመረብ ግንኙነት ያስፈልጋል"</string>
+    <string name="photopicker_history_suggestion_delete_text" msgid="3014988744228807747">"ሰርዝ"</string>
 </resources>

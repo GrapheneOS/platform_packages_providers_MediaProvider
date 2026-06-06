@@ -25,6 +25,7 @@
     <string name="root_videos" msgid="8792703517064649453">"વીડિયો"</string>
     <string name="root_audio" msgid="3505830755201326018">"ઑડિયો"</string>
     <string name="root_documents" msgid="3829103301363849237">"દસ્તાવેજો"</string>
+    <string name="root_files" msgid="810859400391992870">"ફાઇલો"</string>
     <string name="permission_required" msgid="1460820436132943754">"આ આઇટમમાં ફેરફાર કરવા માટે અથવા તેને ડિલીટ કરવા માટે પરવાનગી હોવી જરૂરી છે."</string>
     <string name="permission_required_action" msgid="706370952366113539">"આગળ વધો"</string>
     <string name="grant_dialog_button_allow" msgid="1644287024501033471">"મંજૂરી આપો"</string>
@@ -45,6 +46,7 @@
     <string name="picker_settings_selection_message" msgid="245453573086488596">"આમાંથી ક્લાઉડ મીડિયાને ઍક્સેસ કરો"</string>
     <string name="picker_settings_no_provider" msgid="2582311853680058223">"એકપણ નહીં"</string>
     <string name="picker_settings_toast_error" msgid="697274445512467469">"આ સમયે ક્લાઉડ મીડિયા ઍપને બદલી શકાઈ નથી."</string>
+    <string name="picker_settings_no_account_access_summary" msgid="7529782752439588436">"એકાઉન્ટનો ઍક્સેસ નથી"</string>
     <string name="picker_sync_notification_channel" msgid="1867105708912627993">"મીડિયા પિકર"</string>
     <string name="picker_sync_notification_title" msgid="1122713382122055246">"મીડિયા પિકર"</string>
     <string name="picker_sync_notification_text" msgid="8204423917712309382">"મીડિયા સિંક કરી રહ્યાં છે…"</string>
@@ -169,9 +171,27 @@
     <string name="permdesc_accessMediaOwnerPackageName" msgid="7381563109363105371">"બધા દ્વારા ઍક્સેસિબલ મીડિયા ફાઇલોના માલિકના પૅકેજના નામોને ઍક્સેસ કરવાની ઍપને મંજૂરી આપે છે."</string>
     <string name="device_folders_collection_display_name" msgid="3792747330533159857">"આ ડિવાઇસમાંથી"</string>
     <string name="app_folders_collection_display_name" msgid="2606436050952788816">"તમારી ઍપમાંથી"</string>
+    <string name="sd_card_collection_display_name" msgid="8216393762576543130">"તમારા SD કાર્ડમાંથી"</string>
     <string name="camera_album_display_name" msgid="1093891161978593789">"કૅમેરા"</string>
     <string name="screenshots_album_display_name" msgid="3614860974116695364">"સ્ક્રીનશૉટ"</string>
     <string name="downloads_album_display_name" msgid="3297383597164642280">"ડાઉનલોડ"</string>
     <string name="favorites_album_display_name" msgid="3533041926539268094">"મનપસંદ"</string>
     <string name="videos_album_display_name" msgid="4274973715629315179">"વીડિયો"</string>
+    <string name="sd_card_album_display_name" msgid="8772277114579657928">"SD કાર્ડ"</string>
+    <string name="metadata_label_image" msgid="5542914517297217849">"છબી"</string>
+    <string name="metadata_label_images" msgid="5769988966653750074">"છબીઓ"</string>
+    <string name="metadata_label_photo" msgid="752239560662183633">"ફોટો"</string>
+    <string name="metadata_label_photos" msgid="5804059253018729171">"ફોટા"</string>
+    <string name="metadata_label_video" msgid="1681011352511431442">"વીડિયો"</string>
+    <string name="metadata_label_videos" msgid="8685150696667173929">"વીડિયો"</string>
+    <string name="metadata_label_audio" msgid="3724593785685001279">"ઑડિયો"</string>
+    <string name="metadata_label_audios" msgid="4943837840858009245">"ઑડિયો"</string>
+    <string name="metadata_label_document" msgid="5011954458510109081">"દસ્તાવેજ"</string>
+    <string name="metadata_label_documents" msgid="9177717172035306794">"દસ્તાવેજો"</string>
+    <string name="metadata_label_animated" msgid="4327015383258074850">"ઍનિમેટ કરેલી"</string>
+    <string name="metadata_label_motion_photo" msgid="8159307110423547950">"મોશન ફોટો"</string>
+    <string name="metadata_label_favorite" msgid="2639980508687038282">"મનપસંદ"</string>
+    <string name="metadata_label_favorites" msgid="988700440602580910">"મનપસંદ"</string>
+    <string name="metadata_label_download" msgid="241656409839042219">"ડાઉનલોડ કરેલી"</string>
+    <string name="metadata_label_downloads" msgid="2066270411527427600">"ડાઉનલોડ કરેલી"</string>
 </resources>

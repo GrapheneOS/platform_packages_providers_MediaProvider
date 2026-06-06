@@ -25,6 +25,7 @@
     <string name="root_videos" msgid="8792703517064649453">"Видео"</string>
     <string name="root_audio" msgid="3505830755201326018">"Аудио"</string>
     <string name="root_documents" msgid="3829103301363849237">"Документы"</string>
+    <string name="root_files" msgid="810859400391992870">"Файлы"</string>
     <string name="permission_required" msgid="1460820436132943754">"Чтобы изменить или удалить этот объект, необходимо разрешение."</string>
     <string name="permission_required_action" msgid="706370952366113539">"Продолжить"</string>
     <string name="grant_dialog_button_allow" msgid="1644287024501033471">"Разрешить"</string>
@@ -44,7 +45,8 @@
     <string name="picker_settings_description" msgid="2916686824777214585">"Когда приложение или сайт предлагает вам добавить фото и видео, вы можете брать их из облака."</string>
     <string name="picker_settings_selection_message" msgid="245453573086488596">"Какое приложение использовать для доступа к медиафайлам в облаке?"</string>
     <string name="picker_settings_no_provider" msgid="2582311853680058223">"Нет"</string>
-    <string name="picker_settings_toast_error" msgid="697274445512467469">"Не удалось изменить приложение для мультимедиа."</string>
+    <string name="picker_settings_toast_error" msgid="697274445512467469">"Не удалось изменить приложение для медиафайлов."</string>
+    <string name="picker_settings_no_account_access_summary" msgid="7529782752439588436">"Нет доступа к аккаунту."</string>
     <string name="picker_sync_notification_channel" msgid="1867105708912627993">"Инструмент выбора медиа"</string>
     <string name="picker_sync_notification_title" msgid="1122713382122055246">"Инструмент выбора медиа"</string>
     <string name="picker_sync_notification_text" msgid="8204423917712309382">"Синхронизация медиаконтента…"</string>
@@ -110,8 +112,8 @@
     <string name="picker_banner_cloud_first_time_available_desc" msgid="5570916598348187607">"Вы можете выбрать фотографии из аккаунта <xliff:g id="USER_ACCOUNT">%2$s</xliff:g> приложения \"<xliff:g id="APP_NAME">%1$s</xliff:g>\"."</string>
     <string name="picker_banner_cloud_account_changed_title" msgid="4825058474378077327">"<xliff:g id="APP_NAME">%1$s</xliff:g>: аккаунт обновлен"</string>
     <string name="picker_banner_cloud_account_changed_desc" msgid="3433218869899792497">"Фотографии из аккаунта <xliff:g id="USER_ACCOUNT">%1$s</xliff:g> теперь хранятся здесь."</string>
-    <string name="picker_banner_cloud_choose_app_title" msgid="3165966147547974251">"Выберите облачное приложение для мультимедиа"</string>
-    <string name="picker_banner_cloud_choose_app_desc" msgid="2359212653555524926">"Чтобы добавить сюда резервные копии фотографий, выберите в настройках облачное приложение для мультимедиа."</string>
+    <string name="picker_banner_cloud_choose_app_title" msgid="3165966147547974251">"Выберите облачное приложение для медиафайлов"</string>
+    <string name="picker_banner_cloud_choose_app_desc" msgid="2359212653555524926">"Чтобы добавить сюда резервные копии фотографий, выберите в настройках облачное приложение для медиафайлов."</string>
     <string name="picker_banner_cloud_choose_account_title" msgid="5010901185639577685">"<xliff:g id="APP_NAME">%1$s</xliff:g>: выберите аккаунт"</string>
     <string name="picker_banner_cloud_choose_account_desc" msgid="8868134443673142712">"Чтобы добавить сюда фотографии из приложения \"<xliff:g id="APP_NAME">%1$s</xliff:g>\", выберите аккаунт."</string>
     <string name="picker_banner_cloud_dismiss_button" msgid="2935903078288463882">"Закрыть"</string>
@@ -169,9 +171,27 @@
     <string name="permdesc_accessMediaOwnerPackageName" msgid="7381563109363105371">"Приложение получит доступ к названию пакета владельца для всех доступных медиафайлов."</string>
     <string name="device_folders_collection_display_name" msgid="3792747330533159857">"На этом устройстве"</string>
     <string name="app_folders_collection_display_name" msgid="2606436050952788816">"Из ваших приложений"</string>
+    <string name="sd_card_collection_display_name" msgid="8216393762576543130">"С SD-карты"</string>
     <string name="camera_album_display_name" msgid="1093891161978593789">"Камера"</string>
     <string name="screenshots_album_display_name" msgid="3614860974116695364">"Скриншоты"</string>
     <string name="downloads_album_display_name" msgid="3297383597164642280">"Скачанный контент"</string>
     <string name="favorites_album_display_name" msgid="3533041926539268094">"Избранное"</string>
     <string name="videos_album_display_name" msgid="4274973715629315179">"Видео"</string>
+    <string name="sd_card_album_display_name" msgid="8772277114579657928">"SD-карта"</string>
+    <string name="metadata_label_image" msgid="5542914517297217849">"изображение"</string>
+    <string name="metadata_label_images" msgid="5769988966653750074">"изображения"</string>
+    <string name="metadata_label_photo" msgid="752239560662183633">"фото"</string>
+    <string name="metadata_label_photos" msgid="5804059253018729171">"фото"</string>
+    <string name="metadata_label_video" msgid="1681011352511431442">"видео"</string>
+    <string name="metadata_label_videos" msgid="8685150696667173929">"видео"</string>
+    <string name="metadata_label_audio" msgid="3724593785685001279">"аудио"</string>
+    <string name="metadata_label_audios" msgid="4943837840858009245">"аудио"</string>
+    <string name="metadata_label_document" msgid="5011954458510109081">"документ"</string>
+    <string name="metadata_label_documents" msgid="9177717172035306794">"документы"</string>
+    <string name="metadata_label_animated" msgid="4327015383258074850">"анимация"</string>
+    <string name="metadata_label_motion_photo" msgid="8159307110423547950">"фото с движением"</string>
+    <string name="metadata_label_favorite" msgid="2639980508687038282">"избранное"</string>
+    <string name="metadata_label_favorites" msgid="988700440602580910">"избранное"</string>
+    <string name="metadata_label_download" msgid="241656409839042219">"скачанный файл"</string>
+    <string name="metadata_label_downloads" msgid="2066270411527427600">"скачанные файлы"</string>
 </resources>

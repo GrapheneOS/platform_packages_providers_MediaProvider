@@ -16,6 +16,7 @@
 
 package android.graphics.pdf;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 
 import androidx.annotation.RestrictTo;
@@ -25,9 +26,8 @@ import java.lang.annotation.RetentionPolicy;
 
 /**
  * This class holds the set of constants representing the type of PDF document.
- *
- * @hide
  */
+@Hide
 public final class PdfLinearizationTypes {
     /** Represents the type of PDF document that cannot be determined. */
     public static final int PDF_DOCUMENT_TYPE_UNKNOWN = 0;
@@ -41,7 +41,7 @@ public final class PdfLinearizationTypes {
     private PdfLinearizationTypes() {
     }
 
-    /** @hide */
+    @Hide
     @RestrictTo(RestrictTo.Scope.LIBRARY)
     @Retention(RetentionPolicy.SOURCE)
     @IntDef(prefix = {"PDF_DOCUMENT_TYPE_"}, value = {PDF_DOCUMENT_TYPE_UNKNOWN,

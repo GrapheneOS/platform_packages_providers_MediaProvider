@@ -110,6 +110,14 @@ void FormWidgetInfo::set_accessibility_label(std::string_view accessibility_labe
     accessibility_label_ = std::string(accessibility_label);
 }
 
+std::string FormWidgetInfo::widget_name() const {
+    return widget_name_;
+}
+
+void FormWidgetInfo::set_widget_name(std::string_view widget_name) {
+    widget_name_ = std::string(widget_name);
+}
+
 bool FormWidgetInfo::editable_text() const {
     return editable_text_;
 }

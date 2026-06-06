@@ -65,8 +65,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 
 /**
@@ -125,6 +127,7 @@ public class PickerSyncManager {
     static final long PROACTIVE_SYNC_DELAY_MS = 1500;
     private static final int SYNC_MEDIA_PERIODIC_WORK_INTERVAL = 4; // Time unit is hours.
     private static final int RESET_ALBUM_MEDIA_PERIODIC_WORK_INTERVAL = 12; // Time unit is hours.
+    private static final int ENQUEUE_MAX_WAIT_TIME_SECONDS = 10;
     // Time unit is days.
     private static final int RESET_SEARCH_SUGGESTIONS_PERIODIC_WORK_INTERVAL = 1;
     static final int SEARCH_RESULTS_RESET_DELAY = 30; // Time unit is minutes.
@@ -302,8 +305,9 @@ public class PickerSyncManager {
                     );
 
             // Check that the request has been successfully enqueued.
-            enqueueOperation.getResult().get();
-        } catch (InterruptedException | ExecutionException e) {
+            enqueueOperation.getResult().get(ENQUEUE_MAX_WAIT_TIME_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException | ExecutionException | CancellationException
+                 | TimeoutException e) {
             Log.e(TAG, "Could not enqueue periodic proactive picker sync request", e);
         }
     }
@@ -331,8 +335,9 @@ public class PickerSyncManager {
                             periodicAlbumResetRequest);
 
             // Check that the request has been successfully enqueued.
-            enqueueOperation.getResult().get();
-        } catch (InterruptedException | ExecutionException e) {
+            enqueueOperation.getResult().get(ENQUEUE_MAX_WAIT_TIME_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException | ExecutionException | CancellationException
+                 | TimeoutException e) {
             Log.e(TAG, "Could not enqueue periodic picker album resets request", e);
         }
     }
@@ -397,8 +402,11 @@ public class PickerSyncManager {
                 )
         );
 
+        // If shouldSyncGrants is false, this is only for clearing the table and doesn't need to
+        // be expedited.
         final OneTimeWorkRequest syncRequestForGrants =
-                buildOneTimeWorkerRequest(ImmediateGrantsSyncWorker.class, inputData);
+                buildOneTimeWorkerRequest(
+                        ImmediateGrantsSyncWorker.class, inputData, shouldSyncGrants);
 
         // Track the new sync request(s)
         trackNewSyncRequests(PickerSyncManager.SYNC_MEDIA_GRANTS, syncRequestForGrants.getId());
@@ -410,9 +418,9 @@ public class PickerSyncManager {
                             syncRequestForGrants);
 
             // Check that the request has been successfully enqueued.
-            enqueueOperation.getResult().get();
+            enqueueOperation.getResult().get(ENQUEUE_MAX_WAIT_TIME_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
-            Log.e(TAG, "Could not enqueue expedited picker grants sync request", e);
+            Log.e(TAG, "Could not enqueue picker grants sync request", e);
             markSyncAsComplete(PickerSyncManager.SYNC_MEDIA_GRANTS,
                     syncRequestForGrants.getId());
         }
@@ -424,7 +432,8 @@ public class PickerSyncManager {
     private void syncMediaImmediately(@SyncSource int syncSource, @NonNull String workName) {
         final Data inputData = new Data(Map.of(SYNC_WORKER_INPUT_SYNC_SOURCE, syncSource));
         final OneTimeWorkRequest syncRequest =
-                buildOneTimeWorkerRequest(ImmediateSyncWorker.class, inputData);
+                buildOneTimeWorkerRequest(
+                        ImmediateSyncWorker.class, inputData, /* isExpedited= */ true);
 
         // Track the new sync request(s)
         trackNewSyncRequests(syncSource, syncRequest.getId());
@@ -435,7 +444,7 @@ public class PickerSyncManager {
                     .enqueueUniqueWork(workName, ExistingWorkPolicy.APPEND_OR_REPLACE, syncRequest);
 
             // Check that the request has been successfully enqueued.
-            enqueueOperation.getResult().get();
+            enqueueOperation.getResult().get(ENQUEUE_MAX_WAIT_TIME_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
             Log.e(TAG, "Could not enqueue expedited picker sync request", e);
             markSyncAsComplete(syncSource, syncRequest.getId());
@@ -471,9 +480,11 @@ public class PickerSyncManager {
                                 SYNC_WORKER_INPUT_RESET_TYPE, SYNC_RESET_ALBUM,
                                 SYNC_WORKER_INPUT_ALBUM_ID, albumId));
         final OneTimeWorkRequest resetRequest =
-                buildOneTimeWorkerRequest(MediaResetWorker.class, inputData);
+                buildOneTimeWorkerRequest(
+                        MediaResetWorker.class, inputData, /* isExpedited= */ true);
         final OneTimeWorkRequest syncRequest =
-                buildOneTimeWorkerRequest(ImmediateAlbumSyncWorker.class, inputData);
+                buildOneTimeWorkerRequest(
+                        ImmediateAlbumSyncWorker.class, inputData, /* isExpedited= */ true);
 
         // Track the new sync request(s)
         trackNewAlbumMediaSyncRequests(syncSource, resetRequest.getId());
@@ -490,7 +501,7 @@ public class PickerSyncManager {
                             .then(syncRequest).enqueue();
 
             // Check that the request has been successfully enqueued.
-            enqueueOperation.getResult().get();
+            enqueueOperation.getResult().get(ENQUEUE_MAX_WAIT_TIME_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
             Log.e(TAG, "Could not enqueue expedited picker sync request", e);
             markAlbumMediaSyncAsComplete(syncSource, resetRequest.getId());
@@ -537,8 +548,9 @@ public class PickerSyncManager {
                     Log.d(TAG, "Sync work is already in progress. Ignoring sync request " + tag);
                     return;
                 }
-            } catch (InterruptedException | ExecutionException | RuntimeException e) {
-                Log.e(TAG, "Error occurred in fetching work info - scheduling sync work " + tag);
+            } catch (InterruptedException | ExecutionException | TimeoutException
+                     | RuntimeException e) {
+                Log.e(TAG, "Error occurred in fetching work info - scheduling sync work " + tag, e);
             }
 
             // Clear all existing requests since there can be only one unique work running and our
@@ -556,7 +568,7 @@ public class PickerSyncManager {
                         syncRequest);
 
                 // Check that the request has been successfully enqueued.
-                enqueueOperation.getResult().get();
+                enqueueOperation.getResult().get(ENQUEUE_MAX_WAIT_TIME_SECONDS, TimeUnit.SECONDS);
             } catch (Exception e) {
                 Log.e(TAG, "Could not enqueue expedited search results sync request", e);
                 markSearchResultsSyncAsComplete(syncSource, syncRequest.getId());
@@ -581,7 +593,8 @@ public class PickerSyncManager {
         final Data inputData = new Data(inputMap);
 
         final OneTimeWorkRequest syncRequest =
-                buildOneTimeWorkerRequest(SearchResetWorker.class, inputData);
+                buildOneTimeWorkerRequest(
+                        SearchResetWorker.class, inputData, /* isExpedited= */ true);
 
         try {
             Log.d(TAG, "Scheduling cloud search results reset request.");
@@ -642,8 +655,9 @@ public class PickerSyncManager {
                             syncRequest);
 
             // Check that the request has been successfully enqueued.
-            enqueueOperation.getResult().get();
-        } catch (InterruptedException | ExecutionException e) {
+            enqueueOperation.getResult().get(ENQUEUE_MAX_WAIT_TIME_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException | ExecutionException | CancellationException
+                 | TimeoutException e) {
             Log.e(TAG, "Could not enqueue periodic search suggestions request", e);
         }
     }
@@ -673,7 +687,8 @@ public class PickerSyncManager {
         }
         final Data syncRequestInputData = new Data(syncRequestInputMap);
         final OneTimeWorkRequest syncRequest =
-                buildOneTimeWorkerRequest(MediaSetsSyncWorker.class, syncRequestInputData);
+                buildOneTimeWorkerRequest(
+                        MediaSetsSyncWorker.class, syncRequestInputData, /* isExpedited= */ true);
 
         // Create media sets reset request. MediaSets sync are non-resumable.
         // It's fine to delete the entire cache before a new set is triggered for the given
@@ -689,7 +704,8 @@ public class PickerSyncManager {
         resetRequestInputMap.put(SYNC_WORKER_INPUT_AUTHORITY, requestParams.getAuthority());
         final Data resetRequestInputData = new Data(resetRequestInputMap);
         final OneTimeWorkRequest resetRequest =
-                buildOneTimeWorkerRequest(MediaSetsResetWorker.class, resetRequestInputData);
+                buildOneTimeWorkerRequest(
+                        MediaSetsResetWorker.class, resetRequestInputData, /* isExpedited= */ true);
 
         // Track the new requests
         trackNewMediaSetsSyncRequest(syncSource, resetRequest.getId());
@@ -708,7 +724,7 @@ public class PickerSyncManager {
                     .then(syncRequest).enqueue();
 
             // Check that the request has been successfully enqueued.
-            enqueueOperation.getResult().get();
+            enqueueOperation.getResult().get(ENQUEUE_MAX_WAIT_TIME_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
             Log.e(TAG, "Could not enqueue expedited media sets sync request", e);
             markMediaSetsSyncAsComplete(syncSource, resetRequest.getId());
@@ -756,8 +772,9 @@ public class PickerSyncManager {
                     Log.d(TAG, "Sync work is already in progress. Ignoring sync request " + tag);
                     return;
                 }
-            } catch (InterruptedException | ExecutionException | RuntimeException e) {
-                Log.e(TAG, "Error occurred in fetching work info - scheduling sync work " + tag);
+            } catch (InterruptedException | ExecutionException | TimeoutException
+                     | RuntimeException e) {
+                Log.e(TAG, "Error occurred in fetching work info - scheduling sync work " + tag, e);
             }
 
             markAllMediaInMediaSetsSyncAsComplete(syncSource);
@@ -774,7 +791,7 @@ public class PickerSyncManager {
                 );
 
                 // Check that the request has been successfully enqueued.
-                enqueueOperation.getResult().get();
+                enqueueOperation.getResult().get(ENQUEUE_MAX_WAIT_TIME_SECONDS, TimeUnit.SECONDS);
             } catch (Exception e) {
                 Log.e(TAG, "Could not enqueue expedited media in media set sync request", e);
                 markMediaInMediaSetSyncAsComplete(syncSource, syncRequest.getId());
@@ -783,9 +800,10 @@ public class PickerSyncManager {
     }
 
     private boolean isWorkPendingForTag(@NonNull String tag)
-            throws InterruptedException, ExecutionException {
+            throws InterruptedException, ExecutionException,
+            CancellationException, TimeoutException {
         ListenableFuture<List<WorkInfo>> future = mWorkManager.getWorkInfosByTag(tag);
-        List<WorkInfo> workInfos = future.get();
+        List<WorkInfo> workInfos = future.get(10, TimeUnit.SECONDS);
         for (WorkInfo workInfo : workInfos) {
             if (!workInfo.getState().isFinished()) {
                 return true;
@@ -796,17 +814,15 @@ public class PickerSyncManager {
 
     @NonNull
     private OneTimeWorkRequest buildOneTimeWorkerRequest(
-            @NonNull Class<? extends Worker> workerClass, Data inputData) {
+            @NonNull Class<? extends Worker> workerClass, Data inputData, boolean isExpedited) {
+        OneTimeWorkRequest.Builder builder = new OneTimeWorkRequest.Builder(workerClass);
         if (inputData != null) {
-            return new OneTimeWorkRequest.Builder(workerClass)
-                    .setInputData(inputData)
-                    .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-                    .build();
-        } else {
-            return new OneTimeWorkRequest.Builder(workerClass)
-                    .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-                    .build();
+            builder.setInputData(inputData);
         }
+        if (isExpedited) {
+            builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST);
+        }
+        return builder.build();
     }
 
     @NonNull

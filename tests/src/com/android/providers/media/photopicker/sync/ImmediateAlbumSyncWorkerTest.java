@@ -45,6 +45,7 @@ import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
 
 import com.android.providers.media.photopicker.PickerSyncController;
+import com.android.providers.media.photopicker.util.exceptions.InvalidProviderSyncParamsException;
 
 import org.junit.After;
 import org.junit.Before;
@@ -69,8 +70,8 @@ public class ImmediateAlbumSyncWorkerTest {
         initMocks(this);
 
         // Inject mock trackers
-        SyncTrackerRegistry.setLocalAlbumSyncTracker(mMockLocalAlbumSyncTracker);
-        SyncTrackerRegistry.setCloudAlbumSyncTracker(mMockCloudAlbumSyncTracker);
+        SyncTrackerRegistry.setLocalAlbumFirstPageSyncTracker(mMockLocalAlbumSyncTracker);
+        SyncTrackerRegistry.setCloudAlbumFirstPageSyncTracker(mMockCloudAlbumSyncTracker);
 
         mContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
         initializeTestWorkManager(mContext);
@@ -79,8 +80,8 @@ public class ImmediateAlbumSyncWorkerTest {
     @After
     public void teardown() {
         // Reset mock trackers
-        SyncTrackerRegistry.setLocalAlbumSyncTracker(new SyncTracker());
-        SyncTrackerRegistry.setCloudAlbumSyncTracker(new SyncTracker());
+        SyncTrackerRegistry.setLocalAlbumFirstPageSyncTracker(new SyncTracker());
+        SyncTrackerRegistry.setCloudAlbumFirstPageSyncTracker(new SyncTracker());
     }
 
     @Test
@@ -101,9 +102,11 @@ public class ImmediateAlbumSyncWorkerTest {
         assertThat(workInfo.getState()).isEqualTo(WorkInfo.State.SUCCEEDED);
 
         verify(mMockPickerSyncController, times(/* wantedNumberOfInvocations */ 1))
-                .syncAlbumMediaFromLocalProvider(anyString(), any(CancellationSignal.class));
+                .syncAlbumMediaFromLocalProvider(
+                        anyString(), any(CancellationSignal.class), any(Runnable.class));
         verify(mMockPickerSyncController, times(/* wantedNumberOfInvocations */ 0))
-                .syncAlbumMediaFromCloudProvider(anyString(), any(CancellationSignal.class));
+                .syncAlbumMediaFromCloudProvider(
+                        anyString(), any(CancellationSignal.class), any(Runnable.class));
 
         verify(mMockLocalAlbumSyncTracker, times(/* wantedNumberOfInvocations */ 0))
                 .createSyncFuture(any());
@@ -134,9 +137,11 @@ public class ImmediateAlbumSyncWorkerTest {
         assertThat(workInfo.getState()).isEqualTo(WorkInfo.State.SUCCEEDED);
 
         verify(mMockPickerSyncController, times(/* wantedNumberOfInvocations */ 0))
-                .syncAlbumMediaFromLocalProvider(anyString(), any(CancellationSignal.class));
+                .syncAlbumMediaFromLocalProvider(
+                        anyString(), any(CancellationSignal.class), any(Runnable.class));
         verify(mMockPickerSyncController, times(/* wantedNumberOfInvocations */ 1))
-                .syncAlbumMediaFromCloudProvider(anyString(), any(CancellationSignal.class));
+                .syncAlbumMediaFromCloudProvider(
+                        anyString(), any(CancellationSignal.class), any(Runnable.class));
 
         verify(mMockLocalAlbumSyncTracker, times(/* wantedNumberOfInvocations */ 0))
                 .createSyncFuture(any());
@@ -151,7 +156,7 @@ public class ImmediateAlbumSyncWorkerTest {
 
     @Test
     public void testInvalidSyncSourceImmediateAlbumSync()
-            throws ExecutionException, InterruptedException {
+            throws ExecutionException, InterruptedException, InvalidProviderSyncParamsException {
         // Setup
         PickerSyncController.setInstance(mMockPickerSyncController);
         final OneTimeWorkRequest request =
@@ -185,7 +190,7 @@ public class ImmediateAlbumSyncWorkerTest {
 
     @Test
     public void testLocalAndCloudImmediateSyncFailure()
-            throws ExecutionException, InterruptedException {
+            throws ExecutionException, InterruptedException, InvalidProviderSyncParamsException {
         // Setup
         PickerSyncController.setInstance(null);
         final OneTimeWorkRequest request =
@@ -219,7 +224,7 @@ public class ImmediateAlbumSyncWorkerTest {
 
     @Test
     public void testInvalidAlbumIdImmediateSyncFailure()
-            throws ExecutionException, InterruptedException {
+            throws ExecutionException, InterruptedException, InvalidProviderSyncParamsException {
         // Setup
         PickerSyncController.setInstance(null);
         final OneTimeWorkRequest request =

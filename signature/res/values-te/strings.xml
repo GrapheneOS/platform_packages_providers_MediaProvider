@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 
+ Copyright 2026 The Android Open Source Project
+
+ Licensed under the Apache License, Version 2.0 (the "License");
+ you may not use this file except in compliance with the License.
+ You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS,
+ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ See the License for the specific language governing permissions and
+ limitations under the License.
+ -->
+
+<resources xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="signature_application_label" msgid="2165514625410136890">"సిగ్నేచర్"</string>
+    <string name="title_activity_settings" msgid="2027968183034900900">"సిగ్నేచర్ సెట్టింగ్‌లు"</string>
+    <string name="title_activity_create_signature" msgid="5731623895687807258">"సిగ్నేచర్‌ను క్రియేట్ చేయండి"</string>
+    <string name="manage_signatures_title" msgid="2048802605316814543">"సిగ్నేచర్‌లను మేనేజ్ చేయండి"</string>
+    <string name="no_signatures_saved" msgid="6010088180603151224">"సిగ్నేచర్‌లు ఏవీ సేవ్ చేయబడలేదు."</string>
+    <string name="delete_signature_title" msgid="4344529382215682683">"సిగ్నేచర్‌ను తొలగించండి"</string>
+    <string name="delete_signature_message" msgid="1123315908697286809">"మీరు ఈ సిగ్నేచర్‌ను శాశ్వతంగా తొలగించాలనుకుంటున్నారా?"</string>
+    <string name="delete_action" msgid="4988241346510490913">"తొలగించండి"</string>
+    <string name="cancel_action" msgid="1513533057071552402">"రద్దు చేయండి"</string>
+    <string name="back_content_description" msgid="3424363456229458016">"వెనుకకు"</string>
+    <string name="drawn_signature_content_description" msgid="441057598353735826">"డ్రా చేసిన సిగ్నేచర్"</string>
+    <string name="delete_signature_content_description" msgid="3012748259309806715">"సిగ్నేచర్‌ను తొలగించండి"</string>
+    <string name="settings_description" msgid="8169934363160354887">"సేవ్ చేసిన సంతకాలను డివైజ్‌లో ఉపయోగించినప్పుడు, వాటిని మేనేజ్ చేయండి"</string>
+    <string name="settings_subheader" msgid="5101352403141361475">"సేవ్ చేసిన సంతకాలు"</string>
+    <string name="settings_item_title_format" msgid="264810772050965877">"సంతకం %1$d సేవ్ అయింది"</string>
+    <string name="picker_title" msgid="5513714008007561495">"సంతకాలు"</string>
+    <string name="picker_add_new" msgid="2590444102822678954">"సంతకాన్ని జోడించండి"</string>
+    <string name="error_load_signature" msgid="29050103605867160">"సిగ్నేచర్ ఐటెమ్‌ను లోడ్ చేయడం విఫలమైంది"</string>
+    <string name="picker_no_signatures" msgid="7560452872095947936">"సిగ్నేచర్‌లు ఏవీ కనిపించలేదు.\nప్రారంభించడానికి కొత్త దాన్ని జోడించండి."</string>
+    <string name="create_signature_title" msgid="7616494023737147010">"సంతకాన్ని జోడించండి"</string>
+    <string name="tab_draw" msgid="4258715769815399593">"డ్రా చేయండి"</string>
+    <string name="tab_type" msgid="3264705813758141873">"రకం"</string>
+    <string name="tab_upload" msgid="8692266580214096192">"అప్‌లోడ్ చేయండి"</string>
+    <string name="add_action" msgid="7182335431525262385">"జోడించండి"</string>
+    <string name="back_action" msgid="6367965969403409704">"వెనుకకు"</string>
+    <string name="enter_name_hint" msgid="2568780632950983745">"పేరును ఎంటర్ చేయండి"</string>
+    <string name="type_preview_hint" msgid="5659910204541849319">"ఫాంట్ ప్రివ్యూలను చూడటానికి పైన మీ పేరును ఎంటర్ చేయండి"</string>
+    <string name="select_image" msgid="2081090471909417669">"ఇమేజ్‌ను ఎంచుకోండి"</string>
+    <string name="no_image_selected" msgid="5939052790341353005">"ఇమేజ్ ఏదీ ఎంచుకోలేదు"</string>
+    <string name="uploaded_signature_content_description" msgid="2850671857073378289">"అప్‌లోడ్ చేసిన సంతకాలు"</string>
+    <string name="error_image_size_limit" msgid="3837718354299508167">"ఇమేజ్ సైజ్ %1$dMB పరిమితిని మించిపోయింది"</string>
+    <string name="error_image_load" msgid="6747174825121177117">"ఇమేజ్‌ను లోడ్ చేయడంలో విఫలమైంది"</string>
+    <string name="signature_draw_hint" msgid="1312226853855388293">"ఈ ప్రదేశంలో మీ సంతకం చేయండి"</string>
+    <string name="signature_x_mark" msgid="6929806098731463202">"X"</string>
+    <string name="error_save_signature" msgid="1348842158559996845">"సిగ్నేచర్‌ను సేవ్ చేయడం విఫలమైంది"</string>
+    <string name="error_max_signatures_reached" msgid="8996308394883219616">"సిగ్నేచర్‌ల గరిష్ఠ సంఖ్య (%1$d)ను చేరుకున్నారు."</string>
+    <string name="signature_preview_default" msgid="1502538040023384495">"సిగ్నేచర్"</string>
+</resources>

@@ -16,15 +16,15 @@
 
 package android.graphics.pdf.utils;
 
+import android.annotation.Hide;
 import android.os.StrictMode;
 import android.os.StrictMode.ThreadPolicy;
 import android.util.Log;
 
 /**
  * Utility class for temporarily disabling StrictMode to do I/O on UI threads.
- *
- * @hide
  */
+@Hide
 public class StrictModeUtils {
 
     private static final String TAG = "StrictModeUtils";

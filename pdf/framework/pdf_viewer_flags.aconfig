@@ -22,6 +22,14 @@ flag {
 }
 
 flag {
+    name: "enable_form_widget_name"
+    is_exported: true
+    namespace: "pdf_viewer"
+    description: "This flag controls the extraction and exposure of the widget name for any form widget."
+    bug: "496474937"
+}
+
+flag {
     name: "enable_edit_pdf_annotations"
     is_exported: true
     namespace: "pdf_viewer"
@@ -75,6 +83,13 @@ flag {
     bug: "410009817"
 }
 
+flag {
+    name: "enable_render_page_object_flags"
+    is_exported: true
+    namespace: "pdf_viewer"
+    description: "This flag guards the addition of new options in RenderParams to enable or disable the rendering of different types of page objects."
+    bug: "485757762"
+}
 
 flag {
     name: "enable_get_top_pdf_page_object_at_position"

@@ -45,6 +45,7 @@ import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
@@ -54,7 +55,13 @@ import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.os.UserHandle;
 import android.os.UserManager;
+import android.platform.test.annotations.RequiresFlagsDisabled;
+import android.platform.test.annotations.RequiresFlagsEnabled;
+import android.platform.test.flag.junit.CheckFlagsRule;
+import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 import android.provider.MediaStore;
+import android.provider.MediaStore.DeletedFiles.DeletedFilesColumns;
+import android.provider.MediaStore.Files.FileColumns;
 import android.text.format.DateUtils;
 import android.util.Log;
 
@@ -63,12 +70,16 @@ import androidx.test.filters.LargeTest;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.runner.AndroidJUnit4;
 
+import com.android.compatibility.common.util.PollingCheck;
+import java.util.List;
+import com.android.providers.media.flags.Flags;
 import com.android.providers.media.library.RunOnlyOnPostsubmit;
 import com.android.providers.media.scan.MediaScannerTest;
 import com.android.providers.media.util.FileUtils;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -88,6 +99,9 @@ import java.util.Set;
 public class IdleServiceTest {
     private static final String TAG = MediaProviderTest.TAG;
     private static final int IDLE_JOB_ID = -200;
+
+    @Rule
+    public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
     private File mDir;
 
@@ -241,6 +255,97 @@ public class IdleServiceTest {
     }
 
     @Test
+    public void testDeleteStaleVolumes() throws Exception {
+        final Context context = InstrumentationRegistry.getTargetContext();
+        final Context isolatedContext = new IsolatedContext(context, "modern", /*asFuseThread*/
+                false);
+        final ContentResolver resolver = isolatedContext.getContentResolver();
+
+        final String staleVolume = "stale_volume_" + System.nanoTime();
+
+        try (ContentProviderClient cpc = resolver.acquireContentProviderClient(
+                MediaStore.AUTHORITY)) {
+            MediaProvider mp = (MediaProvider) cpc.getLocalContentProvider();
+            DatabaseHelper helper = mp.getDatabaseForUriForTranscoding(
+                    MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL));
+            SQLiteDatabase db = helper.getWritableDatabaseForTest();
+
+            // Insert a file with stale volume into files table
+            ContentValues values = new ContentValues();
+            values.put(FileColumns.DATA, "/storage/" + staleVolume + "/test.mp3");
+            values.put(FileColumns.VOLUME_NAME, staleVolume);
+            long fileId = db.insert(MediaStore.Files.TABLE, null, values);
+            assertThat(fileId).isNotEqualTo(-1);
+
+            // Verify it is there
+            try (Cursor c = db.query(MediaStore.Files.TABLE, null, FileColumns.VOLUME_NAME + "=?",
+                    new String[]{staleVolume}, null, null, null)) {
+                assertThat(c.getCount()).isEqualTo(1);
+            }
+
+            // Trigger deleteStaleVolumes directly
+            mp.deleteStaleVolumes(new CancellationSignal());
+
+            // Verify it is gone
+            try (Cursor c = db.query(MediaStore.Files.TABLE, null, FileColumns.VOLUME_NAME + "=?",
+                    new String[]{staleVolume}, null, null, null)) {
+                assertThat(c.getCount()).isEqualTo(0);
+            }
+        }
+    }
+
+    @Test
+    public void testDeleteStaleVolumes_cleansDeletedFiles() throws Exception {
+        final Context context = InstrumentationRegistry.getTargetContext();
+        final Context isolatedContext = new IsolatedContext(context, "modern", /*asFuseThread*/
+                false);
+        final ContentResolver resolver = isolatedContext.getContentResolver();
+
+        final String staleVolume = "stale_volume_" + System.nanoTime();
+
+        try (ContentProviderClient cpc = resolver.acquireContentProviderClient(
+                MediaStore.AUTHORITY)) {
+            MediaProvider mp = (MediaProvider) cpc.getLocalContentProvider();
+            DatabaseHelper helper = mp.getDatabaseForUriForTranscoding(
+                    MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL));
+            SQLiteDatabase db = helper.getWritableDatabaseForTest();
+
+            // Insert a file with stale volume into files table to make it known as stale
+            ContentValues values = new ContentValues();
+            values.put(FileColumns.DATA, "/storage/" + staleVolume + "/test.mp3");
+            values.put(FileColumns.VOLUME_NAME, staleVolume);
+            long fileId = db.insert(MediaStore.Files.TABLE, null, values);
+            assertThat(fileId).isNotEqualTo(-1);
+
+            // Insert an entry into deleted_files table for the same stale volume
+            ContentValues deletedValues = new ContentValues();
+            deletedValues.put(DeletedFilesColumns._ID, 99999); // Fake ID
+            deletedValues.put(DeletedFilesColumns.VOLUME_NAME, staleVolume);
+            deletedValues.put(DeletedFilesColumns.MEDIA_TYPE, FileColumns.MEDIA_TYPE_AUDIO);
+            deletedValues.put(DeletedFilesColumns.DELETED_GENERATION, 1);
+            long deletedId = db.insert(MediaStore.DeletedFiles.TABLE, null, deletedValues);
+            assertThat(deletedId).isNotEqualTo(-1);
+
+            // Verify it is there
+            try (Cursor c = db.query(MediaStore.DeletedFiles.TABLE, null,
+                    DeletedFilesColumns.VOLUME_NAME + "=?", new String[]{staleVolume}, null, null,
+                    null)) {
+                assertThat(c.getCount()).isEqualTo(1);
+            }
+
+            // Trigger deleteStaleVolumes directly
+            mp.deleteStaleVolumes(new CancellationSignal());
+
+            // Verify it is gone from deleted_files
+            try (Cursor c = db.query(MediaStore.DeletedFiles.TABLE, null,
+                    DeletedFilesColumns.VOLUME_NAME + "=?", new String[]{staleVolume}, null, null,
+                    null)) {
+                assertThat(c.getCount()).isEqualTo(0);
+            }
+        }
+    }
+
+    @Test
     public void testDetectSpecialFormat() throws Exception {
         // Require isolated resolver to query hidden column _special_format
         final Context context = InstrumentationRegistry.getTargetContext();
@@ -325,6 +430,7 @@ public class IdleServiceTest {
     @RunOnlyOnPostsubmit
     @LargeTest
     @SdkSuppress(minSdkVersion = 33, codeName = "T")
+    @RequiresFlagsDisabled(Flags.FLAG_ENABLE_XATTR_REMOVAL_FOR_REMOVED_USERS)
     public void test_idle_maintenance_nonDemoDevice() throws IOException {
         assumeTrue(UserManager.supportsMultipleUsers());
         InstrumentationRegistry.getInstrumentation().getUiAutomation()
@@ -345,12 +451,23 @@ public class IdleServiceTest {
             secondaryUser = createNewUser(userManager);
             secondaryUserPresent = true;
             startUser(secondaryUser);
-            SystemClock.sleep(12000);
+            final int finalSecondaryUser = secondaryUser;
+            final List<Integer> expectedUsers = Arrays.asList(
+                    UserHandle.SYSTEM.getIdentifier(), finalSecondaryUser);
+            PollingCheck.check(
+                    "Recovery data not created for secondary user",
+                    12000,
+                    () -> {
+                        String[] data = MediaStore.getRecoveryData(
+                                context.getContentResolver());
+                        return data != null && getUserIdsForUsersFromRecoveryData(data)
+                                .containsAll(expectedUsers);
+                    });
 
             // Verify presence of recovery data
             String[] recoveryData = MediaStore.getRecoveryData(context.getContentResolver());
-            assertThat(getUserIdsForUsersFromRecoveryData(recoveryData)).containsAtLeastElementsIn(
-                    Arrays.asList(UserHandle.SYSTEM.getIdentifier(), secondaryUser));
+            assertThat(getUserIdsForUsersFromRecoveryData(recoveryData))
+                    .containsAtLeastElementsIn(expectedUsers);
 
             executeShellCommand(
                     "content call --uri content://media/external/file --method "
@@ -387,6 +504,86 @@ public class IdleServiceTest {
                 removeUser(secondaryUser);
             }
             MediaStore.removeRecoveryData(context.getContentResolver());
+        }
+    }
+
+    @Test(timeout = 2 * 60 * 1000)
+    @RunOnlyOnPostsubmit
+    @LargeTest
+    @SdkSuppress(minSdkVersion = 33, codeName = "T")
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_XATTR_REMOVAL_FOR_REMOVED_USERS)
+    public void testIdleMaintenance_removesRecoveryDataForRemovedUsers() throws IOException {
+        assumeTrue(UserManager.supportsMultipleUsers());
+        InstrumentationRegistry.getInstrumentation().getUiAutomation()
+                .adoptShellPermissionIdentity(
+                        Manifest.permission.INTERACT_ACROSS_USERS,
+                        Manifest.permission.CREATE_USERS,
+                        Manifest.permission.MANAGE_USERS,
+                        Manifest.permission.WRITE_MEDIA_STORAGE,
+                        android.Manifest.permission.DUMP);
+        SystemClock.sleep(3000);
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getContext();
+        UserManager userManager = context.getSystemService(UserManager.class);
+        Integer secondaryUser = -1;
+        boolean secondaryUserPresent = false;
+
+        try {
+            secondaryUser = createNewUser(userManager);
+            secondaryUserPresent = true;
+            startUser(secondaryUser);
+            final int finalSecondaryUser = secondaryUser;
+            final List<Integer> expectedUsers = Arrays.asList(
+                    UserHandle.SYSTEM.getIdentifier(), finalSecondaryUser);
+            PollingCheck.check(
+                    "Recovery data not created for secondary user",
+                    12000,
+                    () -> {
+                        String[] data = MediaStore.getRecoveryData(
+                                context.getContentResolver());
+                        return data != null && getUserIdsForUsersFromRecoveryData(data)
+                                .containsAll(expectedUsers);
+                    });
+
+            // Verify presence of recovery data
+            String[] recoveryData = MediaStore.getRecoveryData(context.getContentResolver());
+            assertThat(getUserIdsForUsersFromRecoveryData(recoveryData))
+                    .containsAtLeastElementsIn(expectedUsers);
+
+            executeShellCommand(
+                    "content call --uri content://media/external/file --method "
+                            + "run_idle_maintenance --user "
+                            + UserHandle.SYSTEM.getIdentifier());
+            executeShellCommand(
+                    "content call --uri content://media/external/file --method "
+                            + "run_idle_maintenance --user " + secondaryUser);
+
+            // Verify presence of recovery data even after running idle maintenance
+            recoveryData = MediaStore.getRecoveryData(context.getContentResolver());
+            assertThat(getUserIdsForUsersFromRecoveryData(recoveryData)).containsAtLeastElementsIn(
+                    Arrays.asList(UserHandle.SYSTEM.getIdentifier(), secondaryUser));
+
+            // Remove secondary user
+            removeUser(secondaryUser);
+            secondaryUserPresent = false;
+            SystemClock.sleep(3000);
+
+            // Run idle maintenance for user 0
+            executeShellCommand(
+                    "content call --uri content://media/external/file --method "
+                            + "run_idle_maintenance --user "
+                            + UserHandle.SYSTEM.getIdentifier());
+
+            // Verify removal of recovery data
+            recoveryData = MediaStore.getRecoveryData(context.getContentResolver());
+            assertThat(getUserIdsForUsersFromRecoveryData(recoveryData)).containsExactly(
+                    UserHandle.SYSTEM.getIdentifier());
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        } finally {
+            if (secondaryUserPresent) {
+                removeUser(secondaryUser);
+            }
         }
     }
 

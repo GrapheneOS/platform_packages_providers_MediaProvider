@@ -19,6 +19,7 @@ package android.provider;
 import static java.lang.annotation.RetentionPolicy.SOURCE;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.StringDef;
@@ -149,9 +150,7 @@ public final class CloudMediaProviderContract {
             return mAlbumsAsCategory;
         }
 
-        /**
-         * @hide
-         */
+        @Hide
         @Override
         public String toString() {
             return " isSearchEnabled=" + this.mSearchEnabled
@@ -459,43 +458,38 @@ public final class CloudMediaProviderContract {
          * Authority of the media item
          * <p>
          * Type: STRING
-         *
-         * @hide
          */
+        @Hide
         public static final String AUTHORITY = "authority";
 
         /**
          * File path of the media item
          * <p>
          * Type: STRING
-         *
-         * @hide
          */
+        @Hide
         public static final String DATA = "data";
 
         /**
          * Owner package of the media item
          * <p>
          * Type: STRING
-         *
-         * @hide
          */
+        @Hide
         public static final String OWNER_PACKAGE_NAME = "owner_package_name";
 
         /**
          * package user id of the media item
          * <p>
          * Type: STRING
-         *
-         * @hide
          */
+        @Hide
         public static final String USER_ID = "_user_id";
 
         /**
          * Array of all {@link MediaColumn} fields.
-         *
-         * @hide
          */
+        @Hide
         public static final String[] ALL_PROJECTION = new String[] {
             ID,
             DATE_TAKEN_MILLIS,
@@ -595,25 +589,22 @@ public final class CloudMediaProviderContract {
          * Authority of the album item
          * <p>
          * Type: STRING
-         *
-         * @hide
          */
+        @Hide
         public static final String AUTHORITY = "authority";
 
         /**
          * Whether the album item was generated locally
          * <p>
          * Type: STRING
-         *
-         * @hide
          */
+        @Hide
         public static final String IS_LOCAL = "is_local";
 
         /**
          * Array of all {@link AlbumColumn} fields.
-         *
-         * @hide
          */
+        @Hide
         public static final String[] ALL_PROJECTION = new String[] {
             ID,
             DATE_TAKEN_MILLIS,
@@ -626,38 +617,33 @@ public final class CloudMediaProviderContract {
         /**
          * Includes local media present in any directory containing
          * {@link Environment#DIRECTORY_SCREENSHOTS} in relative path
-         *
-         * @hide
          */
+        @Hide
         public static final String ALBUM_ID_SCREENSHOTS = "Screenshots";
 
         /**
          * Includes local images/videos that are present in the
          * {@link Environment#DIRECTORY_DCIM}/Camera directory.
-         *
-         * @hide
          */
+        @Hide
         public static final String ALBUM_ID_CAMERA = "Camera";
 
         /**
          * Includes local and cloud videos only.
-         *
-         * @hide
          */
+        @Hide
         public static final String ALBUM_ID_VIDEOS = "Videos";
 
         /**
          * Includes local images/videos that have {@link MediaStore.MediaColumns#IS_DOWNLOAD} set.
-         *
-         * @hide
          */
+        @Hide
         public static final String ALBUM_ID_DOWNLOADS = "Downloads";
 
         /**
          * Includes local and cloud images/videos that have been favorited by the user.
-         *
-         * @hide
          */
+        @Hide
         public static final String ALBUM_ID_FAVORITES = "Favorites";
     }
 
@@ -843,15 +829,16 @@ public final class CloudMediaProviderContract {
      * @see CloudMediaProvider#onQueryMedia
      * <p>
      * Type: LONG
-     * @hide
      */
+    @Hide
     public static final String EXTRA_SIZE_LIMIT_BYTES =
             "android.provider.extra.EXTRA_SIZE_LIMIT_BYTES";
 
     /**
      * Forces the {@link CloudMediaProvider#onOpenPreview} file descriptor to return a thumbnail
      * image. This is only useful for videos where the OS can either request a video or image
-     * for preview.
+     * for preview. If false or not specified, CloudMediaProvider#onOpenPreview
+     * should return the media item's file descriptor instead.
      *
      * @see CloudMediaProvider#onOpenPreview
      * <p>
@@ -885,8 +872,8 @@ public final class CloudMediaProviderContract {
     /**
      * Defines integer constants to be used with the {@link #EXTRA_SORT_ORDER} extra
      * for specifying the sorting order of media items.
-     * @hide
      */
+    @Hide
     @IntDef(value = {SORT_ORDER_DESC_DATE_TAKEN})
     @Retention(SOURCE)
     public @interface SortOrder {}
@@ -896,9 +883,8 @@ public final class CloudMediaProviderContract {
      * this request is requesting a cached thumbnail file from MediaStore.
      *
      * Type: BOOLEAN
-     *
-     * {@hide}
      */
+    @Hide
     public static final String EXTRA_MEDIASTORE_THUMB = "android.provider.extra.MEDIASTORE_THUMB";
 
     /**
@@ -908,31 +894,29 @@ public final class CloudMediaProviderContract {
      * otherwise it indicates that it does not display them.
      * <p>
      * Type: BOOLEAN
-     * @hide
      */
+    @Hide
     public static final String EXTRA_PICKER_SHOWS_DEVICE_FOLDERS =
             "android.provider.extra.EXTRA_PICKER_SHOWS_DEVICE_FOLDERS";
 
     /**
      * Constant used to execute {@link CloudMediaProvider#onGetMediaCollectionInfo} via
      * {@link ContentProvider#call}.
-     *
-     * {@hide}
      */
+    @Hide
     public static final String METHOD_GET_MEDIA_COLLECTION_INFO = "android:getMediaCollectionInfo";
 
     /**
      * Constant used to execute {@link CloudMediaProvider#onCreateCloudMediaSurfaceController} via
      * {@link ContentProvider#call}.
-     *
-     * {@hide}
      */
+    @Hide
     public static final String METHOD_CREATE_SURFACE_CONTROLLER = "android:createSurfaceController";
 
     /**
      * Gets surface controller from {@link CloudMediaProvider#onCreateCloudMediaSurfaceController}.
-     * {@hide}
      */
+    @Hide
     public static final String EXTRA_SURFACE_CONTROLLER =
             "android.provider.extra.SURFACE_CONTROLLER";
 
@@ -967,171 +951,148 @@ public final class CloudMediaProviderContract {
      * {@link MediaStore#ACTION_PICK_IMAGES}).
      *
      * @see MediaStore#ACTION_PICK_IMAGES
-     *
-     * {@hide}
      */
+    @Hide
     public static final String EXTRA_SURFACE_STATE_CALLBACK =
             "android.provider.extra.SURFACE_STATE_CALLBACK";
 
     /**
      * Constant used to execute {@link CloudMediaProvider#onGetAsyncContentProvider()} via
      * {@link android.content.ContentProvider#call}.
-     *
-     * {@hide}
      */
+    @Hide
     public static final String METHOD_GET_ASYNC_CONTENT_PROVIDER =
             "android:getAsyncContentProvider";
 
     /**
      * Constant used to execute {@link CloudMediaProvider#onGetCapabilities()} via
      * {@link android.content.ContentProvider#call}.
-     *
-     * {@hide}
      */
+    @Hide
     public static final String METHOD_GET_CAPABILITIES = "android:getCapabilities";
 
     /**
      * Constant used to get/set {@link Capabilities} in {@link Bundle}.
-     *
-     * {@hide}
      */
+    @Hide
     public static final String EXTRA_PROVIDER_CAPABILITIES =
             "android.provider.extra.PROVIDER_CAPABILITIES";
 
 
     /**
      * Constant used to get/set {@link IAsyncContentProvider} in {@link Bundle}.
-     *
-     * {@hide}
      */
+    @Hide
     public static final String EXTRA_ASYNC_CONTENT_PROVIDER =
             "android.provider.extra.ASYNC_CONTENT_PROVIDER";
 
     /**
      * Constant used to get/set {@link android.os.ParcelFileDescriptor} in {@link Bundle}.
-     *
-     * {@hide}
      */
+    @Hide
     public static final String EXTRA_FILE_DESCRIPTOR = "android.provider.extra.file_descriptor";
 
     /**
      * Constant used to get/set CMP exception message in {@link Bundle}.
-     *
-     * {@hide}
      */
+    @Hide
     public static final String EXTRA_ERROR_MESSAGE = "android.provider.extra.error_message";
 
     /**
      * Constant used to get/set the {@link CloudMediaProvider} authority.
-     *
-     * {@hide}
      */
+    @Hide
     public static final String EXTRA_AUTHORITY = "android.provider.extra.authority";
 
     /**
      * URI path for {@link CloudMediaProvider#onQueryMedia}
-     *
-     * {@hide}
      */
+    @Hide
     public static final String URI_PATH_MEDIA = "media";
 
     /**
      * URI path for {@link CloudMediaProvider#onQueryDeletedMedia}
-     *
-     * {@hide}
      */
+    @Hide
     public static final String URI_PATH_DELETED_MEDIA = "deleted_media";
 
     /**
      * URI path for {@link CloudMediaProvider#onQueryAlbums}
-     *
-     * {@hide}
      */
+    @Hide
     public static final String URI_PATH_ALBUM = "album";
 
     /**
      * URI path for {@link CloudMediaProvider#onGetMediaCollectionInfo}
-     *
-     * {@hide}
      */
+    @Hide
     public static final String URI_PATH_MEDIA_COLLECTION_INFO = "media_collection_info";
 
     /**
      * URI path for {@link CloudMediaProvider#onCreateCloudMediaSurfaceController}
-     *
-     * {@hide}
      */
+    @Hide
     public static final String URI_PATH_SURFACE_CONTROLLER = "surface_controller";
 
     /**
      * URI path for {@link CloudMediaProvider#onQueryMediaCategories}
-     *
-     * @hide
      */
+    @Hide
     public static final String URI_PATH_MEDIA_CATEGORY = "media_category";
 
     /**
      * URI path for {@link CloudMediaProvider#onQueryMediaSets}
-     *
-     * @hide
      */
+    @Hide
     public static final String URI_PATH_MEDIA_SET = "media_set";
 
     /**
      * URI path for {@link CloudMediaProvider#onQuerySearchSuggestions}
-     *
-     * @hide
      */
+    @Hide
     public static final String URI_PATH_SEARCH_SUGGESTION = "search_suggestion";
 
     /**
      * URI path for {@link CloudMediaProvider#onSearchMedia}
-     *
-     * @hide
      */
+    @Hide
     public static final String URI_PATH_SEARCH_MEDIA = "search_media";
 
     /**
      * URI path for {@link CloudMediaProvider#onQueryMediaInMediaSet}
-     *
-     * @hide
      */
+    @Hide
     public static final String URI_PATH_MEDIA_IN_MEDIA_SET =
             "query_media_in_media_set";
 
     /**
      * Key for passing parent category Id as a parameter in the bundle
-     *
-     * @hide
      */
+    @Hide
     public static final String KEY_PARENT_CATEGORY_ID = "parent_category_id";
 
     /**
      * Key for passing media category Id as a parameter in the bundle
-     *
-     * @hide
      */
+    @Hide
     public static final String KEY_MEDIA_CATEGORY_ID = "media_category_id";
 
     /**
      * Key for passing media set Id as a parameter in the bundle
-     *
-     * @hide
      */
+    @Hide
     public static final String KEY_MEDIA_SET_ID = "media_set_id";
 
     /**
      * Key for passing prefix text as a parameter in the bundle
-     *
-     * @hide
      */
+    @Hide
     public static final String KEY_PREFIX_TEXT = "prefix_text";
 
     /**
      * Key for passing search query as a parameter in the bundle
-     *
-     * @hide
      */
+    @Hide
     public static final String KEY_SEARCH_TEXT = "search_text";
 
     /**
@@ -1215,8 +1176,8 @@ public final class CloudMediaProviderContract {
 
         /**
          * Contains all column names for {@link MediaSetColumns} as an array.
-         * @hide
          */
+        @Hide
         public static final String[] ALL_PROJECTION = new String[] {
                 MediaSetColumns.ID,
                 MediaSetColumns.DISPLAY_NAME,
@@ -1334,9 +1295,8 @@ public final class CloudMediaProviderContract {
 
         /**
          * Contains all column names for {@link MediaCategoryColumns} as an array.
-         *
-         * @hide
          */
+        @Hide
         public static final String[] ALL_PROJECTION = new String[] {
                 MediaCategoryColumns.ID,
                 MediaCategoryColumns.DISPLAY_NAME,
@@ -1372,9 +1332,8 @@ public final class CloudMediaProviderContract {
      * Represents media category related to device folders on device.
      * @see MediaCategoryColumns#MEDIA_CATEGORY_TYPE
      * Type: STRING
-     *
-     * @hide
      */
+    @Hide
     public static final String MEDIA_CATEGORY_TYPE_DEVICE_FOLDERS =
             "com.android.providers.media.MEDIA_CATEGORY_TYPE_DEVICE_FOLDERS";
 
@@ -1382,9 +1341,8 @@ public final class CloudMediaProviderContract {
      * Represents media category related to app folders on device.
      * @see MediaCategoryColumns#MEDIA_CATEGORY_TYPE
      * Type: STRING
-     *
-     * @hide
      */
+    @Hide
     public static final String MEDIA_CATEGORY_TYPE_APP_FOLDERS =
             "com.android.providers.media.MEDIA_CATEGORY_TYPE_APP_FOLDERS";
 
@@ -1392,9 +1350,8 @@ public final class CloudMediaProviderContract {
      * Represents media category related to media on an SD card.
      * @see MediaCategoryColumns#MEDIA_CATEGORY_TYPE
      * Type: STRING
-     *
-     * @hide
      */
+    @Hide
     public static final String MEDIA_CATEGORY_TYPE_SD_CARD =
             "com.android.providers.media.MEDIA_CATEGORY_TYPE_SD_CARD";
 
@@ -1403,8 +1360,8 @@ public final class CloudMediaProviderContract {
      * All MediaCategories returned must be of any type from the fields available in this class.
      *
      * @see MediaCategoryColumns#MEDIA_CATEGORY_TYPE
-     * @hide
      */
+    @Hide
     @StringDef(value = {
             MEDIA_CATEGORY_TYPE_PEOPLE_AND_PETS,
             MEDIA_CATEGORY_TYPE_USER_ALBUMS,
@@ -1480,9 +1437,8 @@ public final class CloudMediaProviderContract {
 
         /**
          * Contains all column names for {@link SearchSuggestionColumns} as an array.
-         *
-         * @hide
          */
+        @Hide
         public static final String[] ALL_PROJECTION = new String[] {
                 SearchSuggestionColumns.MEDIA_SET_ID,
                 SearchSuggestionColumns.DISPLAY_TEXT,
@@ -1542,9 +1498,8 @@ public final class CloudMediaProviderContract {
      * Suggestion based on user's search history.
      * @see SearchSuggestionColumns#TYPE
      * Type: STRING
-     *
-     * @hide
      */
+    @Hide
     public static final String SEARCH_SUGGESTION_HISTORY =
             "com.android.providers.media.SEARCH_SUGGESTION_HISTORY";
 
@@ -1552,9 +1507,8 @@ public final class CloudMediaProviderContract {
      * Favorite's album suggestion
      * @see SearchSuggestionColumns#TYPE
      * Type: STRING
-     *
-     * @hide
      */
+    @Hide
     public static final String SEARCH_SUGGESTION_FAVORITES_ALBUM =
             "com.android.providers.media.SEARCH_SUGGESTION_FAVORITES_ALBUM";
 
@@ -1562,9 +1516,8 @@ public final class CloudMediaProviderContract {
      * Screenshot's album suggestion
      * @see SearchSuggestionColumns#TYPE
      * Type: STRING
-     *
-     * @hide
      */
+    @Hide
     public static final String SEARCH_SUGGESTION_SCREENSHOTS_ALBUM =
             "com.android.providers.media.SEARCH_SUGGESTION_SCREENSHOTS_ALBUM";
 
@@ -1572,9 +1525,8 @@ public final class CloudMediaProviderContract {
      * Videos's album suggestion
      * @see SearchSuggestionColumns#TYPE
      * Type: STRING
-     *
-     * @hide
      */
+    @Hide
     public static final String SEARCH_SUGGESTION_VIDEOS_ALBUM =
             "com.android.providers.media.SEARCH_SUGGESTION_VIDEOS_ALBUM";
 
@@ -1582,8 +1534,8 @@ public final class CloudMediaProviderContract {
      * Defines the different types of search suggestions available and supported in photo picker.
      *
      * @see SearchSuggestionColumns#TYPE
-     * @hide
      */
+    @Hide
     @StringDef(value = {
             SEARCH_SUGGESTION_TEXT,
             SEARCH_SUGGESTION_FACE,

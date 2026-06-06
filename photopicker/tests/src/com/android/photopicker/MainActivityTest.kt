@@ -24,10 +24,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.UserProperties
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
+import android.platform.test.annotations.DisableFlags
+import android.platform.test.annotations.EnableFlags
+import android.platform.test.flag.junit.SetFlagsRule
 import android.provider.MediaStore
 import android.test.mock.MockContentResolver
 import androidx.test.core.app.ActivityScenario
@@ -44,13 +48,20 @@ import com.android.photopicker.core.Background
 import com.android.photopicker.core.EmbeddedServiceModule
 import com.android.photopicker.core.Main
 import com.android.photopicker.core.configuration.ConfigurationManager
+import com.android.photopicker.core.events.Event
 import com.android.photopicker.core.events.Events
+import com.android.photopicker.core.features.FeatureToken
 import com.android.photopicker.core.selection.Selection
 import com.android.photopicker.data.model.Media
+import com.android.photopicker.data.model.MediaSource
+import com.android.photopicker.features.locationmetadata.LocationSharingManager
+import com.android.photopicker.features.locationmetadata.LocationSharingState
+import com.android.photopicker.features.locationmetadata.TestLocationSharingManagerImpl
 import com.android.photopicker.inject.PhotopickerTestModule
 import com.android.photopicker.util.test.StubProvider
 import com.android.photopicker.util.test.mockSystemService
 import com.android.photopicker.util.test.whenever
+import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertWithMessage
 import dagger.Lazy
 import dagger.Module
@@ -66,10 +77,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Rule
@@ -98,6 +111,7 @@ class MainActivityTest {
 
     /** Hilt's rule needs to come first to ensure the DI container is setup for the test. */
     @get:Rule(order = 0) var hiltRule = HiltAndroidRule(this)
+    @get:Rule(order = 1) var setFlagsRule = SetFlagsRule()
 
     val testDispatcher = StandardTestDispatcher()
     /** Overrides for ActivityModule */
@@ -114,6 +128,8 @@ class MainActivityTest {
     @Inject lateinit var events: Lazy<Events>
     @Mock lateinit var mockUserManager: UserManager
     @Mock lateinit var mockPackageManager: PackageManager
+    @Mock lateinit var mockConnectivityManager: ConnectivityManager
+    @Inject lateinit var locationSharingManager: LocationSharingManager
 
     @BindValue @ApplicationOwned val contentResolver: ContentResolver = MockContentResolver()
 
@@ -123,6 +139,7 @@ class MainActivityTest {
         hiltRule.inject()
         // Stubs for UserMonitor
         mockSystemService(mockContext, UserManager::class.java) { mockUserManager }
+        mockSystemService(mockContext, ConnectivityManager::class.java) { mockConnectivityManager }
         val resources = InstrumentationRegistry.getInstrumentation().getContext().getResources()
 
         if (SdkLevel.isAtLeastV()) {
@@ -151,6 +168,31 @@ class MainActivityTest {
         ) {
             mockContext
         }
+    }
+
+    @After
+    fun teardown() {
+        // Forcefully wipe the shared Selection memory after every test finishes
+        // so that the next test starts with a completely empty state.
+        runBlocking { selection.clear() }
+    }
+
+    /** Helper to create a [Media.Image] item with a specific 5-segment URI string for testing. */
+    private fun createTestMediaWithUri(id: String, uriString: String): Media {
+        return Media.Image(
+            mediaId = id,
+            pickerId = id.toLongOrNull() ?: 1L,
+            authority = StubProvider.AUTHORITY,
+            mediaSource = MediaSource.LOCAL,
+            mediaUri = Uri.parse(uriString),
+            glideLoadableUri = Uri.parse(uriString),
+            dateTakenMillisLong = 123456789L,
+            sizeInBytes = 1000L,
+            mimeType = "image/png",
+            standardMimeTypeExtension = 1,
+            width = 512,
+            height = 512,
+        )
     }
 
     @Test
@@ -279,6 +321,51 @@ class MainActivityTest {
         }
     }
 
+    @Test
+    fun testMainActivityFinishesOnMediaSelectionConfirmedEvent() {
+        val testImage = StubProvider.getTestMediaFromStubProvider(1).first()
+
+        val intent =
+            Intent()
+                .setAction(MediaStore.ACTION_PICK_IMAGES)
+                .putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 1)
+                .setComponent(
+                    ComponentName(
+                        InstrumentationRegistry.getInstrumentation().targetContext,
+                        MainActivity::class.java,
+                    )
+                )
+
+        with(launchActivityForResult<MainActivity>(intent)) {
+            testScope.runTest {
+                onActivity { activity ->
+                    mainScope.launch {
+                        selection.add(testImage)
+                        events
+                            .get()
+                            .dispatch(
+                                Event.MediaSelectionConfirmed(
+                                    dispatcherToken = FeatureToken.PREVIEW.token
+                                )
+                            )
+                    }
+                }
+
+                advanceTimeBy(100)
+            }
+
+            val result = this.result
+            assertWithMessage("Expected scenario result to be OK")
+                .that(result?.resultCode)
+                .isEqualTo(RESULT_OK)
+
+            val data = result?.resultData
+            assertWithMessage("Expected activity to return a uri")
+                .that(data?.getData())
+                .isEqualTo(testImage.mediaUri)
+        }
+    }
+
     /**
      * Using [StubProvider] as a backing provider, ensure that [MainActivity] returns data to the
      * calling app when the selection is confirmed by the user.
@@ -397,6 +484,64 @@ class MainActivityTest {
     }
 
     @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    fun testMainActivityClose_onMediaSelectionConfirmed_persistsLocationChoice() {
+        val intent = getMainActivityIntent()
+
+        with(launchActivityForResult<MainActivity>(intent)) {
+            testScope.runTest {
+                onActivity { activity ->
+                    // Simulate the user making a choice so sharingState is
+                    // LocationSharingState.Loaded
+                    val viewModel = activity.locationMetadataViewModel
+                    viewModel.updateLocationSharingState(LocationSharingState.Loaded(true))
+
+                    // Trigger the selection confirmed gate using the test's mainScope
+                    mainScope.launch { activity.onMediaSelectionConfirmed() }
+                }
+
+                // Advance time to allow the coroutines and the database save to complete
+                advanceTimeBy(100)
+            }
+
+            // Verify the persistence method was called
+            val testManager = locationSharingManager as TestLocationSharingManagerImpl
+            assertWithMessage(
+                    "Expected location sharing choice to be persisted on selection confirm"
+                )
+                .that(testManager.invokeCount)
+                .isEqualTo(1)
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    fun testMainActivityClose_onBottomSheetDismiss_persistsLocationChoice() {
+        val intent = getMainActivityIntent()
+
+        with(launchActivityForResult<MainActivity>(intent)) {
+            testScope.runTest {
+                onActivity { activity ->
+                    // Simulate user choice
+                    val viewModel = activity.locationMetadataViewModel
+                    viewModel.updateLocationSharingState(LocationSharingState.Loaded(false))
+
+                    activity.onBackPressedDispatcher.onBackPressed()
+                }
+
+                advanceTimeBy(100)
+            }
+
+            val testManager = locationSharingManager as TestLocationSharingManagerImpl
+            assertWithMessage(
+                    "Expected location sharing choice to be persisted on back press / sheet dismiss"
+                )
+                .that(testManager.invokeCount)
+                .isEqualTo(1)
+        }
+    }
+
+    @Test
     fun testMainActivityGetContentWithInvalidMimetypesRedirects() {
 
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
@@ -436,6 +581,432 @@ class MainActivityTest {
             device.executeShellCommand("am stack remove ${matcher.group("taskId")}")
         }
     }
+
+    // ACTION_PICK_IMAGES Tests (Picker)
+
+    @Test
+    @EnableFlags(
+        Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA,
+        Flags.FLAG_ENABLE_PICKER_LOCATION_METADATA_API,
+    )
+    fun testMainActivity_ReturnsOriginalUri_unresolvedStates_PickImages() =
+        testScope.runTest {
+            val unresolvedStates =
+                listOf(LocationSharingState.Uninitialized, LocationSharingState.Loading)
+
+            for ((index, state) in unresolvedStates.withIndex()) {
+                selection.clear()
+
+                val baseUriString =
+                    "content://${StubProvider.AUTHORITY}/picker/0/com.android.providers.media.photopicker/media/$index"
+                val testMedia = createTestMediaWithUri(index.toString(), baseUriString)
+                val expectedUri = Uri.parse(baseUriString) // Remains unmodified on fallback
+
+                val intent =
+                    Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                        putExtra(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS, true)
+                        setComponent(
+                            ComponentName(
+                                InstrumentationRegistry.getInstrumentation().targetContext,
+                                MainActivity::class.java,
+                            )
+                        )
+                    }
+
+                with(launchActivityForResult<MainActivity>(intent)) {
+                    onActivity { activity ->
+                        activity.locationMetadataViewModel.updateLocationSharingState(state)
+                        mainScope.launch {
+                            selection.add(testMedia)
+                            activity.onMediaSelectionConfirmed()
+                        }
+                    }
+                    advanceTimeBy(100)
+
+                    val resultData = this.result?.resultData
+                    assertWithMessage(
+                            "Expected activity to return unmodified uri for state: $state"
+                        )
+                        .that(resultData?.data)
+                        .isEqualTo(expectedUri)
+                }
+            }
+        }
+
+    @Test
+    @EnableFlags(
+        Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA,
+        Flags.FLAG_ENABLE_PICKER_LOCATION_METADATA_API,
+    )
+    fun testMainActivity_ReturnsModifiedUri_PickImages_RequestedAndShared() =
+        testScope.runTest {
+            val baseUriString =
+                "content://${StubProvider.AUTHORITY}/picker/0/com.android.providers.media.photopicker/media/1"
+            val testMedia = createTestMediaWithUri("1", baseUriString)
+            val expectedUri =
+                Uri.parse(
+                    "content://${StubProvider.AUTHORITY}/picker.location-true/0/com.android.providers.media.photopicker/media/1"
+                )
+
+            val intent =
+                Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                    putExtra(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS, true)
+                    setComponent(
+                        ComponentName(
+                            InstrumentationRegistry.getInstrumentation().targetContext,
+                            MainActivity::class.java,
+                        )
+                    )
+                }
+
+            with(launchActivityForResult<MainActivity>(intent)) {
+                onActivity { activity ->
+                    activity.locationMetadataViewModel.updateLocationSharingState(
+                        LocationSharingState.Loaded(true)
+                    )
+                    mainScope.launch {
+                        selection.add(testMedia)
+                        activity.onMediaSelectionConfirmed()
+                    }
+                }
+                advanceTimeBy(100)
+
+                val resultData = this.result?.resultData
+                assertWithMessage("Expected activity to return modified .location-true uri")
+                    .that(resultData?.data)
+                    .isEqualTo(expectedUri)
+            }
+        }
+
+    @Test
+    @EnableFlags(
+        Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA,
+        Flags.FLAG_ENABLE_PICKER_LOCATION_METADATA_API,
+    )
+    fun testMainActivity_ReturnsOriginalUri_PickImages_RequestedAndDenied() =
+        testScope.runTest {
+            val baseUriString =
+                "content://${StubProvider.AUTHORITY}/picker/0/com.android.providers.media.photopicker/media/1"
+            val testMedia = createTestMediaWithUri("1", baseUriString)
+            val expectedUri = Uri.parse(baseUriString) // Remains unmodified
+
+            val intent =
+                Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                    putExtra(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS, true)
+                    setComponent(
+                        ComponentName(
+                            InstrumentationRegistry.getInstrumentation().targetContext,
+                            MainActivity::class.java,
+                        )
+                    )
+                }
+
+            with(launchActivityForResult<MainActivity>(intent)) {
+                onActivity { activity ->
+                    activity.locationMetadataViewModel.updateLocationSharingState(
+                        LocationSharingState.Loaded(false)
+                    )
+                    mainScope.launch {
+                        selection.add(testMedia)
+                        activity.onMediaSelectionConfirmed()
+                    }
+                }
+                advanceTimeBy(100)
+
+                val resultData = this.result?.resultData
+                assertWithMessage("Expected activity to return unmodified uri when denied")
+                    .that(resultData?.data)
+                    .isEqualTo(expectedUri)
+            }
+        }
+
+    @Test
+    @EnableFlags(
+        Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA,
+        Flags.FLAG_ENABLE_PICKER_LOCATION_METADATA_API,
+    )
+    fun testMainActivity_ReturnsOriginalUri_PickImages_NotRequested() =
+        testScope.runTest {
+            val baseUriString =
+                "content://${StubProvider.AUTHORITY}/picker/0/com.android.providers.media.photopicker/media/1"
+            val testMedia = createTestMediaWithUri("1", baseUriString)
+            val expectedUri = Uri.parse(baseUriString) // Remains unmodified
+
+            val intent =
+                Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                    // Intentionally omitting EXTRA_REQUEST_LOCATION_METADATA_ACCESS
+                    setComponent(
+                        ComponentName(
+                            InstrumentationRegistry.getInstrumentation().targetContext,
+                            MainActivity::class.java,
+                        )
+                    )
+                }
+
+            with(launchActivityForResult<MainActivity>(intent)) {
+                onActivity { activity ->
+                    mainScope.launch {
+                        selection.add(testMedia)
+                        activity.onMediaSelectionConfirmed()
+                    }
+                }
+                advanceTimeBy(100)
+
+                val resultData = this.result?.resultData
+                assertWithMessage("Expected activity to return unmodified uri when not requested")
+                    .that(resultData?.data)
+                    .isEqualTo(expectedUri)
+            }
+        }
+
+    // TRANSCODED Tests
+
+    @Test
+    @EnableFlags(
+        Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA,
+        Flags.FLAG_ENABLE_PICKER_LOCATION_METADATA_API,
+    )
+    fun testMainActivity_ReturnsModifiedUri_Transcoded_RequestedAndShared() =
+        testScope.runTest {
+            val baseUriString =
+                "content://${StubProvider.AUTHORITY}/picker_transcoded/0/com.android.providers.media.photopicker/media/1"
+            val testMedia = createTestMediaWithUri("1", baseUriString)
+            val expectedUri =
+                Uri.parse(
+                    "content://${StubProvider.AUTHORITY}/picker_transcoded.location-true/0/com.android.providers.media.photopicker/media/1"
+                )
+
+            val intent =
+                Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                    putExtra(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS, true)
+                    setType("video/*") // Transcoded implies video
+                    setComponent(
+                        ComponentName(
+                            InstrumentationRegistry.getInstrumentation().targetContext,
+                            MainActivity::class.java,
+                        )
+                    )
+                }
+
+            with(launchActivityForResult<MainActivity>(intent)) {
+                onActivity { activity ->
+                    activity.locationMetadataViewModel.updateLocationSharingState(
+                        LocationSharingState.Loaded(true)
+                    )
+                    mainScope.launch {
+                        selection.add(testMedia)
+                        activity.onMediaSelectionConfirmed()
+                    }
+                }
+                advanceTimeBy(100)
+
+                val resultData = this.result?.resultData
+                assertWithMessage(
+                        "Expected activity to return modified .location-true transcoded uri"
+                    )
+                    .that(resultData?.data)
+                    .isEqualTo(expectedUri)
+            }
+        }
+
+    @Test
+    @EnableFlags(
+        Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA,
+        Flags.FLAG_ENABLE_PICKER_LOCATION_METADATA_API,
+    )
+    fun testMainActivity_ReturnsOriginalUri_Transcoded_RequestedAndDenied() =
+        testScope.runTest {
+            val baseUriString =
+                "content://${StubProvider.AUTHORITY}/picker_transcoded/0/com.android.providers.media.photopicker/media/1"
+            val testMedia = createTestMediaWithUri("1", baseUriString)
+            val expectedUri = Uri.parse(baseUriString) // Remains unmodified
+
+            val intent =
+                Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                    putExtra(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS, true)
+                    setType("video/*")
+                    setComponent(
+                        ComponentName(
+                            InstrumentationRegistry.getInstrumentation().targetContext,
+                            MainActivity::class.java,
+                        )
+                    )
+                }
+
+            with(launchActivityForResult<MainActivity>(intent)) {
+                onActivity { activity ->
+                    activity.locationMetadataViewModel.updateLocationSharingState(
+                        LocationSharingState.Loaded(false)
+                    )
+                    mainScope.launch {
+                        selection.add(testMedia)
+                        activity.onMediaSelectionConfirmed()
+                    }
+                }
+                advanceTimeBy(100)
+
+                val resultData = this.result?.resultData
+                assertWithMessage(
+                        "Expected activity to return unmodified transcoded uri when denied"
+                    )
+                    .that(resultData?.data)
+                    .isEqualTo(expectedUri)
+            }
+        }
+
+    @Test
+    @EnableFlags(
+        Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA,
+        Flags.FLAG_ENABLE_PICKER_LOCATION_METADATA_API,
+    )
+    fun testMainActivity_ReturnsOriginalUri_Transcoded_NotRequested() =
+        testScope.runTest {
+            val baseUriString =
+                "content://${StubProvider.AUTHORITY}/picker_transcoded/0/com.android.providers.media.photopicker/media/1"
+            val testMedia = createTestMediaWithUri("1", baseUriString)
+            val expectedUri = Uri.parse(baseUriString) // Remains unmodified
+
+            val intent =
+                Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                    // Intentionally omitting EXTRA_REQUEST_LOCATION_METADATA_ACCESS
+                    setType("video/*")
+                    setComponent(
+                        ComponentName(
+                            InstrumentationRegistry.getInstrumentation().targetContext,
+                            MainActivity::class.java,
+                        )
+                    )
+                }
+
+            with(launchActivityForResult<MainActivity>(intent)) {
+                onActivity { activity ->
+                    mainScope.launch {
+                        selection.add(testMedia)
+                        activity.onMediaSelectionConfirmed()
+                    }
+                }
+                advanceTimeBy(100)
+
+                val resultData = this.result?.resultData
+                assertWithMessage(
+                        "Expected activity to return unmodified transcoded uri when not requested"
+                    )
+                    .that(resultData?.data)
+                    .isEqualTo(expectedUri)
+            }
+        }
+
+    // 4. Feature Disabled Tests (API Enabled, Feature Disabled)
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    @EnableFlags(Flags.FLAG_ENABLE_PICKER_LOCATION_METADATA_API)
+    fun testMainActivity_ReturnsOriginalUri_LocationMetadataDisabled_PickImages() =
+        testScope.runTest {
+            val baseUriString =
+                "content://${StubProvider.AUTHORITY}/picker/0/com.android.providers.media.photopicker/media/1"
+            val testMedia = createTestMediaWithUri("1", baseUriString)
+            val expectedUri = Uri.parse(baseUriString)
+
+            val intent =
+                Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                    putExtra(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS, true)
+                    setComponent(
+                        ComponentName(
+                            InstrumentationRegistry.getInstrumentation().targetContext,
+                            MainActivity::class.java,
+                        )
+                    )
+                }
+
+            with(launchActivityForResult<MainActivity>(intent)) {
+                onActivity { activity ->
+                    mainScope.launch {
+                        selection.add(testMedia)
+                        activity.onMediaSelectionConfirmed()
+                    }
+                }
+                advanceTimeBy(100)
+                val resultData = this.result?.resultData
+                assertWithMessage("Expected unmodified uri when feature is disabled")
+                    .that(resultData?.data)
+                    .isEqualTo(expectedUri)
+            }
+        }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    @EnableFlags(Flags.FLAG_ENABLE_PICKER_LOCATION_METADATA_API)
+    fun testMainActivity_ReturnsOriginalUri_LocationMetadataDisabled_GetContent() =
+        testScope.runTest {
+            val baseUriString =
+                "content://${StubProvider.AUTHORITY}/picker_get_content/0/com.android.providers.media.photopicker/media/1"
+            val testMedia = createTestMediaWithUri("1", baseUriString)
+            val expectedUri = Uri.parse(baseUriString)
+
+            val intent =
+                Intent(Intent.ACTION_GET_CONTENT).apply {
+                    putExtra(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS, true)
+                    setType("image/*")
+                    setComponent(
+                        ComponentName(
+                            InstrumentationRegistry.getInstrumentation().targetContext,
+                            MainActivity::class.java,
+                        )
+                    )
+                }
+
+            with(launchActivityForResult<MainActivity>(intent)) {
+                onActivity { activity ->
+                    mainScope.launch {
+                        selection.add(testMedia)
+                        activity.onMediaSelectionConfirmed()
+                    }
+                }
+                advanceTimeBy(100)
+                val resultData = this.result?.resultData
+                assertWithMessage("Expected unmodified uri when feature is disabled")
+                    .that(resultData?.data)
+                    .isEqualTo(expectedUri)
+            }
+        }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
+    @EnableFlags(Flags.FLAG_ENABLE_PICKER_LOCATION_METADATA_API)
+    fun testMainActivity_ReturnsOriginalUri_LocationMetadataDisabled_Transcoded() =
+        testScope.runTest {
+            val baseUriString =
+                "content://${StubProvider.AUTHORITY}/picker_transcoded/0/com.android.providers.media.photopicker/media/1"
+            val testMedia = createTestMediaWithUri("1", baseUriString)
+            val expectedUri = Uri.parse(baseUriString)
+
+            val intent =
+                Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                    putExtra(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS, true)
+                    setType("video/*")
+                    setComponent(
+                        ComponentName(
+                            InstrumentationRegistry.getInstrumentation().targetContext,
+                            MainActivity::class.java,
+                        )
+                    )
+                }
+
+            with(launchActivityForResult<MainActivity>(intent)) {
+                onActivity { activity ->
+                    mainScope.launch {
+                        selection.add(testMedia)
+                        activity.onMediaSelectionConfirmed()
+                    }
+                }
+                advanceTimeBy(100)
+                val resultData = this.result?.resultData
+                assertWithMessage("Expected unmodified uri when feature is disabled")
+                    .that(resultData?.data)
+                    .isEqualTo(expectedUri)
+            }
+        }
 }
 
 /** Helper function to extract the list of Uris from a [ClipData] object found in an intent. */
@@ -456,4 +1027,16 @@ private fun Intent.getClipDataUris(): List<Uri> {
         }
     }
     return ArrayList(resultSet)
+}
+
+/** Helper function to construct the intent used to launch MainActivity for the tests. */
+private fun getMainActivityIntent(): Intent {
+    return Intent()
+        .setAction(MediaStore.ACTION_PICK_IMAGES)
+        .setComponent(
+            ComponentName(
+                InstrumentationRegistry.getInstrumentation().targetContext,
+                MainActivity::class.java,
+            )
+        )
 }

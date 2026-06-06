@@ -22,10 +22,15 @@
     <string name="photopicker_profile_unknown_label" msgid="4794151597112747338">"Otro"</string>
     <string name="photopicker_profile_switch_button_description" msgid="136797665427675773">"Cambiar perfil de usuario"</string>
     <string name="photopicker_selected_profile_description" msgid="4038233039178326677">"Seleccionado: <xliff:g id="PROFILE_NAME">%1$s</xliff:g>"</string>
-    <string name="photopicker_profile_unavailable_dialog_title" msgid="1198925313401075806">"Las aplicaciones de <xliff:g id="PROFILE_NAME">%1$s</xliff:g> están pausadas"</string>
+    <string name="photopicker_profile_unavailable_dialog_title" msgid="1198925313401075806">"Las apps de <xliff:g id="PROFILE_NAME">%1$s</xliff:g> están pausadas"</string>
     <string name="photopicker_profile_blocked_by_admin_dialog_title" msgid="3210828020946868217">"Bloqueado por tu administrador"</string>
-    <string name="photopicker_profile_unavailable_dialog_message" msgid="7075601941628320907">"Para abrir las fotos de <xliff:g id="PROFILE_NAME_0">%1$s</xliff:g>, activa tus aplicaciones de <xliff:g id="PROFILE_NAME_1">%1$s</xliff:g> e inténtalo de nuevo"</string>
+    <string name="photopicker_profile_access_blocked_dialog_title" msgid="7615873966457320674">"Tu administrador de TI ha bloqueado el acceso"</string>
+    <string name="photopicker_profile_unavailable_dialog_message" msgid="7075601941628320907">"Para abrir las fotos de <xliff:g id="PROFILE_NAME_0">%1$s</xliff:g>, activa tus apps de <xliff:g id="PROFILE_NAME_1">%1$s</xliff:g> e inténtalo de nuevo"</string>
     <string name="photopicker_profile_blocked_by_admin_dialog_message" msgid="7978497980448982863">"Tu administrador no te permite acceder a los datos de este perfil."</string>
+    <string name="photopicker_profile_contact_admin_dialog_message" msgid="683059170694643597">"Contacta con él si tienes alguna pregunta"</string>
     <string name="photopicker_profile_banner_switch_button_label" msgid="1652041405540769126">"Cambiar"</string>
     <string name="photopicker_profile_switch_banner_message" msgid="2969185213956642828">"Perfil actual: <xliff:g id="CURRENT_PROFILE_NAME">%1$s</xliff:g>. ¿Cambiar al <xliff:g id="TARGET_PROFILE_NAME">%2$s</xliff:g>?"</string>
+    <string name="photopicker_work_profile_switch_banner_message" msgid="7484882792920946111">"Estás viendo fotos y vídeos de tu perfil <xliff:g id="CURRENT_PROFILE_NAME">%1$s</xliff:g>"</string>
+    <string name="photopicker_private_profile_switch_banner_message" msgid="1859038896296301411">"Estás viendo fotos y vídeos de tu espacio <xliff:g id="CURRENT_PROFILE_NAME">%1$s</xliff:g>"</string>
+    <string name="photopicker_profile_switch_banner_title" msgid="8145202924732237751">"¿Cambiar al perfil <xliff:g id="TARGET_PROFILE_NAME">%1$s</xliff:g>?"</string>
 </resources>

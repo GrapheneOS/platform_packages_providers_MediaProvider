@@ -25,7 +25,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 public class GetResultActivity extends Activity {
-    private static LinkedBlockingQueue<Result> sResult;
+    private static LinkedBlockingQueue<Result> sResult = new LinkedBlockingQueue<>();
 
     public static class Result {
         public final int requestCode;

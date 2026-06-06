@@ -56,8 +56,10 @@ public class PickerDatabaseHelper extends SQLiteOpenHelper {
     public static final int VERSION_UPDATING_SEARCH_TABLES = 17;
     private static final int VERSION_INTRODUCING_OWNED_PHOTOS = 18;
     private static final int VERSION_ADDING_UNIQUE_CONSTRAINT_TO_MEDIA_IN_MEDIA_SETS_TABLE = 19;
+    private static final int VERSION_MEDIA_INDEX_REFACTOR = 20;
+    private static final int VERSION_ALBUM_MEDIA_INDEX_REFACTOR = 21;
     public static final int VERSION_LATEST =
-            VERSION_ADDING_UNIQUE_CONSTRAINT_TO_MEDIA_IN_MEDIA_SETS_TABLE;
+            VERSION_ALBUM_MEDIA_INDEX_REFACTOR;
 
     final Context mContext;
     final String mName;
@@ -133,6 +135,12 @@ public class PickerDatabaseHelper extends SQLiteOpenHelper {
         }
         if (oldV < VERSION_ADDING_UNIQUE_CONSTRAINT_TO_MEDIA_IN_MEDIA_SETS_TABLE) {
             createMediaInMediaSetsTable(db);
+        }
+        if (oldV < VERSION_MEDIA_INDEX_REFACTOR) {
+            updateMediaTableIndexes(db);
+        }
+        if (oldV < VERSION_ALBUM_MEDIA_INDEX_REFACTOR) {
+            updateAlbumMediaTableIndexes(db);
         }
     }
 
@@ -382,21 +390,35 @@ public class PickerDatabaseHelper extends SQLiteOpenHelper {
                 + "UNIQUE(search_text, media_set_id))");
     }
 
+    private static void updateMediaTableIndexes(SQLiteDatabase db) {
+        db.execSQL("DROP INDEX IF EXISTS is_visible_index");
+        db.execSQL("DROP INDEX IF EXISTS size_index");
+        db.execSQL("DROP INDEX IF EXISTS mime_type_index");
+        db.execSQL("DROP INDEX IF EXISTS is_favorite_index");
+        db.execSQL("DROP INDEX IF EXISTS date_taken_row_id_index");
+
+        db.execSQL("CREATE INDEX IF NOT EXISTS media_sort_order_is_visible_index on media("
+                + "is_visible, date_taken_ms, _id)");
+    }
+
+    private static void updateAlbumMediaTableIndexes(SQLiteDatabase db) {
+        db.execSQL("DROP INDEX IF EXISTS local_id_album_index");
+        db.execSQL("DROP INDEX IF EXISTS cloud_id_album_index");
+        db.execSQL("DROP INDEX IF EXISTS size_album_index");
+        db.execSQL("DROP INDEX IF EXISTS mime_type_album_index");
+        db.execSQL("DROP INDEX IF EXISTS date_taken_album_row_id_index");
+
+        db.execSQL("CREATE INDEX IF NOT EXISTS album_id_index on album_media(album_id)");
+    }
+
     private static void createLatestIndexes(SQLiteDatabase db) {
 
         db.execSQL("CREATE INDEX local_id_index on media(local_id)");
         db.execSQL("CREATE INDEX cloud_id_index on media(cloud_id)");
-        db.execSQL("CREATE INDEX is_visible_index on media(is_visible)");
-        db.execSQL("CREATE INDEX size_index on media(size_bytes)");
-        db.execSQL("CREATE INDEX mime_type_index on media(mime_type)");
-        db.execSQL("CREATE INDEX is_favorite_index on media(is_favorite)");
-        db.execSQL("CREATE INDEX date_taken_row_id_index on media(date_taken_ms, _id)");
+        db.execSQL("CREATE INDEX media_sort_order_is_visible_index on media(is_visible, "
+                + "date_taken_ms, _id)");
 
-        db.execSQL("CREATE INDEX local_id_album_index on album_media(local_id)");
-        db.execSQL("CREATE INDEX cloud_id_album_index on album_media(cloud_id)");
-        db.execSQL("CREATE INDEX size_album_index on album_media(size_bytes)");
-        db.execSQL("CREATE INDEX mime_type_album_index on album_media(mime_type)");
-        db.execSQL("CREATE INDEX date_taken_album_row_id_index on album_media(date_taken_ms,_id)");
+        db.execSQL("CREATE INDEX album_id_index on album_media(album_id)");
     }
 
     private static void clearPickerPrefs(Context context) {

@@ -18,6 +18,7 @@ package android.provider.mediacognitionutils;
 
 import static android.provider.MediaCognitionService.ProcessingTypes;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.database.CursorWindow;
 import android.os.RemoteException;
@@ -30,9 +31,7 @@ import android.util.Log;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * @hide
- */
+@Hide
 public final class ProcessMediaCallbackImpl implements MediaCognitionProcessingCallback {
 
     private final ICognitionProcessMediaCallbackInternal mBinderCallback;

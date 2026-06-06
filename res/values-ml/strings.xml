@@ -25,6 +25,7 @@
     <string name="root_videos" msgid="8792703517064649453">"വീഡിയോകൾ"</string>
     <string name="root_audio" msgid="3505830755201326018">"ഓഡിയോ"</string>
     <string name="root_documents" msgid="3829103301363849237">"ഡോക്യുമെന്റുകൾ"</string>
+    <string name="root_files" msgid="810859400391992870">"ഫയലുകൾ"</string>
     <string name="permission_required" msgid="1460820436132943754">"ഈ ഇനം പരിഷ്‌ക്കരിക്കാനോ ഇല്ലാതാക്കാനോ അനുവാദം ആവശ്യമാണ്."</string>
     <string name="permission_required_action" msgid="706370952366113539">"തുടരുക"</string>
     <string name="grant_dialog_button_allow" msgid="1644287024501033471">"അനുവദിക്കുക"</string>
@@ -45,6 +46,7 @@
     <string name="picker_settings_selection_message" msgid="245453573086488596">"ക്ലൗഡ് മീഡിയ ആപ്പിൽ നിന്ന്"</string>
     <string name="picker_settings_no_provider" msgid="2582311853680058223">"ഒന്നുമില്ല"</string>
     <string name="picker_settings_toast_error" msgid="697274445512467469">"ക്ലൗഡ് മീഡിയ ആപ്പ് ഇപ്പോൾ മാറ്റാനാകുന്നില്ല."</string>
+    <string name="picker_settings_no_account_access_summary" msgid="7529782752439588436">"അക്കൗണ്ട് ആക്‌സസ് ഇല്ല"</string>
     <string name="picker_sync_notification_channel" msgid="1867105708912627993">"മീഡിയാ പിക്കർ"</string>
     <string name="picker_sync_notification_title" msgid="1122713382122055246">"മീഡിയാ പിക്കർ"</string>
     <string name="picker_sync_notification_text" msgid="8204423917712309382">"മീഡിയാ സമന്വയിപ്പിക്കുന്നു…"</string>
@@ -169,9 +171,27 @@
     <string name="permdesc_accessMediaOwnerPackageName" msgid="7381563109363105371">"ആക്‌സസ് ചെയ്യാവുന്ന എല്ലാ മീഡിയാ ഫയലുകളുടെയും ഉടമയുടെ പാക്കേജ് പേരുകൾ ആക്‌സസ് ചെയ്യാൻ ആപ്പിനെ അനുവദിക്കുന്നു."</string>
     <string name="device_folders_collection_display_name" msgid="3792747330533159857">"ഈ ഉപകരണത്തിലേത്"</string>
     <string name="app_folders_collection_display_name" msgid="2606436050952788816">"ആപ്പുകളിൽ നിന്നുള്ളത്"</string>
+    <string name="sd_card_collection_display_name" msgid="8216393762576543130">"നിങ്ങളുടെ SD കാർഡിൽ നിന്ന്"</string>
     <string name="camera_album_display_name" msgid="1093891161978593789">"ക്യാമറ"</string>
     <string name="screenshots_album_display_name" msgid="3614860974116695364">"സ്ക്രീൻഷോട്ടുകൾ"</string>
     <string name="downloads_album_display_name" msgid="3297383597164642280">"ഡൗൺലോഡുകൾ"</string>
     <string name="favorites_album_display_name" msgid="3533041926539268094">"പ്രിയപ്പെട്ടവ"</string>
     <string name="videos_album_display_name" msgid="4274973715629315179">"വീഡിയോകൾ"</string>
+    <string name="sd_card_album_display_name" msgid="8772277114579657928">"SD കാർഡ്"</string>
+    <string name="metadata_label_image" msgid="5542914517297217849">"ചിത്രം"</string>
+    <string name="metadata_label_images" msgid="5769988966653750074">"ചിത്രങ്ങൾ"</string>
+    <string name="metadata_label_photo" msgid="752239560662183633">"ഫോട്ടോ"</string>
+    <string name="metadata_label_photos" msgid="5804059253018729171">"ഫോട്ടോകൾ"</string>
+    <string name="metadata_label_video" msgid="1681011352511431442">"വീഡിയോ"</string>
+    <string name="metadata_label_videos" msgid="8685150696667173929">"വീഡിയോകൾ"</string>
+    <string name="metadata_label_audio" msgid="3724593785685001279">"ഓഡിയോ"</string>
+    <string name="metadata_label_audios" msgid="4943837840858009245">"ഓഡിയോകൾ"</string>
+    <string name="metadata_label_document" msgid="5011954458510109081">"ഡോക്യുമെന്റ്"</string>
+    <string name="metadata_label_documents" msgid="9177717172035306794">"ഡോക്യുമെന്റുകൾ"</string>
+    <string name="metadata_label_animated" msgid="4327015383258074850">"ആനിമേറ്റ് ചെയ്‌തത്"</string>
+    <string name="metadata_label_motion_photo" msgid="8159307110423547950">"മോഷൻ ഫോട്ടോ"</string>
+    <string name="metadata_label_favorite" msgid="2639980508687038282">"പ്രിയപ്പെട്ടത്"</string>
+    <string name="metadata_label_favorites" msgid="988700440602580910">"പ്രിയപ്പെട്ടവ"</string>
+    <string name="metadata_label_download" msgid="241656409839042219">"ഡൗൺലോഡ്"</string>
+    <string name="metadata_label_downloads" msgid="2066270411527427600">"ഡൗൺലോഡുകൾ"</string>
 </resources>

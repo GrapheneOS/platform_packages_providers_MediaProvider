@@ -209,7 +209,7 @@ public class PickerDataLayer {
                 } else {
                     SyncCompletionWaiter.waitForSync(
                             getWorkManager(mContext),
-                            SyncTrackerRegistry.getAlbumSyncTracker(isLocal(albumAuthority)),
+                            SyncTrackerRegistry.getAlbumFullSyncTracker(isLocal(albumAuthority)),
                             IMMEDIATE_ALBUM_SYNC_WORK_NAME);
                     Log.i(TAG, "Album sync is complete");
                 }

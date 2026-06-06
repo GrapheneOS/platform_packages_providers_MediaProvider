@@ -11,6 +11,7 @@ android_app {
     static_libs: [
         "modules-utils-backgroundthread",
         "androidx.appcompat_appcompat",
+        "androidx.concurrent_concurrent-futures",
         "androidx.core_core",
         "androidx.legacy_legacy-support-core-ui",
         "androidx.lifecycle_lifecycle-extensions",
@@ -30,7 +31,8 @@ android_app {
         "androidx.vectordrawable_vectordrawable-animated",
         "androidx.exifinterface_exifinterface",
         "androidx.work_work-runtime",
-        "exoplayer-mediaprovider-ui",
+        "androidx.appsearch_appsearch",
+        "androidx.appsearch_appsearch-platform-storage",
         "modules-utils-shell-command-handler",
         "SettingsLibProfileSelector",
         "SettingsLibTopIntroPreference",
@@ -39,7 +41,13 @@ android_app {
         "mediaprovider_flags_java_lib",
         "androidx.media3.media3-common",
         "androidx.media3.media3-transformer",
-    ],
+    ] + select(release_flag("RELEASE_MEDIA3_MIGRATION_FOR_MEDIAPROVIDER"), {
+        true: [
+            "androidx.media3.media3-ui",
+            "androidx.media3.media3-exoplayer",
+        ],
+        default: ["exoplayer-mediaprovider-ui"],
+    }),
 
     libs: [
         "unsupportedappusage",
@@ -50,6 +58,9 @@ android_app {
         "framework-media.stubs.module_lib",
         "framework-statsd.stubs.module_lib",
         "keepanno-annotations",
+        "framework-location.stubs.module_lib",
+        "framework-connectivity.stubs.module_lib",
+        "framework-ondeviceintelligence-platform.stubs.module_lib",
     ],
 
     jni_libs: [
@@ -63,7 +74,10 @@ android_app {
     resource_dirs: [
         "res",
         "photopicker/res",
-    ],
+    ] + select(release_flag("RELEASE_MEDIA3_MIGRATION_FOR_MEDIAPROVIDER"), {
+        true: ["res-media3"],
+        default: ["res-exoplayer2"],
+    }),
     srcs: [
         ":mediaprovider-sources",
     ],
@@ -79,6 +93,7 @@ android_app {
     plugins: [
         "error_prone_mediaprovider",
         "glide-annotation-processor",
+        "androidx.appsearch_appsearch-compiler-plugin",
     ],
     jarjar_rules: "jarjar-rules.txt",
     sdk_version: "module_current",
@@ -119,7 +134,20 @@ filegroup {
         "src/**/*.aidl",
         "src/**/*.java",
         ":statslog-mediaprovider-java-gen",
-    ],
+    ] + select(release_flag("RELEASE_MEDIA3_MIGRATION_FOR_MEDIAPROVIDER"), {
+        true: [
+            ":gen_mediaprovider_remote_surface_controller_media3",
+            ":gen_mediaprovider_preview_video_holder_media3",
+        ],
+        default: [],
+    }),
+    exclude_srcs: select(release_flag("RELEASE_MEDIA3_MIGRATION_FOR_MEDIAPROVIDER"), {
+        true: [
+            "src/com/android/providers/media/photopicker/ui/remotepreview/RemoteSurfaceController.java",
+            "src/com/android/providers/media/photopicker/ui/PreviewVideoHolder.java",
+        ],
+        default: [],
+    }),
 }
 
 // This is defined to give LegacyMediaProvider the bare minimum it needs
@@ -194,4 +222,46 @@ java_aconfig_library {
     apex_available: [
         "com.android.mediaprovider",
     ],
+}
+
+java_aconfig_library {
+    name: "mediaprovider_exported_aconfig_flag_lib",
+    aconfig_declarations: "mediaprovider_flags",
+    min_sdk_version: "30",
+    mode: "exported",
+    apex_available: [
+        "//apex_available:platform",
+        "com.android.mediaprovider",
+    ],
+    defaults: ["framework-minus-apex-aconfig-java-defaults"],
+}
+
+genrule {
+    name: "gen_mediaprovider_preview_video_holder_media3",
+    srcs: ["src/com/android/providers/media/photopicker/ui/PreviewVideoHolder.java"],
+    out: ["PreviewVideoHolder.java"],
+    cmd: "sed -e 's/com.google.android.exoplayer2.ui.AspectRatioFrameLayout/androidx.media3.ui.AspectRatioFrameLayout/g' " +
+        "$(in) > $(out)",
+}
+
+genrule {
+    name: "gen_mediaprovider_remote_surface_controller_media3",
+    srcs: ["src/com/android/providers/media/photopicker/ui/remotepreview/RemoteSurfaceController.java"],
+    out: ["RemoteSurfaceController.java"],
+    cmd: "sed -e 's/com.google.android.exoplayer2.DefaultLoadControl/androidx.media3.exoplayer.DefaultLoadControl/g' " +
+        "-e 's/com.google.android.exoplayer2.DefaultRenderersFactory/androidx.media3.exoplayer.DefaultRenderersFactory/g' " +
+        "-e 's/com.google.android.exoplayer2.ExoPlayer/androidx.media3.exoplayer.ExoPlayer/g' " +
+        "-e 's/com.google.android.exoplayer2.LoadControl/androidx.media3.exoplayer.LoadControl/g' " +
+        "-e 's/com.google.android.exoplayer2.MediaItem/androidx.media3.common.MediaItem/g' " +
+        "-e 's/com.google.android.exoplayer2.Player/androidx.media3.common.Player/g' " +
+        "-e 's/com.google.android.exoplayer2.analytics.DefaultAnalyticsCollector/androidx.media3.exoplayer.analytics.DefaultAnalyticsCollector/g' " +
+        "-e 's/com.google.android.exoplayer2.source.MediaParserExtractorAdapter/androidx.media3.exoplayer.source.MediaParserExtractorAdapter/g' " +
+        "-e 's/com.google.android.exoplayer2.source.ProgressiveMediaSource/androidx.media3.exoplayer.source.ProgressiveMediaSource/g' " +
+        "-e 's/com.google.android.exoplayer2.trackselection.DefaultTrackSelector/androidx.media3.exoplayer.trackselection.DefaultTrackSelector/g' " +
+        "-e 's/com.google.android.exoplayer2.upstream.ContentDataSource/androidx.media3.datasource.ContentDataSource/g' " +
+        "-e 's/com.google.android.exoplayer2.upstream.DefaultBandwidthMeter/androidx.media3.exoplayer.upstream.DefaultBandwidthMeter/g' " +
+        "-e 's/com.google.android.exoplayer2.util.Clock/androidx.media3.common.util.Clock/g' " +
+        "-e 's/com.google.android.exoplayer2.video.VideoSize/androidx.media3.common.VideoSize/g' " +
+        "-e 's/MediaParserExtractorAdapter.FACTORY/new MediaParserExtractorAdapter.Factory()/g' " +
+        "$(in) > $(out)",
 }

@@ -96,6 +96,7 @@ TEST(Test, ListboxReadOnlyGetFormWidgetInfo) {
     EXPECT_EQ(-1, result.max_length());
     EXPECT_EQ(0.0, result.font_size());
     EXPECT_EQ("Listbox_ReadOnly", result.accessibility_label());
+    EXPECT_EQ("Listbox_ReadOnly", result.widget_name());
 
     // We should not waste time populating options for read-only boxes since we
     // can't change them.

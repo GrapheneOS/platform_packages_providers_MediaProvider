@@ -1,0 +1,930 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.providers.media.localsearch;
+
+import static com.android.providers.media.MediaProvider.MEDIAPROVIDER_PREFS;
+import static com.android.providers.media.localsearch.DefaultMediaLabelResolver.getProcessingRequestedPerMediaType;
+import static com.android.providers.media.localsearch.ODIUtils.createAppSearchEmbeddingVectorFromResponse;
+import static com.android.providers.media.localsearch.ODIUtils.createEmbeddingRequestForText;
+import static com.android.providers.media.localsearch.ODIUtils.createEmbeddingVectorListFromResponse;
+import static com.android.providers.media.localsearch.ODIUtils.createImageDescriptionFromResponse;
+import static com.android.providers.media.localsearch.ODIUtils.createImageDescriptionRequestForMedia;
+import static com.android.providers.media.localsearch.ProcessingUtils.getMediaTypesWithEmbeddingsRequested;
+
+import android.annotation.NonNull;
+import android.app.ondeviceintelligence.ModelDownloadCallback;
+import android.app.ondeviceintelligence.OnDeviceIntelligenceException;
+import android.app.ondeviceintelligence.OnDeviceIntelligenceManager;
+import android.app.ondeviceintelligence.embedding.EmbeddingModel;
+import android.app.ondeviceintelligence.embedding.EmbeddingRequest;
+import android.app.ondeviceintelligence.embedding.EmbeddingResponse;
+import android.app.ondeviceintelligence.imagedescription.ImageDescriptionCallback;
+import android.app.ondeviceintelligence.imagedescription.ImageDescriptionModel;
+import android.app.ondeviceintelligence.imagedescription.ImageDescriptionRequest;
+import android.app.ondeviceintelligence.imagedescription.ImageDescriptionResponse;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
+import android.os.CancellationSignal;
+import android.os.OutcomeReceiver;
+import android.os.SystemClock;
+import android.provider.mediaprocessingservice.EmbeddingVector;
+import android.util.Log;
+
+import androidx.annotation.Nullable;
+import androidx.annotation.RequiresApi;
+import androidx.annotation.VisibleForTesting;
+import androidx.concurrent.futures.CallbackToFutureAdapter;
+
+import com.android.providers.media.appsearch.AppSearchDbManager;
+
+import com.google.common.util.concurrent.FutureCallback;
+import com.google.common.util.concurrent.Futures;
+import com.google.common.util.concurrent.ListenableFuture;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Wrapper class for {@link OnDeviceIntelligenceManager} to handle embedding-related tasks
+ * synchronously.
+ */
+@RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
+public class ODIMWrapper {
+    private static final String TAG = "ODIMWrapper";
+
+    // TODO(b/492016263) : Fine tune timeout durations
+    private static final int LIST_EMBEDDING_MODELS_TIMEOUT_SECONDS = 60;
+    private static final int FETCH_EMBEDDING_MODEL_TIMEOUT_SECONDS = 10;
+    private static final int GET_MODEL_STATUS_TIMEOUT_SECONDS = 5;
+    private static final int GENERATE_EMBEDDINGS_FOR_MEDIA_TIMEOUT_SECONDS = 300;
+    private static final int GENERATE_EMBEDDING_FOR_TEXT_TIMEOUT_MILLIS = 1500;
+    private static final int GENERATE_EMBEDDINGS_REQUEST_LIMIT = 100;
+    private static final int FETCH_IMAGE_DESCRIPTION_MODEL_TIMEOUT_SECONDS = 60;
+    private static final int GENERATE_DESCRIPTION_FOR_MEDIA_TIMEOUT_SECONDS = 300;
+    private static final int GENERATE_DESCRIPTION_REQUEST_LIMIT = 100;
+    public static final String EMBEDDING_MODEL_SIGNATURE_SHARED_PREF = "embedding_model_signature";
+
+    private static final String PROMPT = "Generate a description of the image for a visually "
+            + "impaired person in English. Focus on the main subject, action, or overall scene. "
+            + "Prioritize clarity in your description. The description should be "
+            + "of 40 to 45 words.";
+
+    private static volatile Optional<EmbeddingModel> sEmbeddingModel = Optional.empty();
+    private static volatile int sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_UNAVAILABLE;
+
+    private static volatile Optional<ImageDescriptionModel> sImageDescriptionModel =
+            Optional.empty();
+    private static volatile int sImageDescriptionModelStatus =
+            ImageDescriptionModel.MODEL_STATUS_UNAVAILABLE;
+
+    private final OnDeviceIntelligenceManager mIntelligenceManager;
+    private final Executor mExecutor;
+    private final Context mContext;
+
+    public ODIMWrapper(@NonNull Context context, @NonNull Executor executor) {
+        mContext = context;
+        mIntelligenceManager = context.getSystemService(OnDeviceIntelligenceManager.class);
+        mExecutor = executor;
+    }
+
+    /**
+     * Synchronously lists the available embedding models.
+     *
+     * @return a list of available {@link EmbeddingModel}s.
+     */
+    @VisibleForTesting
+    @NonNull
+    public List<EmbeddingModel> listEmbeddingModels() {
+        if (mIntelligenceManager == null) {
+            throw new UnsupportedOperationException("OnDeviceIntelligenceManager is not available");
+        }
+
+        CompletableFuture<List<EmbeddingModel>> future = new CompletableFuture<>();
+        mIntelligenceManager.listEmbeddingModels(mExecutor,
+                new OutcomeReceiver<List<EmbeddingModel>, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(List<EmbeddingModel> result) {
+                        future.complete(result);
+                    }
+
+                    @Override
+                    public void onError(OnDeviceIntelligenceException error) {
+                        future.completeExceptionally(error);
+                    }
+                });
+
+        try {
+            List<EmbeddingModel> models = future.get(LIST_EMBEDDING_MODELS_TIMEOUT_SECONDS,
+                    TimeUnit.SECONDS);
+            if (models == null || models.isEmpty()) {
+                throw new UnsupportedOperationException("Embedding models list is null or empty");
+            }
+            return models;
+        } catch (Exception e) {
+            Log.e(TAG, "listEmbeddingModels: Error getting embedding models", e);
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Synchronously fetches a specific embedding model by its signature.
+     *
+     * @param modelSignature the signature of the model to fetch.
+     * @return the requested {@link EmbeddingModel}.
+     */
+    @NonNull
+    private EmbeddingModel fetchEmbeddingModel(String modelSignature) {
+        if (modelSignature == null) {
+            throw new IllegalArgumentException("Model Signature is null");
+        }
+
+        if (mIntelligenceManager == null) {
+            throw new UnsupportedOperationException("OnDeviceIntelligenceManager is not available");
+        }
+
+        CompletableFuture<EmbeddingModel> future = new CompletableFuture<>();
+        mIntelligenceManager.fetchEmbeddingModel(modelSignature, mExecutor,
+                new OutcomeReceiver<EmbeddingModel, OnDeviceIntelligenceException>() {
+                    @Override
+                    public void onResult(EmbeddingModel result) {
+                        future.complete(result);
+                    }
+
+                    @Override
+                    public void onError(@NonNull OnDeviceIntelligenceException error) {
+                        future.completeExceptionally(error);
+                    }
+                });
+
+        try {
+            EmbeddingModel model = future.get(FETCH_EMBEDDING_MODEL_TIMEOUT_SECONDS,
+                    TimeUnit.SECONDS);
+            if (model == null) {
+                throw new UnsupportedOperationException("Embedding Model is null");
+            }
+            return model;
+        } catch (Exception e) {
+            Log.e(TAG, "fetchEmbeddingModel: Error fetching embedding model", e);
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Synchronously fetches the status of a specific embedding model.
+     *
+     * @param model the embedding model whose status is to be fetched.
+     * @return the status of the model.
+     */
+    @VisibleForTesting
+    @NonNull
+    public Integer getEmbeddingModelStatus(EmbeddingModel model) {
+        if (model == null) {
+            throw new IllegalArgumentException("Embedding Model is null");
+        }
+
+        CompletableFuture<Integer> future = new CompletableFuture<>();
+        model.getStatus(mExecutor, new OutcomeReceiver<Integer, OnDeviceIntelligenceException>() {
+            @Override
+            public void onResult(Integer result) {
+                future.complete(result);
+            }
+
+            @Override
+            public void onError(@NonNull OnDeviceIntelligenceException error) {
+                future.completeExceptionally(error);
+            }
+        });
+
+        try {
+            Integer status = future.get(GET_MODEL_STATUS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            if (status == null) {
+                throw new UnsupportedOperationException("Embedding Model status is null");
+            }
+            return status;
+        } catch (Exception e) {
+            Log.e(TAG, "getEmbeddingModelStatus: Error fetching model status", e);
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Asynchronously downloads a specific embedding model.
+     *
+     * @param model  the embedding model to be downloaded.
+     * @param signal a cancellation signal to stop the download.
+     * @return a {@link CompletableFuture} that resolves to {@code true} if the download was
+     * successful, {@code false} otherwise.
+     */
+    private CompletableFuture<Boolean> downloadEmbeddingModel(EmbeddingModel model,
+            CancellationSignal signal) {
+        if (model == null) {
+            throw new IllegalArgumentException("Embedding Model is null");
+        }
+
+        long downloadStartTime = SystemClock.elapsedRealtime();
+
+        CompletableFuture<Boolean> future = new CompletableFuture<>();
+
+        model.download(signal, mExecutor, new ModelDownloadCallback() {
+            @Override
+            public void onDownloadStarted(long bytesToDownload) {
+                Log.d(TAG, "Download started for " + model.getModelSignature() + ", Total "
+                        + "bytes to download: " + bytesToDownload);
+            }
+
+            @Override
+            public void onDownloadProgress(long bytesDownloaded) {
+                Log.d(TAG, "Download in progress for " + model.getModelSignature()
+                        + ", bytes downloaded: " + bytesDownloaded + " Time elapsed: " + (
+                        SystemClock.elapsedRealtime() - downloadStartTime) + "ms");
+            }
+
+            @Override
+            public void onDownloadFailed(int failureStatus, @Nullable String errorMessage) {
+                Log.d(TAG, "Download failed for " + model.getModelSignature() + ". Error: "
+                        + errorMessage + " Time elapsed: " + (SystemClock.elapsedRealtime()
+                        - downloadStartTime) + "ms");
+                future.complete(false);
+            }
+
+            @Override
+            public void onDownloadCompleted() {
+                Log.d(TAG, "Download completed for " + model.getModelSignature() + " Time elapsed: "
+                        + (SystemClock.elapsedRealtime() - downloadStartTime) + "ms");
+                future.complete(true);
+            }
+        });
+
+        return future;
+    }
+
+    /**
+     * Synchronously generates embeddings for a list of media files identified by their Uris.
+     *
+     * @param uriToDescriptionMap a map of media URIs to their corresponding text descriptions.
+     * @param signal              a cancellation signal to stop the generation.
+     * @return a map of media URIs to their generated list of {@link EmbeddingVector}s.
+     * @throws IllegalArgumentException if model is null or the requests batch exceeds size limit.
+     * @throws IllegalStateException    if there is an error generating the embeddings.
+     */
+    @NonNull
+    public Map<Uri, List<EmbeddingVector>> generateEmbeddingsForMedia(
+            Map<Uri, List<String>> uriToDescriptionMap, Map<Uri, Integer> uriToErrorCodeMap,
+            CancellationSignal signal) {
+        Optional<EmbeddingModel> model = getEmbeddingModel(signal);
+        if (model.isEmpty()) {
+            return new HashMap<>();
+        }
+
+        if (uriToDescriptionMap == null || uriToDescriptionMap.isEmpty()) {
+            Log.d(TAG, "No media files provided for embedding generation");
+            return new HashMap<>();
+        }
+
+        if (uriToDescriptionMap.size() > GENERATE_EMBEDDINGS_REQUEST_LIMIT) {
+            throw new IllegalArgumentException("Requests batch exceeded size limit. Limit: "
+                    + GENERATE_EMBEDDINGS_REQUEST_LIMIT + " Actual: " + uriToDescriptionMap.size());
+        }
+
+        try {
+            HashMap<Uri, EmbeddingRequest> uriToEmbeddingRequestMap = new HashMap<>();
+            for (Map.Entry<Uri, List<String>> descriptionResponseEntry :
+                    uriToDescriptionMap.entrySet()) {
+                if (!descriptionResponseEntry.getValue().isEmpty()) {
+                    uriToEmbeddingRequestMap.put(descriptionResponseEntry.getKey(),
+                            createEmbeddingRequestForText(descriptionResponseEntry.getValue()));
+                }
+            }
+
+            ConcurrentHashMap<Uri, EmbeddingResponse> uriToEmbeddingResponseMap =
+                    new ConcurrentHashMap<>();
+            CountDownLatch responseLatch = new CountDownLatch(uriToEmbeddingRequestMap.size());
+
+            for (Map.Entry<Uri, EmbeddingRequest> requestEntry :
+                    uriToEmbeddingRequestMap.entrySet()) {
+                if (signal.isCanceled()) {
+                    Log.d(TAG, "Processing cancelled. Skipping remaining request for uri: "
+                            + requestEntry.getKey());
+                    responseLatch.countDown();
+                    continue;
+                }
+
+                Uri uri = requestEntry.getKey();
+                EmbeddingRequest request = requestEntry.getValue();
+                if (request == null) {
+                    responseLatch.countDown();
+                    continue;
+                }
+
+                try {
+                    model.get().generateEmbeddings(request, signal, mExecutor,
+                            new OutcomeReceiver<EmbeddingResponse,
+                                    OnDeviceIntelligenceException>() {
+                                @Override
+                                public void onResult(EmbeddingResponse result) {
+                                    uriToEmbeddingResponseMap.put(uri, result);
+                                    responseLatch.countDown();
+                                }
+
+                                @Override
+                                public void onError(@NonNull OnDeviceIntelligenceException error) {
+                                    Log.e(TAG, "Error generating embeddings for uri: " + uri,
+                                            error);
+                                    uriToErrorCodeMap.put(uri, error.getErrorCode());
+                                    responseLatch.countDown();
+                                }
+                            });
+                } catch (RuntimeException e) {
+                    // Catch synchronous failures (e.g., IPC failures, invalid arguments,
+                    // executor rejections)
+                    Log.e(TAG, "generateEmbeddingsForMedia: Synchronous failure dispatching "
+                            + "embedding request for uri: " + uri, e);
+                    responseLatch.countDown();
+                }
+            }
+
+            if (!responseLatch.await(GENERATE_EMBEDDINGS_FOR_MEDIA_TIMEOUT_SECONDS,
+                    TimeUnit.SECONDS)) {
+                Log.w(TAG, "generateEmbeddingsForMedia: Timed out waiting for embeddings. "
+                        + "Returning partial results: " + uriToEmbeddingResponseMap.size()
+                        + " out of " + uriToEmbeddingRequestMap.size() + " completed.");
+            }
+
+            HashMap<Uri, List<EmbeddingVector>> uriToEmbeddingsMap = new HashMap<>();
+
+            for (Map.Entry<Uri, EmbeddingResponse> response :
+                    uriToEmbeddingResponseMap.entrySet()) {
+                uriToEmbeddingsMap.put(response.getKey(),
+                        createEmbeddingVectorListFromResponse(response.getValue(),
+                                model.get().getModelSignature()));
+            }
+
+
+            return uriToEmbeddingsMap;
+        } catch (Exception e) {
+            Log.e(TAG, "generateEmbeddingsForMedia: Error generating embeddings", e);
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Synchronously generates embeddings for the provided text string.
+     *
+     * @param text   the text to generate embeddings for.
+     * @param signal a cancellation signal to stop the generation.
+     * @return a list of generated {@link EmbeddingVector}s, or an empty list if input is empty.
+     * @throws IllegalArgumentException if model is null.
+     * @throws IllegalStateException    if there is an error generating the embeddings for search
+     *                                  text.
+     */
+    @NonNull
+    public List<androidx.appsearch.app.EmbeddingVector> generateEmbeddingForSearchText(
+            String text, CancellationSignal signal) {
+        Optional<EmbeddingModel> model = getEmbeddingModel(signal);
+        if (model.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        if (text == null || text.isEmpty()) {
+            Log.d(TAG, "Empty string provided for embedding generation");
+            return new ArrayList<>();
+        }
+
+        try {
+            EmbeddingRequest request = createEmbeddingRequestForText(List.of(text));
+            CompletableFuture<EmbeddingResponse> future = new CompletableFuture<>();
+
+            model.get().generateEmbeddings(request, signal, mExecutor,
+                    new OutcomeReceiver<EmbeddingResponse, OnDeviceIntelligenceException>() {
+                        @Override
+                        public void onResult(EmbeddingResponse result) {
+                            future.complete(result);
+                        }
+
+                        @Override
+                        public void onError(@NonNull OnDeviceIntelligenceException error) {
+                            future.completeExceptionally(error);
+                        }
+                    });
+
+            EmbeddingResponse response = future.get(GENERATE_EMBEDDING_FOR_TEXT_TIMEOUT_MILLIS,
+                    TimeUnit.MILLISECONDS);
+
+            return createAppSearchEmbeddingVectorFromResponse(response,
+                    model.get().getModelSignature());
+        } catch (Exception e) {
+            Log.e(TAG, "generateEmbeddingForSearchText: "
+                    + "Error generating embeddings for search text", e);
+            throw new IllegalStateException(e);
+        }
+    }
+
+
+    /**
+     * Synchronously fetches the first available image description model.
+     *
+     * <p> ImageDescription is updated under the hood. There is a single version available at any
+     * time per Locale. Currently only English locale is supported.
+     *
+     * @return the {@link ImageDescriptionModel} instance.
+     */
+    @VisibleForTesting
+    @NonNull
+    public ImageDescriptionModel fetchImageDescriptionModel() {
+        if (mIntelligenceManager == null) {
+            throw new UnsupportedOperationException("OnDeviceIntelligenceManager is not available");
+        }
+
+        ListenableFuture<ImageDescriptionModel> future =
+                CallbackToFutureAdapter.getFuture(completer -> {
+                    mIntelligenceManager.listImageDescriptionModels(
+                            mExecutor,
+                            new OutcomeReceiver<List<ImageDescriptionModel>,
+                                    OnDeviceIntelligenceException>() {
+                                @Override
+                                public void onResult(List<ImageDescriptionModel> result) {
+                                    if (result == null || result.isEmpty() || result.get(0)
+                                            == null) {
+                                        completer.setException(new UnsupportedOperationException(
+                                                "No image description models found"));
+                                        return;
+                                    }
+
+                                    completer.set(result.get(0));
+                                }
+
+                                @Override
+                                public void onError(OnDeviceIntelligenceException error) {
+                                    completer.setException(error);
+                                }
+                            });
+                    return "fetchImageDescriptionModel";
+                });
+
+        try {
+            return future.get(FETCH_IMAGE_DESCRIPTION_MODEL_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            Log.e(TAG, "fetchImageDescriptionModel: Error getting image description model", e);
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Synchronously fetches the status of a specific image description model.
+     *
+     * @param model the image description model whose status is to be fetched.
+     * @return the status of the model.
+     */
+    @VisibleForTesting
+    @NonNull
+    public Integer getImageDescriptionModelStatus(@NonNull ImageDescriptionModel model) {
+        if (model == null) {
+            throw new IllegalArgumentException("Image Description Model is null");
+        }
+
+        ListenableFuture<Integer> future = CallbackToFutureAdapter.getFuture(completer -> {
+            model.getStatus(mExecutor,
+                    new OutcomeReceiver<Integer, OnDeviceIntelligenceException>() {
+                        @Override
+                        public void onResult(Integer result) {
+                            completer.set(result);
+                        }
+
+                        @Override
+                        public void onError(@NonNull OnDeviceIntelligenceException error) {
+                            completer.setException(error);
+                        }
+                    });
+            return "getImageDescriptionModelStatus: " + model.getModelSignature();
+        });
+
+        try {
+            Integer status = future.get(GET_MODEL_STATUS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            if (status == null) {
+                throw new UnsupportedOperationException("ImageDescriptionModel status is null");
+            }
+            return status;
+        } catch (Exception e) {
+            Log.e(TAG, "getImageDescriptionModelStatus: Error fetching model status", e);
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Asynchronously downloads a specific image description model.
+     *
+     * @param model  the image description model to be downloaded.
+     * @param signal a cancellation signal to stop the download.
+     * @return a {@link ListenableFuture} that resolves to {@code true} if the download was
+     * successful, {@code false} otherwise.
+     */
+    private ListenableFuture<Boolean> downloadImageDescriptionModel(ImageDescriptionModel model,
+            CancellationSignal signal) {
+        if (model == null) {
+            return Futures.immediateFailedFuture(
+                    new IllegalArgumentException("Image Description Model is null"));
+        }
+
+        final long downloadStartTime = SystemClock.elapsedRealtime();
+
+        return CallbackToFutureAdapter.getFuture(completer -> {
+            model.download(signal, mExecutor, new ModelDownloadCallback() {
+                @Override
+                public void onDownloadStarted(long bytesToDownload) {
+                    Log.d(TAG, "Download started for " + model.getModelSignature() + ", Total "
+                            + "bytes to download: " + bytesToDownload);
+                }
+
+                @Override
+                public void onDownloadProgress(long bytesDownloaded) {
+                    Log.d(TAG, "Download in progress for " + model.getModelSignature()
+                            + ", bytes downloaded: " + bytesDownloaded + " Time elapsed: " + (
+                            SystemClock.elapsedRealtime() - downloadStartTime) + "ms");
+                }
+
+                @Override
+                public void onDownloadFailed(int failureStatus, @Nullable String errorMessage) {
+                    Log.d(TAG, "Download failed for " + model.getModelSignature()
+                            + ". Failure status: " + failureStatus
+                            + " Error: " + errorMessage + " Time elapsed: "
+                            + (SystemClock.elapsedRealtime() - downloadStartTime) + "ms");
+                    completer.set(false);
+                }
+
+                @Override
+                public void onDownloadCompleted() {
+                    Log.d(TAG, "Download completed for " + model.getModelSignature()
+                            + " Time elapsed: "
+                            + (SystemClock.elapsedRealtime() - downloadStartTime) + "ms");
+                    completer.set(true);
+                }
+            });
+
+            return "downloadImageDescriptionModel: " + model.getModelSignature();
+        });
+    }
+
+    /**
+     * Synchronously generates image descriptions for a list of media files identified by their
+     * URIs.
+     *
+     * @param uris   a list of URIs to generate image descriptions for.
+     * @param signal a cancellation signal to stop the generation.
+     * @return a map of URIs to their generated list of image descriptions.
+     */
+    @NonNull
+    public Map<Uri, List<String>> generateImageDescriptionForMedia(
+            List<Uri> uris, Map<Uri, Integer> uriToErrorCodeMap, CancellationSignal signal) {
+        Optional<ImageDescriptionModel> model = getImageDescriptionModel(signal);
+        if (model.isEmpty()) {
+            return new HashMap<>();
+        }
+
+        if (uris == null || uris.isEmpty()) {
+            Log.d(TAG, "No media files provided for image description generation");
+            return new HashMap<>();
+        }
+
+        if (uris.size() > GENERATE_DESCRIPTION_REQUEST_LIMIT) {
+            throw new IllegalArgumentException("Requests batch exceeded size limit. Limit: "
+                    + GENERATE_DESCRIPTION_REQUEST_LIMIT + " Actual: " + uris.size());
+        }
+
+        try {
+            HashMap<Uri, ImageDescriptionRequest> imageDescriptionRequests = new HashMap<>();
+            for (Uri uri : uris) {
+                imageDescriptionRequests.put(uri,
+                        createImageDescriptionRequestForMedia(mContext, uri, PROMPT));
+            }
+
+            ConcurrentHashMap<Uri, List<String>> uriToDescriptionMap = new ConcurrentHashMap<>();
+            CountDownLatch responseLatch = new CountDownLatch(imageDescriptionRequests.size());
+
+            for (Map.Entry<Uri, ImageDescriptionRequest> requestEntry :
+                    imageDescriptionRequests.entrySet()) {
+                if (signal.isCanceled()) {
+                    Log.d(TAG, "Processing cancelled. Skipping remaining request for uri: "
+                            + requestEntry.getKey());
+                    responseLatch.countDown();
+                    continue;
+                }
+
+                Uri uri = requestEntry.getKey();
+                ImageDescriptionRequest request = requestEntry.getValue();
+                if (request == null) {
+                    responseLatch.countDown();
+                    continue;
+                }
+
+                try {
+                    model.get().generateImageDescription(request, signal, mExecutor,
+                            new ImageDescriptionCallback() {
+                                @Override
+                                public void onNewText(@NonNull String text) {
+                                    // Do nothing. Wait for complete result.
+                                }
+
+                                /**
+                                 * Called when the image description generation is complete.
+                                 *
+                                 * <p> After the streaming is complete, this method will be invoked
+                                 * with the cumulative output. If the total output is too large to
+                                 * send via binder, the {@link ImageDescriptionResponse}
+                                 * may be populated with an empty description to indicate that the
+                                 * streaming is complete, as the content has already been
+                                 * streamed via {@link #onNewText(String)}.
+                                 */
+                                @Override
+                                public void onResult(@NonNull ImageDescriptionResponse result) {
+                                    if (result != null
+                                            && !result.getImageDescriptions().isEmpty()) {
+                                        uriToDescriptionMap.put(uri,
+                                                createImageDescriptionFromResponse(result));
+                                    }
+                                    responseLatch.countDown();
+                                }
+
+                                @Override
+                                public void onError(@NonNull OnDeviceIntelligenceException error) {
+                                    Log.e(TAG, "Error generating image description for uri: " + uri,
+                                            error);
+                                    uriToErrorCodeMap.put(uri, error.getErrorCode());
+                                    responseLatch.countDown();
+                                }
+                            });
+                } catch (RuntimeException e) {
+                    // Catch synchronous failures (e.g., IPC failures, invalid arguments,
+                    // executor rejections)
+                    Log.e(TAG, "generateImageDescriptionForMedia: Synchronous failure "
+                            + "dispatching image description request for uri: " + uri, e);
+                    responseLatch.countDown();
+                }
+            }
+
+            if (!responseLatch.await(GENERATE_DESCRIPTION_FOR_MEDIA_TIMEOUT_SECONDS,
+                    TimeUnit.SECONDS)) {
+                Log.w(TAG, "generateImageDescriptionForMedia: "
+                        + "Timed out waiting for image descriptions. "
+                        + "Returning partial results: " + uriToDescriptionMap.size() + " out of "
+                        + imageDescriptionRequests.size() + " completed.");
+            }
+
+            return uriToDescriptionMap;
+        } catch (Exception e) {
+            Log.e(TAG, "generateImageDescriptionForMedia: Error generating image descriptions", e);
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Synchronously retrieves the embedding model using a lazy-initialization pattern.
+     *
+     * <p> Checks if the model is already available in the static cache.
+     *
+     * <p> If not available, Attempts to fetch the model using an existing signature or by listing
+     * all available models. Defaults to the first available model if multiple are found.
+     * <li> Checks the current status of the model. If it is already available, updates the cache
+     * and returns it.</li>
+     * <li>If the model is downloadable, initiates an asynchronous download using
+     * {@link #downloadEmbeddingModel(EmbeddingModel, CancellationSignal)}.
+     * The cache and status are updated asynchronously upon completion.</li>
+     *
+     * @param signal a cancellation signal to stop the download if it's initiated.
+     * @return the {@link EmbeddingModel} if it's currently available.
+     * @throws IllegalStateException if SDK version is not supported, download is in progress,
+     *                               failed to download or if model is not available.
+     */
+    @NonNull
+    public Optional<EmbeddingModel> getEmbeddingModel(CancellationSignal signal) {
+        if (sEmbeddingModel.isPresent()
+                && sEmbeddingModelStatus == EmbeddingModel.MODEL_STATUS_AVAILABLE) {
+            return sEmbeddingModel;
+        }
+
+        if (sEmbeddingModelStatus == EmbeddingModel.MODEL_STATUS_DOWNLOADING) {
+            Log.d(TAG, "Embedding Model download is in progress");
+            return Optional.empty();
+        }
+
+        return loadEmbeddingModel(signal);
+    }
+
+    private synchronized Optional<EmbeddingModel> loadEmbeddingModel(CancellationSignal signal) {
+        signal.throwIfCanceled();
+
+        if (sEmbeddingModel.isEmpty()) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
+                throw new IllegalStateException(
+                        "SDK version " + Build.VERSION.SDK_INT + " is not supported");
+            }
+
+            Optional<String> modelSignature = fetchExistingEmbeddingModelSig();
+            EmbeddingModel model = null;
+
+            if (modelSignature.isPresent()) {
+                model = fetchEmbeddingModel(modelSignature.get());
+            }
+
+            if (model == null) {
+                signal.throwIfCanceled();
+                List<EmbeddingModel> embeddingModels = listEmbeddingModels();
+                if (embeddingModels.isEmpty()) {
+                    throw new UnsupportedOperationException("No embedding models found.");
+                }
+
+                // Default to the first available model
+                model = embeddingModels.get(0);
+            }
+
+            sEmbeddingModelStatus = getEmbeddingModelStatus(model);
+
+            if (sEmbeddingModelStatus == EmbeddingModel.MODEL_STATUS_AVAILABLE) {
+                sEmbeddingModel = Optional.of(model);
+                storeModelSignatureInSharedPref(model.getModelSignature());
+                return sEmbeddingModel;
+            } else if (sEmbeddingModelStatus == EmbeddingModel.MODEL_STATUS_DOWNLOADABLE
+                    || sEmbeddingModelStatus == EmbeddingModel.MODEL_STATUS_DOWNLOADING) {
+                signal.throwIfCanceled();
+
+                sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_DOWNLOADING;
+                final EmbeddingModel finalModel = model;
+                downloadEmbeddingModel(model, signal).thenAccept(success -> {
+                    if (success) {
+                        sEmbeddingModel = Optional.of(finalModel);
+                        sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_AVAILABLE;
+                        storeModelSignatureInSharedPref(finalModel.getModelSignature());
+                        Log.i(TAG, "Successfully downloaded embedding model.");
+                    } else {
+                        Log.e(TAG, "Failed to download embedding model.");
+                        sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_UNAVAILABLE;
+                    }
+                }).exceptionally(error -> {
+                    sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_UNAVAILABLE;
+                    Log.e(TAG, "Failed to download embedding model.", error);
+                    return null;
+                });
+            }
+        }
+
+        Log.w(TAG, "Embedding Model is not available");
+        return Optional.empty();
+    }
+
+    /**
+     * Fetch signature of the existing Embedding model from SharedPreferences.
+     * If the model signature is not present, check AppSearch for the model signature for existing
+     * embeddings and update the SharedPreferences to store the correct model signature string.
+     */
+    @NonNull
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private Optional<String> fetchExistingEmbeddingModelSig() {
+        // SharedPrefs is the first source of truth for embedding model signature
+        SharedPreferences prefs = mContext.getSharedPreferences(MEDIAPROVIDER_PREFS,
+                Context.MODE_PRIVATE);
+        Optional<String> modelSignature = Optional.ofNullable(
+                prefs.getString(EMBEDDING_MODEL_SIGNATURE_SHARED_PREF, null));
+
+        if (modelSignature.isEmpty()) {
+            // Check AppSearchDb for any Document with model signature specified.
+            AppSearchDbManager appSearchDb = null;
+            try {
+                List<Integer> supportedMediaTypes = getMediaTypesWithEmbeddingsRequested(
+                        getProcessingRequestedPerMediaType());
+                appSearchDb = new AppSearchDbManager(mContext);
+                modelSignature = appSearchDb.getModelSignatureForEmbeddings(supportedMediaTypes);
+                if (modelSignature.isPresent()) {
+                    storeModelSignatureInSharedPref(modelSignature.get());
+                }
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            } finally {
+                if (appSearchDb != null) {
+                    appSearchDb.disconnect();
+                }
+            }
+        }
+
+        return modelSignature;
+    }
+
+    private void storeModelSignatureInSharedPref(String modelSignature) {
+        if (modelSignature == null || modelSignature.isEmpty()) {
+            return;
+        }
+
+        SharedPreferences prefs = mContext.getSharedPreferences(MEDIAPROVIDER_PREFS,
+                Context.MODE_PRIVATE);
+        prefs.edit().putString(EMBEDDING_MODEL_SIGNATURE_SHARED_PREF, modelSignature).apply();
+    }
+
+    /**
+     * Synchronously retrieves the image description model using a lazy-initialization pattern.
+     *
+     * <p> Checks if the model is already available in the static cache.
+     *
+     * <p> If not available, attempts to fetch the first available image description model.
+     * <li> Checks the current status of the model. If it is already available, updates the cache
+     * and returns it.</li>
+     * <li>If the model is downloadable, initiates an asynchronous download using
+     * {@link #downloadImageDescriptionModel(ImageDescriptionModel, CancellationSignal)}.
+     * The cache and status are updated asynchronously upon completion.</li>
+     *
+     * @param signal a cancellation signal to stop the download if it's initiated.
+     * @return the {@link ImageDescriptionModel} if it's currently available.
+     * @throws IllegalStateException if SDK version is not supported, download is in progress,
+     *                               failed to download or if model is not available.
+     */
+    @NonNull
+    public Optional<ImageDescriptionModel> getImageDescriptionModel(CancellationSignal signal) {
+        if (sImageDescriptionModel.isPresent()
+                && sImageDescriptionModelStatus == ImageDescriptionModel.MODEL_STATUS_AVAILABLE) {
+            return sImageDescriptionModel;
+        }
+
+        return loadImageDescriptionModel(signal);
+    }
+
+    private Optional<ImageDescriptionModel> loadImageDescriptionModel(CancellationSignal signal) {
+        signal.throwIfCanceled();
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
+            throw new IllegalStateException(
+                    "SDK version " + Build.VERSION.SDK_INT + " is not supported");
+        }
+
+        synchronized (ODIMWrapper.class) {
+            if (sImageDescriptionModelStatus == ImageDescriptionModel.MODEL_STATUS_DOWNLOADING) {
+                Log.d(TAG, "Image Description Model download is in progress");
+            }
+
+            ImageDescriptionModel model = fetchImageDescriptionModel();
+
+            sImageDescriptionModelStatus = getImageDescriptionModelStatus(model);
+
+            if (sImageDescriptionModelStatus == ImageDescriptionModel.MODEL_STATUS_AVAILABLE) {
+                sImageDescriptionModel = Optional.of(model);
+                return sImageDescriptionModel;
+            } else if (sImageDescriptionModelStatus
+                    == ImageDescriptionModel.MODEL_STATUS_DOWNLOADABLE) {
+                signal.throwIfCanceled();
+
+                sImageDescriptionModelStatus = ImageDescriptionModel.MODEL_STATUS_DOWNLOADING;
+
+                ListenableFuture<Boolean> future = downloadImageDescriptionModel(model, signal);
+                Futures.addCallback(future, new FutureCallback<Boolean>() {
+                    @Override
+                    public void onSuccess(Boolean success) {
+                        synchronized (ODIMWrapper.class) {
+                            if (success) {
+                                sImageDescriptionModel = Optional.of(model);
+                                sImageDescriptionModelStatus =
+                                        ImageDescriptionModel.MODEL_STATUS_AVAILABLE;
+                                Log.i(TAG, "Successfully downloaded image description model.");
+                            } else {
+                                sImageDescriptionModelStatus =
+                                        ImageDescriptionModel.MODEL_STATUS_UNAVAILABLE;
+                                Log.e(TAG, "Failed to download image description model.");
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(Throwable t) {
+                        synchronized (ODIMWrapper.class) {
+                            sImageDescriptionModelStatus =
+                                    ImageDescriptionModel.MODEL_STATUS_UNAVAILABLE;
+                            Log.e(TAG, "Failed to download image description model.", t);
+                        }
+                    }
+                }, mExecutor);
+            }
+        }
+
+        Log.d(TAG, "Image Description Model is not available");
+        return Optional.empty();
+    }
+}

@@ -16,11 +16,15 @@
 
 package com.android.providers.media;
 
+import static android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY;
+import static android.provider.MediaStore.VOLUME_INTERNAL;
+
 import static com.android.providers.media.DatabaseHelper.DATA_MEDIA_XATTR_DIRECTORY_PATH;
 import static com.android.providers.media.DatabaseHelper.EXTERNAL_DB_NEXT_ROW_ID_XATTR_KEY_PREFIX;
 import static com.android.providers.media.DatabaseHelper.EXTERNAL_DB_SESSION_ID_XATTR_KEY_PREFIX;
 import static com.android.providers.media.DatabaseHelper.INTERNAL_DB_NEXT_ROW_ID_XATTR_KEY_PREFIX;
 import static com.android.providers.media.DatabaseHelper.INTERNAL_DB_SESSION_ID_XATTR_KEY_PREFIX;
+import static com.android.providers.media.DatabaseHelper.getGeneration;
 import static com.android.providers.media.MediaProviderStatsLog.MEDIA_PROVIDER_VOLUME_RECOVERY_REPORTED__STATUS__BACKUP_MISSING;
 import static com.android.providers.media.MediaProviderStatsLog.MEDIA_PROVIDER_VOLUME_RECOVERY_REPORTED__STATUS__FUSE_DAEMON_TIMEOUT;
 import static com.android.providers.media.MediaProviderStatsLog.MEDIA_PROVIDER_VOLUME_RECOVERY_REPORTED__STATUS__GET_BACKUP_DATA_FAILURE;
@@ -32,7 +36,6 @@ import static com.android.providers.media.MediaProviderStatsLog.MEDIA_PROVIDER_V
 import static com.android.providers.media.MediaProviderStatsLog.MEDIA_PROVIDER_VOLUME_RECOVERY_REPORTED__VOLUME__PUBLIC;
 import static com.android.providers.media.flags.Flags.enableStableUrisForExternalPrimaryVolume;
 import static com.android.providers.media.flags.Flags.enableStableUrisForPublicVolume;
-import static com.android.providers.media.util.Logging.TAG;
 
 import android.content.ContentValues;
 import android.database.Cursor;
@@ -45,6 +48,7 @@ import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.provider.MediaStore;
+import android.provider.MediaStore.MediaColumns;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
@@ -54,8 +58,11 @@ import android.util.Pair;
 import androidx.annotation.NonNull;
 
 import com.android.providers.media.dao.FileRow;
+import com.android.providers.media.flags.Flags;
 import com.android.providers.media.fuse.FuseDaemon;
+import com.android.providers.media.stableuris.dao.BackupDeletedFileRow;
 import com.android.providers.media.stableuris.dao.BackupIdRow;
+import com.android.providers.media.util.FileUtils;
 import com.android.providers.media.util.Logging;
 import com.android.providers.media.util.StringUtils;
 
@@ -66,6 +73,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -75,6 +83,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
@@ -82,6 +91,8 @@ import java.util.stream.Collectors;
  * To ensure that the ids of MediaStore database uris are stable and reliable.
  */
 public class DatabaseBackupAndRecovery {
+
+    private static final String TAG = DatabaseBackupAndRecovery.class.getSimpleName();
 
     private static final String LOWER_FS_RECOVERY_DIRECTORY_PATH =
             "/data/media/" + UserHandle.myUserId() + "/.transforms/recovery";
@@ -104,7 +115,14 @@ public class DatabaseBackupAndRecovery {
      */
     private static final String LEVEL_DB_PREFIX = "leveldb-";
 
-    private static final String OWNERSHIP_TABLE_NAME = LEVEL_DB_PREFIX + "ownership";
+    private static final String LEVELDB_OWNERSHIP_DIRECTORY_NAME = LEVEL_DB_PREFIX + "ownership";
+
+    private static final String LEVELDB_EXTERNAL_PRIMARY_DIRECTORY_NAME =
+            LEVEL_DB_PREFIX + VOLUME_EXTERNAL_PRIMARY;
+
+    private static final String LEVELDB_INTERNAL_DIRECTORY_NAME = LEVEL_DB_PREFIX + VOLUME_INTERNAL;
+
+    private static final String LEVELDB_DELETED_FILES_PREFIX = "deleted-files-";
 
     /**
      * Frequency at which next value of owner id is backed up in the external storage.
@@ -125,6 +143,12 @@ public class DatabaseBackupAndRecovery {
      * Key name of xattr used to store last modified generation number.
      */
     private static final String LAST_BACKEDUP_GENERATION_XATTR_KEY = "user.lastbackedgeneration";
+
+    /**
+     * Key name of xattr used to store last backed up generation number for deleted files.
+     */
+    private static final String LAST_BACKEDUP_DELETED_GENERATION_XATTR_KEY =
+            "user.lastbackeddeletedgeneration";
 
     /**
      * Key name of xattr used to store a public volume recovery flag.
@@ -164,6 +188,32 @@ public class DatabaseBackupAndRecovery {
      * Number of records to read from leveldb in a JNI call.
      */
     protected static final int LEVEL_DB_READ_LIMIT = 100;
+
+    /**
+     * Number of records to read from sql in a call.
+     */
+    private static final int SQL_DB_READ_LIMIT = 1000;
+
+    /**
+     * Latest level db version.
+     */
+    static final long LATEST_LEVEL_DB_VERSION = 2;
+
+    /**
+     * Default level db version.
+     */
+    static final long DEFAULT_LEVEL_DB_VERSION = 1;
+
+    static final Long INVALID_GENERATION_NUMBER = -1L;
+
+    /** Stores cached value of next generation number in database. */
+    private AtomicLong mNextGenerationNumberBackup = new AtomicLong(INVALID_GENERATION_NUMBER);
+
+    /** Large value used for incrementing next generation number when not present in leveldb. */
+    private static final long NEXT_GEN_NUM_INCREMENT = 10_000L;
+
+    /** Backup frequency for next generation number */
+    private static final long NEXT_GEN_BACKUP_FREQUENCY = 1000L;
 
 
     /**
@@ -226,14 +276,14 @@ public class DatabaseBackupAndRecovery {
             return true;
         }
         // Check if flags are enabled for test for external primary volume
-        if (MediaStore.VOLUME_EXTERNAL_PRIMARY.equalsIgnoreCase(volumeName)
+        if (VOLUME_EXTERNAL_PRIMARY.equalsIgnoreCase(volumeName)
                 && mIsStableUriEnabledForExternal) {
             return true;
         }
 
         // Check if flags are enabled for test for public volume
         if (!MediaStore.VOLUME_INTERNAL.equalsIgnoreCase(volumeName)
-                && !MediaStore.VOLUME_EXTERNAL_PRIMARY.equalsIgnoreCase(volumeName)
+                && !VOLUME_EXTERNAL_PRIMARY.equalsIgnoreCase(volumeName)
                 && mIsStableUrisEnabledForPublic) {
             return true;
         }
@@ -249,7 +299,7 @@ public class DatabaseBackupAndRecovery {
                         || mConfigStore.isStableUrisForInternalVolumeEnabled()
                         || SystemProperties.getBoolean(STABLE_URI_INTERNAL_PROPERTY,
                         /* defaultValue */ STABLE_URI_INTERNAL_PROPERTY_VALUE);
-            case MediaStore.VOLUME_EXTERNAL_PRIMARY:
+            case VOLUME_EXTERNAL_PRIMARY:
                 return mIsStableUriEnabledForExternal
                         || mConfigStore.isStableUrisForExternalVolumeEnabled()
                         || enableStableUrisForExternalPrimaryVolume()
@@ -290,7 +340,7 @@ public class DatabaseBackupAndRecovery {
         }
 
         final long startTime = SystemClock.elapsedRealtime();
-        int vol = MediaStore.VOLUME_EXTERNAL_PRIMARY.equalsIgnoreCase(volumeName)
+        int vol = VOLUME_EXTERNAL_PRIMARY.equalsIgnoreCase(volumeName)
                 ? MEDIA_PROVIDER_VOLUME_RECOVERY_REPORTED__VOLUME__EXTERNAL_PRIMARY
                 : MEDIA_PROVIDER_VOLUME_RECOVERY_REPORTED__VOLUME__PUBLIC;
         try {
@@ -301,9 +351,9 @@ public class DatabaseBackupAndRecovery {
             FuseDaemon fuseDaemonExternalPrimary = getFuseDaemonForFileWithWait(new File(
                     DatabaseBackupAndRecovery.EXTERNAL_PRIMARY_ROOT_PATH));
             Log.d(TAG, "Received db backup Fuse Daemon for: " + volumeName);
-            if (MediaStore.VOLUME_EXTERNAL_PRIMARY.equalsIgnoreCase(volumeName) && (
+            if (VOLUME_EXTERNAL_PRIMARY.equalsIgnoreCase(volumeName) && (
                     isStableUrisEnabled(MediaStore.VOLUME_INTERNAL) || isStableUrisEnabled(
-                            MediaStore.VOLUME_EXTERNAL_PRIMARY))) {
+                            VOLUME_EXTERNAL_PRIMARY))) {
                 // Setup internal and external volumes
                 MediaProviderStatsLog.write(
                         MediaProviderStatsLog.BACKUP_SETUP_STATUS_REPORTED,
@@ -348,16 +398,24 @@ public class DatabaseBackupAndRecovery {
             DatabaseHelper externalDatabaseHelper, CancellationSignal signal) {
         mLevelDbUpdateLock.lock();
         try {
-            setupVolumeDbBackupAndRecovery(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+            setupVolumeDbBackupAndRecovery(VOLUME_EXTERNAL_PRIMARY);
             Log.i(TAG, "Triggering database backup");
             backupInternalDatabase(internalDatabaseHelper, signal);
+            ensureLevelDbAtLatestVersion(VOLUME_INTERNAL, internalDatabaseHelper, signal);
+
             backupExternalDatabase(externalDatabaseHelper,
-                    MediaStore.VOLUME_EXTERNAL_PRIMARY, signal);
+                    VOLUME_EXTERNAL_PRIMARY, signal);
+            ensureLevelDbAtLatestVersion(VOLUME_EXTERNAL_PRIMARY, externalDatabaseHelper, signal);
+
+            backupDeletedFiles(externalDatabaseHelper, VOLUME_EXTERNAL_PRIMARY, signal);
 
             for (MediaVolume mediaVolume : mVolumeCache.getExternalVolumes()) {
                 if (mediaVolume.isPublicVolume()) {
                     setupVolumeDbBackupAndRecovery(mediaVolume.getName());
                     backupExternalDatabase(externalDatabaseHelper, mediaVolume.getName(), signal);
+                    ensureLevelDbAtLatestVersion(mediaVolume.getName(), externalDatabaseHelper,
+                            signal);
+                    backupDeletedFiles(externalDatabaseHelper, mediaVolume.getName(), signal);
                 }
             }
         } catch (Exception e) {
@@ -394,7 +452,7 @@ public class DatabaseBackupAndRecovery {
             return;
         }
 
-        if (!mSetupCompleteVolumes.contains(MediaStore.VOLUME_EXTERNAL_PRIMARY)) {
+        if (!mSetupCompleteVolumes.contains(VOLUME_EXTERNAL_PRIMARY)) {
             Log.w(TAG,
                 "Setup is not present for backup of internal and external primary volume.");
             return;
@@ -482,7 +540,7 @@ public class DatabaseBackupAndRecovery {
             Log.d(TAG, "Started to back up " + volumeName
                     + ", maxGeneration:" + maxGeneration);
             try (Cursor c = db.query(true, "files", QUERY_COLUMNS, selectionClause, null, null,
-                    null, MediaStore.MediaColumns.GENERATION_MODIFIED + " ASC", null, signal)) {
+                    null, MediaColumns.GENERATION_MODIFIED + " ASC", null, signal)) {
                 while (c.moveToNext()) {
                     if (signal != null && signal.isCanceled()) {
                         Log.i(TAG, "Received a cancellation signal during the DB "
@@ -511,6 +569,195 @@ public class DatabaseBackupAndRecovery {
         });
     }
 
+    /**
+     * Backs up records of deleted files from the SQLite database to LevelDB.
+     * This is called during idle maintenance.
+     *
+     * @param externalDbHelper Helper for external database.
+     * @param volumeName       The name of the volume to back up.
+     * @param signal           Cancellation signal.
+     */
+    private void backupDeletedFiles(DatabaseHelper externalDbHelper, String volumeName,
+            CancellationSignal signal) {
+        if (!Flags.enableDeletedFilesApi()) {
+            return;
+        }
+        if (MediaStore.VOLUME_INTERNAL.equalsIgnoreCase(volumeName)) {
+            return;
+        }
+        if (!isStableUrisEnabled(volumeName)) {
+            return;
+        }
+        if (externalDbHelper.isDatabaseRecovering()) {
+            return;
+        }
+        if (!mSetupCompleteVolumes.contains(volumeName)) {
+            return;
+        }
+
+        FuseDaemon fuseDaemon;
+        try {
+            fuseDaemon = getFuseDaemonForPath(getFuseFilePathFromVolumeName(volumeName));
+        } catch (Exception e) {
+            Log.e(TAG, "Error retrieving Fuse Daemon for deleted files backup", e);
+            return;
+        }
+
+        String instanceName = getDeletedFilesInstanceName(volumeName);
+        final String backupPath =
+                LOWER_FS_RECOVERY_DIRECTORY_PATH + "/" + LEVEL_DB_PREFIX + instanceName;
+
+        Optional<Long> lastBackedDeletedGenNum = getXattrOfLongValue(
+                backupPath, LAST_BACKEDUP_DELETED_GENERATION_XATTR_KEY);
+        long lastBackedDeletedGeneration = lastBackedDeletedGenNum.isPresent()
+                ? lastBackedDeletedGenNum.get() : 0;
+
+        final String selectionClause =
+                MediaStore.DeletedFiles.DeletedFilesColumns.DELETED_GENERATION
+                        + " >= " + lastBackedDeletedGeneration
+                        + " AND " + MediaStore.DeletedFiles.DeletedFilesColumns.VOLUME_NAME
+                        + " = ?";
+        final String[] selectionArgs = new String[]{volumeName};
+
+        externalDbHelper.runWithTransaction((db) -> {
+            long maxGeneration = lastBackedDeletedGeneration;
+            Log.i(TAG, "Started to back up deleted_files for volume: " + volumeName
+                    + ", maxGeneration:" + maxGeneration);
+            try (Cursor c = db.query(true, MediaStore.DeletedFiles.TABLE,
+                    new String[]{
+                            MediaStore.DeletedFiles.DeletedFilesColumns._ID,
+                            MediaStore.DeletedFiles.DeletedFilesColumns.MEDIA_TYPE,
+                            MediaStore.DeletedFiles.DeletedFilesColumns.DELETED_GENERATION,
+                            MediaStore.DeletedFiles.DeletedFilesColumns.VOLUME_NAME
+                    },
+                    selectionClause, selectionArgs, null, null,
+                    MediaStore.DeletedFiles.DeletedFilesColumns.DELETED_GENERATION + " ASC",
+                    null, signal)) {
+                while (c.moveToNext()) {
+                    if (signal != null && signal.isCanceled()) {
+                        break;
+                    }
+                    long generation = storeDeletedFileBackup(fuseDaemon, instanceName, c);
+                    maxGeneration = Math.max(maxGeneration, generation);
+                }
+                if (c.getCount() > 0) {
+                    setXattr(backupPath, LAST_BACKEDUP_DELETED_GENERATION_XATTR_KEY,
+                            String.valueOf(maxGeneration - 1));
+                }
+                Log.i(TAG,
+                        "Backed up " + c.getCount() + " deleted files for volume: " + volumeName);
+            } catch (Exception e) {
+                Log.e(TAG, "Failure in backing up deleted_files for volume: " + volumeName, e);
+            }
+            return null;
+        });
+    }
+
+    /**
+     * Backs up a single deleted file record to LevelDB.
+     *
+     * @param fuseDaemon   FuseDaemon for the volume.
+     * @param instanceName The name of the LevelDB instance.
+     * @param c            Cursor pointing to the deleted file record.
+     * @return The generation number of the backed up deleted file.
+     * @throws IOException if backup fails.
+     */
+    private long storeDeletedFileBackup(FuseDaemon fuseDaemon, String instanceName, Cursor c)
+            throws IOException {
+        long id = c.getLong(0);
+        int mediaType = c.getInt(1);
+        long generation = c.getLong(2);
+        String key = String.valueOf(id);
+        BackupDeletedFileRow row = new BackupDeletedFileRow(mediaType, generation);
+        fuseDaemon.backupVolumeDbData(instanceName, key, BackupDeletedFileRow.serialize(row));
+        return generation;
+    }
+
+    /**
+     * Recovers deleted files from LevelDB to SQLite database for a specific volume.
+     *
+     * @param db         The SQLite database to recover into.
+     * @param volumeName The name of the volume to recover.
+     * @return A set of IDs of files that were deleted during recovery.
+     */
+    private Set<Long> recoverDeletedFiles(SQLiteDatabase db, String volumeName) {
+        Set<Long> deletedIds = new HashSet<>();
+        if (!Flags.enableDeletedFilesApi() || !isStableUrisEnabled(volumeName)
+                || MediaStore.VOLUME_INTERNAL.equalsIgnoreCase(volumeName)) {
+            return deletedIds;
+        }
+
+        try {
+            String fuseFilePath = getFuseFilePathFromVolumeName(volumeName);
+            FuseDaemon fuseDaemon = getFuseDaemonForPath(fuseFilePath);
+            String instanceName = getDeletedFilesInstanceName(volumeName);
+
+            String lastReadValue = "";
+            while (true) {
+                String[] keys = fuseDaemon.readBackedUpFilePaths(
+                        instanceName, lastReadValue, LEVEL_DB_READ_LIMIT);
+                if (keys == null || keys.length == 0) {
+                    break;
+                }
+
+                for (String key : keys) {
+                    restoreDeletedFileFromBackup(db, fuseDaemon, instanceName, key, volumeName,
+                            deletedIds);
+                    lastReadValue = key;
+                }
+                if (keys.length < LEVEL_DB_READ_LIMIT) {
+                    break;
+                }
+            }
+            Log.i(TAG, "Recovered deleted_files");
+        } catch (Exception e) {
+            Log.e(TAG, "Failure in recovering deleted_files", e);
+        }
+        return deletedIds;
+    }
+
+    /**
+     * Recovers a single deleted file record from LevelDB to SQLite database.
+     *
+     * @param db           The SQLite database to recover into.
+     * @param fuseDaemon   FuseDaemon to read from LevelDB.
+     * @param instanceName The name of the LevelDB instance.
+     * @param key          The key of the record to recover.
+     * @param volumeName   The name of the volume to recover.
+     * @param deletedIds   The set to populate with deleted file IDs.
+     */
+    private void restoreDeletedFileFromBackup(SQLiteDatabase db, FuseDaemon fuseDaemon,
+            String instanceName, String key, String volumeName, Set<Long> deletedIds) {
+        try {
+            String value = fuseDaemon.readFromLevelDb(instanceName, key);
+            BackupDeletedFileRow row = BackupDeletedFileRow.deserialize(value);
+            if (row != null) {
+                long id = Long.parseLong(key);
+
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.DeletedFiles.DeletedFilesColumns._ID, id);
+                values.put(MediaStore.DeletedFiles.DeletedFilesColumns.MEDIA_TYPE,
+                        row.getMediaType());
+                values.put(MediaStore.DeletedFiles.DeletedFilesColumns.VOLUME_NAME,
+                        volumeName);
+                values.put(
+                        MediaStore.DeletedFiles.DeletedFilesColumns.DELETED_GENERATION,
+                        row.getDeletedGeneration());
+
+                db.insertWithOnConflict(MediaStore.DeletedFiles.TABLE,
+                        null, values,
+                        SQLiteDatabase.CONFLICT_REPLACE);
+
+                // Remove files that were deleted but reappeared due to rollback.
+                db.delete(MediaStore.Files.TABLE, MediaStore.Files.FileColumns._ID + "=?",
+                        new String[]{String.valueOf(id)});
+                deletedIds.add(id);
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Failure in recovering deleted_file for key: " + key, e);
+        }
+    }
+
     private void backupDataValues(FuseDaemon fuseDaemon, Cursor c) throws IOException {
         backupDataValues(fuseDaemon, null, c);
     }
@@ -526,9 +773,11 @@ public class DatabaseBackupAndRecovery {
         final int userId = c.getInt(6);
         final String dateExpires = c.getString(7);
         final String ownerPackageName = c.getString(8);
+        final long generation_modified = c.getLong(9);
         final String volumeName = c.getString(10);
         BackupIdRow backupIdRow = createBackupIdRow(externalPrimaryFuseDaemon, id, mediaType,
-                isFavorite, isPending, isTrashed, userId, dateExpires, ownerPackageName);
+                isFavorite, isPending, isTrashed, userId, dateExpires, ownerPackageName,
+                generation_modified);
         if (isInternalOrExternalPrimary(volumeName)) {
             externalPrimaryFuseDaemon.backupVolumeDbData(volumeName, data,
                     BackupIdRow.serialize(backupIdRow));
@@ -540,11 +789,24 @@ public class DatabaseBackupAndRecovery {
     }
 
     void deleteBackupForVolume(String volumeName) {
-        File dbFilePath = new File(
-                String.format(Locale.ROOT, "%s/%s.db", LOWER_FS_RECOVERY_DIRECTORY_PATH,
+        File levelDbPath = new File(
+                String.format(Locale.ROOT, "%s/%s", LOWER_FS_RECOVERY_DIRECTORY_PATH,
                         LEVEL_DB_PREFIX + volumeName));
-        if (dbFilePath.exists()) {
-            dbFilePath.delete();
+        if (levelDbPath.exists() && levelDbPath.isDirectory()) {
+            FileUtils.deleteContents(levelDbPath);
+            levelDbPath.delete();
+        }
+
+        deleteDeletedFilesBackupForVolume(volumeName);
+    }
+
+    private void deleteDeletedFilesBackupForVolume(String volumeName) {
+        File deletedFilesLevelDbPath = new File(
+                String.format(Locale.ROOT, "%s/%s", LOWER_FS_RECOVERY_DIRECTORY_PATH,
+                        LEVEL_DB_PREFIX + LEVELDB_DELETED_FILES_PREFIX + volumeName));
+        if (deletedFilesLevelDbPath.exists() && deletedFilesLevelDbPath.isDirectory()) {
+            FileUtils.deleteContents(deletedFilesLevelDbPath);
+            deletedFilesLevelDbPath.delete();
         }
     }
 
@@ -580,6 +842,115 @@ public class DatabaseBackupAndRecovery {
         }
     }
 
+    void updateNextGenerationNumber(SQLiteDatabase db) {
+        if (!isNextGenerationFlagEnabled()) {
+            Log.v(TAG, "Flag enable_next_generation_number not enabled.");
+            return;
+        }
+
+        long currentGenerationNumber = getGeneration(db);
+        Optional<Long> nextGenerationNumberFromBackup =
+                getNextGenerationNumberFromBackup();
+        if (nextGenerationNumberFromBackup.isPresent()
+                && nextGenerationNumberFromBackup.get() >= currentGenerationNumber) {
+            return;
+        }
+
+        long nextGenerationNumberForBackup = currentGenerationNumber + NEXT_GEN_BACKUP_FREQUENCY;
+        boolean shouldUpdateCache =
+                backupNextGenerationNumberInLevelDb(nextGenerationNumberForBackup);
+        if (shouldUpdateCache) {
+            mNextGenerationNumberBackup.set(nextGenerationNumberForBackup);
+        }
+    }
+
+    private boolean backupNextGenerationNumberInLevelDb(long nextGenerationNumber) {
+        boolean shouldUpdateCache = true;
+        try {
+            FuseDaemon daemon = getFuseDaemonForPath(getFuseFilePathFromVolumeName(
+                    MediaStore.VOLUME_EXTERNAL_PRIMARY));
+            daemon.backupNextGenerationNumber(MediaStore.VOLUME_EXTERNAL_PRIMARY,
+                    String.valueOf(nextGenerationNumber));
+            Log.v(TAG, "Backed up next generation number " + nextGenerationNumber
+                    + " for volume " + MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        } catch (Exception ex) {
+            Log.e(TAG, "Failed to update next generation number.", ex);
+            shouldUpdateCache = false;
+        }
+        return shouldUpdateCache;
+    }
+
+    void updateNextGenerationNumberInExternalDb(SQLiteDatabase db) {
+        if (!isNextGenerationFlagEnabled()) {
+            Log.v(TAG, "Not updating generation number in SQLite as "
+                    + "enable_next_generation_number is not enabled.");
+            return;
+        }
+
+        Optional<Long> nextGenerationNumberFromBackup =
+                getNextGenerationNumberFromBackup();
+
+        long nextGenerationNumber;
+        if (nextGenerationNumberFromBackup.isPresent()) {
+            nextGenerationNumber = nextGenerationNumberFromBackup.get() + NEXT_GEN_BACKUP_FREQUENCY;
+        } else {
+            Log.v(TAG, "First time scenario, when we do not have next generation saved. "
+                    + "Incrementing current generation by a large number.");
+            nextGenerationNumber = getGeneration(db) + NEXT_GEN_NUM_INCREMENT;
+        }
+
+        setGenerationNumberInExternalDb(db, nextGenerationNumber);
+    }
+
+    private static void setGenerationNumberInExternalDb(SQLiteDatabase db,
+            long nextGenerationNumber) {
+        db.execSQL(String.format(Locale.ROOT, "UPDATE local_metadata SET generation=%d",
+                nextGenerationNumber));
+        Log.i(TAG, "Generation number set to " + nextGenerationNumber + " in external.db");
+    }
+
+    private Optional<Long> getNextGenerationNumberFromBackup() {
+        if (!isNextGenerationFlagEnabled()) {
+            Log.v(TAG, "Flag enable_next_generation_number not enabled.");
+            return Optional.empty();
+        }
+
+        if (mNextGenerationNumberBackup.get() != INVALID_GENERATION_NUMBER) {
+            return Optional.of(mNextGenerationNumberBackup.get());
+        }
+
+        Optional<Long> nextGenerationNumberSavedInLevelDb =
+                readNextGenerationNumberFromLevelDb();
+
+        if (nextGenerationNumberSavedInLevelDb.isPresent()) {
+            mNextGenerationNumberBackup.set(nextGenerationNumberSavedInLevelDb.get());
+        }
+
+        return nextGenerationNumberSavedInLevelDb;
+    }
+
+    private Optional<Long> readNextGenerationNumberFromLevelDb() {
+        try {
+            FuseDaemon daemon = getFuseDaemonForPath(getFuseFilePathFromVolumeName(
+                    MediaStore.VOLUME_EXTERNAL_PRIMARY));
+            String value = daemon.readNextGenerationNumber(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+            Log.v(TAG, "Got backed up next generation number " + value + " for volume "
+                    + MediaStore.VOLUME_EXTERNAL_PRIMARY);
+            return (value != null) ? Optional.of(Long.parseLong(value)) : Optional.empty();
+        } catch (Exception ex) {
+            Log.e(TAG, "Failed to get next generation number.", ex);
+            return Optional.empty();
+        }
+    }
+
+    public static boolean isNextGenerationFlagEnabled() {
+        return Flags.enableNextGenerationNumber();
+    }
+
+    public static boolean isGenerationNumberRecoveryFlagEnabled() {
+        return Flags.enableGenerationNumberRecovery();
+    }
+
     private long getLastBackedGenerationNumber(String backupPath) {
         // Read last backed up generation number
         Optional<Long> lastBackedUpGenNum = getXattrOfLongValue(
@@ -591,6 +962,153 @@ public class DatabaseBackupAndRecovery {
                     + lastBackedGenerationNumber);
         }
         return lastBackedGenerationNumber;
+    }
+
+    long getVersionFromLevelDb(String volumeName) {
+        try {
+            FuseDaemon daemon = getFuseDaemonForFileWithWait(
+                    new File(getFuseFilePathFromVolumeName(volumeName)));
+            String value = daemon.readLevelDbVersion(volumeName);
+            return (value != null) ? Long.parseLong(value) : DEFAULT_LEVEL_DB_VERSION;
+        } catch (Exception ex) {
+            Log.e(TAG, "Failed to get leveldb version", ex);
+            throw new IllegalStateException("Failed to get leveldb version");
+        }
+    }
+
+    void saveVersionInLevelDb(String volumeName, long version) {
+        try {
+            long existingVersion = getVersionFromLevelDb(volumeName);
+            if (existingVersion >= version) {
+                return;
+            }
+            FuseDaemon daemon = getFuseDaemonForFileWithWait(
+                    new File(getFuseFilePathFromVolumeName(volumeName)));
+            daemon.saveLevelDbVersion(volumeName, String.valueOf(version));
+        } catch (Exception ex) {
+            Log.i(TAG, "Failed to update leveldb version.", ex);
+        }
+    }
+
+    /**
+     * Ensures that level db is at latest version. If not at latest version, applies necessary
+     * changes and updates version of level db to latest version.
+     * <p>
+     * For level db version < 2, it adds generation number to all backed up values in level db.
+     */
+    public void ensureLevelDbAtLatestVersion(String volumeName, DatabaseHelper databaseHelper,
+            CancellationSignal signal) {
+        if (!isGenerationNumberRecoveryFlagEnabled()) {
+            return;
+        }
+
+        if (VOLUME_INTERNAL.equals(volumeName) &&
+                !mSetupCompleteVolumes.contains(VOLUME_EXTERNAL_PRIMARY)) {
+            Log.v(TAG, "Unable to ensure level db at latest version for internal volume as "
+                    + "external_primary is not set up");
+            return;
+        } else if (!mSetupCompleteVolumes.contains(volumeName)) {
+            Log.v(TAG, "Unable to ensure level db at latest version as volume: "
+                    + volumeName + " not set up");
+            return;
+        }
+
+        long versionSavedInLevelDb;
+        try {
+            versionSavedInLevelDb = getVersionFromLevelDb(volumeName);
+        } catch (IllegalStateException ex) {
+            Log.e(TAG, "Could not update level db to latest version.", ex);
+            return;
+        }
+
+        if (versionSavedInLevelDb == LATEST_LEVEL_DB_VERSION) {
+            Log.v(TAG, "Level Db is at latest version. No action needed.");
+            return;
+        }
+
+        try {
+            updateLevelDbToLatestVersion(databaseHelper, volumeName, versionSavedInLevelDb, signal);
+            saveVersionInLevelDb(volumeName, LATEST_LEVEL_DB_VERSION);
+        } catch (Exception ex) {
+            Log.e(TAG, "Failed to update level db to latest version", ex);
+        }
+    }
+
+    private void updateLevelDbToLatestVersion(DatabaseHelper databaseHelper, String volumeName,
+            long currentVersionInLevelDb, CancellationSignal cancellationSignal) throws Exception {
+        if (cancellationSignal != null && cancellationSignal.isCanceled()) {
+            return;
+        }
+
+        final String fuseFilePath = getFuseFilePathFromVolumeName(volumeName);
+        getFuseDaemonForFileWithWait(new File(fuseFilePath));
+
+        if (!isBackupPresent(volumeName)) {
+            throw new FileNotFoundException("Backup file not found for " + volumeName);
+        }
+
+        try {
+            if (VOLUME_INTERNAL.equals(volumeName)) {
+                waitForVolumeToBeAttached(VOLUME_EXTERNAL_PRIMARY);
+            } else {
+                waitForVolumeToBeAttached(volumeName);
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("Volume not attached in given time. "
+                    + "Cannot update level db to latest version.", e);
+        }
+
+        Map<Long, Long> idVsGenerationModified = new HashMap<>();
+        if (currentVersionInLevelDb < 2) {
+            // This map is to be used for backfilling generation number
+            idVsGenerationModified = databaseHelper
+                    .runWithoutTransaction(DatabaseBackupAndRecovery::getIdToGenerationMap);
+        }
+
+        String[] backedUpFilePaths;
+        String lastReadValue = "";
+        while (true) {
+            if (cancellationSignal != null && cancellationSignal.isCanceled()) {
+                return;
+            }
+
+            backedUpFilePaths = readBackedUpFilePaths(volumeName, lastReadValue,
+                    LEVEL_DB_READ_LIMIT);
+            if (backedUpFilePaths == null || backedUpFilePaths.length == 0) {
+                break;
+            }
+
+            for (String filePath : backedUpFilePaths) {
+                Optional<BackupIdRow> fileRow = readDataFromBackup(volumeName, filePath);
+                if (fileRow.isPresent() && !fileRow.get().getIsDirty()) {
+                    BackupIdRow backupIdRow = fileRow.get();
+                    long id = backupIdRow.getId();
+                    if (currentVersionInLevelDb < 2) {
+                        if (idVsGenerationModified.containsKey(id)) {
+                            Long genModified = idVsGenerationModified.get(id);
+                            backupIdRow.setGenerationModified(genModified);
+                        }
+                    }
+
+                    // add other changes for level db version here
+                    backupRowInLevelDb(volumeName, filePath, backupIdRow);
+                }
+            }
+
+            // Read less rows than expected
+            if (backedUpFilePaths.length < LEVEL_DB_READ_LIMIT) {
+                break;
+            }
+            lastReadValue = backedUpFilePaths[backedUpFilePaths.length - 1];
+        }
+    }
+
+    void backupRowInLevelDb(String volumeName, String filePath, BackupIdRow newRow)
+            throws TimeoutException, IOException {
+        FuseDaemon fuseDaemon = getFuseDaemonForFileWithWait(new File(
+                getFuseFilePathFromVolumeName(volumeName)));
+        fuseDaemon.backupVolumeDbData(volumeName, filePath,
+                BackupIdRow.serialize(newRow));
     }
 
     @NonNull
@@ -634,18 +1152,74 @@ public class DatabaseBackupAndRecovery {
         }
     }
 
+    /**
+     * Backs up a single deleted file record to LevelDB in real-time.
+     *
+     * @param databaseHelper DatabaseHelper for the volume.
+     * @param deletedRow     The FileRow object representing the deleted file.
+     * @param generation     The generation number at the time of deletion.
+     */
+    void backupDeletedFileData(DatabaseHelper databaseHelper, FileRow deletedRow, long generation) {
+        if (!Flags.enableDeletedFilesApi()
+                || !databaseHelper.isExternal()
+                || !isBackupUpdateAllowed(databaseHelper, deletedRow.getVolumeName())) {
+            return;
+        }
+
+        mLevelDbUpdateLock.lock();
+        try {
+            String volumeName = deletedRow.getVolumeName();
+            String key = String.valueOf(deletedRow.getId());
+            BackupDeletedFileRow row = new BackupDeletedFileRow(deletedRow.getMediaType(),
+                    generation);
+
+            String instanceName = getDeletedFilesInstanceName(volumeName);
+            getFuseDaemonForPath(getFuseFilePathFromVolumeName(volumeName))
+                    .backupVolumeDbData(instanceName, key, BackupDeletedFileRow.serialize(row));
+        } catch (Exception e) {
+            Log.e(TAG, "Error backing up deleted file data", e);
+        } finally {
+            mLevelDbUpdateLock.unlock();
+        }
+    }
+
+    /**
+     * Removes a deleted file record from LevelDB in real-time.
+     */
+    void removeDeletedFileFromBackup(DatabaseHelper databaseHelper, FileRow insertedRow) {
+        if (!Flags.enableDeletedFilesApi()
+                || !databaseHelper.isExternal()
+                || !isBackupUpdateAllowed(databaseHelper, insertedRow.getVolumeName())) {
+            return;
+        }
+
+        mLevelDbUpdateLock.lock();
+        try {
+            String volumeName = insertedRow.getVolumeName();
+            String key = String.valueOf(insertedRow.getId());
+            String instanceName = getDeletedFilesInstanceName(volumeName);
+
+            getFuseDaemonForPath(getFuseFilePathFromVolumeName(volumeName))
+                    .deleteVolumeDbData(instanceName, key);
+        } catch (Exception e) {
+            Log.e(TAG, "Error removing deleted file data from backup", e);
+        } finally {
+            mLevelDbUpdateLock.unlock();
+        }
+    }
+
     private BackupIdRow createBackupIdRow(FuseDaemon fuseDaemon, FileRow insertedRow)
             throws IOException {
         return createBackupIdRow(fuseDaemon, insertedRow.getId(), insertedRow.getMediaType(),
                 insertedRow.isFavorite(), insertedRow.isPending(), insertedRow.isTrashed(),
                 insertedRow.getUserId(), insertedRow.getDateExpires(),
-                insertedRow.getOwnerPackageName());
+                insertedRow.getOwnerPackageName(), insertedRow.getGenerationModified());
     }
 
     private BackupIdRow createBackupIdRow(FuseDaemon fuseDaemon, long id, int mediaType,
             boolean isFavorite,
             boolean isPending, boolean isTrashed, int userId, String dateExpires,
-            String ownerPackageName) throws IOException {
+            String ownerPackageName, long generationModified) throws IOException {
         BackupIdRow.Builder builder = BackupIdRow.newBuilder(id);
         builder.setMediaType(mediaType);
         builder.setIsFavorite(isFavorite ? 1 : 0);
@@ -653,6 +1227,7 @@ public class DatabaseBackupAndRecovery {
         builder.setIsTrashed(isTrashed ? 1 : 0);
         builder.setUserId(userId);
         builder.setDateExpires(dateExpires);
+        builder.setGenerationModified(generationModified);
         // We set owner package id instead of owner package name in the backup. When an
         // application is uninstalled, all media rows corresponding to it will be orphaned and
         // would have owner package name as null. This should not change if application is
@@ -732,9 +1307,9 @@ public class DatabaseBackupAndRecovery {
 
     void removeOwnerIdToPackageRelation(String packageName, int userId) {
         if (Strings.isNullOrEmpty(packageName) || packageName.equalsIgnoreCase("null")
-                || !isStableUrisEnabled(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                || !isStableUrisEnabled(VOLUME_EXTERNAL_PRIMARY)
                 || !new File(OWNER_RELATION_LOWER_FS_BACKUP_PATH).exists()
-                || !mSetupCompleteVolumes.contains(MediaStore.VOLUME_EXTERNAL_PRIMARY)) {
+                || !mSetupCompleteVolumes.contains(VOLUME_EXTERNAL_PRIMARY)) {
             return;
         }
 
@@ -786,7 +1361,11 @@ public class DatabaseBackupAndRecovery {
             return true;
         }
         return MediaStore.VOLUME_INTERNAL.equalsIgnoreCase(volumeName)
-                || MediaStore.VOLUME_EXTERNAL_PRIMARY.equalsIgnoreCase(volumeName);
+                || VOLUME_EXTERNAL_PRIMARY.equalsIgnoreCase(volumeName);
+    }
+
+    private String getDeletedFilesInstanceName(String volumeName) {
+        return LEVELDB_DELETED_FILES_PREFIX + volumeName;
     }
 
     private void updateNextRowIdForInternal(DatabaseHelper helper, long id) {
@@ -995,12 +1574,11 @@ public class DatabaseBackupAndRecovery {
         try {
             File recoveryDir = new File(LOWER_FS_RECOVERY_DIRECTORY_PATH);
             for (File levelDbFile : recoveryDir.listFiles()) {
-                if (!(LEVEL_DB_PREFIX + MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                        .equalsIgnoreCase(levelDbFile.getName())
-                        && !(LEVEL_DB_PREFIX + MediaStore.VOLUME_INTERNAL)
-                        .equalsIgnoreCase(levelDbFile.getName())
-                        && !(OWNERSHIP_TABLE_NAME
-                        .equalsIgnoreCase(levelDbFile.getName()))) {
+                if (!LEVELDB_EXTERNAL_PRIMARY_DIRECTORY_NAME.equalsIgnoreCase(levelDbFile.getName())
+                        && !LEVELDB_INTERNAL_DIRECTORY_NAME.equalsIgnoreCase(levelDbFile.getName())
+                        && !LEVELDB_OWNERSHIP_DIRECTORY_NAME.equalsIgnoreCase(levelDbFile.getName())
+                        && !levelDbFile.getName().startsWith(
+                        LEVEL_DB_PREFIX + LEVELDB_DELETED_FILES_PREFIX)) {
                     setXattr(levelDbFile.getAbsolutePath(), PUBLIC_VOLUME_RECOVERY_FLAG_XATTR_KEY,
                             String.valueOf(true));
                 }
@@ -1025,10 +1603,11 @@ public class DatabaseBackupAndRecovery {
         removeXattr(filePath, PUBLIC_VOLUME_RECOVERY_FLAG_XATTR_KEY);
     }
 
-    void recoverData(SQLiteDatabase db, String volumeName) throws Exception {
+    void recoverData(SQLiteDatabase db, String volumeName, boolean isExternalDb) throws Exception {
         long rowsRecovered = 0, dirtyRowsCount = 0, insertionFailuresCount = 0,
                 totalLevelDbRows = 0;
         final long startTime = SystemClock.elapsedRealtime();
+        boolean generationNumberUpdatedInExternalDb = false;
         try {
             final String fuseFilePath = getFuseFilePathFromVolumeName(volumeName);
             // Wait for external primary to be attached as we use same thread for internal volume.
@@ -1040,12 +1619,20 @@ public class DatabaseBackupAndRecovery {
 
             Log.d(TAG, "Backup is present for " + volumeName);
             try {
-                waitForVolumeToBeAttached(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+                waitForVolumeToBeAttached(VOLUME_EXTERNAL_PRIMARY);
             } catch (Exception e) {
                 throw new IllegalStateException(
                         "Volume not attached in given time. Cannot recover data.", e);
             }
 
+            if (isExternalDb && VOLUME_EXTERNAL_PRIMARY.equalsIgnoreCase(volumeName)) {
+                updateNextGenerationNumberInExternalDb(db);
+                generationNumberUpdatedInExternalDb = true;
+            }
+
+            Set<Long> deletedFileIds = recoverDeletedFiles(db, volumeName);
+
+            Map<Long, Long> idVsGenerationModified = getIdToGenerationMap(db);
             String[] backedUpFilePaths;
             String lastReadValue = "";
             while (true) {
@@ -1066,7 +1653,8 @@ public class DatabaseBackupAndRecovery {
                             continue;
                         }
 
-                        if (insertDataInDatabase(db, fileRow.get(), filePath, volumeName)) {
+                        if (skipInsertion(fileRow.get(), idVsGenerationModified, deletedFileIds)
+                                || insertDataInDatabase(db, fileRow.get(), filePath, volumeName)) {
                             rowsRecovered++;
                         } else {
                             insertionFailuresCount++;
@@ -1118,7 +1706,65 @@ public class DatabaseBackupAndRecovery {
                     totalLevelDbRows, insertionFailuresCount,
                     MEDIA_PROVIDER_VOLUME_RECOVERY_REPORTED__STATUS__OTHER_ERROR);
             throw e;
+        } finally {
+            if (!generationNumberUpdatedInExternalDb && isNextGenerationFlagEnabled()
+                    && isExternalDb && VOLUME_EXTERNAL_PRIMARY.equalsIgnoreCase(volumeName)) {
+                long nextGenerationNumber = getGeneration(db) + NEXT_GEN_NUM_INCREMENT;
+                setGenerationNumberInExternalDb(db, nextGenerationNumber);
+            }
         }
+    }
+
+    private static boolean skipInsertion(BackupIdRow row, Map<Long, Long> idVsGenerationModified,
+            Set<Long> deletedFileIds) {
+        if (deletedFileIds.contains(row.getId())) {
+            return true;
+        }
+
+        if (!isGenerationNumberRecoveryFlagEnabled()) {
+            return false;
+        }
+
+        return idVsGenerationModified.containsKey(row.getId())
+                && row.getGenerationModified() == idVsGenerationModified.get(row.getId());
+    }
+
+    private static Map<Long, Long> getIdToGenerationMap(SQLiteDatabase db) {
+        if (!isGenerationNumberRecoveryFlagEnabled()) {
+            return new HashMap<>();
+        }
+
+        Map<Long, Long> resultMap = new HashMap<>();
+
+        long lastId = -1;
+        String selection = MediaColumns._ID +  " > ?";
+        String[] projection = new String[]{MediaColumns._ID,
+                MediaColumns.GENERATION_MODIFIED};
+        String sortOrder = MediaColumns._ID + " ASC";
+
+        boolean hasMoreResults = true;
+        while (hasMoreResults) {
+            try (Cursor c = db.query(
+                    /* table    */ MediaStore.Files.TABLE,
+                    /* columns  */ projection,
+                    /* selection*/ selection,
+                    /* args     */ new String[]{String.valueOf(lastId)},
+                    /* groupBy  */ null,
+                    /* having   */ null,
+                    /* orderBy  */ sortOrder,
+                    /* limit    */ String.valueOf(SQL_DB_READ_LIMIT))) {
+                while (c.moveToNext()) {
+                    long id = c.getLong(0), generationModified = c.getLong(1);
+                    resultMap.put(id, generationModified);
+                    lastId = id;
+                }
+                if (c.getCount() < SQL_DB_READ_LIMIT) {
+                    hasMoreResults = false;
+                }
+            }
+        }
+
+        return resultMap;
     }
 
     void resetLastBackedUpGenerationNumber(String volumeName) {
@@ -1131,10 +1777,10 @@ public class DatabaseBackupAndRecovery {
     boolean isBackupPresent(String volumeName) {
         if (MediaStore.VOLUME_INTERNAL.equalsIgnoreCase(volumeName)) {
             return new File(INTERNAL_VOLUME_LOWER_FS_BACKUP_PATH).exists();
-        } else if (MediaStore.VOLUME_EXTERNAL_PRIMARY.equalsIgnoreCase(volumeName)) {
+        } else if (VOLUME_EXTERNAL_PRIMARY.equalsIgnoreCase(volumeName)) {
             return new File(EXTERNAL_PRIMARY_VOLUME_LOWER_FS_BACKUP_PATH).exists();
         } else if (!Strings.isNullOrEmpty(volumeName)) {
-            return new File(LOWER_FS_RECOVERY_DIRECTORY_PATH + "/leveldb-" + volumeName)
+            return new File(LOWER_FS_RECOVERY_DIRECTORY_PATH + "/" + LEVEL_DB_PREFIX + volumeName)
                     .exists();
         }
 
@@ -1169,7 +1815,7 @@ public class DatabaseBackupAndRecovery {
     void setStableUrisGlobalFlag(String volumeName, boolean isEnabled) {
         if (MediaStore.VOLUME_INTERNAL.equalsIgnoreCase(volumeName)) {
             mIsStableUriEnabledForInternal = isEnabled;
-        } else if (MediaStore.VOLUME_EXTERNAL_PRIMARY.equalsIgnoreCase(volumeName)) {
+        } else if (VOLUME_EXTERNAL_PRIMARY.equalsIgnoreCase(volumeName)) {
             mIsStableUriEnabledForExternal = isEnabled;
         } else {
             mIsStableUrisEnabledForPublic = isEnabled;
@@ -1179,14 +1825,14 @@ public class DatabaseBackupAndRecovery {
     private int getVolumeNameForStatsLog(String volumeName) {
         if (volumeName.equalsIgnoreCase(MediaStore.VOLUME_INTERNAL)) {
             return MEDIA_PROVIDER_VOLUME_RECOVERY_REPORTED__VOLUME__INTERNAL;
-        } else if (volumeName.equalsIgnoreCase(MediaStore.VOLUME_EXTERNAL_PRIMARY)) {
+        } else if (volumeName.equalsIgnoreCase(VOLUME_EXTERNAL_PRIMARY)) {
             return MEDIA_PROVIDER_VOLUME_RECOVERY_REPORTED__VOLUME__EXTERNAL_PRIMARY;
         }
 
         return MEDIA_PROVIDER_VOLUME_RECOVERY_REPORTED__VOLUME__PUBLIC;
     }
 
-    private static String getFuseFilePathFromVolumeName(String volumeName) {
+    static String getFuseFilePathFromVolumeName(String volumeName) {
         if (Strings.isNullOrEmpty(volumeName)) {
             // Returning EXTERNAL_PRIMARY_ROOT_PATH to avoid any regressions
             Log.e(TAG, "Trying to get a Fuse Daemon for volume name = " + volumeName);
@@ -1194,7 +1840,7 @@ public class DatabaseBackupAndRecovery {
         }
         switch (volumeName) {
             case MediaStore.VOLUME_INTERNAL:
-            case MediaStore.VOLUME_EXTERNAL_PRIMARY:
+            case VOLUME_EXTERNAL_PRIMARY:
                 return EXTERNAL_PRIMARY_ROOT_PATH;
             default:
                 return "/storage/" + volumeName.toUpperCase(Locale.ROOT);
@@ -1299,14 +1945,14 @@ public class DatabaseBackupAndRecovery {
      */
     void removeRecoveryDataExceptValidUsers(List<String> validUsers) {
         List<String> xattrList = listXattr(DATA_MEDIA_XATTR_DIRECTORY_PATH);
-        Log.i(TAG, "Xattr list is " + xattrList);
+        Log.v(TAG, "Xattr list is " + xattrList);
         if (xattrList.isEmpty()) {
             return;
         }
 
-        Log.i(TAG, "Valid users list is " + validUsers);
+        Log.v(TAG, "Valid users list is " + validUsers);
         List<String> invalidUsers = getInvalidUsersList(xattrList, validUsers);
-        Log.i(TAG, "Invalid users list is " + invalidUsers);
+        Log.v(TAG, "Invalid users list is " + invalidUsers);
         for (String userIdToBeRemoved : invalidUsers) {
             if (userIdToBeRemoved != null && !userIdToBeRemoved.trim().isEmpty()) {
                 removeRecoveryDataForUserId(Integer.parseInt(userIdToBeRemoved));
@@ -1368,6 +2014,54 @@ public class DatabaseBackupAndRecovery {
             Log.v(TAG,
                     "Removed leveldb connections from in memory setup cache for volume:"
                             + volumeName);
+        }
+    }
+
+    public void deleteLevelDbBackupForStaleVolumes(DatabaseHelper databaseHelper,
+            CancellationSignal signal) {
+        Set<String> publicLevelDbVolumes = new HashSet<>();
+        File recoveryDir = new File(LOWER_FS_RECOVERY_DIRECTORY_PATH);
+        File[] files = recoveryDir.listFiles();
+        if (files == null) {
+            return ;
+        }
+
+        for (File file : files) {
+            String fileName = file.getName();
+            // Check if the directory follows the leveldb-<volumename> pattern
+            // and exclude the internal, external primary and ownership db.
+            if (fileName.startsWith(LEVEL_DB_PREFIX)
+                    && !fileName.equalsIgnoreCase(LEVELDB_INTERNAL_DIRECTORY_NAME)
+                    && !fileName.equalsIgnoreCase(LEVELDB_EXTERNAL_PRIMARY_DIRECTORY_NAME)
+                    && !fileName.equalsIgnoreCase(LEVELDB_OWNERSHIP_DIRECTORY_NAME)) {
+
+                String volumeName = fileName.substring(LEVEL_DB_PREFIX.length());
+                // If it is a deleted files backup directory, extract the base volume name.
+                if (volumeName.startsWith(LEVELDB_DELETED_FILES_PREFIX)) {
+                    volumeName = volumeName.substring(LEVELDB_DELETED_FILES_PREFIX.length());
+                }
+
+                if (!volumeName.equalsIgnoreCase(VOLUME_EXTERNAL_PRIMARY)) {
+                    publicLevelDbVolumes.add(volumeName);
+                }
+            }
+        }
+
+        databaseHelper.runWithTransaction((db) -> {
+            try (Cursor c = db.query(/* distinct */true, /* table */"files",
+                    new String[]{MediaColumns.VOLUME_NAME},
+                    null, null, null, null, null, null, signal)) {
+                while (c.moveToNext()) {
+                    publicLevelDbVolumes.remove(c.getString(0));
+                }
+            }
+            return null;
+        });
+
+        if (!publicLevelDbVolumes.isEmpty()) {
+            for (String volume : publicLevelDbVolumes) {
+                deleteBackupForVolume(volume);
+            }
         }
     }
 }

@@ -35,11 +35,14 @@ const val SEARCH_SUGGESTIONS_PATH_SEGMENT = "search_suggestions"
 const val CATEGORIES_PATH_SEGMENT = "categories"
 const val MEDIA_SETS_PATH_SEGMENT = "media_sets"
 const val PAGE_KEY_PATH_SEGMENT = "page_key"
+const val PAGE_KEY_LIST_PATH_SEGMENT = "page_key_list"
 const val MEDIA_SET_CONTENTS_PATH_SEGMENT = "media_set_contents"
 const val ITEMS_PER_MONTH_PATH_SEGMENT = "monthly_aggregate"
 
 const val PICKER_SEGMENT = "picker"
+const val PICKER_GET_CONTENT_SEGMENT = "picker_get_content"
 const val PICKER_TRANSCODED_SEGMENT = "picker_transcoded"
+const val SELECTED_CLOUD_PROVIDER_PATH_SEGMENT = "selected_cloud_provider"
 
 private val pickerUri: Uri =
     Uri.Builder()
@@ -67,6 +70,15 @@ val AVAILABLE_PROVIDERS_CHANGE_NOTIFICATION_URI: Uri =
             appendPath(AVAILABLE_PROVIDERS_PATH_SEGMENT)
             appendPath(UPDATE_PATH_SEGMENT)
         }
+        .build()
+
+/**
+ * URI that receives [ContentProvider] change notifications for updates to currently selected cloud
+ * media provider.
+ */
+val SELECTED_CLOUD_PROVIDER_CHANGE_NOTIFICATION_URI: Uri =
+    AVAILABLE_PROVIDERS_CHANGE_NOTIFICATION_URI.buildUpon()
+        .apply { appendPath(SELECTED_CLOUD_PROVIDER_PATH_SEGMENT) }
         .build()
 
 /** URI for media metadata. */
@@ -120,6 +132,16 @@ val MEDIA_PAGE_KEY_URI: Uri =
         .apply {
             appendPath(MEDIA_PATH_SEGMENT)
             appendPath(PAGE_KEY_PATH_SEGMENT)
+        }
+        .build()
+
+/** URI for media page key list metadata. */
+val MEDIA_PAGE_KEY_LIST_URI: Uri =
+    pickerUri
+        .buildUpon()
+        .apply {
+            appendPath(MEDIA_PATH_SEGMENT)
+            appendPath(PAGE_KEY_LIST_PATH_SEGMENT)
         }
         .build()
 

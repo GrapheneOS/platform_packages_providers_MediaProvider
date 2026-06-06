@@ -1,0 +1,31 @@
+######################################
+# Android Signature README
+######################################
+
+Note: The Signature app is bundled in the MediaProvider apex.
+
+######################################
+# To install for development / testing:
+######################################
+
+Signature is bundled in the MediaProvider apex, so building that module will
+include the Signature APK.
+
+######################################
+# Troubleshooting
+######################################
+
+Launching intent with com.android.signature.ACTION_PICK_SIGNATURE should bring you into the new
+SignatureActivity. If not, ensure the MediaProvider apex is properly installed and updated. (Be sure to reboot)
+
+
+######################################
+# Testing
+######################################
+To run the tests:
+
+atest SignatureTests
+
+Note: SignatureTests bundles the application code with the tests, so the
+app does not need to be installed first for the test suite to be run. The test
+suite will bring along all the code it needs.

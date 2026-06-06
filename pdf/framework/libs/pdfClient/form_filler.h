@@ -130,6 +130,9 @@ class FormFiller : public FPDF_FORMFILLINFO {
     // return the T value, if any. If not provided returns empty string.
     std::string GetAccessibilityLabel(FPDF_ANNOTATION annotation);
 
+    // Gets the T value for the form widget, if any. If not provided returns empty string.
+    std::string GetFieldName(FPDF_ANNOTATION annotation);
+
     // Gets the text value for a read only form widget (i.e. widget for which
     // pdfium form filling operations are not permitted). Determines the checked
     // state and returns "true" or "false" for checkboxes and radio buttons.

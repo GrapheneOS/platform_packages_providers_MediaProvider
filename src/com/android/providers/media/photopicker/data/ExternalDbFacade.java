@@ -223,10 +223,11 @@ public class ExternalDbFacade {
             AlbumColumns.DATE_TAKEN_MILLIS};
 
     /**
-     * Projection array for the inner subquery used when querying device media sets (folders).
+     * Original projection array for the inner subquery used when querying device media sets
+     * (folders).
      * Calculates row numbers and media counts by partitioning over bucket_id.
      */
-    private static final String[] PROJECTION_DEVICE_MEDIA_SET_SUBQUERY = new String[]{
+    private static final String[] PROJECTION_DEVICE_MEDIA_SET_SUBQUERY_ORIGINAL = new String[]{
             MediaColumns.BUCKET_ID,
             MediaColumns.BUCKET_DISPLAY_NAME,
             MediaColumns._ID,
@@ -246,10 +247,39 @@ public class ExternalDbFacade {
                     MediaSetColumns.MEDIA_COUNT)};
 
     /**
-     * Projection string for the inner subquery used when querying app-specific media sets.
+     * Optimized projection array for the inner subquery used when querying device media sets
+     * (folders).
+     * Uses GROUP BY and MAX to avoid window functions.
+     */
+    private static final String[] PROJECTION_DEVICE_MEDIA_SET_SUBQUERY_OPTIMIZED = new String[]{
+            MediaColumns.BUCKET_ID,
+            MediaColumns.BUCKET_DISPLAY_NAME,
+            MediaColumns._ID,
+            // SQLite specific optimization:
+            // When using GROUP BY, SQLite guarantees that bare columns (like _id and
+            // bucket_display_name) in the SELECT list are chosen from the row that matches the
+            // MAX() or MIN() value. This only works reliably if there is exactly one MIN() or
+            // MAX() aggregate function in the query. We use MAX(date_taken_millis) to find the
+            // latest date, which also forces SQLite to pick the _id and display name from that
+            // same latest row.
+            // Note: We deliberately do not enforce a deterministic tie-breaker (e.g., largest
+            // _id in case of identical dates) to avoid the performance overhead of string
+            // formatting or subqueries. Instead, we rely on SQLite's default scan order which
+            // naturally returns the first encountered row.
+            String.format(Locale.ROOT,
+                    "MAX(%s) AS %s",
+                    COLUMN_DATE_TAKEN_MILLIS,
+                    AlbumColumns.DATE_TAKEN_MILLIS),
+            String.format(Locale.ROOT,
+                    "COUNT(%s) AS %s",
+                    MediaColumns._ID,
+                    MediaSetColumns.MEDIA_COUNT)};
+
+    /**
+     * Original projection string for the inner subquery used when querying app-specific media sets.
      * Calculates row numbers and media counts by partitioning over owner_package_name.
      */
-    private static final String[] PROJECTION_APPS_MEDIA_SET_SUBQUERY = new String[]{
+    private static final String[] PROJECTION_APPS_MEDIA_SET_SUBQUERY_ORIGINAL = new String[]{
             MediaColumns.OWNER_PACKAGE_NAME,
             MediaColumns._ID,
             String.format(Locale.ROOT,
@@ -265,6 +295,33 @@ public class ExternalDbFacade {
             String.format(Locale.ROOT,
                     "COUNT(*) OVER (PARTITION BY %s) AS %s",
                     MediaColumns.OWNER_PACKAGE_NAME,
+                    MediaSetColumns.MEDIA_COUNT)};
+
+    /**
+     * Optimized projection string for the inner subquery used when querying app-specific media
+     * sets.
+     * Uses GROUP BY and MAX to avoid window functions.
+     */
+    private static final String[] PROJECTION_APPS_MEDIA_SET_SUBQUERY_OPTIMIZED = new String[]{
+            MediaColumns.OWNER_PACKAGE_NAME,
+            MediaColumns._ID,
+            // SQLite specific optimization:
+            // When using GROUP BY, SQLite guarantees that bare columns (like _id) in the SELECT
+            // list are chosen from the row that matches the MAX() or MIN() value. This only works
+            // reliably if there is exactly one MIN() or MAX() aggregate function in the query. We
+            // use MAX(date_taken_millis) to find the latest date, which also forces SQLite to pick
+            // the _id from that same latest row.
+            // Note: We deliberately do not enforce a deterministic tie-breaker (e.g., largest
+            // _id in case of identical dates) to avoid the performance overhead of string
+            // formatting or subqueries. Instead, we rely on SQLite's default scan order which
+            // naturally returns the first encountered row.
+            String.format(Locale.ROOT,
+                    "MAX(%s) AS %s",
+                    COLUMN_DATE_TAKEN_MILLIS,
+                    AlbumColumns.DATE_TAKEN_MILLIS),
+            String.format(Locale.ROOT,
+                    "COUNT(%s) AS %s",
+                    MediaColumns._ID,
                     MediaSetColumns.MEDIA_COUNT)};
 
     private static final String WHERE_IMAGE_TYPE = FileColumns.MEDIA_TYPE + " = "
@@ -490,7 +547,7 @@ public class ExternalDbFacade {
      * Returns all items from the deleted_media table.
      */
     public Cursor queryDeletedMedia(long generation) {
-        final Cursor cursor = mDatabaseHelper.runWithTransaction(db -> {
+        final Cursor cursor = mDatabaseHelper.runWithoutTransaction(db -> {
             SQLiteQueryBuilder qb = createDeletedMediaQueryBuilder();
             String[] projection = new String[]{COLUMN_OLD_ID_AS_ID};
             String select = COLUMN_GENERATION_MODIFIED + " > ?";
@@ -516,7 +573,7 @@ public class ExternalDbFacade {
 
         Log.d(TAG, "Token received for queryMedia = " + pageToken);
 
-        final Cursor cursor = mDatabaseHelper.runWithTransaction(db -> {
+        final Cursor cursor = mDatabaseHelper.runWithoutTransaction(db -> {
             SQLiteQueryBuilder qb = createMediaQueryBuilder();
             qb.appendWhereStandalone(WHERE_GREATER_GENERATION);
             selectionArgs.add(String.valueOf(generation));
@@ -624,7 +681,7 @@ public class ExternalDbFacade {
                 MediaCollectionInfo.LAST_MEDIA_SYNC_GENERATION
         };
 
-        return mDatabaseHelper.runWithTransaction(db -> {
+        return mDatabaseHelper.runWithReadOnlyTransaction(db -> {
             SQLiteQueryBuilder qbMedia = createMediaQueryBuilder();
             qbMedia.appendWhereStandalone(WHERE_GREATER_GENERATION);
             SQLiteQueryBuilder qbDeletedMedia = createDeletedMediaQueryBuilder();
@@ -687,7 +744,7 @@ public class ExternalDbFacade {
             albumIds = COLLECTION_TAB_LOCAL_ALBUM_IDS;
         }
         for (String albumId : albumIds) {
-            Cursor cursor = mDatabaseHelper.runWithTransaction(db -> {
+            try (Cursor cursor = mDatabaseHelper.runWithoutTransaction(db -> {
                 final SQLiteQueryBuilder qb = createMediaQueryBuilder();
                 final List<String> selectionArgs = new ArrayList<>();
                 selectionArgs.addAll(appendWhere(qb, albumId, mimeTypes));
@@ -695,27 +752,27 @@ public class ExternalDbFacade {
                 return qb.query(db, PROJECTION_ALBUM_DB, /* selection */ null,
                         selectionArgs.toArray(new String[selectionArgs.size()]), /* groupBy */ null,
                         /* having */ null, /* orderBy */ null);
-            });
+            })) {
+                if (cursor == null || !cursor.moveToFirst()) {
+                    continue;
+                }
 
-            if (cursor == null || !cursor.moveToFirst()) {
-                continue;
+                long count = getCursorLong(cursor, AlbumColumns.MEDIA_COUNT);
+                if (count == 0) {
+                    continue;
+                }
+
+                final String[] projectionValue = new String[]{
+                        /* albumId */ albumId,
+                        getCursorString(cursor, AlbumColumns.DATE_TAKEN_MILLIS),
+                        /* displayName */ getLocalizedDisplayName(albumId, mContext),
+                        getCursorString(cursor, AlbumColumns.MEDIA_COVER_ID),
+                        String.valueOf(count),
+                        PickerSyncController.LOCAL_PICKER_PROVIDER_AUTHORITY
+                };
+
+                c.addRow(projectionValue);
             }
-
-            long count = getCursorLong(cursor, AlbumColumns.MEDIA_COUNT);
-            if (count == 0) {
-                continue;
-            }
-
-            final String[] projectionValue = new String[]{
-                    /* albumId */ albumId,
-                    getCursorString(cursor, AlbumColumns.DATE_TAKEN_MILLIS),
-                    /* displayName */ getLocalizedDisplayName(albumId, mContext),
-                    getCursorString(cursor, AlbumColumns.MEDIA_COVER_ID),
-                    String.valueOf(count),
-                    PickerSyncController.LOCAL_PICKER_PROVIDER_AUTHORITY
-            };
-
-            c.addRow(projectionValue);
         }
 
         return c;
@@ -1058,7 +1115,7 @@ public class ExternalDbFacade {
             return new MatrixCursor(PROJECTION_MEDIA_COLUMNS);
         }
 
-        final Cursor cursor = mDatabaseHelper.runWithTransaction(db -> {
+        final Cursor cursor = mDatabaseHelper.runWithoutTransaction(db -> {
             SQLiteQueryBuilder qb = createMediaQueryBuilder();
             if (configStore.isSdCardCategoryInPhotoPickerEnabled() && categoryType != null) {
                 qb = createMediaQueryBuilderForMediaSets(categoryType);
@@ -1172,15 +1229,21 @@ public class ExternalDbFacade {
 
         final Cursor cursor = mDatabaseHelper.runWithoutTransaction(db -> {
             final SQLiteQueryBuilder queryBuilder = new SQLiteQueryBuilder();
-            final String subQuery = getMediaSetSubQuery(categoryType, selectionArgs, mimeTypes,
-                    configStore);
+            final boolean useOptimized = Flags.photopickerLatencyImprovementsPhaseOne();
+            final String subQuery = useOptimized
+                    ? getMediaSetSubQueryOptimized(
+                            categoryType, selectionArgs, mimeTypes, configStore)
+                    : getMediaSetSubQueryOriginal(
+                            categoryType, selectionArgs, mimeTypes, configStore);
 
             // return an empty cursor if the sub query is null
             if (subQuery == null) {
                 return new MatrixCursor(projection);
             }
             queryBuilder.setTables(subQuery);
-            queryBuilder.appendWhereStandalone(WHERE_ROW_NUMBER_IS_ONE);
+            if (!useOptimized) {
+                queryBuilder.appendWhereStandalone(WHERE_ROW_NUMBER_IS_ONE);
+            }
             if (pageToken != null) {
                 String[] lastMediaSet = parsePageToken(pageToken);
                 if (lastMediaSet != null) {
@@ -1277,7 +1340,7 @@ public class ExternalDbFacade {
     }
 
     @Nullable
-    private String getMediaSetSubQuery(
+    private String getMediaSetSubQueryOriginal(
             @CloudMediaProviderContract.MediaCategoryType String categoryType,
             @NonNull List<String> selectionArgs,
             @Nullable String[] mimeTypes,
@@ -1295,11 +1358,50 @@ public class ExternalDbFacade {
 
         final String subQueryString = switch (categoryType) {
             case MEDIA_CATEGORY_TYPE_DEVICE_FOLDERS ->
-                    appendWhereForDeviceMediaSet(subQueryBuilder, selectionArgs);
+                    appendWhereForDeviceMediaSetOriginal(subQueryBuilder, selectionArgs);
             case MEDIA_CATEGORY_TYPE_APP_FOLDERS ->
-                    appendWhereForAppsMediaSet(subQueryBuilder, selectionArgs);
+                    appendWhereForAppsMediaSetOriginal(subQueryBuilder, selectionArgs);
             case MEDIA_CATEGORY_TYPE_SD_CARD ->
-                buildSubQueryForSdCardMediaSet(subQueryBuilder);
+                buildSubQueryForSdCardMediaSetOriginal(subQueryBuilder);
+            default -> {
+                Log.e(TAG, "Unrecognized media category type received: " + categoryType);
+                yield null;
+            }
+        };
+        if (subQueryString == null) {
+            return null;
+        }
+        return String.format(
+                Locale.ROOT,
+                "(%s) AS %s",
+                subQueryString,
+                TABLE_SUBQUERY);
+    }
+
+    @Nullable
+    private String getMediaSetSubQueryOptimized(
+            @CloudMediaProviderContract.MediaCategoryType String categoryType,
+            @NonNull List<String> selectionArgs,
+            @Nullable String[] mimeTypes,
+            @NonNull ConfigStore configStore) {
+        SQLiteQueryBuilder subQueryBuilder = createMediaQueryBuilder();
+        if (configStore.isSdCardCategoryInPhotoPickerEnabled()) {
+            // With SD card category enabled the list of volume the query should run for depends on
+            // the category type
+            subQueryBuilder = createMediaQueryBuilderForMediaSets(categoryType);
+        }
+        if (subQueryBuilder == null) {
+            return null;
+        }
+        selectionArgs.addAll(appendWhereForMediaSets(subQueryBuilder, null, mimeTypes));
+
+        final String subQueryString = switch (categoryType) {
+            case MEDIA_CATEGORY_TYPE_DEVICE_FOLDERS ->
+                    appendWhereForDeviceMediaSetOptimized(subQueryBuilder, selectionArgs);
+            case MEDIA_CATEGORY_TYPE_APP_FOLDERS ->
+                    appendWhereForAppsMediaSetOptimized(subQueryBuilder, selectionArgs);
+            case MEDIA_CATEGORY_TYPE_SD_CARD ->
+                buildSubQueryForSdCardMediaSetOptimized(subQueryBuilder);
             default -> {
                 Log.e(TAG, "Unrecognized media category type received: " + categoryType);
                 yield null;
@@ -1364,7 +1466,7 @@ public class ExternalDbFacade {
     }
 
     @NonNull
-    private String appendWhereForDeviceMediaSet(
+    private String appendWhereForDeviceMediaSetOriginal(
             @NonNull SQLiteQueryBuilder subQueryBuilder,
             @NonNull List<String> selectionArgs) {
         subQueryBuilder.appendWhereStandalone(WHERE_BUCKET_ID_NOT_NULL);
@@ -1373,7 +1475,7 @@ public class ExternalDbFacade {
         subQueryBuilder.appendWhereStandalone(WHERE_RELATIVE_PATH_NOT);
         selectionArgs.add(RELATIVE_PATH_CAMERA);
         return subQueryBuilder.buildQuery(
-                PROJECTION_DEVICE_MEDIA_SET_SUBQUERY,
+                PROJECTION_DEVICE_MEDIA_SET_SUBQUERY_ORIGINAL,
                 /* selection */ null,
                 /* groupBy */ null,
                 /* having */ null,
@@ -1383,9 +1485,29 @@ public class ExternalDbFacade {
     }
 
     @NonNull
-    private String buildSubQueryForSdCardMediaSet(@NonNull SQLiteQueryBuilder subQueryBuilder) {
+    private String appendWhereForDeviceMediaSetOptimized(
+            @NonNull SQLiteQueryBuilder subQueryBuilder,
+            @NonNull List<String> selectionArgs) {
+        subQueryBuilder.appendWhereStandalone(WHERE_BUCKET_ID_NOT_NULL);
+        subQueryBuilder.appendWhereStandalone(WHERE_RELATIVE_PATH_IS_NOT_SCREENSHOT_DIR);
+        subQueryBuilder.appendWhereStandalone(WHERE_RELATIVE_PATH_IS_NOT_DOWNLOAD);
+        subQueryBuilder.appendWhereStandalone(WHERE_RELATIVE_PATH_NOT);
+        selectionArgs.add(RELATIVE_PATH_CAMERA);
         return subQueryBuilder.buildQuery(
-                PROJECTION_DEVICE_MEDIA_SET_SUBQUERY,
+                PROJECTION_DEVICE_MEDIA_SET_SUBQUERY_OPTIMIZED,
+                /* selection */ null,
+                MediaColumns.BUCKET_ID,
+                /* having */ null,
+                /* sortOrder */ null,
+                /* limit */ null
+        );
+    }
+
+    @NonNull
+    private String buildSubQueryForSdCardMediaSetOriginal(
+            @NonNull SQLiteQueryBuilder subQueryBuilder) {
+        return subQueryBuilder.buildQuery(
+                PROJECTION_DEVICE_MEDIA_SET_SUBQUERY_ORIGINAL,
                 /* selection */ null,
                 /* groupBy */ null,
                 /* having */ null,
@@ -1395,7 +1517,20 @@ public class ExternalDbFacade {
     }
 
     @NonNull
-    private String appendWhereForAppsMediaSet(
+    private String buildSubQueryForSdCardMediaSetOptimized(
+            @NonNull SQLiteQueryBuilder subQueryBuilder) {
+        return subQueryBuilder.buildQuery(
+                PROJECTION_DEVICE_MEDIA_SET_SUBQUERY_OPTIMIZED,
+                /* selection */ null,
+                MediaColumns.BUCKET_ID,
+                /* having */ null,
+                /* sortOrder */ null,
+                /* limit */ null
+        );
+    }
+
+    @NonNull
+    private String appendWhereForAppsMediaSetOriginal(
             @NonNull SQLiteQueryBuilder subQueryBuilder,
             @NonNull List<String> selectionArgs) {
         subQueryBuilder.appendWhereStandalone(WHERE_OWNER_PACKAGE_NAME_IS_NOT_NULL);
@@ -1418,9 +1553,42 @@ public class ExternalDbFacade {
             return null;
         }
         return subQueryBuilder.buildQuery(
-                PROJECTION_APPS_MEDIA_SET_SUBQUERY,
+                PROJECTION_APPS_MEDIA_SET_SUBQUERY_ORIGINAL,
                 /* selection */ null,
                 /* groupBy */ null,
+                /* having */ null,
+                /* sortOrder */ null,
+                /* limit */ null
+        );
+    }
+
+    @NonNull
+    private String appendWhereForAppsMediaSetOptimized(
+            @NonNull SQLiteQueryBuilder subQueryBuilder,
+            @NonNull List<String> selectionArgs) {
+        subQueryBuilder.appendWhereStandalone(WHERE_OWNER_PACKAGE_NAME_IS_NOT_NULL);
+        subQueryBuilder.appendWhereStandalone(WHERE_IS_NOT_DOWNLOAD);
+        Set<String> launchableOwnerPackageNameSet = getLaunchableOwnerPackageNameSet();
+        if (!launchableOwnerPackageNameSet.isEmpty()) {
+            String inClause = String.format(Locale.ROOT,
+                    "%s IN (%s)",
+                    MediaColumns.OWNER_PACKAGE_NAME,
+                    TextUtils.join(
+                            ",",
+                            Collections.nCopies(launchableOwnerPackageNameSet.size(), "?")));
+
+            subQueryBuilder.appendWhereStandalone(inClause);
+
+            // Add each item from the set as a separate selection argument
+            selectionArgs.addAll(launchableOwnerPackageNameSet);
+        } else {
+            // Return an null subQuery
+            return null;
+        }
+        return subQueryBuilder.buildQuery(
+                PROJECTION_APPS_MEDIA_SET_SUBQUERY_OPTIMIZED,
+                /* selection */ null,
+                MediaColumns.OWNER_PACKAGE_NAME,
                 /* having */ null,
                 /* sortOrder */ null,
                 /* limit */ null

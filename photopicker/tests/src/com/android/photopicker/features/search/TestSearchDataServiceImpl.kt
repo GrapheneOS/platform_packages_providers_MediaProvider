@@ -41,9 +41,22 @@ class TestSearchDataServiceImpl() : SearchDataService {
     var mediaSetSize: Int = FakeInMemoryMediaPagingSource.DEFAULT_SIZE
     var mediaList: List<Media>? = null
 
+    var searchSuggestionList =
+        mutableListOf(
+            SearchSuggestion("1", "authority", "France", SearchSuggestionType.LOCATION, null),
+            SearchSuggestion("2", "authority", "Favorites", SearchSuggestionType.ALBUM, null),
+            SearchSuggestion(
+                "3",
+                "authority",
+                "Emma",
+                SearchSuggestionType.FACE,
+                GlideIcon(Uri.parse("xyz"), MediaSource.LOCAL),
+            ),
+            SearchSuggestion(null, "authority", "paris", SearchSuggestionType.HISTORY, null),
+        )
+
     // Fetch the album media again
-    var mediaPagingSource: PagingSource<MediaPageKey, Media> =
-        FakeInMemoryMediaPagingSource(mediaSetSize)
+    var mediaPagingSource: PagingSource<MediaPageKey, Media>? = null
 
     override val userSearchStateInfo: StateFlow<UserSearchStateInfo> =
         MutableStateFlow(UserSearchStateInfo(listOf("test_provider")))
@@ -60,18 +73,7 @@ class TestSearchDataServiceImpl() : SearchDataService {
         limit: Int,
         cancellationSignal: CancellationSignal?,
     ): List<SearchSuggestion> {
-        return listOf(
-            SearchSuggestion("1", "authority", "France", SearchSuggestionType.LOCATION, null),
-            SearchSuggestion("2", "authority", "Favorites", SearchSuggestionType.ALBUM, null),
-            SearchSuggestion(
-                "3",
-                "authority",
-                "Emma",
-                SearchSuggestionType.FACE,
-                GlideIcon(Uri.parse("xyz"), MediaSource.LOCAL),
-            ),
-            SearchSuggestion(null, "authority", "paris", SearchSuggestionType.HISTORY, null),
-        )
+        return searchSuggestionList
     }
 
     override fun getSearchResults(
@@ -79,12 +81,11 @@ class TestSearchDataServiceImpl() : SearchDataService {
         suggestion: SearchSuggestion,
         cancellationSignal: CancellationSignal?,
     ): PagingSource<MediaPageKey, Media> {
-        if (mediaPagingSource.invalid) {
-            mediaPagingSource = FakeInMemoryMediaPagingSource(mediaSetSize)
-        }
-        mediaPagingSource =
-            mediaList?.let { FakeInMemoryMediaPagingSource(it) } ?: mediaPagingSource
-        return mediaPagingSource
+        val newMediaPagingSource =
+            mediaList?.let { FakeInMemoryMediaPagingSource(it, nextPageSize = regularPageSize) }
+                ?: FakeInMemoryMediaPagingSource(mediaSetSize, nextPageSize = regularPageSize)
+        mediaPagingSource = newMediaPagingSource
+        return newMediaPagingSource
     }
 
     override fun getSearchResults(
@@ -92,15 +93,18 @@ class TestSearchDataServiceImpl() : SearchDataService {
         searchText: String,
         cancellationSignal: CancellationSignal?,
     ): PagingSource<MediaPageKey, Media> {
-        if (mediaPagingSource.invalid) {
-            mediaPagingSource = FakeInMemoryMediaPagingSource(mediaSetSize)
-        }
-        mediaPagingSource =
-            mediaList?.let { FakeInMemoryMediaPagingSource(it) } ?: mediaPagingSource
-        return mediaPagingSource
+        val newMediaPagingSource =
+            mediaList?.let { FakeInMemoryMediaPagingSource(it, nextPageSize = regularPageSize) }
+                ?: FakeInMemoryMediaPagingSource(mediaSetSize, nextPageSize = regularPageSize)
+        mediaPagingSource = newMediaPagingSource
+        return newMediaPagingSource
+    }
+
+    override suspend fun deleteHistorySuggestion(suggestion: SearchSuggestion) {
+        searchSuggestionList.remove(suggestion)
     }
 
     fun invalidateFakeInCache() {
-        mediaPagingSource.invalidate()
+        mediaPagingSource?.invalidate()
     }
 }

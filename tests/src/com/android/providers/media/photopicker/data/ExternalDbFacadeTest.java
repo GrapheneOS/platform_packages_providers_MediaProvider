@@ -54,9 +54,12 @@ import android.database.Cursor;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
+import android.platform.test.flag.junit.SetFlagsRule;
 import android.provider.CloudMediaProviderContract;
 import android.provider.MediaStore;
 import android.provider.MediaStore.Files.FileColumns;
@@ -95,6 +98,9 @@ public class ExternalDbFacadeTest {
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
+
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     private static final long ID1 = 1;
     private static final long ID2 = 2;
@@ -2533,7 +2539,59 @@ public class ExternalDbFacadeTest {
     }
 
     @Test
-    public void testQueryMediaSets_nonDownloadMediaSet_coverIdIsIdOfLatestMedia() {
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testQueryMediaSets_nonDownloadMediaSet_coverIdIsIdOfLatestMedia_flagEnabled() {
+        try (DatabaseHelper helper = new TestDatabaseHelper(sIsolatedContext)) {
+            ExternalDbFacade facade = new ExternalDbFacade(sIsolatedContext, helper,
+                    mock(VolumeCache.class));
+
+            // Media with date_taken as DATE_TAKEN_MS1 and _id as ID1
+            ContentValues contentValues = getContentValues(DATE_TAKEN_MS1, GENERATION_MODIFIED1);
+            contentValues.put(MediaColumns._ID, ID1);
+            contentValues.put(MediaColumns.BUCKET_ID, ID4);
+            contentValues.put(MediaColumns.RELATIVE_PATH, "");
+            helper.runWithTransaction(db ->
+                    db.insert(TABLE_FILES, null, contentValues));
+
+            // Media with date_modified as DATE_TAKEN_MS2 and _id as ID2
+            contentValues.put(MediaColumns.DATE_TAKEN, DATE_TAKEN_MS2);
+            contentValues.put(MediaColumns._ID, ID2);
+            helper.runWithTransaction(db ->
+                    db.insert(TABLE_FILES, null, contentValues));
+
+            try (Cursor cursor = queryAllMedia(facade)) {
+                assertWithMessage(
+                        "Unexpected number of rows on querying TABLE_FILES for all media.")
+                        .that(cursor.getCount())
+                        .isEqualTo(2);
+            }
+
+            try (Cursor cursor = facade.queryMediaSets(
+                    CloudMediaProviderContract.MEDIA_CATEGORY_TYPE_DEVICE_FOLDERS,
+                    /* mimeType */ null, /* pageSize */ -1, /* pageToken */ null,
+                    sTestConfigStore
+            )) {
+                assertWithMessage("Unexpected number of media sets on querying TABLE_FILES for "
+                        + "MEDIA_CATEGORY_TYPE_DEVICE_FOLDERS")
+                        .that(cursor.getCount())
+                        .isEqualTo(1);
+
+                cursor.moveToFirst();
+                assertMediaSetColumns(cursor,
+                        CloudMediaProviderContract.MEDIA_CATEGORY_TYPE_DEVICE_FOLDERS,
+                        String.valueOf(ID4), DATE_TAKEN_MS2, 2);
+                assertWithMessage("Unexpected cover id for the media set")
+                        .that(getCursorString(
+                                cursor,
+                                CloudMediaProviderContract.MediaSetColumns.MEDIA_COVER_ID))
+                        .isEqualTo(String.valueOf(ID2));
+            }
+        }
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testQueryMediaSets_nonDownloadMediaSet_coverIdIsIdOfLatestMedia_flagDisabled() {
         try (DatabaseHelper helper = new TestDatabaseHelper(sIsolatedContext)) {
             ExternalDbFacade facade = new ExternalDbFacade(sIsolatedContext, helper,
                     mock(VolumeCache.class));
@@ -2556,7 +2614,6 @@ public class ExternalDbFacadeTest {
             contentValues.put(MediaColumns._ID, ID3);
             helper.runWithTransaction(db ->
                     db.insert(TABLE_FILES, null, contentValues));
-
 
             try (Cursor cursor = queryAllMedia(facade)) {
                 assertWithMessage(
@@ -2589,7 +2646,58 @@ public class ExternalDbFacadeTest {
     }
 
     @Test
-    public void testQueryMediaSets_appMediaSet_coverIdIsIdOfLatestMedia() {
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testQueryMediaSets_appMediaSet_coverIdIsIdOfLatestMedia_flagEnabled() {
+        try (DatabaseHelper helper = new TestDatabaseHelper(sIsolatedContext)) {
+            ExternalDbFacade facade = new ExternalDbFacade(sIsolatedContext, helper,
+                    mock(VolumeCache.class));
+
+            // Media with date_taken as DATE_TAKEN_MS1 and _id as ID1
+            ContentValues contentValues = getContentValues(DATE_TAKEN_MS1, GENERATION_MODIFIED1);
+            contentValues.put(MediaColumns._ID, ID1);
+            contentValues.put(MediaColumns.OWNER_PACKAGE_NAME, PACKAGE_NAME1);
+            helper.runWithTransaction(db ->
+                    db.insert(TABLE_FILES, null, contentValues));
+
+            // Media with date_modified as DATE_TAKEN_MS2 and _id as ID2
+            contentValues.put(MediaColumns.DATE_TAKEN, DATE_TAKEN_MS2);
+            contentValues.put(MediaColumns._ID, ID2);
+            helper.runWithTransaction(db ->
+                    db.insert(TABLE_FILES, null, contentValues));
+
+            try (Cursor cursor = queryAllMedia(facade)) {
+                assertWithMessage(
+                        "Unexpected number of rows on querying TABLE_FILES for all media.")
+                        .that(cursor.getCount())
+                        .isEqualTo(2);
+            }
+
+            try (Cursor cursor = facade.queryMediaSets(
+                    CloudMediaProviderContract.MEDIA_CATEGORY_TYPE_APP_FOLDERS,
+                    /* mimeType */ null, /* pageSize */ -1, /* pageToken */ null,
+                    sTestConfigStore
+            )) {
+                assertWithMessage("Unexpected number of media sets on querying TABLE_FILES for "
+                        + "MEDIA_CATEGORY_TYPE_APP_FOLDERS")
+                        .that(cursor.getCount())
+                        .isEqualTo(1);
+
+                cursor.moveToFirst();
+                assertMediaSetColumns(cursor,
+                        CloudMediaProviderContract.MEDIA_CATEGORY_TYPE_APP_FOLDERS,
+                        PACKAGE_NAME1, DATE_TAKEN_MS2, 2);
+                assertWithMessage("Unexpected cover id for the media set")
+                        .that(getCursorString(
+                                cursor,
+                                CloudMediaProviderContract.MediaSetColumns.MEDIA_COVER_ID))
+                        .isEqualTo(String.valueOf(ID2));
+            }
+        }
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testQueryMediaSets_appMediaSet_coverIdIsIdOfLatestMedia_flagDisabled() {
         try (DatabaseHelper helper = new TestDatabaseHelper(sIsolatedContext)) {
             ExternalDbFacade facade = new ExternalDbFacade(sIsolatedContext, helper,
                     mock(VolumeCache.class));
@@ -2643,7 +2751,64 @@ public class ExternalDbFacadeTest {
     }
 
     @Test
-    public void testQueryMediaSets_sdCardMediaSet_coverIdIsIdOfLatestMedia() {
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testQueryMediaSets_sdCardMediaSet_coverIdIsIdOfLatestMedia_flagEnabled() {
+        VolumeCache mockVolumeCache = mock(VolumeCache.class);
+        try (DatabaseHelper helper = new TestDatabaseHelper(sIsolatedContext)) {
+            ExternalDbFacade facade = new ExternalDbFacade(sIsolatedContext, helper,
+                    mockVolumeCache);
+
+            HashSet<String> volumes = new HashSet<>();
+            volumes.add(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+            volumes.add(SD_CARD_VOLUME_NAME);
+            when(mockVolumeCache.getExternalVolumeNames()).thenReturn(volumes);
+
+            // Media with date_taken as DATE_TAKEN_MS1 and _id as ID1
+            ContentValues contentValues = getContentValues(DATE_TAKEN_MS1, GENERATION_MODIFIED1);
+            contentValues.put(MediaColumns._ID, ID1);
+            contentValues.put(MediaColumns.BUCKET_ID, ID5);
+            contentValues.put(MediaColumns.VOLUME_NAME, SD_CARD_VOLUME_NAME);
+            helper.runWithTransaction(db -> db.insert(TABLE_FILES, null, contentValues));
+
+            // Media with date_modified as DATE_TAKEN_MS2 and _id as ID2
+            contentValues.put(MediaColumns.DATE_TAKEN, DATE_TAKEN_MS2);
+            contentValues.put(MediaColumns._ID, ID2);
+            helper.runWithTransaction(db -> db.insert(TABLE_FILES, null, contentValues));
+
+            sTestConfigStore.setSdCardCategoryInPhotoPickerEnabled(true);
+            try (Cursor cursor = queryAllMedia(facade)) {
+                assertWithMessage(
+                        "Unexpected number of rows on querying TABLE_FILES for all media.")
+                        .that(cursor.getCount())
+                        .isEqualTo(2);
+            }
+
+            try (Cursor cursor = facade.queryMediaSets(
+                    CloudMediaProviderContract.MEDIA_CATEGORY_TYPE_SD_CARD,
+                    /* mimeType */ null, /* pageSize */ -1, /* pageToken */ null,
+                    sTestConfigStore
+            )) {
+                assertWithMessage("Unexpected number of media sets on querying TABLE_FILES for "
+                        + "MEDIA_CATEGORY_TYPE_SD_CARD")
+                        .that(cursor.getCount())
+                        .isEqualTo(1);
+
+                cursor.moveToFirst();
+                assertMediaSetColumns(cursor,
+                        CloudMediaProviderContract.MEDIA_CATEGORY_TYPE_SD_CARD,
+                        String.valueOf(ID5), DATE_TAKEN_MS2, 2);
+                assertWithMessage("Unexpected cover id for the media set")
+                        .that(getCursorString(
+                                cursor,
+                                CloudMediaProviderContract.MediaSetColumns.MEDIA_COVER_ID))
+                        .isEqualTo(String.valueOf(ID2));
+            }
+        }
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testQueryMediaSets_sdCardMediaSet_coverIdIsIdOfLatestMedia_flagDisabled() {
         VolumeCache mockVolumeCache = mock(VolumeCache.class);
         try (DatabaseHelper helper = new TestDatabaseHelper(sIsolatedContext)) {
             ExternalDbFacade facade = new ExternalDbFacade(sIsolatedContext, helper,

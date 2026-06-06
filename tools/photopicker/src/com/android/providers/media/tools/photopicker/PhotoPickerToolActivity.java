@@ -39,12 +39,14 @@ import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.widget.VideoView;
 import android.widget.photopicker.EmbeddedPhotoPickerClient;
 import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo;
 import android.widget.photopicker.EmbeddedPhotoPickerProvider;
 import android.widget.photopicker.EmbeddedPhotoPickerProviderFactory;
 import android.widget.photopicker.EmbeddedPhotoPickerSession;
+import android.widget.photopicker.PhotoPickerUiCustomizationParams;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -85,22 +87,40 @@ public class PhotoPickerToolActivity extends Activity {
     private CheckBox mAllowMultipleCheckBox;
     private CheckBox mGetContentCheckBox;
     private CheckBox mEmbeddedPhotoPickerCheckBox;
+    private CheckBox mEmbeddedPhotoPickerScrollCollapsedModeCheckBox;
+    private CheckBox mEmbeddedPhotoPickerExpandedCheckBox;
 
     private CheckBox mOrderedSelectionCheckBox;
 
     private CheckBox mPickerLaunchTabCheckBox;
     private CheckBox mPickerAccentColorCheckBox;
     private CheckBox mEmbeddedThemeNightModeCheckBox;
+    private CheckBox mHighlightParamsCheckBox;
+    private CheckBox mHighlightSearchCheckBox;
+    private CheckBox mHighlightAlbumCheckBox;
 
     private EditText mMaxCountText;
     private EditText mMimeTypeText;
     private EditText mAccentColorText;
+    private EditText mHighlightQueryText;
 
     private RadioButton mAlbumsRadioButton;
     private RadioButton mPhotosRadioButton;
-    private RadioButton mSystemThemeButton;
-    private RadioButton mLightThemeButton;
-    private RadioButton mNightThemeButton;
+    private RadioButton mSystemThemeRadioButton;
+    private RadioButton mLightThemeRadioButton;
+    private RadioButton mNightThemeRadioButton;
+    private RadioButton mHighlightTypeCollapsedRadioButton;
+    private RadioButton mHighlightTypeExpandedRadioButton;
+    private RadioButton mHighlightAlbumScreenshotsRadioButton;
+    private RadioButton mHighlightAlbumFavoritesRadioButton;
+    private RadioButton mHighlightAlbumCameraRadioButton;
+    private RadioButton mHighlightAlbumDownloadsRadioButton;
+    private RadioButton mHighlightAlbumVideosRadioButton;
+    private CheckBox mAspectRatioCheckBox;
+
+    private RadioButton mAspectRatioSquareButton;
+    private RadioButton mAspectRatioPortraitButton;
+
     private EmbeddedPhotoPickerProvider mEmbeddedPickerProvider;
     private SurfaceView mSurfaceView;
     private EmbeddedPhotoPickerSession mSession = null;
@@ -119,18 +139,38 @@ public class PhotoPickerToolActivity extends Activity {
         mSetVideoOnlyCheckBox = findViewById(R.id.cbx_set_video_only);
         mOrderedSelectionCheckBox = findViewById(R.id.cbx_ordered_selection);
         mEmbeddedPhotoPickerCheckBox = findViewById(R.id.cbx_embedded_photopicker);
+        mEmbeddedPhotoPickerScrollCollapsedModeCheckBox =
+                findViewById(R.id.cbx_embedded_photopicker_scroll);
+        mEmbeddedPhotoPickerExpandedCheckBox = findViewById(R.id.cbx_embedded_photopicker_expanded);
         mEmbeddedThemeNightModeCheckBox = findViewById(R.id.cbx_set_theme_night_mode);
+        mHighlightParamsCheckBox = findViewById(R.id.cbx_set_hsr_params);
+        mHighlightSearchCheckBox = findViewById(R.id.cbx_search_highlight);
+        mHighlightAlbumCheckBox = findViewById(R.id.cbx_album_highlight);
         mMaxCountText = findViewById(R.id.edittext_max_count);
         mMimeTypeText = findViewById(R.id.edittext_mime_type);
-        mScrollView = findViewById(R.id.scrollview);
+        mHighlightQueryText = findViewById(R.id.edittext_hsr_query);
+        mScrollView = findViewById(R.id.main_scroll_view);
         mPickerLaunchTabCheckBox = findViewById(R.id.cbx_set_picker_launch_tab);
         mAlbumsRadioButton = findViewById(R.id.rb_albums);
         mPhotosRadioButton = findViewById(R.id.rb_photos);
-        mSystemThemeButton = findViewById(R.id.rb_system);
-        mLightThemeButton = findViewById(R.id.rb_light);
-        mNightThemeButton = findViewById(R.id.rb_night);
+        mSystemThemeRadioButton = findViewById(R.id.rb_system);
+        mLightThemeRadioButton = findViewById(R.id.rb_light);
+        mNightThemeRadioButton = findViewById(R.id.rb_night);
+        mHighlightTypeCollapsedRadioButton = findViewById(R.id.rb_hsr_collapsed_type);
+        mHighlightTypeExpandedRadioButton = findViewById(R.id.rb_hsr_expanded_type);
+        mHighlightAlbumCameraRadioButton = findViewById(R.id.rb_album_camera);
+        mHighlightAlbumDownloadsRadioButton = findViewById(R.id.rb_album_downloads);
+        mHighlightAlbumFavoritesRadioButton = findViewById(R.id.rb_album_favorites);
+        mHighlightAlbumScreenshotsRadioButton = findViewById(R.id.rb_album_screenshots);
+        mHighlightAlbumVideosRadioButton = findViewById(R.id.rb_album_videos);
         mPickerAccentColorCheckBox = findViewById(R.id.cbx_set_accent_color);
         mAccentColorText = findViewById(R.id.edittext_accent_color);
+
+        mAspectRatioCheckBox = findViewById(R.id.cbx_aspect_ratio);
+
+        mAspectRatioSquareButton = findViewById(R.id.rb_aspect_ratio_square);
+        mAspectRatioPortraitButton = findViewById(R.id.rb_aspect_ratio_portrait);
+
         mSetImageOnlyCheckBox.setOnCheckedChangeListener(this::onShowImageOnlyCheckedChanged);
         mSetVideoOnlyCheckBox.setOnCheckedChangeListener(this::onShowVideoOnlyCheckedChanged);
         mSetMimeTypeCheckBox.setOnCheckedChangeListener(this::onSetMimeTypeCheckedChanged);
@@ -142,6 +182,18 @@ public class PhotoPickerToolActivity extends Activity {
                 this::onSetPickerAccentColorCheckedChanged);
         mEmbeddedThemeNightModeCheckBox.setOnCheckedChangeListener(
                 this::onSetEmbeddedThemeCheckedChanged);
+        mHighlightParamsCheckBox.setOnCheckedChangeListener(
+                this::onSetHighlightParamsCheckedChanged);
+        mHighlightSearchCheckBox.setOnCheckedChangeListener(
+                this::onSetHighlightSearchCheckedChange);
+        mHighlightAlbumCheckBox.setOnCheckedChangeListener(
+                this::onSetHighlightAlbumCheckedChange);
+
+
+        mAspectRatioCheckBox.setOnCheckedChangeListener((v, isChecked) -> {
+            mAspectRatioSquareButton.setEnabled(isChecked);
+            mAspectRatioPortraitButton.setEnabled(isChecked);
+        });
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             enableEmbeddedPhotoPickerSupport();
@@ -155,6 +207,9 @@ public class PhotoPickerToolActivity extends Activity {
     /** Enable checkbox and initialise bottom sheet to support Embedded PhotoPicker */
     private void enableEmbeddedPhotoPickerSupport() {
         mEmbeddedPhotoPickerCheckBox.setVisibility(View.VISIBLE);
+        mEmbeddedPhotoPickerScrollCollapsedModeCheckBox.setVisibility(View.VISIBLE);
+        mEmbeddedPhotoPickerExpandedCheckBox.setVisibility(View.VISIBLE);
+
         // Prepare Bottom Sheet
         View bottomSheet = findViewById(R.id.bottomSheet);
         mBottomSheetBehavior = BottomSheetBehavior.from(bottomSheet);
@@ -241,23 +296,59 @@ public class PhotoPickerToolActivity extends Activity {
     }
 
     private void onSetEmbeddedThemeCheckedChanged(View view, boolean isChecked) {
-        mSystemThemeButton.setEnabled(isChecked);
-        mLightThemeButton.setEnabled(isChecked);
-        mNightThemeButton.setEnabled(isChecked);
+        mSystemThemeRadioButton.setEnabled(isChecked);
+        mLightThemeRadioButton.setEnabled(isChecked);
+        mNightThemeRadioButton.setEnabled(isChecked);
+    }
+
+    private void onSetHighlightParamsCheckedChanged(View view, boolean isChecked) {
+        mHighlightTypeExpandedRadioButton.setEnabled(isChecked);
+        mHighlightTypeCollapsedRadioButton.setEnabled(isChecked);
+        mHighlightAlbumCheckBox.setEnabled(isChecked);
+        mHighlightSearchCheckBox.setEnabled(isChecked);
+    }
+
+    private void onSetHighlightSearchCheckedChange(View view, boolean isChecked) {
+        mHighlightQueryText.setEnabled(isChecked);
+        mHighlightAlbumCheckBox.setEnabled(!isChecked);
+    }
+
+    private void onSetHighlightAlbumCheckedChange(View view, boolean isChecked) {
+        mHighlightSearchCheckBox.setEnabled(!isChecked);
+        mHighlightAlbumVideosRadioButton.setEnabled(isChecked);
+        mHighlightAlbumScreenshotsRadioButton.setEnabled(isChecked);
+        mHighlightAlbumCameraRadioButton.setEnabled(isChecked);
+        mHighlightAlbumFavoritesRadioButton.setEnabled(isChecked);
+        mHighlightAlbumDownloadsRadioButton.setEnabled(isChecked);
     }
 
     /** Implements {@link EmbeddedPhotoPickerClient} necessary methods to respond
      * the notifications sent by the service */
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private class ClientCallback implements EmbeddedPhotoPickerClient {
+        private final boolean mLaunchExpanded;
+
+        ClientCallback(boolean launchExpanded) {
+            mLaunchExpanded = launchExpanded;
+        }
+
         @Override
         public void onSessionOpened(EmbeddedPhotoPickerSession session) {
             mSession = session;
             // Initially bottom sheet should be open in collapsed state
             if (mBottomSheetBehavior != null) {
-                mBottomSheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
+                if (mLaunchExpanded) {
+                    mBottomSheetBehavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+                } else {
+                    mBottomSheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
+                }
             }
-            mSurfaceView.setChildSurfacePackage(session.getSurfacePackage());
+            // Ensure View APIs are always called from the main thread to avoid crashes
+            runOnUiThread(() -> {
+                if (mSurfaceView != null) {
+                    mSurfaceView.setChildSurfacePackage(session.getSurfacePackage());
+                }
+            });
             Log.d(TAG, "Embedded PhotoPicker session opened successfully");
         }
 
@@ -286,8 +377,10 @@ public class PhotoPickerToolActivity extends Activity {
 
     private void onLaunchButtonClicked(View view) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
-                && mEmbeddedPhotoPickerCheckBox.isChecked()) {
-            launchEmbeddedPhotoPicker();
+                && (mEmbeddedPhotoPickerCheckBox.isChecked()
+                || mEmbeddedPhotoPickerExpandedCheckBox.isChecked())) {
+            boolean launchExpanded = mEmbeddedPhotoPickerExpandedCheckBox.isChecked();
+            launchEmbeddedPhotoPicker(launchExpanded);
             return;
         }
         final Intent intent;
@@ -311,6 +404,67 @@ public class PhotoPickerToolActivity extends Activity {
             if (mPickerAccentColorCheckBox.isChecked()) {
                 long accentColor = Long.decode(mAccentColorText.getText().toString());
                 intent.putExtra(EXTRA_PICK_IMAGES_ACCENT_COLOR, accentColor);
+            }
+
+            if (mHighlightParamsCheckBox.isChecked()) {
+                Bundle highlightParamsBundle = new Bundle();
+                int highlightType = -1;
+                if (!mHighlightTypeCollapsedRadioButton.isChecked()
+                        && !mHighlightTypeExpandedRadioButton.isChecked()) {
+                    Toast toast = Toast.makeText(
+                            getApplicationContext(),
+                            "Select a highlight type, defaulting to COLLAPSED highlightType",
+                            Toast.LENGTH_SHORT
+                    );
+                    toast.show();
+                    highlightType = MediaStore.PICK_IMAGES_HIGHLIGHT_TYPE_COLLAPSED;
+                } else if (mHighlightTypeCollapsedRadioButton.isChecked()) {
+                    highlightType = MediaStore.PICK_IMAGES_HIGHLIGHT_TYPE_COLLAPSED;
+                } else if (mHighlightTypeExpandedRadioButton.isChecked()) {
+                    highlightType = MediaStore.PICK_IMAGES_HIGHLIGHT_TYPE_EXPANDED;
+                }
+                highlightParamsBundle.putInt(
+                        MediaStore.KEY_PICK_IMAGES_HIGHLIGHT_TYPE,
+                        highlightType
+                );
+
+                if (mHighlightSearchCheckBox.isChecked() && mHighlightAlbumCheckBox.isChecked()) {
+                    Toast toast = Toast.makeText(
+                            getApplicationContext(),
+                            "Only one of album or search highlight is allowed",
+                            Toast.LENGTH_SHORT
+                    );
+                    toast.show();
+                } else if (mHighlightSearchCheckBox.isChecked()) {
+                    String highlightQuery = mHighlightQueryText.getText().toString();
+                    highlightParamsBundle.putString(
+                            MediaStore.KEY_PICK_IMAGES_HIGHLIGHT_SEARCH_TEXT_QUERY, highlightQuery);
+
+                    intent.putExtra(
+                            MediaStore.EXTRA_PICK_IMAGES_HIGHLIGHT_SEARCH_RESULTS,
+                            highlightParamsBundle
+                    );
+                } else if (mHighlightAlbumCheckBox.isChecked()) {
+                    String highlightAlbum = "";
+                    if (mHighlightAlbumCameraRadioButton.isChecked()) {
+                        highlightAlbum = MediaStore.PICK_IMAGES_HIGHLIGHT_ALBUM_CAMERA;
+                    } else if (mHighlightAlbumDownloadsRadioButton.isChecked()) {
+                        highlightAlbum = MediaStore.PICK_IMAGES_HIGHLIGHT_ALBUM_DOWNLOADS;
+                    } else if (mHighlightAlbumFavoritesRadioButton.isChecked()) {
+                        highlightAlbum = MediaStore.PICK_IMAGES_HIGHLIGHT_ALBUM_FAVORITES;
+                    } else if (mHighlightAlbumScreenshotsRadioButton.isChecked()) {
+                        highlightAlbum = MediaStore.PICK_IMAGES_HIGHLIGHT_ALBUM_SCREENSHOTS;
+                    } else if (mHighlightAlbumVideosRadioButton.isChecked()) {
+                        highlightAlbum = MediaStore.PICK_IMAGES_HIGHLIGHT_ALBUM_VIDEOS;
+                    }
+                    highlightParamsBundle.putString(
+                            MediaStore.KEY_PICK_IMAGES_HIGHLIGHT_ALBUM_ID, highlightAlbum);
+
+                    intent.putExtra(
+                            MediaStore.EXTRA_PICK_IMAGES_HIGHLIGHT_ALBUM,
+                            highlightParamsBundle
+                    );
+                }
             }
         }
 
@@ -348,6 +502,11 @@ public class PhotoPickerToolActivity extends Activity {
             intent.putExtra(EXTRA_PICK_IMAGES_MAX, mMaxCount);
         }
 
+        PhotoPickerUiCustomizationParams uiParams = buildUiCustomizationParams();
+        if (uiParams != null) {
+            intent.putExtra(MediaStore.EXTRA_PICK_IMAGES_UI_CUSTOMIZATION_PARAMS, uiParams);
+        }
+
         try {
             startActivityForResult(intent, REQUEST_CODE);
         } catch (ActivityNotFoundException ex){
@@ -359,9 +518,10 @@ public class PhotoPickerToolActivity extends Activity {
 
     /** Set {@link EmbeddedPhotoPickerFeatureInfo} attributes and launch Embedded PhotoPicker */
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    private void launchEmbeddedPhotoPicker() {
+    private void launchEmbeddedPhotoPicker(boolean launchExpanded) {
         EmbeddedPhotoPickerFeatureInfo.Builder embeddedPhotoPickerFeatureInfoBuilder =
                 new EmbeddedPhotoPickerFeatureInfo.Builder();
+        embeddedPhotoPickerFeatureInfoBuilder.setPickerLaunchedInExpandedState(launchExpanded);
 
         int displayId = getSystemService(DisplayManager.class).getDisplays()[0].getDisplayId();
 
@@ -389,6 +549,10 @@ public class PhotoPickerToolActivity extends Activity {
             }
         }
 
+        if (mEmbeddedPhotoPickerScrollCollapsedModeCheckBox.isChecked()) {
+            embeddedPhotoPickerFeatureInfoBuilder.setCollapsedModeScrollingEnabled(true);
+        }
+
         // Set Embedded Picker Accent color
         if (mPickerAccentColorCheckBox.isChecked()) {
             try {
@@ -400,15 +564,54 @@ public class PhotoPickerToolActivity extends Activity {
             }
         }
 
+        if (mHighlightParamsCheckBox.isChecked()) {
+            int highlightType = -1;
+            if (!mHighlightTypeCollapsedRadioButton.isChecked()
+                    && !mHighlightTypeExpandedRadioButton.isChecked()) {
+                Toast toast = Toast.makeText(
+                        getApplicationContext(),
+                        "Select a highlight type, defaulting to COLLAPSED highlightType",
+                        Toast.LENGTH_SHORT
+                );
+                toast.show();
+                highlightType = MediaStore.PICK_IMAGES_HIGHLIGHT_TYPE_COLLAPSED;
+            }
+            if (mHighlightTypeCollapsedRadioButton.isChecked()) {
+                highlightType = MediaStore.PICK_IMAGES_HIGHLIGHT_TYPE_COLLAPSED;
+            } else if (mHighlightTypeExpandedRadioButton.isChecked()) {
+                highlightType = MediaStore.PICK_IMAGES_HIGHLIGHT_TYPE_EXPANDED;
+            }
+            embeddedPhotoPickerFeatureInfoBuilder.setHighlightType(highlightType);
+            if (mHighlightSearchCheckBox.isChecked()) {
+                String highlightQuery = mHighlightQueryText.getText().toString();
+                embeddedPhotoPickerFeatureInfoBuilder
+                        .setHighlightSearchMediaTextQuery(highlightQuery);
+            } else if (mHighlightAlbumCheckBox.isChecked()) {
+                String highlightAlbum = "";
+                if (mHighlightAlbumCameraRadioButton.isChecked()) {
+                    highlightAlbum = MediaStore.PICK_IMAGES_HIGHLIGHT_ALBUM_CAMERA;
+                } else if (mHighlightAlbumDownloadsRadioButton.isChecked()) {
+                    highlightAlbum = MediaStore.PICK_IMAGES_HIGHLIGHT_ALBUM_DOWNLOADS;
+                } else if (mHighlightAlbumFavoritesRadioButton.isChecked()) {
+                    highlightAlbum = MediaStore.PICK_IMAGES_HIGHLIGHT_ALBUM_FAVORITES;
+                } else if (mHighlightAlbumScreenshotsRadioButton.isChecked()) {
+                    highlightAlbum = MediaStore.PICK_IMAGES_HIGHLIGHT_ALBUM_SCREENSHOTS;
+                } else if (mHighlightAlbumVideosRadioButton.isChecked()) {
+                    highlightAlbum = MediaStore.PICK_IMAGES_HIGHLIGHT_ALBUM_VIDEOS;
+                }
+                embeddedPhotoPickerFeatureInfoBuilder.setHighlightAlbumId(highlightAlbum);
+            }
+        }
+
         // Set Embedded Picker Theme
         if (mEmbeddedThemeNightModeCheckBox.isChecked()) {
-            if (mSystemThemeButton.isChecked()) {
+            if (mSystemThemeRadioButton.isChecked()) {
                 embeddedPhotoPickerFeatureInfoBuilder.setThemeNightMode(
                         Configuration.UI_MODE_NIGHT_UNDEFINED);
-            } else if (mLightThemeButton.isChecked()) {
+            } else if (mLightThemeRadioButton.isChecked()) {
                 embeddedPhotoPickerFeatureInfoBuilder.setThemeNightMode(
                         Configuration.UI_MODE_NIGHT_NO);
-            } else if (mNightThemeButton.isChecked()) {
+            } else if (mNightThemeRadioButton.isChecked()) {
                 embeddedPhotoPickerFeatureInfoBuilder.setThemeNightMode(
                         Configuration.UI_MODE_NIGHT_YES);
             }
@@ -434,6 +637,19 @@ public class PhotoPickerToolActivity extends Activity {
             }
         }
 
+        embeddedPhotoPickerFeatureInfoBuilder.setUiCustomizationParams(
+                buildUiCustomizationParams());
+
+        if (mPickerLaunchTabCheckBox.isChecked()) {
+            int launchTab;
+            if (mAlbumsRadioButton.isChecked()) {
+                launchTab =  EmbeddedPhotoPickerFeatureInfo.TAB_ALBUMS;
+            } else {
+                launchTab =  EmbeddedPhotoPickerFeatureInfo.TAB_IMAGES;
+            }
+            embeddedPhotoPickerFeatureInfoBuilder.setLaunchTab(launchTab);
+        }
+
         // open a new embedded PhotoPicker session
         mEmbeddedPickerProvider.openSession(
                 mSurfaceView.getHostToken(),
@@ -441,7 +657,7 @@ public class PhotoPickerToolActivity extends Activity {
                 mSurfaceView.getHeight(),
                 embeddedPhotoPickerFeatureInfoBuilder.build(),
                 Executors.newSingleThreadExecutor(),
-                new ClientCallback());
+                new ClientCallback(launchExpanded));
     }
 
     private void logErrorAndShowToast(String errorMessage) {
@@ -494,6 +710,18 @@ public class PhotoPickerToolActivity extends Activity {
             mScrollView.smoothScrollTo(0, 0);
         }
     }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            if (mSession != null) {
+                mSession.notifyConfigurationChanged(newConfig);
+                mSession.notifyResized(mSurfaceView.getHeight(), mSurfaceView.getWidth());
+            }
+        }
+    }
+
 
     private TextView generateText(String text) {
         final TextView textView = new TextView(this);
@@ -559,5 +787,20 @@ public class PhotoPickerToolActivity extends Activity {
             return false;
         }
         return target.regionMatches(true, 0, other, 0, other.length());
+    }
+
+    @Nullable
+    private PhotoPickerUiCustomizationParams buildUiCustomizationParams() {
+        if (!mAspectRatioCheckBox.isChecked()) {
+            return null;
+        }
+        PhotoPickerUiCustomizationParams.Builder builder =
+                new PhotoPickerUiCustomizationParams.Builder();
+        if (mAspectRatioSquareButton.isChecked()) {
+            builder.setAspectRatio(PhotoPickerUiCustomizationParams.ASPECT_RATIO_SQUARE_1_1);
+        } else if (mAspectRatioPortraitButton.isChecked()) {
+            builder.setAspectRatio(PhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16);
+        }
+        return builder.build();
     }
 }

@@ -204,4 +204,77 @@ class SnackbarFeatureTest : PhotopickerFeatureBaseTest() {
             composeTestRule.mainClock.advanceTimeBy(10_000L)
             composeTestRule.onNode(hasText(TEST_MESSAGE)).assertIsNotDisplayed()
         }
+
+    @Test
+    fun testSnackbarDismissesOnDismissEvent() =
+        testScope.runTest {
+            composeTestRule.setContent {
+                CompositionLocalProvider(
+                    LocalFeatureManager provides featureManager,
+                    LocalSelection provides selection,
+                    LocalEvents provides events,
+                    LocalNavController provides createNavController(),
+                ) {
+                    LocalFeatureManager.current.composeLocation(Location.SNACK_BAR, maxSlots = 1)
+                }
+            }
+
+            // Advance the UI clock manually to control for the fade animations on the snackbar.
+            composeTestRule.mainClock.autoAdvance = false
+
+            val TEST_MESSAGE = "This is a test message"
+            events.dispatch(Event.ShowSnackbarMessage(CORE.token, TEST_MESSAGE))
+            advanceTimeBy(500)
+
+            // Advance ui clock to allow fade in
+            composeTestRule.mainClock.advanceTimeBy(2000L)
+            composeTestRule.onNode(hasText(TEST_MESSAGE)).assertIsDisplayed()
+
+            events.dispatch(Event.DismissSnackbar(CORE.token))
+            advanceTimeBy(100)
+
+            // Advance ui clock to allow fade out
+            // The default duration after which snackbar fades out is 4 seconds, that is why we
+            // should advance the clock by an amount that just waits for the exit animation to
+            // finish and is less than the default timeout.
+            composeTestRule.mainClock.advanceTimeBy(500L)
+            composeTestRule.onNode(hasText(TEST_MESSAGE)).assertIsNotDisplayed()
+        }
+
+    @Test
+    fun testSnackbarReplacedOnNewMessage() =
+        testScope.runTest {
+            composeTestRule.setContent {
+                CompositionLocalProvider(
+                    LocalFeatureManager provides featureManager,
+                    LocalSelection provides selection,
+                    LocalEvents provides events,
+                    LocalNavController provides createNavController(),
+                ) {
+                    LocalFeatureManager.current.composeLocation(Location.SNACK_BAR, maxSlots = 1)
+                }
+            }
+
+            // Advance the UI clock manually to control for the fade animations on the snackbar.
+            composeTestRule.mainClock.autoAdvance = false
+
+            val TEST_MESSAGE_1 = "This is test message 1"
+            val TEST_MESSAGE_2 = "This is test message 2"
+
+            events.dispatch(Event.ShowSnackbarMessage(CORE.token, TEST_MESSAGE_1))
+            advanceTimeBy(500)
+
+            // Advance ui clock to allow fade in
+            composeTestRule.mainClock.advanceTimeBy(2000L)
+            composeTestRule.onNode(hasText(TEST_MESSAGE_1)).assertIsDisplayed()
+
+            events.dispatch(Event.ShowSnackbarMessage(CORE.token, TEST_MESSAGE_2))
+            advanceTimeBy(100)
+
+            // Advance ui clock to allow fade out of first and fade in of second
+            // The first one is dismissed immediately, then the second one shows up.
+            composeTestRule.mainClock.advanceTimeBy(2000L)
+            composeTestRule.onNode(hasText(TEST_MESSAGE_1)).assertIsNotDisplayed()
+            composeTestRule.onNode(hasText(TEST_MESSAGE_2)).assertIsDisplayed()
+        }
 }

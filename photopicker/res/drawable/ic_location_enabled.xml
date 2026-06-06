@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (C) 2026 The Android Open Source Project
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~      http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <group
+      android:translateX="-27"
+      android:translateY="-23">
+    <path
+        android:fillColor="#000000"
+        android:pathData="M35,41C34.45,41 33.975,40.808 33.575,40.425C33.192,40.025 33,39.55 33,39V27C33,26.45 33.192,25.983 33.575,25.6C33.975,25.2 34.45,25 35,25H47C47.55,25 48.017,25.2 48.4,25.6C48.8,25.983 49,26.45 49,27V39C49,39.55 48.8,40.025 48.4,40.425C48.017,40.808 47.55,41 47,41H35ZM35,39H47V27H35V39ZM31,45C30.45,45 29.975,44.808 29.575,44.425C29.192,44.025 29,43.55 29,43V29H31V43H45V45H31ZM35,27V39V27ZM41,38C41.117,38 41.217,37.967 41.3,37.9C41.383,37.833 41.442,37.75 41.475,37.65C41.658,37.1 41.925,36.592 42.275,36.125C42.625,35.658 42.975,35.192 43.325,34.725C43.675,34.242 43.975,33.758 44.225,33.275C44.492,32.775 44.625,32.225 44.625,31.625C44.625,30.625 44.267,29.775 43.55,29.075C42.85,28.358 42,28 41,28C40,28 39.142,28.358 38.425,29.075C37.725,29.775 37.375,30.625 37.375,31.625C37.375,32.225 37.5,32.775 37.75,33.275C38.017,33.758 38.325,34.242 38.675,34.725C39.025,35.192 39.375,35.658 39.725,36.125C40.075,36.592 40.342,37.1 40.525,37.65C40.558,37.75 40.617,37.833 40.7,37.9C40.783,37.967 40.883,38 41,38ZM41,32.9C40.65,32.9 40.35,32.783 40.1,32.55C39.867,32.3 39.75,32 39.75,31.65C39.75,31.3 39.867,31.008 40.1,30.775C40.35,30.525 40.65,30.4 41,30.4C41.35,30.4 41.642,30.525 41.875,30.775C42.125,31.008 42.25,31.3 42.25,31.65C42.25,32 42.125,32.3 41.875,32.55C41.642,32.783 41.35,32.9 41,32.9Z"/>
+  </group>
+</vector>

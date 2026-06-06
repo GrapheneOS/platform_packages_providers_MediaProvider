@@ -32,6 +32,7 @@ import com.android.photopicker.core.embedded.EmbeddedViewModelFactory
 import com.android.photopicker.core.events.Events
 import com.android.photopicker.core.events.generatePickerSessionId
 import com.android.photopicker.core.features.FeatureManager
+import com.android.photopicker.core.network.NetworkMonitor
 import com.android.photopicker.core.selection.GrantsAwareSelectionImpl
 import com.android.photopicker.core.selection.Selection
 import com.android.photopicker.core.selection.SelectionImpl
@@ -45,10 +46,14 @@ import com.android.photopicker.data.TestDataServiceImpl
 import com.android.photopicker.data.TestPrefetchDataService
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.features.categorygrid.data.CategoryDataService
+import com.android.photopicker.features.datescrubber.data.DateScrubberDataService
+import com.android.photopicker.features.locationmetadata.LocationSharingManager
+import com.android.photopicker.features.locationmetadata.TestLocationSharingManagerImpl
 import com.android.photopicker.features.search.data.SearchDataService
 import dagger.Lazy
 import dagger.Module
 import dagger.Provides
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.migration.DisableInstallInCheck
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -98,29 +103,37 @@ abstract class PhotopickerTestModule(val options: TestOptions = TestOptions.Buil
     @Singleton
     @Provides
     fun provideViewModelFactory(
+        @ApplicationContext appContext: Context,
         @Background backgroundDispatcher: CoroutineDispatcher,
         featureManager: Lazy<FeatureManager>,
         configurationManager: Lazy<ConfigurationManager>,
         bannerManager: Lazy<BannerManager>,
+        locationSharingManager: Lazy<LocationSharingManager>,
         selection: Lazy<Selection<Media>>,
         userMonitor: Lazy<UserMonitor>,
+        networkMonitor: Lazy<NetworkMonitor>,
         dataService: Lazy<DataService>,
         searchDataService: Lazy<SearchDataService>,
         categoryDataService: Lazy<CategoryDataService>,
+        dateScrubberDataService: Lazy<DateScrubberDataService>,
         events: Lazy<Events>,
     ): EmbeddedViewModelFactory {
         val embeddedViewModelFactory =
             EmbeddedViewModelFactory(
+                appContext,
                 backgroundDispatcher,
                 configurationManager,
                 bannerManager,
+                locationSharingManager,
                 dataService,
                 searchDataService,
                 categoryDataService,
+                dateScrubberDataService,
                 events,
                 featureManager,
                 selection,
                 userMonitor,
+                networkMonitor,
             )
         return embeddedViewModelFactory
     }
@@ -135,6 +148,7 @@ abstract class PhotopickerTestModule(val options: TestOptions = TestOptions.Buil
         featureManager: FeatureManager,
         dataService: DataService,
         userMonitor: UserMonitor,
+        networkMonitor: NetworkMonitor,
         processOwnerHandle: UserHandle,
     ): BannerManager {
         return BannerManagerImpl(
@@ -145,8 +159,15 @@ abstract class PhotopickerTestModule(val options: TestOptions = TestOptions.Buil
             featureManager,
             dataService,
             userMonitor,
+            networkMonitor,
             processOwnerHandle,
         )
+    }
+
+    @Singleton
+    @Provides
+    fun provideLocationSharingManager(): LocationSharingManager {
+        return TestLocationSharingManagerImpl()
     }
 
     @Singleton
@@ -201,6 +222,12 @@ abstract class PhotopickerTestModule(val options: TestOptions = TestOptions.Buil
             dispatcher,
             userHandle,
         )
+    }
+
+    @Singleton
+    @Provides
+    fun createNetworkMonitor(context: Context, @Background scope: CoroutineScope): NetworkMonitor {
+        return NetworkMonitor(context, scope)
     }
 
     @Singleton
@@ -265,6 +292,8 @@ abstract class PhotopickerTestModule(val options: TestOptions = TestOptions.Buil
                     scope = scope,
                     configuration = configurationManager.configuration,
                     preSelectedMedia = TestDataServiceImpl().preSelectionMediaData,
+                    getItemSizeInBytes = { it.sizeInBytes },
+                    isItemDisabled = { it.disabledReason != null },
                 )
         }
     }

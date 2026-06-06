@@ -20,6 +20,8 @@ import android.media.ApplicationMediaCapabilities
 import android.media.MediaFeature
 import android.provider.MediaStore
 import android.util.Log
+import android.widget.photopicker.PhotoPickerSelectionParams
+import android.widget.photopicker.PhotoPickerUiCustomizationParams
 import com.android.photopicker.core.configuration.PhotopickerConfiguration
 import com.android.photopicker.core.configuration.PhotopickerRuntimeEnv
 import com.android.photopicker.core.features.FeatureManager
@@ -57,23 +59,12 @@ fun dispatchReportPhotopickerApiInfoEvent(
     val sessionId = photopickerConfiguration.sessionId
     // We always launch the picker in collapsed state. We track the state change as UI event.
     val pickerSize = Telemetry.PickerSize.COLLAPSED
-    val mimeTypes = photopickerConfiguration.mimeTypes
-    val mediaFilter =
-        when {
-            mimeTypes.size > 1 &&
-                mimeTypes.any { it.startsWith("image/") } &&
-                mimeTypes.any { it.startsWith("video/") } -> Telemetry.MediaType.PHOTO_VIDEO
-            mimeTypes.size == 1 && mimeTypes.first().startsWith("image/") ->
-                Telemetry.MediaType.PHOTO
-            mimeTypes.size == 1 && mimeTypes.first().startsWith("video/") ->
-                Telemetry.MediaType.VIDEO
-            else -> Telemetry.MediaType.UNSET_MEDIA_TYPE
-        }
+    val mediaFilter = getTelemetryMediaType(photopickerConfiguration.mimeTypes)
     val maxPickedItemsCount = photopickerConfiguration.selectionLimit
     val selectedTab =
         when (photopickerConfiguration.startDestination) {
             PhotopickerDestinations.PHOTO_GRID -> Telemetry.SelectedTab.PHOTOS
-            PhotopickerDestinations.ALBUM_GRID -> Telemetry.SelectedTab.ALBUMS
+            PhotopickerDestinations.CATEGORY_GRID -> Telemetry.SelectedTab.ALBUMS
             else -> Telemetry.SelectedTab.UNSET_SELECTED_TAB
         }
     val selectedAlbum = Telemetry.SelectedAlbum.UNSET_SELECTED_ALBUM
@@ -103,30 +94,96 @@ fun dispatchReportPhotopickerApiInfoEvent(
             Telemetry.HighlightQuery.QUERY_UNSET
         }
 
+    val thumbnailAspectRatio =
+        getThumbnailAspectRatioTelemetry(photopickerConfiguration.uiCustomizationParams)
+
+    val selectionParams = photopickerConfiguration.selectionParams
+
     coroutineScope.launch {
-        lazyEvents
-            .get()
-            .dispatch(
-                Event.ReportPhotopickerApiInfo(
+        val eventBus = lazyEvents.get()
+        eventBus.dispatch(
+            Event.ReportPhotopickerApiInfo(
+                dispatcherToken = dispatcherToken,
+                sessionId = sessionId,
+                pickerIntentAction = pickerIntentAction,
+                pickerSize = pickerSize,
+                mediaFilter = mediaFilter,
+                maxPickedItemsCount = maxPickedItemsCount,
+                selectedTab = selectedTab,
+                selectedAlbum = selectedAlbum,
+                isOrderedSelectionSet = isOrderedSelectionSet,
+                isAccentColorSet = isAccentColorSet,
+                isDefaultTabSet = isDefaultTabSet,
+                isCloudSearchEnabled = isCloudSearchEnabled,
+                isLocalSearchEnabled = isLocalSearchEnabled,
+                isTranscodingRequested = isTranscodingRequested,
+                highlightQuery = highlightQuery,
+                thumbnailAspectRatio = thumbnailAspectRatio,
+            )
+        )
+        if (selectionParams != null) {
+            eventBus.dispatch(
+                Event.ReportPhotopickerSelectionParams(
                     dispatcherToken = dispatcherToken,
                     sessionId = sessionId,
-                    pickerIntentAction = pickerIntentAction,
-                    pickerSize = pickerSize,
-                    mediaFilter = mediaFilter,
-                    maxPickedItemsCount = maxPickedItemsCount,
-                    selectedTab = selectedTab,
-                    selectedAlbum = selectedAlbum,
-                    isOrderedSelectionSet = isOrderedSelectionSet,
-                    isAccentColorSet = isAccentColorSet,
-                    isDefaultTabSet = isDefaultTabSet,
-                    isCloudSearchEnabled = isCloudSearchEnabled,
-                    isLocalSearchEnabled = isLocalSearchEnabled,
-                    isTranscodingRequested = isTranscodingRequested,
-                    highlightQuery = highlightQuery,
+                    maxMediaItemSizeInBytes = selectionParams.maxMediaItemSizeInBytes,
+                    maxVideoDurationNanos = selectionParams.maxVideoDurationNanos,
+                    minVideoDurationNanos = selectionParams.minVideoDurationNanos,
+                    maxMediaItemResolutionInPixels = selectionParams.maxMediaItemResolutionInPixels,
+                    minMediaItemResolutionInPixels = selectionParams.minMediaItemResolutionInPixels,
+                    mimeTypes = getTelemetryMediaType(selectionParams.mimeTypes),
+                    maxSelectionBatchSizeInBytes = selectionParams.maxSelectionBatchSizeInBytes,
                 )
             )
+        }
     }
 }
+
+/** Helper to convert a list of mime types to a summarized [Telemetry.MediaType] enum */
+private fun getTelemetryMediaType(mimeTypes: List<String>): Telemetry.MediaType {
+    if (mimeTypes.isEmpty()) return Telemetry.MediaType.UNSET_MEDIA_TYPE
+
+    if (mimeTypes.size == 1 && mimeTypes.first().contains("gif")) {
+        return Telemetry.MediaType.GIF
+    }
+
+    val hasImages = mimeTypes.any { it.startsWith("image/") }
+    val hasVideos = mimeTypes.any { it.startsWith("video/") }
+
+    return when {
+        hasImages && hasVideos -> Telemetry.MediaType.PHOTO_VIDEO
+        hasImages -> Telemetry.MediaType.PHOTO
+        hasVideos -> Telemetry.MediaType.VIDEO
+        else -> Telemetry.MediaType.OTHER
+    }
+}
+
+/**
+ * Helper method to ascertain the thumbnail aspect ratio for logging from
+ * [Telemetry.ThumbnailAspectRatio]
+ */
+private fun getThumbnailAspectRatioTelemetry(
+    uiCustomizationParams: PhotoPickerUiCustomizationParams?
+): Telemetry.ThumbnailAspectRatio {
+    if (uiCustomizationParams == null) {
+        return Telemetry.ThumbnailAspectRatio.UNSET
+    }
+    when (uiCustomizationParams.aspectRatio) {
+        PhotoPickerUiCustomizationParams.ASPECT_RATIO_SQUARE_1_1 ->
+            return Telemetry.ThumbnailAspectRatio.SQUARE_1_1
+        PhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16 ->
+            return Telemetry.ThumbnailAspectRatio.PORTRAIT_9_16
+        PhotoPickerUiCustomizationParams.ASPECT_RATIO_UNDEFINED ->
+            return Telemetry.ThumbnailAspectRatio.UNSET
+        else -> return Telemetry.ThumbnailAspectRatio.UNKNOWN
+    }
+}
+
+private val PhotoPickerSelectionParams.maxVideoDurationNanos: Long
+    get() = this.maxVideoDuration?.toNanos() ?: -1L
+
+private val PhotoPickerSelectionParams.minVideoDurationNanos: Long
+    get() = this.minVideoDuration?.toNanos() ?: -1L
 
 /** Dispatches an event to log App transcoding media capabilities if advertised by the app */
 fun dispatchReportPickerAppMediaCapabilities(

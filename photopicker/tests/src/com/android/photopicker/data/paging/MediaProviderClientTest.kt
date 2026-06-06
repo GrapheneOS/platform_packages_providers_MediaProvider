@@ -20,6 +20,8 @@ import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.os.CancellationSignal
+import android.platform.test.annotations.RequiresFlagsEnabled
+import android.platform.test.flag.junit.SetFlagsRule
 import android.provider.MediaStore
 import androidx.paging.PagingSource.LoadResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -27,6 +29,8 @@ import androidx.test.filters.SmallTest
 import com.android.photopicker.core.configuration.PhotopickerConfiguration
 import com.android.photopicker.core.configuration.TestPhotopickerConfiguration
 import com.android.photopicker.core.events.generatePickerSessionId
+import com.android.photopicker.data.DEFAULT_MEDIA_ITEM_HEIGHT
+import com.android.photopicker.data.DEFAULT_MEDIA_ITEM_WIDTH
 import com.android.photopicker.data.DEFAULT_PROVIDERS
 import com.android.photopicker.data.DEFAULT_SEARCH_REQUEST_ID
 import com.android.photopicker.data.DEFAULT_SEARCH_SUGGESTIONS
@@ -42,14 +46,20 @@ import com.android.photopicker.data.model.MediaSource
 import com.android.photopicker.data.model.Provider
 import com.android.photopicker.features.search.model.SearchRequest
 import com.android.photopicker.features.search.model.SearchSuggestion
+import com.android.photopicker.features.search.model.SearchSuggestionType
+import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.test.runTest
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @SmallTest
 @RunWith(AndroidJUnit4::class)
 class MediaProviderClientTest {
+
+    @get:Rule val setFlagsRule = SetFlagsRule()
+
     private val testContentProvider: TestMediaProvider = TestMediaProvider()
     private val testContentResolver: ContentResolver = ContentResolver.wrap(testContentProvider)
     private val sessionId = generatePickerSessionId()
@@ -65,6 +75,19 @@ class MediaProviderClientTest {
         for (index in availableProviders.indices) {
             assertThat(availableProviders[index]).isEqualTo(testContentProvider.providers[index])
         }
+    }
+
+    @Test
+    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP)
+    fun testFetchProviderSelectedByUser() = runTest {
+        val mediaProviderClient = MediaProviderClient()
+
+        val providerSelectedByUser: String? =
+            mediaProviderClient.fetchCloudProviderSelectedByUser(
+                contentResolver = testContentResolver
+            )
+
+        assertThat(providerSelectedByUser).isEqualTo(testContentProvider.providerSelectedByUser)
     }
 
     @Test
@@ -92,6 +115,8 @@ class MediaProviderClientTest {
         assertThat(media.count()).isEqualTo(testContentProvider.media.count())
         for (index in media.indices) {
             assertThat(media[index]).isEqualTo(testContentProvider.media[index])
+            assertThat(media[index].width).isEqualTo(DEFAULT_MEDIA_ITEM_WIDTH.toInt())
+            assertThat(media[index].height).isEqualTo(DEFAULT_MEDIA_ITEM_HEIGHT.toInt())
         }
 
         assertThat(itemsBeforeCount).isEqualTo(testContentProvider.itemsBeforeCount)
@@ -669,5 +694,106 @@ class MediaProviderClientTest {
         val expectedMediaPageKey = testContentProvider.getMediaPageKeyForItemPosition()
         assertThat(mediaPageKey.pickerId).isEqualTo(expectedMediaPageKey.pickerId)
         assertThat(mediaPageKey.dateTakenMillis).isEqualTo(expectedMediaPageKey.dateTakenMillis)
+    }
+
+    @Test
+    fun testFetchMediaPageKeyListForGivenCacheInterval() = runTest {
+        val mediaProviderClient = MediaProviderClient()
+        val mediaPageKeyList: List<MediaPageKey> =
+            mediaProviderClient.fetchMediaPageKeyList(
+                contentResolver = testContentResolver,
+                mediaPageKeyCacheInterval = 2,
+                availableProviders = listOf(Provider("provider", MediaSource.LOCAL, 0, "")),
+                config =
+                    PhotopickerConfiguration(
+                        action = MediaStore.ACTION_PICK_IMAGES,
+                        sessionId = sessionId,
+                    ),
+            )
+        val expectedMediaPageKeyList =
+            testContentProvider.getMediaPageKeyListForAllItemsAtInterval()
+        assertThat(mediaPageKeyList).containsExactlyElementsIn(expectedMediaPageKeyList)
+    }
+
+    @Test
+    fun testDeleteHistorySuggestion_success() = runTest {
+        val mediaProviderClient = MediaProviderClient()
+        val cancellationSignal = CancellationSignal()
+
+        val searchSuggestions: List<SearchSuggestion> =
+            mediaProviderClient.fetchSearchSuggestions(
+                resolver = testContentResolver,
+                prefix = "",
+                limit = 10,
+                historyLimit = 3,
+                availableProviders = listOf(),
+                cancellationSignal = cancellationSignal,
+            )
+
+        assertThat(searchSuggestions.size).isEqualTo(DEFAULT_SEARCH_SUGGESTIONS.size)
+
+        val suggestion =
+            SearchSuggestion(
+                mediaSetId = "media-set-id-2",
+                authority = "local-provider",
+                type = SearchSuggestionType.HISTORY,
+                displayText = "Text",
+                icon = null,
+            )
+
+        mediaProviderClient.deleteHistorySuggestion(testContentResolver, suggestion)
+
+        val newSuggestions: List<SearchSuggestion> =
+            mediaProviderClient.fetchSearchSuggestions(
+                resolver = testContentResolver,
+                prefix = "",
+                limit = 10,
+                historyLimit = 3,
+                availableProviders = listOf(),
+                cancellationSignal = cancellationSignal,
+            )
+
+        assertThat(newSuggestions.size).isEqualTo(searchSuggestions.size - 1)
+    }
+
+    @Test
+    fun testDeleteHistorySuggestion_failure() = runTest {
+        val mediaProviderClient = MediaProviderClient()
+        val cancellationSignal = CancellationSignal()
+
+        val searchSuggestions: List<SearchSuggestion> =
+            mediaProviderClient.fetchSearchSuggestions(
+                resolver = testContentResolver,
+                prefix = "",
+                limit = 10,
+                historyLimit = 3,
+                availableProviders = listOf(),
+                cancellationSignal = cancellationSignal,
+            )
+
+        assertThat(searchSuggestions.size).isEqualTo(DEFAULT_SEARCH_SUGGESTIONS.size)
+
+        val suggestion =
+            SearchSuggestion(
+                mediaSetId = "media-set-id-2",
+                authority = "local-provider",
+                type = SearchSuggestionType.HISTORY,
+                displayText = "falseText",
+                icon = null,
+            )
+
+        mediaProviderClient.deleteHistorySuggestion(testContentResolver, suggestion)
+
+        val newSuggestions: List<SearchSuggestion> =
+            mediaProviderClient.fetchSearchSuggestions(
+                resolver = testContentResolver,
+                prefix = "",
+                limit = 10,
+                historyLimit = 3,
+                availableProviders = listOf(),
+                cancellationSignal = cancellationSignal,
+            )
+
+        assertThat(newSuggestions.size).isEqualTo(searchSuggestions.size)
     }
 }

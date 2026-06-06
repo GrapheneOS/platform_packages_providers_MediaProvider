@@ -18,13 +18,12 @@ package com.android.photopicker.data.paging
 
 import android.net.Uri
 import androidx.paging.PagingSource
-import androidx.paging.PagingSource.LoadParams
-import androidx.paging.PagingSource.LoadResult
 import androidx.paging.PagingState
-import com.android.photopicker.core.configuration.PhotopickerConfiguration
+import com.android.photopicker.core.features.FeatureManager
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.data.model.MediaPageKey
 import com.android.photopicker.data.model.MediaSource
+import com.android.photopicker.features.datescrubber.DateScrubberFeature
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
@@ -44,7 +43,8 @@ private constructor(
     // If this is true, the load method will return empty data, causing the grid to display only
     // placeholders.
     private val IS_PLACEHOLDER_GRID: Boolean = false,
-    private val config: PhotopickerConfiguration? = null,
+    private val featureManager: FeatureManager? = null,
+    private val nextPageSize: Int,
 ) : PagingSource<MediaPageKey, Media>() {
 
     companion object {
@@ -54,19 +54,26 @@ private constructor(
     constructor(
         dataSize: Int = DEFAULT_SIZE,
         delay: Long = 0L,
-        testConfig: PhotopickerConfiguration? = null,
-    ) : this(dataSize, null, delay, false, testConfig)
+        testFeatureManager: FeatureManager? = null,
+        nextPageSize: Int,
+    ) : this(dataSize, null, delay, false, testFeatureManager, nextPageSize)
 
     constructor(
         dataList: List<Media>,
         delay: Long = 0L,
-        testConfig: PhotopickerConfiguration? = null,
-    ) : this(DEFAULT_SIZE, dataList, delay, false, testConfig)
+        testFeatureManager: FeatureManager? = null,
+        nextPageSize: Int,
+    ) : this(DEFAULT_SIZE, dataList, delay, false, testFeatureManager, nextPageSize)
 
     constructor(
         isPlaceholderGrid: Boolean,
         dataSize: Int = DEFAULT_SIZE,
-    ) : this(DATA_SIZE = dataSize, IS_PLACEHOLDER_GRID = isPlaceholderGrid)
+        nextPageSize: Int,
+    ) : this(
+        DATA_SIZE = dataSize,
+        IS_PLACEHOLDER_GRID = isPlaceholderGrid,
+        nextPageSize = nextPageSize,
+    )
 
     private val currentDateTime = LocalDateTime.now()
 
@@ -106,17 +113,20 @@ private constructor(
                             sizeInBytes = 1000L,
                             mimeType = "image/png",
                             standardMimeTypeExtension = 1,
+                            width = 512,
+                            height = 512,
                         )
                     )
                 }
             }
 
     /**
-     * The [config] parameter is only provided from mediaPagingSource inside [TestDataServiceImpl]
-     * to support jumping in Photo Grid. For other grids, config is null, which means jumping should
-     * not be enabled.
+     * The [featureManager] parameter is only provided from mediaPagingSource inside
+     * [TestDataServiceImpl] to support jumping in Photo Grid. For other grids, config is null,
+     * which means jumping should not be enabled.
      */
-    val isJumpingEnabled = config?.flags?.PICKER_DATESCRUBBER_ENABLED ?: false
+    val isJumpingEnabled =
+        featureManager?.isFeatureEnabled(DateScrubberFeature::class.java) ?: false
 
     override suspend fun load(params: LoadParams<MediaPageKey>): LoadResult<MediaPageKey, Media> {
         delay(DELAY_IN_MS)
@@ -165,7 +175,7 @@ private constructor(
                 )
 
         // Find the start of the previous page and generate a Page key.
-        val prevPageRow = DATA.getOrNull((startIndex) - params.loadSize)
+        val prevPageRow = DATA.getOrNull((startIndex) - nextPageSize)
         val prevKey =
             if (prevPageRow == null) null
             else
@@ -174,11 +184,30 @@ private constructor(
                     dateTakenMillis = prevPageRow.dateTakenMillisLong,
                 )
 
-        return LoadResult.Page(data = pageData, nextKey = nextKey, prevKey = prevKey)
+        val itemsBeforeCount = startIndex
+        val itemsAfterCount = DATA.size - endIndex - 1
+
+        return LoadResult.Page(
+            data = pageData,
+            nextKey = nextKey,
+            prevKey = prevKey,
+            itemsBefore = itemsBeforeCount,
+            itemsAfter = itemsAfterCount,
+        )
     }
 
     override fun getRefreshKey(state: PagingState<MediaPageKey, Media>): MediaPageKey? {
-        return state.anchorPosition?.let { null }
+        if (isJumpingEnabled) {
+            val currentAnchorPosition = state.anchorPosition ?: 0
+            // Calculates the nearest valid page start position based on current
+            // state.anchorPosition
+            // For example, if pageSize is 50, Valid start positions follow the pattern: 0, 50,
+            // 100,etc.
+            val validRefreshPosition = currentAnchorPosition - currentAnchorPosition % nextPageSize
+            val media = DATA[validRefreshPosition]
+            return MediaPageKey(media.pickerId, media.dateTakenMillisLong)
+        }
+        return null
     }
 
     override val jumpingSupported = isJumpingEnabled

@@ -25,6 +25,7 @@
     <string name="root_videos" msgid="8792703517064649453">"Vídeos"</string>
     <string name="root_audio" msgid="3505830755201326018">"Audio"</string>
     <string name="root_documents" msgid="3829103301363849237">"Documentos"</string>
+    <string name="root_files" msgid="810859400391992870">"Archivos"</string>
     <string name="permission_required" msgid="1460820436132943754">"Se necesitan permisos para modificar o eliminar este elemento."</string>
     <string name="permission_required_action" msgid="706370952366113539">"Continuar"</string>
     <string name="grant_dialog_button_allow" msgid="1644287024501033471">"Permitir"</string>
@@ -39,12 +40,13 @@
     <string name="deny" msgid="6040983710442068936">"Denegar"</string>
     <string name="picker_browse" msgid="5554477454636075934">"Buscar…"</string>
     <string name="picker_settings" msgid="7388913035769329672">"Ajustes"</string>
-    <string name="picker_settings_system_settings_menu_title" msgid="8376154377841981825">"Ajustes de contenido multimedia en la nube"</string>
-    <string name="picker_settings_title" msgid="1745398289847815694">"Ajustes de contenido multimedia en la nube"</string>
+    <string name="picker_settings_system_settings_menu_title" msgid="8376154377841981825">"Ajustes multimedia en la nube"</string>
+    <string name="picker_settings_title" msgid="1745398289847815694">"Ajustes multimedia en la nube"</string>
     <string name="picker_settings_description" msgid="2916686824777214585">"Accede a tu contenido multimedia en la nube cuando una aplicación o sitio web te pide que selecciones fotos o vídeos"</string>
     <string name="picker_settings_selection_message" msgid="245453573086488596">"Accede al contenido multimedia en la nube desde"</string>
     <string name="picker_settings_no_provider" msgid="2582311853680058223">"Ninguna"</string>
     <string name="picker_settings_toast_error" msgid="697274445512467469">"No se puede cambiar la app multimedia en la nube."</string>
+    <string name="picker_settings_no_account_access_summary" msgid="7529782752439588436">"Sin acceso a la cuenta"</string>
     <string name="picker_sync_notification_channel" msgid="1867105708912627993">"Selector de medios"</string>
     <string name="picker_sync_notification_title" msgid="1122713382122055246">"Selector de medios"</string>
     <string name="picker_sync_notification_text" msgid="8204423917712309382">"Sincronizando contenido multimedia…"</string>
@@ -73,9 +75,9 @@
     <string name="picker_profile_admin_msg" msgid="4060112887923255178">"Acceder a datos <xliff:g id="PROFILE1">%1$s</xliff:g> desde una aplicación de <xliff:g id="PROFILE2">%2$s</xliff:g> no está permitido"</string>
     <string name="picker_profile_switch_message" msgid="1133817927412489487">"Cambiar a <xliff:g id="PROFILE">%s</xliff:g>"</string>
     <string name="picker_profile_work_paused_title" msgid="382212880704235925">"Las aplicaciones de trabajo están en pausa"</string>
-    <string name="picker_profile_paused_title" msgid="2079739512895529028">"Las aplicaciones de <xliff:g id="PROFILE">%s</xliff:g> están pausadas"</string>
+    <string name="picker_profile_paused_title" msgid="2079739512895529028">"Las apps de <xliff:g id="PROFILE">%s</xliff:g> están pausadas"</string>
     <string name="picker_profile_work_paused_msg" msgid="6321552322125246726">"Para abrir fotos del trabajo, activa tus aplicaciones de trabajo e inténtalo de nuevo"</string>
-    <string name="picker_profile_paused_msg" msgid="1215076898583993782">"Para abrir fotos <xliff:g id="PROFILE1">%1$s</xliff:g>, activa tus aplicaciones de <xliff:g id="PROFILE2">%2$s</xliff:g> e inténtalo de nuevo"</string>
+    <string name="picker_profile_paused_msg" msgid="1215076898583993782">"Para abrir fotos <xliff:g id="PROFILE1">%1$s</xliff:g>, activa tus apps de <xliff:g id="PROFILE2">%2$s</xliff:g> e inténtalo de nuevo"</string>
     <string name="picker_privacy_message" msgid="9132700451027116817">"Esta aplicación solo puede acceder a las fotos que selecciones"</string>
     <string name="picker_header_permissions" msgid="675872774407768495">"Selecciona las fotos y los vídeos a los que permites que acceda esta aplicación"</string>
     <string name="picker_album_item_count" msgid="4420723302534177596">"{count,plural, =1{<xliff:g id="COUNT_0">^1</xliff:g> elemento}many{<xliff:g id="COUNT_1">^1</xliff:g> elementos}other{<xliff:g id="COUNT_1">^1</xliff:g> elementos}}"</string>
@@ -168,10 +170,28 @@
     <string name="permlab_accessMediaOwnerPackageName" msgid="3849443148060165651">"Acceder a los nombres de paquete del propietario en archivos multimedia"</string>
     <string name="permdesc_accessMediaOwnerPackageName" msgid="7381563109363105371">"Permite que la aplicación acceda a los nombres de paquete del propietario en todos los archivos multimedia accesibles."</string>
     <string name="device_folders_collection_display_name" msgid="3792747330533159857">"De este dispositivo"</string>
-    <string name="app_folders_collection_display_name" msgid="2606436050952788816">"De tus aplicaciones"</string>
+    <string name="app_folders_collection_display_name" msgid="2606436050952788816">"De tus apps"</string>
+    <string name="sd_card_collection_display_name" msgid="8216393762576543130">"De tu tarjeta SD"</string>
     <string name="camera_album_display_name" msgid="1093891161978593789">"Cámara"</string>
     <string name="screenshots_album_display_name" msgid="3614860974116695364">"Capturas de pantalla"</string>
     <string name="downloads_album_display_name" msgid="3297383597164642280">"Descargas"</string>
     <string name="favorites_album_display_name" msgid="3533041926539268094">"Favoritos"</string>
     <string name="videos_album_display_name" msgid="4274973715629315179">"Vídeos"</string>
+    <string name="sd_card_album_display_name" msgid="8772277114579657928">"Tarjeta SD"</string>
+    <string name="metadata_label_image" msgid="5542914517297217849">"imagen"</string>
+    <string name="metadata_label_images" msgid="5769988966653750074">"imágenes"</string>
+    <string name="metadata_label_photo" msgid="752239560662183633">"foto"</string>
+    <string name="metadata_label_photos" msgid="5804059253018729171">"fotos"</string>
+    <string name="metadata_label_video" msgid="1681011352511431442">"vídeo"</string>
+    <string name="metadata_label_videos" msgid="8685150696667173929">"vídeos"</string>
+    <string name="metadata_label_audio" msgid="3724593785685001279">"audio"</string>
+    <string name="metadata_label_audios" msgid="4943837840858009245">"audios"</string>
+    <string name="metadata_label_document" msgid="5011954458510109081">"documento"</string>
+    <string name="metadata_label_documents" msgid="9177717172035306794">"documentos"</string>
+    <string name="metadata_label_animated" msgid="4327015383258074850">"animado"</string>
+    <string name="metadata_label_motion_photo" msgid="8159307110423547950">"foto con movimiento"</string>
+    <string name="metadata_label_favorite" msgid="2639980508687038282">"favorito"</string>
+    <string name="metadata_label_favorites" msgid="988700440602580910">"favoritos"</string>
+    <string name="metadata_label_download" msgid="241656409839042219">"descarga"</string>
+    <string name="metadata_label_downloads" msgid="2066270411527427600">"descargas"</string>
 </resources>

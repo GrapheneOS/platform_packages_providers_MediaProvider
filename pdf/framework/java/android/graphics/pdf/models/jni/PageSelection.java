@@ -17,6 +17,7 @@
 package android.graphics.pdf.models.jni;
 
 import android.annotation.FlaggedApi;
+import android.annotation.Hide;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.pdf.content.PdfPageTextContent;
@@ -27,9 +28,8 @@ import java.util.stream.Collectors;
 
 /**
  * Represents text selection on a particular page of a PDF coming from the JNI layer.
- *
- * @hide
  */
+@Hide
 // TODO(b/324536951): Remove this class after updating the native code to directly use
 //  android.graphics.pdf.models.PageSelection
 public class PageSelection {

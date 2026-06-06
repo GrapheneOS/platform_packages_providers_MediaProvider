@@ -93,8 +93,8 @@ public class MediaResetWorkerTest {
         }
 
         // Inject mock trackers
-        SyncTrackerRegistry.setLocalAlbumSyncTracker(mMockLocalAlbumSyncTracker);
-        SyncTrackerRegistry.setCloudAlbumSyncTracker(mMockCloudAlbumSyncTracker);
+        SyncTrackerRegistry.setLocalAlbumFirstPageSyncTracker(mMockLocalAlbumSyncTracker);
+        SyncTrackerRegistry.setCloudAlbumFirstPageSyncTracker(mMockCloudAlbumSyncTracker);
 
         doReturn(new PickerSyncLockManager())
                 .when(mMockPickerSyncController).getPickerSyncLockManager();
@@ -121,8 +121,8 @@ public class MediaResetWorkerTest {
         }
 
         // Reset mock trackers
-        SyncTrackerRegistry.setLocalAlbumSyncTracker(new SyncTracker());
-        SyncTrackerRegistry.setCloudAlbumSyncTracker(new SyncTracker());
+        SyncTrackerRegistry.setLocalAlbumFirstPageSyncTracker(new SyncTracker());
+        SyncTrackerRegistry.setCloudAlbumFirstPageSyncTracker(new SyncTracker());
     }
 
     @Test

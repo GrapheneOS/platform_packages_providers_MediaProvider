@@ -18,6 +18,7 @@ package android.graphics.pdf.logging;
 
 import static android.graphics.pdf.PdfStatsLog.PDF_API_USAGE_REPORTED__OPERATION_TYPE__OPERATION_TYPE_GET_TOP_PAGE_OBJECT_AT_POS;
 
+import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.graphics.pdf.PdfStatsLog;
 
@@ -26,9 +27,8 @@ import java.lang.annotation.RetentionPolicy;
 
 /**
  * Class to log all the PDFViewer event related data to statsD.
- *
- * @hide
  */
+@Hide
 public class PdfEventLogger {
 
     private final int mProcessId;

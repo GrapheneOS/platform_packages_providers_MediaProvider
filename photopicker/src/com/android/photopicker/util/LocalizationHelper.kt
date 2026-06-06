@@ -19,6 +19,7 @@ package com.android.photopicker.util
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
+import java.math.RoundingMode
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -33,6 +34,22 @@ data class LocalizationHelper(private val locale: Locale = Locale.getDefault()) 
 
     private val numberFormat = NumberFormat.getInstance(locale)
 
+    // Shows "1" instead of "1.00", "1.5" instead of "1.50" and "1.33" for "1.3333"
+    private val decimalFormatWithTwoPlaces =
+        NumberFormat.getInstance(locale).apply {
+            maximumFractionDigits = 2
+            minimumFractionDigits = 0
+            roundingMode = RoundingMode.FLOOR
+        }
+
+    // Shows "4.001" for "4.001"
+    private val decimalFormatWithThreePlaces =
+        NumberFormat.getInstance(locale).apply {
+            maximumFractionDigits = 3
+            minimumFractionDigits = 0
+            roundingMode = RoundingMode.FLOOR
+        }
+
     /**
      * Returns a localized string representation of the given count.
      *
@@ -41,6 +58,34 @@ data class LocalizationHelper(private val locale: Locale = Locale.getDefault()) 
      */
     fun getLocalizedCount(count: Int): String {
         return numberFormat.format(count)
+    }
+
+    /**
+     * Localized string for Long values for larger integer values.
+     *
+     * @param count The count as a Long to format.
+     * @return The localized string representation of the count (e.g., "1,000,000" or "1.000.000").
+     */
+    fun getLocalizedCount(count: Long): String {
+        return numberFormat.format(count)
+    }
+
+    /**
+     * Localized string for Double values. Limits output to 2 or 3 decimal places.
+     *
+     * @param count The count as a Double to format.
+     * @return The localized string representation of the count (e.g. "40.52" or "4.001").
+     */
+    fun getLocalizedCount(count: Double): String {
+        val frac = count - Math.floor(count)
+        val firstTwoDecimalsAreZero = (frac * 100).toInt() == 0
+        val thirdDecimalIsNonZero = (frac * 1000).toInt() % 10 != 0
+
+        return if (firstTwoDecimalsAreZero && thirdDecimalIsNonZero) {
+            decimalFormatWithThreePlaces.format(count)
+        } else {
+            decimalFormatWithTwoPlaces.format(count)
+        }
     }
 
     /**
@@ -53,6 +98,49 @@ data class LocalizationHelper(private val locale: Locale = Locale.getDefault()) 
     fun getLocalizedDateTimeFormatter(dateStyle: Int, timeStyle: Int): DateFormat {
         return SimpleDateFormat.getDateTimeInstance(dateStyle, timeStyle, locale)
     }
+
+    /**
+     * Formats a raw byte count into a human-readable magnitude and unit.
+     *
+     * This method uses a 1024-base (binary) conversion:
+     * - 1 KB = 1,024 bytes
+     * - 1 MB = 1,048,576 bytes
+     * - 1 GB = 1,073,741,824 bytes
+     *
+     * The scaled value is formatted to the correct localized string format (e.g., limiting to 2
+     * decimal place).
+     *
+     * @param bytes The raw size in bytes to be formatted.
+     * @return A [Pair] containing the determined [SizeUnit] and the localized string representation
+     *   of the scaled value.
+     */
+    fun getFormattedSize(bytes: Long): Pair<SizeUnit, String> {
+        val kb = 1024L
+        val mb = kb * 1024L
+        val gb = mb * 1024L
+
+        return when {
+            bytes >= gb -> {
+                val value = bytes.toDouble() / gb
+                Pair(SizeUnit.GB, getLocalizedCount(value))
+            }
+            bytes >= mb -> {
+                val value = bytes.toDouble() / mb
+                Pair(SizeUnit.MB, getLocalizedCount(value))
+            }
+            else -> {
+                val value = bytes.toDouble() / kb
+                Pair(SizeUnit.KB, getLocalizedCount(value))
+            }
+        }
+    }
+}
+
+/** Enum defining the supported units for file size formatting. */
+enum class SizeUnit {
+    KB,
+    MB,
+    GB,
 }
 
 /**

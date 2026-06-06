@@ -18,13 +18,25 @@ package com.android.photopicker.core.banners
 
 import android.os.UserHandle
 import android.util.Log
+import androidx.annotation.VisibleForTesting
+import com.android.photopicker.core.banners.BannerDefinition.Companion.INVALID_APP_ID
+import com.android.photopicker.core.banners.BannerDefinition.Companion.SYSTEM_APP_ID
+import com.android.photopicker.core.banners.BannerDefinition.Companion.SYSTEM_PACKAGE_NAME
+import com.android.photopicker.core.banners.BannerDefinition.Companion.getTargetAppId
+import com.android.photopicker.core.banners.BannerDefinition.Companion.getTargetAppName
 import com.android.photopicker.core.configuration.ConfigurationManager
 import com.android.photopicker.core.database.DatabaseManager
 import com.android.photopicker.core.features.FeatureManager
 import com.android.photopicker.core.features.PhotopickerUiFeature
+import com.android.photopicker.core.network.NetworkMonitor
+import com.android.photopicker.core.network.NetworkStatus
 import com.android.photopicker.core.user.UserMonitor
 import com.android.photopicker.data.DataService
+import com.android.photopicker.data.model.MediaSource
+import com.android.photopicker.data.model.Provider
 import com.android.photopicker.extensions.pmap
+import com.android.photopicker.features.cloudmedia.CloudMediaFeature
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.TimeoutCancellationException
@@ -32,9 +44,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
@@ -47,6 +61,7 @@ class BannerManagerImpl(
     private val featureManager: FeatureManager,
     private val dataService: DataService,
     private val userMonitor: UserMonitor,
+    private val networkMonitor: NetworkMonitor,
     private val processOwnerHandle: UserHandle,
 ) : BannerManager {
 
@@ -55,8 +70,25 @@ class BannerManagerImpl(
         const val GET_BANNER_PRIORITY_TIMEOUT_MS = 1000L
     }
 
-    val _flow: MutableStateFlow<Banner?> = MutableStateFlow(null)
-    override val flow: StateFlow<Banner?> = _flow
+    private val _bannerFlowBylocation =
+        ConcurrentHashMap<BannerLocation, MutableStateFlow<Banner?>>()
+
+    private val cachedBannerStatesMutex = Mutex()
+
+    private var cachedBannerStates = mutableSetOf<BannerInteractionState>()
+
+    private val bannersShownInSession: MutableSet<BannerDefinition> = mutableSetOf()
+
+    private val networkStatus: StateFlow<NetworkStatus> = networkMonitor.networkStatus
+
+    /**
+     * Returns a [StateFlow] for the given [bannerLocation]. If a flow for the location does not yet
+     * exist, it is created and stored. Subsequent calls for the same location return the existing
+     * flow.
+     */
+    override fun getBannerFlow(bannerLocation: BannerLocation): StateFlow<Banner?> {
+        return _bannerFlowBylocation.getOrPut(bannerLocation) { MutableStateFlow(null) }
+    }
 
     /**
      * Keeps track of any banners with [DismissStrategy.SESSION] that were dismissed during the
@@ -65,6 +97,7 @@ class BannerManagerImpl(
     private val bannersDismissedInSession: MutableSet<BannerDeclaration> = mutableSetOf()
 
     init {
+        scope.launch { loadInitialBannerStates() }
         // Observe Profile switches and always force banner refresh when the
         // user changes the active profile.
         scope.launch {
@@ -74,31 +107,197 @@ class BannerManagerImpl(
                 .distinctUntilChanged()
                 .collect { refreshBanners() }
         }
+        if (
+            featureManager.isFeatureEnabled(CloudMediaFeature::class.java) &&
+                configurationManager.configuration.value.flags.PICKER_OFFLINE_BANNERS_ENABLED
+        ) {
+            scope.launch {
+                networkStatus
+                    .drop(1)
+                    .distinctUntilChanged()
+                    .filter { it != NetworkStatus.Unknown }
+                    .collect {
+                        val currentCloudProvider: Provider? =
+                            dataService.availableProviders.value.firstOrNull {
+                                it.mediaSource == MediaSource.REMOTE
+                            }
+                        if (currentCloudProvider != null) {
+                            refreshBanner(BannerLocation.PHOTO_GRID_BANNER)
+                            refreshBanner(BannerLocation.SEARCH_GRID_BANNER)
+                        }
+                    }
+            }
+        }
+    }
+
+    /** Upserts a banner interaction state in the cache in a thread-safe manner. */
+    private suspend fun upsertCachedBannerState(newState: BannerInteractionState) {
+        cachedBannerStatesMutex.withLock {
+            cachedBannerStates.removeIf { it.bannerId == newState.bannerId }
+            cachedBannerStates.add(newState)
+        }
+    }
+
+    /** Finds a banner interaction state in the cache in a thread-safe manner. */
+    private suspend fun findCachedBannerState(
+        bannerDefinition: BannerDefinition
+    ): BannerInteractionState? {
+        return cachedBannerStatesMutex.withLock {
+            cachedBannerStates.firstOrNull { it.bannerId == bannerDefinition }
+        }
     }
 
     /**
-     * Attempt to show the requested banner.
+     * Loads the initial state of banner interactions from the database into the local cache.
+     *
+     * This is run on the background dispatcher to avoid blocking the main thread.
+     */
+    private suspend fun loadInitialBannerStates() {
+        if (configurationManager.configuration.value.flags.PICKER_BANNER_REDESIGN_ENABLED) {
+            scope.launch(backgroundDispatcher) {
+                try {
+                    val callingPackageUid =
+                        configurationManager.configuration.value.callingPackageUid ?: SYSTEM_APP_ID
+                    val callingPackage =
+                        configurationManager.configuration.value.callingPackage
+                            ?: SYSTEM_PACKAGE_NAME
+                    val states =
+                        databaseManager
+                            .acquireDao(BannerInteractionStateDao::class.java)
+                            .getBannerInteractionStates(callingPackageUid, callingPackage)
+                    cachedBannerStatesMutex.withLock {
+                        cachedBannerStates.clear()
+                        cachedBannerStates.addAll(states ?: emptyList())
+                    }
+                } catch (ex: Exception) {
+                    Log.e(TAG, "Failed to load banner states from database", ex)
+                }
+            }
+        }
+    }
+
+    /**
+     * Attempt to show the requested banner for the given [BannerLocation].
      *
      * Unless a specific banner is needed, it is better to use [refreshBanners] to allow the banner
      * with the highest priority to be shown.
      */
-    override suspend fun showBanner(banner: BannerDeclaration) {
+    override suspend fun showBanner(banner: BannerDeclaration, bannerLocation: BannerLocation) {
         try {
-            _flow.updateAndGet { generateBanner(banner) }
+            val newBanner = generateBanner(banner)
+            _bannerFlowBylocation.getOrPut(bannerLocation) { MutableStateFlow(newBanner) }.value =
+                newBanner
         } catch (ex: Exception) {
             // Avoid a crash if the banner cannot be generated
             // Instead do nothing and return.
-            Log.e(TAG, "Could now show banner: ${banner.id}", ex)
+            Log.e(TAG, "Could not show banner: ${banner.id} at $bannerLocation", ex)
             return
         }
     }
 
-    /** Hides the current banner, if any. (But does not mark it as dismissed) */
-    override fun hideBanners() {
-        _flow.updateAndGet { null }
+    /**
+     * Attempt to show the requested [BannerDefinition] for the given [BannerLocation].
+     *
+     * Unless a specific banner is needed, it is better to use [refreshBanners] to allow the banner
+     * with the highest priority to be shown.
+     */
+    @VisibleForTesting
+    override suspend fun showBanner(
+        bannerDefinition: BannerDefinition,
+        bannerLocation: BannerLocation,
+    ) {
+        try {
+            val newBanner = generateBannerFromDefinition(bannerDefinition)
+            _bannerFlowBylocation.getOrPut(bannerLocation) { MutableStateFlow(newBanner) }.value =
+                newBanner
+        } catch (ex: Exception) {
+            // Avoid a crash if the banner cannot be generated
+            // Instead do nothing and return.
+            Log.e(TAG, "Could not show banner: ${bannerDefinition.id} at $bannerLocation", ex)
+            return
+        }
     }
 
-    /** Attempt to mark the banner as dismissed in current context. */
+    /** Hides all banners for all known Banner locations. (But does not mark them as dismissed) */
+    override fun hideBanners() {
+        _bannerFlowBylocation.values.forEach { mutableFlow -> mutableFlow.value = null }
+    }
+
+    /**
+     * Persists the provided [BannerInteractionState] to the database.
+     *
+     * @param state The state to save.
+     */
+    private suspend fun saveBannerInteractionState(state: BannerInteractionState) {
+        withContext(backgroundDispatcher) {
+            try {
+                databaseManager
+                    .acquireDao(BannerInteractionStateDao::class.java)
+                    .setBannerInteractionState(state)
+            } catch (ex: Exception) {
+                Log.e(TAG, "Failed to save banner state to database", ex)
+            }
+        }
+    }
+
+    /**
+     * Marks a [BannerDefinition] as dismissed by the user.
+     *
+     * Updates the local cache and persists the dismissal state to the database. Triggers a banner
+     * refresh to update the UI.
+     *
+     * @param bannerDefinition The banner definition to mark as dismissed.
+     */
+    override suspend fun markBannerAsManuallyDismissed(bannerDefinition: BannerDefinition) {
+        if (!bannerDefinition.manualDismissible) return
+
+        val targetAppId =
+            getTargetAppId(
+                bannerDefinition,
+                configurationManager.configuration.value.callingPackageUid,
+            )
+        val targetAppName =
+            getTargetAppName(
+                bannerDefinition,
+                configurationManager.configuration.value.callingPackage,
+            )
+        if (targetAppName == null || targetAppId == INVALID_APP_ID) {
+            // If there is no calling app info set in configuration then
+            // dismissible state for the banner can't actually be updated.
+            Log.w(
+                TAG,
+                "Cannot mark ${bannerDefinition.id} as dismissed for UID," +
+                    " no UID/callingPackage present in configuration.",
+            )
+            return
+        }
+
+        val currentState = findCachedBannerState(bannerDefinition)
+        if (currentState?.isDismissed == true) {
+            // Return early if the banner is already dismissed in the cache.
+            refreshBanners()
+            return
+        }
+
+        val newState =
+            currentState?.copy(isDismissed = true)
+                ?: BannerInteractionState(
+                    bannerId = bannerDefinition,
+                    appUid = targetAppId,
+                    packageName = targetAppName,
+                    isDismissed = true,
+                    shownCount = 1, // Initial show count on manual dismiss
+                )
+
+        upsertCachedBannerState(newState)
+        saveBannerInteractionState(newState)
+        refreshBanners()
+    }
+
+    /**
+     * Attempt to mark the banner as dismissed in current context. This triggers a refresh for all
+     * active banner locations to ensure the UI is updated consistently.
+     */
     override suspend fun markBannerAsDismissed(banner: BannerDeclaration) {
 
         if (banner.dismissable) {
@@ -107,6 +306,7 @@ class BannerManagerImpl(
             // add the banner to the dismissed set that for this Photopicker session.
             if (banner.dismissableStrategy == DismissStrategy.SESSION) {
                 bannersDismissedInSession.add(banner)
+                refreshBanners()
                 return
             }
 
@@ -140,6 +340,7 @@ class BannerManagerImpl(
                     dismissed = true,
                 )
             )
+            refreshBanners()
         }
     }
 
@@ -198,11 +399,45 @@ class BannerManagerImpl(
         }
     }
 
+    /**
+     * Refreshes banners for all possible [BannerLocation]s. For each location, this method
+     * initialize/re-evaluates the banner state for that location, and displays the one with the
+     * highest priority.
+     */
     override suspend fun refreshBanners() {
+
         Log.d(TAG, "Refresh of banners was requested.")
-        // Always ensure providers before requesting a banner refresh, banners depend on
-        // having accurate provider information to generate the correct banners.
-        dataService.ensureProviders()
+
+        // [BannerState] is not accessible cross-profile, so any time the [activeUserProfile]
+        // is not the Process owner's profile, banners need to be hidden to avoid showing
+        // banner content that is not relevant to the active profile.
+        if (
+            userMonitor.userStatus.value.activeUserProfile.handle.identifier !=
+                processOwnerHandle.getIdentifier()
+        ) {
+            Log.d(
+                TAG,
+                "User profile has been changed and is no longer owner, banners will be cleared for all locations.",
+            )
+            hideBanners()
+            return
+        }
+        val locationsToRefresh = BannerLocation.values().toList()
+        locationsToRefresh.forEach { location ->
+            if (configurationManager.configuration.value.flags.PICKER_BANNER_REDESIGN_ENABLED) {
+                refreshBannerInternalAutoDismissable(location)
+            } else {
+                refreshBannerInternal(location)
+            }
+        }
+    }
+
+    /**
+     * Refreshes the banner for a specific [BannerLocation]. It fetches all available banners from
+     * enabled features, determines their priority and displays the one with the highest priority.
+     */
+    override suspend fun refreshBanner(bannerLocation: BannerLocation) {
+        Log.d(TAG, "Refresh of banners was requested for location: $bannerLocation.")
 
         // [BannerState] is not accessible cross-profile, so any time the [activeUserProfile]
         // is not the Process owner's profile, banners need to be hidden to avoid showing
@@ -215,12 +450,38 @@ class BannerManagerImpl(
                 TAG,
                 "User profile has been changed and is no longer owner, banners will be cleared.",
             )
-            _flow.updateAndGet { null }
+            hideBanners()
             return
         }
+        if (configurationManager.configuration.value.flags.PICKER_BANNER_REDESIGN_ENABLED) {
+            refreshBannerInternalAutoDismissable(bannerLocation)
+        } else {
+            refreshBannerInternal(bannerLocation)
+        }
+    }
 
+    /**
+     * Evaluates available banners for a given [BannerLocation], selects the one with the highest
+     * priority, and updates the corresponding banner flow.
+     *
+     * This function performs the core logic for banner refreshes. It gathers all banners from
+     * enabled UI features, calculates their priority for the specified location, and displays the
+     * top-priority banner. If no suitable banner is found, the existing banner for that location is
+     * cleared.
+     */
+    private suspend fun refreshBannerInternal(bannerLocation: BannerLocation) {
         // Force this work to the background
         withContext(backgroundDispatcher) {
+            val currentNetworkStatus =
+                if (configurationManager.configuration.value.flags.PICKER_OFFLINE_BANNERS_ENABLED) {
+                    networkStatus.value
+                } else {
+                    NetworkStatus.Unknown
+                }
+
+            // Always ensure providers before requesting a banner refresh, banners depend on
+            // having accurate provider information to generate the correct banners.
+            dataService.ensureProviders()
 
             // Acquire all possible active banners and their relative priority from
             // the enabled ui features.
@@ -245,10 +506,15 @@ class BannerManagerImpl(
                                         configurationManager.configuration.value,
                                         dataService,
                                         userMonitor,
+                                        currentNetworkStatus,
+                                        bannerLocation,
                                     )
                                 }
                             } catch (_: TimeoutCancellationException) {
-                                Log.v(TAG, "getBannerPriority timed out for ${banner.id}")
+                                Log.v(
+                                    TAG,
+                                    "getBannerPriority timed out for ${banner.id} at $bannerLocation",
+                                )
                                 // In the event of a timeout, return a negative number so
                                 // that the banner will be skipped
                                 -1
@@ -264,15 +530,115 @@ class BannerManagerImpl(
             // banner registration order second, and overall feature registration order third.
             allAvailableBanners.sortByDescending { it.second }
 
-            val banner = allAvailableBanners.firstOrNull()
-            banner?.let {
-                Log.d(TAG, "Banner refresh completed, ${banner.first.id} will be shown")
-                showBanner(banner.first)
-            }
-                ?: run {
-                    Log.d(TAG, "Banner refresh completed, no banner was selected.")
-                    _flow.updateAndGet { null }
+            val highestPriorityBanner = allAvailableBanners.firstOrNull()
+            val newBanner =
+                try {
+                    highestPriorityBanner?.let { generateBanner(it.first) }
+                } catch (ex: Exception) {
+                    Log.e(
+                        TAG,
+                        "Could not generate banner: ${highestPriorityBanner?.first?.id} for $bannerLocation",
+                        ex,
+                    )
+                    null
                 }
+
+            if (newBanner != null) {
+                Log.d(
+                    TAG,
+                    "Banner refresh completed for $bannerLocation, ${newBanner.declaration.id} will be shown",
+                )
+            } else {
+                Log.d(TAG, "Banner refresh completed for $bannerLocation, no banner was selected.")
+            }
+            _bannerFlowBylocation.getOrPut(bannerLocation) { MutableStateFlow(newBanner) }.value =
+                newBanner
+        }
+    }
+
+    /**
+     * Internal implementation for refreshing banners when the flag
+     * {Flags.PICKER_BANNER_REDESIGN_ENABLED} is enabled.
+     *
+     * Calculates priorities for available banners, handles auto-dismissal logic (recording views),
+     * and updates the banner flow for the specified location.
+     *
+     * @param bannerLocation The location to refresh.
+     */
+    private suspend fun refreshBannerInternalAutoDismissable(bannerLocation: BannerLocation) {
+        withContext(backgroundDispatcher) {
+            // Always ensure providers before requesting a banner refresh, banners depend on
+            // having accurate provider information to generate the correct banners.
+            dataService.ensureProviders()
+
+            val allAvailableBanners: MutableList<Pair<BannerDefinition, Int>> =
+                featureManager.enabledUiFeatures
+                    .flatMap { feature ->
+                        feature.ownedBannersDefinitions.map { Pair(feature, it) }
+                    }
+                    .pmap { (feature, bannerDefinition) ->
+                        val priority =
+                            try {
+                                withTimeout(GET_BANNER_PRIORITY_TIMEOUT_MS) {
+                                    feature.getBannerPriority(
+                                        bannerDefinition,
+                                        findCachedBannerState(bannerDefinition),
+                                        configurationManager.configuration.value,
+                                        dataService,
+                                        userMonitor,
+                                        bannerLocation,
+                                    )
+                                }
+                            } catch (e: TimeoutCancellationException) {
+                                -1
+                            }
+                        Pair(bannerDefinition, priority)
+                    }
+                    .filter { it.second >= 0 }
+                    .toMutableList()
+
+            allAvailableBanners.sortByDescending { it.second }
+
+            val highestPriorityBannerDefinition = allAvailableBanners.firstOrNull()?.first
+            val newBanner =
+                highestPriorityBannerDefinition?.let {
+                    try {
+                        generateBannerFromDefinition(it)
+                    } catch (ex: Exception) {
+                        Log.e(
+                            TAG,
+                            "Could not generate banner from table: ${it.name} for $bannerLocation",
+                            ex,
+                        )
+                        null
+                    }
+                }
+
+            if (newBanner != null) {
+                val bannerDef = newBanner.bannerDefinition
+
+                // Only record the banner as shown if it hasn't been dismissed yet.
+                // We use [bannersShownInSession] to avoid incrementing the show
+                // count multiple times if the banner is refreshed within the
+                // same session.
+                if (findCachedBannerState(bannerDef)?.isDismissed != true) {
+                    if (!bannersShownInSession.contains(bannerDef)) {
+                        bannersShownInSession.add(bannerDef)
+                        recordBannerShown(bannerDef)
+                    }
+                }
+                Log.d(
+                    TAG,
+                    "AutoDismiss Banner refresh for $bannerLocation: ${bannerDef.name} will be shown",
+                )
+                _bannerFlowBylocation
+                    .getOrPut(bannerLocation) { MutableStateFlow(newBanner) }
+                    .value = newBanner
+            } else {
+                Log.d(TAG, "AutoDismiss Banner refresh for $bannerLocation: No banner selected.")
+                _bannerFlowBylocation.getOrPut(bannerLocation) { MutableStateFlow(null) }.value =
+                    null
+            }
         }
     }
 
@@ -291,6 +657,88 @@ class BannerManagerImpl(
         checkNotNull(feature) { "Could not find an enabled builder for $banner" }
         return feature.buildBanner(
             checkNotNull(banner as? BannerDefinitions) {
+                "Could not cast declaration to valid banner definition"
+            },
+            dataService,
+            userMonitor,
+            configurationManager.configuration.value,
+        )
+    }
+
+    /**
+     * Records that a banner has been shown to the user.
+     *
+     * Increments the show count for the banner. If the show count reaches the maximum allowed, the
+     * banner is marked as dismissed.
+     *
+     * @param bannerDefinition The definition of the banner that was shown.
+     */
+    private suspend fun recordBannerShown(bannerDefinition: BannerDefinition) {
+        if (!bannerDefinition.autoDismissible || bannerDefinition.maxShowCount == null) return
+
+        val targetAppId =
+            getTargetAppId(
+                bannerDefinition,
+                configurationManager.configuration.value.callingPackageUid,
+            )
+        val targetAppName =
+            getTargetAppName(
+                bannerDefinition,
+                configurationManager.configuration.value.callingPackage,
+            )
+        if (targetAppName == null || targetAppId == INVALID_APP_ID) {
+            // If there is no calling app info set in configuration then
+            // dismissible state for the banner can't actually be updated.
+            Log.w(
+                TAG,
+                "Cannot mark ${bannerDefinition} as shown UID," +
+                    " no UID present in configuration.",
+            )
+            return
+        }
+        val maxShow = bannerDefinition.maxShowCount
+
+        val currentState = findCachedBannerState(bannerDefinition)
+        val currentCount = currentState?.shownCount ?: 0
+        val newCount = currentCount + 1
+        val isDismissed = newCount >= maxShow
+
+        val newState =
+            BannerInteractionState(
+                bannerId = bannerDefinition,
+                appUid = targetAppId,
+                packageName = targetAppName,
+                isDismissed = isDismissed,
+                shownCount = newCount,
+            )
+
+        upsertCachedBannerState(newState)
+        saveBannerInteractionState(newState)
+
+        // Refresh banners if this update caused the banner to be dismissed
+        if (newState.isDismissed) {
+            refreshBanners()
+        }
+    }
+
+    /**
+     * Generates a [Banner] instance from a [BannerDefinition].
+     *
+     * Finds the feature that owns the banner definition and delegates the creation to it.
+     *
+     * @param bannerDefinition The definition of the banner to create.
+     * @return The created [Banner] instance.
+     * @throws IllegalStateException if no feature is found for the banner definition.
+     */
+    private suspend fun generateBannerFromDefinition(bannerDefinition: BannerDefinition): Banner {
+        val feature: PhotopickerUiFeature? =
+            featureManager.enabledUiFeatures
+                .filter { it.ownedBannersDefinitions.contains(bannerDefinition) }
+                .firstOrNull()
+        checkNotNull(feature) { "Could not find an enabled builder for $bannerDefinition" }
+
+        return feature.buildBanner(
+            checkNotNull(bannerDefinition as? BannerDefinition) {
                 "Could not cast declaration to valid banner definition"
             },
             dataService,

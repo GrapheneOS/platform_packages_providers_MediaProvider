@@ -46,17 +46,22 @@ import com.android.photopicker.data.paging.AlbumPagingSource
 import com.android.photopicker.data.paging.MediaPagingSource
 import com.android.photopicker.extensions.throttleTakeLatest
 import com.android.photopicker.features.cloudmedia.CloudMediaFeature
+import com.android.photopicker.features.datescrubber.DateScrubberFeature
+import com.android.providers.media.flags.Flags
 import java.util.Collections.emptyList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.Channel.Factory.CONFLATED
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
@@ -97,6 +102,7 @@ class DataServiceImpl(
     private val events: Events,
     private val processOwnerHandle: UserHandle,
 ) : DataService {
+
     // Here default value being null signifies that the look up for the grants has not happened yet.
     // Use [refreshPreGrantedItemsCount] to populate this with the latest value.
     private var _preGrantedMediaCount: MutableStateFlow<Int?> = MutableStateFlow(null)
@@ -124,6 +130,9 @@ class DataServiceImpl(
     // [AlbumPagingSource].
     private val mediaPagingSourceMutex = Mutex()
 
+    // An internal lock to allow thread-safe updates to the [MediaPageKeyCache]
+    private val mediaPageKeyCacheMutex = Mutex()
+
     // An internal lock to allow thread-safe updates to the [AlbumMediaPagingSource].
     private val albumMediaPagingSourceMutex = Mutex()
 
@@ -131,7 +140,7 @@ class DataServiceImpl(
      * Callback flow that listens to changes in the available providers and emits updated list of
      * available providers.
      */
-    private var availableProviderCallbackFlow: Flow<List<Provider>>? = null
+    private var availableProviderCallbackFlow: Flow<Uri?>? = null
 
     /**
      * Callback flow that listens to changes in media and emits a [Unit] when change is observed.
@@ -175,6 +184,32 @@ class DataServiceImpl(
         MutableStateFlow(fetchAvailableProviders())
     }
 
+    /**
+     * Internal [StateFlow] to hold the authority of the cloud provider currently selected by the
+     * user for the active user profile. This value is fetched from the MediaProvider backend. It's
+     * null if no provider is selected or before the first fetch completes. It is initialised with
+     * [DataService.UNKNOWN_PROVIDER_AUTHORITY] to avoid triggering actions like unrequired banner
+     * resets in case of race conditions.
+     */
+    private val _userSelectedCloudProviderAuthority =
+        MutableStateFlow<String?>(DataService.UNKNOWN_PROVIDER_AUTHORITY)
+
+    /** Tracks the current job fetching the user selected cloud media provider */
+    private var userSelectedCloudMediaProviderFetchJob: Job? = null
+
+    /**
+     * Create an immutable [StateFlow] from the callback flow [_userSelectedCloudProviderAuthority]
+     * emitting the authority of the cloud provider currently selected by the user for the active
+     * user profile.
+     *
+     * Consumers can collect this flow to react to changes in the user's selected CloudMediaProvider
+     * as persisted in the MediaProvider's cache. The flow is updated when a change in the selected
+     * provider is notified from the backend for that user profile provided that they are different.
+     * A null value indicates that no cloud provider is currently selected.
+     */
+    override val userSelectedCloudProviderAuthority: StateFlow<String?> =
+        _userSelectedCloudProviderAuthority
+
     override val activeContentResolver =
         MutableStateFlow<ContentResolver>(userStatus.value.activeContentResolver)
 
@@ -195,21 +230,10 @@ class DataServiceImpl(
             _availableProviders.value,
         )
 
-    /**
-     * The internal map used to update [providerToIconMap]'s value.
-     *
-     * This holds the current mapping of a [Provider] to its icon.
-     */
-    private val _providerToIconMap: MutableMap<Provider, Deferred<Icon?>> = mutableMapOf()
-
-    override suspend fun getProviderToIconMap(): Map<Provider, Icon> {
-        return _providerToIconMap
-            .mapNotNull { (provider, deferredIcon) ->
-                // Await the result and create a mapping if the icon is not null.
-                deferredIcon.await()?.let { icon -> provider to icon }
-            }
-            .toMap()
-    }
+    /** The internal map used to update [providerToIconMap]'s value. */
+    private val _providerToIconMap: MutableStateFlow<Map<Provider, Icon>> =
+        MutableStateFlow(emptyMap())
+    override val providerToIconMap: StateFlow<Map<Provider, Icon>> = _providerToIconMap
 
     // Contains collection info cache
     private val collectionInfoState =
@@ -229,6 +253,70 @@ class DataServiceImpl(
      */
     override val preSelectionMediaData: StateFlow<List<Media>?> = _preSelectionMediaData
 
+    // It's used internally to send a signal when the data needs to be refreshed.
+    private val _mediaInvalidationFlow =
+        MutableSharedFlow<Unit>(
+            replay = 1, // New collectors receive the most recent signal immediately.
+            extraBufferCapacity = 0, // No additional buffer; only the latest value is stored.
+            onBufferOverflow =
+                BufferOverflow
+                    .DROP_OLDEST, // If a new signal comes before the previous is collected, the old
+            // one is dropped.
+        )
+
+    // Public read-only SharedFlow exposing media invalidation signals to external collectors.
+    override val mediaInvalidationFlow: SharedFlow<Unit> = _mediaInvalidationFlow
+
+    private val isDateScrubberEnabled =
+        featureManager.isFeatureEnabled(DateScrubberFeature::class.java)
+
+    /**
+     * A cache of [MediaPageKey]s for items at a regular interval.
+     *
+     * This list acts as a sparse index of the entire media dataset, used specifically for items in
+     * the PhotoGrid. It is pre-fetched and used by [MediaPagingSource.getRefreshKey] to quickly
+     * find the starting key for a page. This is needed when the user jumps to a new position, such
+     * as via the date scrubber or during a media invalidation, and it avoids a slow database
+     * lookup.
+     *
+     * The interval between keys is defined by [mediaPageKeyCacheInterval].
+     */
+    private val mediaPageKeyCache = MutableStateFlow<List<MediaPageKey>>(emptyList())
+
+    /**
+     * The interval used to populate the [mediaPageKeyCache].
+     *
+     * For example, if the interval is 100, the cache will store [MediaPageKey]s for items at
+     * indices 0, 100, 200, 300, and so on.
+     *
+     * Initialization:
+     * - [mediaPageKeyCacheInterval] is initialized as (initialLoadSize - regularPageSize).
+     * - This ensures the target item index is included in the very first load, without depending on
+     *   an additional append operation by LazyGrid.
+     *
+     * Example: initialLoadSize = 150, pageSize = 50
+     * - Cache stores keys at positions [0, 100, 200, 300, ...]
+     * - targetItemIndex = 301, state.anchorPosition = 298
+     * - [MediaPagingSource.getRefreshKey] returns the nearest lower cached key of
+     *   'state.anchorPosition' that is (200)
+     * - First load covers [200–350], ensuring the target item is included.
+     *
+     * Special Case:
+     * - When initialLoadSize == regularPageSize, set [mediaPageKeyCacheInterval] to
+     *   regularPageSize.
+     * - here, in some edge cases, one append may still be required. Example: state.anchorPosition =
+     *   98, targetItemIndex = 101
+     * - First load covers [50–100], so one append is needed from LazyGrid to fetch the target item.
+     *   Though Lazy grid will handle this itself
+     *
+     * TODO(b/448816209): Hoist the paging constants (InitialLoadSize and PageSize) to a higher
+     *   level so they can be accessed directly by both PhotoGridViewModel and DataServiceImpl.
+     *   Currently, paging constants are defined in [PhotoGridViewModel], making them inaccessible
+     *   here during initialization. As a temporary workaround, [mediaPageKeyCacheInterval] is set
+     *   to a constant value of 100 (initialLoadSize - pageSize).
+     */
+    private var mediaPageKeyCacheInterval = 100
+
     companion object {
         const val FLOW_TIMEOUT_MILLI_SECONDS: Long = 5000
         const val UPDATE_FLOW_THROTTLE_MILLIS: Long = 2000
@@ -239,10 +327,17 @@ class DataServiceImpl(
             availableProviders.collect { providers: List<Provider> ->
                 Log.d(DataService.TAG, "Available providers have changed to $providers.")
 
+                mediaPageKeyCacheMutex.withLock {
+                    mediaPageKeyCache.value = refreshMediaPageKeyCache()
+                }
+
                 mediaPagingSourceMutex.withLock {
                     mediaPagingSources.forEach { mediaPagingSource ->
                         mediaPagingSource.invalidate()
                     }
+
+                    _mediaInvalidationFlow.emit(Unit)
+
                     albumPagingSources.forEach { albumPagingSource ->
                         albumPagingSource.invalidate()
                     }
@@ -260,10 +355,22 @@ class DataServiceImpl(
                     albumMediaPagingSources.clear()
                 }
 
-                _providerToIconMap.clear()
-                for (provider in providers) {
-                    _providerToIconMap[provider] =
-                        scope.async(dispatcher) { getIconForProvider(provider) }
+                scope.launch(dispatcher) {
+                    val finalIconMap =
+                        providers
+                            .map { provider ->
+                                // For each provider, create a Deferred<Pair<Provider, Icon?>>
+                                async(dispatcher) { provider to getIconForProvider(provider) }
+                            }
+                            .awaitAll() // Wait for all async jobs to complete
+                            .mapNotNull { (provider: Provider, icon: Icon?) ->
+                                // If the icon is not null, create a new pair. Otherwise, filter it
+                                // out.
+                                icon?.let { provider to it }
+                            }
+                            .toMap()
+
+                    _providerToIconMap.value = finalIconMap
                 }
             }
         }
@@ -279,13 +386,47 @@ class DataServiceImpl(
 
                 availableProviderCollectJob =
                     scope.launch(dispatcher) {
-                        availableProviderCallbackFlow?.collect { providers: List<Provider> ->
+                        availableProviderCallbackFlow?.collect { uri ->
+                            // Fetch available providers for all cases: initial trigger, base URI
+                            // change and selected cloud provider change.
                             Log.d(
                                 DataService.TAG,
-                                "Available providers update notification received $providers",
+                                "Fetching available providers for received URI:" + uri,
                             )
-
+                            val providers = fetchAvailableProviders()
                             updateAvailableProviders(providers)
+
+                            if (Flags.enableCmpImprovementsBannersResetFollowup()) {
+                                // Fetch the selected CMP only on initial trigger and on its Uri
+                                // notification
+                                if (
+                                    uri == null ||
+                                        uri == SELECTED_CLOUD_PROVIDER_CHANGE_NOTIFICATION_URI
+                                ) {
+                                    // Cancel any ongoing fetch to prevent any race conditions
+                                    // from quick subsequent notifications.
+                                    userSelectedCloudMediaProviderFetchJob?.cancel()
+
+                                    // Trigger the CMP fetch separately to prevent blocking
+                                    // available providers update on this call.
+                                    userSelectedCloudMediaProviderFetchJob =
+                                        scope.launch(dispatcher) {
+                                            Log.d(
+                                                DataService.TAG,
+                                                "Fetching selected provider " +
+                                                    "authority for received Uri:" +
+                                                    uri,
+                                            )
+                                            val newlySelectedAuthority =
+                                                mediaProviderClient
+                                                    .fetchCloudProviderSelectedByUser(
+                                                        activeContentResolver
+                                                    )
+                                            _userSelectedCloudProviderAuthority.value =
+                                                newlySelectedAuthority
+                                        }
+                                }
+                            }
                         }
                     }
 
@@ -297,10 +438,16 @@ class DataServiceImpl(
                     scope.launch(dispatcher) {
                         mediaUpdateCallbackFlow?.collect {
                             Log.d(DataService.TAG, "Media update notification received")
+
+                            mediaPageKeyCacheMutex.withLock {
+                                mediaPageKeyCache.value = refreshMediaPageKeyCache()
+                            }
+
                             mediaPagingSourceMutex.withLock {
                                 mediaPagingSources.forEach { mediaPagingSource ->
                                     mediaPagingSource.invalidate()
                                 }
+                                _mediaInvalidationFlow.emit(Unit)
                             }
                         }
                     }
@@ -338,39 +485,69 @@ class DataServiceImpl(
     }
 
     /**
-     * Creates a callback flow that listens to changes in the available providers using
-     * [ContentObserver] and emits updated list of available providers.
+     * Fetches the sparse list of [MediaPageKey]s from the media provider and returns the updated
+     * [mediaPageKeyCache].
+     *
+     * This is an asynchronous operation used to pre-populate the cache that enables fast jumping in
+     * the photo grid.
      */
-    private fun initAvailableProvidersFlow(resolver: ContentResolver): Flow<List<Provider>> =
-        callbackFlow<Unit> {
-                // Define a callback that tries sending a [Unit] in the [Channel].
-                val observer =
-                    object : ContentObserver(/* handler */ null) {
-                        override fun onChange(selfChange: Boolean, uri: Uri?) {
-                            trySend(Unit)
-                        }
-                    }
+    private suspend fun refreshMediaPageKeyCache(): List<MediaPageKey> {
+        if (!isDateScrubberEnabled) return emptyList()
 
-                // Register the content observer callback.
-                notificationService.registerContentObserverCallback(
-                    resolver,
-                    AVAILABLE_PROVIDERS_CHANGE_NOTIFICATION_URI,
-                    /* notifyForDescendants */ true,
-                    observer,
+        try {
+            if (availableProviders.value.isEmpty()) {
+                throw IllegalArgumentException("No available providers found.")
+            }
+
+            val newMediaPageKeyCache =
+                mediaProviderClient.fetchMediaPageKeyList(
+                    activeContentResolver.value,
+                    mediaPageKeyCacheInterval,
+                    availableProviders.value,
+                    config.value,
                 )
+            Log.d(
+                DataService.TAG,
+                "Received ${newMediaPageKeyCache.size} values inside media " +
+                    "page key list for all items at $mediaPageKeyCacheInterval interval.",
+            )
+            return newMediaPageKeyCache
+        } catch (e: Exception) {
+            Log.e(DataService.TAG, "Could not fetch Media Page cache List from Media Provider", e)
+            return emptyList()
+        }
+    }
 
-                // Trigger the first fetch of available providers.
-                trySend(Unit)
-
-                // Unregister when the flow is closed.
-                awaitClose {
-                    notificationService.unregisterContentObserverCallback(resolver, observer)
+    /**
+     * Creates a callback flow that listens to changes in the availableProvidersUpdate Uri and its
+     * descendants using a [ContentObserver] and emits the Uri received to trigger an
+     * availableProviders or userSelectedCloudProvider refresh.
+     */
+    private fun initAvailableProvidersFlow(resolver: ContentResolver): Flow<Uri?> =
+        callbackFlow<Uri?> {
+            // Define a callback that tries sending the received Uri in the [Channel].
+            val observer =
+                object : ContentObserver(/* handler */ null) {
+                    override fun onChange(selfChange: Boolean, uri: Uri?) {
+                        trySend(uri)
+                    }
                 }
-            }
-            .map {
-                // Fetch the available providers again when a change is detected.
-                fetchAvailableProviders()
-            }
+
+            // Register the content observer callback.
+            notificationService.registerContentObserverCallback(
+                resolver,
+                AVAILABLE_PROVIDERS_CHANGE_NOTIFICATION_URI,
+                /* notifyForDescendants */ true,
+                observer,
+            )
+
+            // Trigger the first uri emission to initialise availableProviders and
+            // userSelectedCloudProvider
+            trySend(null)
+
+            // Unregister when the flow is closed.
+            awaitClose { notificationService.unregisterContentObserverCallback(resolver, observer) }
+        }
 
     /**
      * Creates a callback flow that emits a [Unit] when an update in media is observed using
@@ -587,8 +764,11 @@ class DataServiceImpl(
                         mediaProviderClient,
                         dispatcher,
                         config.value,
+                        isDateScrubberEnabled,
                         events,
                         regularPageSize,
+                        mediaPageKeyCache = mediaPageKeyCache.value,
+                        mediaPageKeyCacheInterval = mediaPageKeyCacheInterval,
                     )
 
                 Log.v(
@@ -617,6 +797,7 @@ class DataServiceImpl(
                     mediaProviderClient,
                     dispatcher,
                     config.value,
+                    false,
                     events,
                     regularPageSize,
                     /* is_preview_request */ true,

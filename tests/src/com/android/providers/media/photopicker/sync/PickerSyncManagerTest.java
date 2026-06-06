@@ -454,7 +454,11 @@ public class PickerSyncManagerTest {
                 mOneTimeWorkRequestArgumentCaptor.getAllValues();
         assertThat(workRequestList.size()).isEqualTo(2);
 
-        // work request 0 is for grants sync, so use request number 1 for local syncs.
+        // work request 0 is for grants sync.
+        WorkRequest grantsWorkRequest = workRequestList.get(0);
+        assertThat(grantsWorkRequest.getWorkSpec().expedited).isFalse();
+
+        // work request 1 is for local syncs.
         WorkRequest workRequest = workRequestList.get(1);
         assertThat(workRequest.getWorkSpec().workerClassName)
                 .isEqualTo(ImmediateSyncWorker.class.getName());
@@ -483,7 +487,11 @@ public class PickerSyncManagerTest {
                 mOneTimeWorkRequestArgumentCaptor.getAllValues();
         assertThat(workRequestList.size()).isEqualTo(3);
 
-        // work request 0 is for grants sync, 1 for local syncs and 2 for cloud syncs.
+        // work request 0 is for grants sync.
+        WorkRequest grantsWorkRequest = workRequestList.get(0);
+        assertThat(grantsWorkRequest.getWorkSpec().expedited).isFalse();
+
+        // work request 1 is for local syncs and 2 for cloud syncs.
 
         WorkRequest localWorkRequest = workRequestList.get(1);
         assertThat(localWorkRequest.getWorkSpec().workerClassName)

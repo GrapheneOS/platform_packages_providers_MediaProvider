@@ -48,8 +48,12 @@ fun Snackbar(modifier: Modifier) {
                     // snackbar
                     // to ensure that duplicate events are suppressed.
                     if (snackbarHostState.currentSnackbarData?.visuals?.message != it.message) {
+                        snackbarHostState.currentSnackbarData?.dismiss()
                         scope.launch { snackbarHostState.showSnackbar(it.message) }
                     }
+                }
+                is Event.DismissSnackbar -> {
+                    snackbarHostState.currentSnackbarData?.dismiss()
                 }
                 else -> {}
             }

@@ -19,14 +19,19 @@ package com.android.providers.media.client;
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import android.content.ContentProviderOperation;
 import android.content.ContentProviderResult;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.database.ContentObserver;
+import android.database.Cursor;
 import android.net.Uri;
 import android.os.Environment;
+import android.os.FileUtils;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.provider.MediaStore.MediaColumns;
 import android.util.Log;
@@ -44,7 +49,11 @@ import org.junit.runner.RunWith;
 
 import java.io.BufferedWriter;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.FileWriter;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -248,6 +257,114 @@ public class PerformanceTest {
         testDirOperations_size(1000);
     }
 
+    @Test
+    public void testMultiMediaOperations_100() throws Exception {
+        testMultiMediaOperations(100);
+    }
+
+    private void testMultiMediaOperations(int size) throws Exception {
+        Timer renameFilesTimer = new Timer("renamefiles_multi");
+        Timer deleteTimer = new Timer("rmdir_multi");
+
+        final ContentResolver resolver = InstrumentationRegistry.getContext().getContentResolver();
+
+        // Initiate media scan
+        MediaStore.scanVolume(resolver, MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        MediaStore.waitForIdle(resolver);
+
+        for (int i = 0; i < COUNT_REPEAT; i++ ) {
+            doMultiMediaOperations(size, renameFilesTimer, deleteTimer);
+        }
+
+        renameFilesTimer.dumpResults();
+        deleteTimer.dumpResults();
+        MediaStore.waitForIdle(resolver);
+    }
+
+    private void doMultiMediaOperations(int size, Timer renameFilesTimer,
+            Timer deleteTimer) throws Exception {
+        final ContentResolver resolver =
+                InstrumentationRegistry.getContext().getContentResolver();
+        final String[] extensions = {".mp3", ".mp4", ".txt", ".jpeg", ".png", ".webp", ".wav",
+                ".gif", ".pdf"};
+        final int[] resIds = {
+                R.raw.music_mp3,
+                R.raw.download,
+                R.raw.simple,
+                R.raw.img_jpg,
+                R.raw.img_png,
+                R.raw.img_webp,
+                R.raw.music_wav,
+                R.raw.img_gif,
+                R.raw.file_pdf
+        };
+        final File testDir = new File(new File(Environment.getExternalStorageDirectory(),
+                "Download"), "test_multi_media_" + System.nanoTime());
+        final File picturesDir = new File(new File(Environment.getExternalStorageDirectory(),
+                "Pictures"), "renamed_multi_media_" + System.nanoTime());
+        final String testDirRelativePath = "Download/" + testDir.getName() + "/";
+        final String picturesDirRelativePath = "Pictures/" + picturesDir.getName() + "/";
+
+        assertThat(testDir.mkdirs()).isTrue();
+        final List<File> files = new ArrayList<>();
+        for (int j = 0; j < extensions.length; j++) {
+            String ext = extensions[j];
+            int resId = resIds[j];
+            for (int i = 0; i < size; i++) {
+                File file = new File(testDir, "file_" + System.nanoTime() + ext);
+                stage(resId, file);
+                files.add(file);
+            }
+        }
+
+        // Verify files can be opened
+        for (File file : files) {
+            try (ParcelFileDescriptor pfd = ParcelFileDescriptor.open(file,
+                    ParcelFileDescriptor.MODE_READ_WRITE)) {
+                assertThat(pfd).isNotNull();
+            } catch (IOException e) {
+                fail("Failed to open file: " + file.getAbsolutePath());
+            }
+        }
+
+        // Move to test directory in Pictures directory
+        assertThat(picturesDir.mkdirs()).isTrue();
+        final List<File> movedFiles = new ArrayList<>();
+        executeDropCachesImpl();
+        try {
+            renameFilesTimer.start();
+            for (File file : files) {
+                File newFile = new File(picturesDir, file.getName());
+                assertThat(file.renameTo(newFile)).isTrue();
+                assertThat(file.exists()).isFalse();
+                assertThat(newFile.exists()).isTrue();
+                movedFiles.add(newFile);
+            }
+            renameFilesTimer.stop();
+
+        } finally {
+            deleteTimer.start();
+            // Delete files in Pictures
+            for (File file : movedFiles) {
+                file.delete();
+            }
+            // Delete files remaining in Download (in case of partial rename failure)
+            for (File file : files) {
+                file.delete();
+            }
+            testDir.delete();
+            picturesDir.delete();
+            assertThat(testDir.exists()).isFalse();
+            assertThat(picturesDir.exists()).isFalse();
+            deleteTimer.stop();
+
+            MediaStore.scanVolume(resolver, MediaStore.VOLUME_EXTERNAL_PRIMARY);
+            MediaStore.waitForIdle(resolver);
+            waitForDbClean(testDirRelativePath);
+            waitForDbClean(picturesDirRelativePath);
+        }
+    }
+
     private void testDirOperations_size(int size) throws Exception {
         Timer createTimer = new Timer("mkdir");
         Timer readdirTimer = new Timer("readdir");
@@ -338,6 +455,14 @@ public class PerformanceTest {
         }
     }
 
+    private static void stage(int resId, File file) throws IOException {
+        try (InputStream in = InstrumentationRegistry.getContext().getResources()
+                .openRawResource(resId);
+             OutputStream out = new FileOutputStream(file)) {
+            FileUtils.copy(in, out);
+        }
+    }
+
     private static Set<Uri> asSet(Collection<Uri> uris) {
         return new HashSet<>(uris);
     }
@@ -413,6 +538,28 @@ public class PerformanceTest {
             InstrumentationRegistry.getContext().getContentResolver()
                     .unregisterContentObserver(this);
         }
+    }
+
+    private void waitForDbClean(String relativePath) {
+        final ContentResolver resolver = InstrumentationRegistry.getContext().getContentResolver();
+        final Uri uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        final String selection = MediaColumns.RELATIVE_PATH + " = ?";
+        final String[] selectionArgs = new String[] { relativePath };
+        long start = System.currentTimeMillis();
+        long timeout = 30000; // 30 sec
+        int count = -1;
+        while (System.currentTimeMillis() - start < timeout) {
+            try (Cursor c = resolver.query(uri, new String[] { MediaColumns._ID },
+                    selection, selectionArgs, null)) {
+                count = c == null ? 0 : c.getCount();
+                if (count == 0) {
+                    return;
+                }
+            }
+            SystemClock.sleep(100);
+        }
+        Log.w(TAG, "Timeout waiting for DB clean for " + relativePath
+                + ", remaining count: " + count);
     }
 
     /**

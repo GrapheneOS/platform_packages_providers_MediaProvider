@@ -38,6 +38,8 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.android.modules.utils.build.SdkLevel;
+import com.android.providers.media.flags.Flags;
 import com.android.providers.media.photopicker.PickerSyncController;
 import com.android.providers.media.photopicker.util.exceptions.RequestObsoleteException;
 
@@ -232,7 +234,11 @@ public class SearchResultsDatabaseUtil {
         final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
 
         try {
-            database.beginTransactionNonExclusive();
+            if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
+                database.beginTransactionReadOnly();
+            } else {
+                database.beginTransactionNonExclusive();
+            }
             Cursor pageData = database.rawQuery(
                     getSearchMediaPageQuery(
                             query,
@@ -310,6 +316,8 @@ public class SearchResultsDatabaseUtil {
                         PickerSQLConstants.MediaResponse.MIME_TYPE.getProjectedName(),
                         PickerSQLConstants.MediaResponse.STANDARD_MIME_TYPE.getProjectedName(),
                         PickerSQLConstants.MediaResponse.DURATION_MS.getProjectedName(),
+                        PickerSQLConstants.MediaResponse.WIDTH.getProjectedName(),
+                        PickerSQLConstants.MediaResponse.HEIGHT.getProjectedName(),
                         PickerSQLConstants.MediaResponse.IS_PRE_GRANTED.getProjectedName()
                 ))
                 .setSortOrder(

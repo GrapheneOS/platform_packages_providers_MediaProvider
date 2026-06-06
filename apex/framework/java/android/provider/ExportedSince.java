@@ -19,6 +19,8 @@ package android.provider;
 import static java.lang.annotation.ElementType.FIELD;
 import static java.lang.annotation.RetentionPolicy.RUNTIME;
 
+import android.annotation.Hide;
+
 import androidx.annotation.IntRange;
 
 import java.lang.annotation.Documented;
@@ -27,8 +29,8 @@ import java.lang.annotation.Target;
 
 /**
  * Denotes that a field is exported starting with the OS version
- * @hide
  */
+@Hide
 @Documented
 @Retention(RUNTIME)
 @Target({FIELD})

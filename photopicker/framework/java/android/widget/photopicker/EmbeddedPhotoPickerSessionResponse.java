@@ -16,6 +16,7 @@
 
 package android.widget.photopicker;
 
+import android.annotation.Hide;
 import android.annotation.RequiresApi;
 import android.os.Build;
 import android.os.Parcel;
@@ -34,9 +35,8 @@ import androidx.annotation.NonNull;
  * {@link EmbeddedPhotoPickerClient} delegate.
  *
  * @see EmbeddedPhotoPickerClientWrapper#onSessionOpened
- *
- * @hide
  */
+@Hide
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 public class EmbeddedPhotoPickerSessionResponse implements Parcelable {
 

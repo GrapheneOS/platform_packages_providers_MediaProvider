@@ -55,6 +55,8 @@ class FormWidgetInfo {
     void set_text_value(std::string_view text_value);
     std::string accessibility_label() const;
     void set_accessibility_label(std::string_view accessibility_label);
+    std::string widget_name() const;
+    void set_widget_name(std::string_view widget_name);
     bool editable_text() const;
     void set_editable_text(bool editable_text);
     bool multiselect() const;
@@ -78,6 +80,7 @@ class FormWidgetInfo {
     bool read_only_;
     std::string text_value_;
     std::string accessibility_label_;
+    std::string widget_name_;
     // Text/combo only, true if user can set text manually.
     bool editable_text_;
     // Listboxes only.

@@ -66,6 +66,11 @@ class FuseDaemon final {
     void InvalidateFuseDentryCache(const std::string& path);
 
     /**
+     * Marks path as deleted
+     */
+    void MarkPathAsDeletedAndInvalidateFuseDentry(const std::string& path);
+
+    /**
      * Checks if the given uid has access to the given fd with or without redaction.
      */
     std::unique_ptr<FdAccessResult> CheckFdAccess(int fd, uid_t uid) const;
@@ -96,6 +101,11 @@ class FuseDaemon final {
     void DeleteFromLevelDb(const std::string& key);
 
     /**
+     * Deletes entry for given key from the specified leveldb instance.
+     */
+    void DeleteFromLevelDb(const std::string& instance_name, const std::string& key);
+
+    /**
      * Inserts in leveldb instance of provided volume.
      */
     void InsertInLevelDb(const std::string& volume_name, const std::string& key,
@@ -111,6 +121,11 @@ class FuseDaemon final {
      * Reads backed up data from leveldb.
      */
     std::string ReadBackedUpDataFromLevelDb(const std::string& filePath);
+
+    /**
+     * Reads backed up data from leveldb of given volume.
+     */
+    std::string ReadFromLevelDb(const std::string& volume_name, const std::string& key);
 
     /**
      * Reads value for given key, returns empty string if not found.

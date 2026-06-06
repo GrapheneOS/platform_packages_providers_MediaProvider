@@ -28,6 +28,7 @@ import com.android.photopicker.data.model.Media
 import com.android.photopicker.data.model.MediaPageKey
 import com.android.photopicker.data.model.Provider
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -40,6 +41,11 @@ interface DataService {
 
     companion object {
         val TAG: String = "PhotopickerDataService"
+        /**
+         * Used to initialise the [userSelectedCloudProviderAuthority]. Initialising with null can
+         * result in unrequired actions during flow initialisation.
+         */
+        val UNKNOWN_PROVIDER_AUTHORITY = "-"
     }
 
     /** A [StateFlow] with the active content resolver. */
@@ -49,18 +55,28 @@ interface DataService {
     val availableProviders: StateFlow<List<Provider>>
 
     /**
-     * Asynchronously retrieves the map of [Provider] to [Icon]. The call suspends until all icons
-     * are loaded.
-     *
-     * @return The map of [Provider] to [Icon]
+     * A [StateFlow] reflecting the current cloud provider selected by the user. This is different
+     * from the [availableProviders] flow in the sense that it always reflects the cloud provider
+     * selection made by the user even if it might not be present in the [availableProviders] flow.
+     * This can be due to the provider's inability to serve the picker at that moment due to reasons
+     * such as its inability to make valid DB queries.
      */
-    suspend fun getProviderToIconMap(): Map<Provider, Icon>
+    val userSelectedCloudProviderAuthority: StateFlow<String?>
+
+    /** A [StateFlow] with a map of [Provider] to its [Icon]. */
+    val providerToIconMap: StateFlow<Map<Provider, Icon>>
 
     /** Count of all preGranted media for the current package and userID. */
     val preGrantedMediaCount: StateFlow<Int?>
 
     /** Data for preSelection media */
     val preSelectionMediaData: StateFlow<List<Media>?>
+
+    /**
+     * A SharedFlow that emits a signal whenever the media paging source is invalidated, allowing
+     * collectors to refresh their data accordingly.
+     */
+    val mediaInvalidationFlow: SharedFlow<Unit>
 
     /**
      * A [Channel] that emits a [Unit] when a disruptive data change is observed in the backend. The

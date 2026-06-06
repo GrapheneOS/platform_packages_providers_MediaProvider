@@ -456,14 +456,15 @@ jobject ToJavaChoiceOption(JNIEnv* env, const Option& option) {
 jobject ToJavaFormWidgetInfo(JNIEnv* env, const FormWidgetInfo& form_action_result) {
     static jclass click_result_class = GetPermClassRef(env, kFormWidgetInfo);
 
-    static jmethodID init = env->GetMethodID(
-            click_result_class, "<init>",
-            funcsig("V", "I", "I", kRect, "Z", kString, kString, "Z", "Z", "Z", "I", "F", kList)
-                    .c_str());
+    static jmethodID init = env->GetMethodID(click_result_class, "<init>",
+                                             funcsig("V", "I", "I", kRect, "Z", kString, kString,
+                                                     "Z", "Z", "Z", "I", "F", kList, kString)
+                                                     .c_str());
 
     jobject java_widget_rect = ToJavaRect(env, form_action_result.widget_rect());
     jobject java_text_value = ToJavaString(env, form_action_result.text_value());
     jobject java_accessibility_label = ToJavaString(env, form_action_result.accessibility_label());
+    jobject java_widget_name = ToJavaString(env, form_action_result.widget_name());
     jobject java_choice_options = ToJavaList(env, form_action_result.options(), &ToJavaChoiceOption);
     // Java FormWidgetInfo will store widget_index (index of the widget in page's widget
     // annotations array) as its mIndex
@@ -472,7 +473,7 @@ jobject ToJavaFormWidgetInfo(JNIEnv* env, const FormWidgetInfo& form_action_resu
                           form_action_result.read_only(), java_text_value, java_accessibility_label,
                           form_action_result.editable_text(), form_action_result.multiselect(),
                           form_action_result.multi_line_text(), form_action_result.max_length(),
-                          form_action_result.font_size(), java_choice_options);
+                          form_action_result.font_size(), java_choice_options, java_widget_name);
 }
 
 jobject ToJavaFormWidgetInfos(JNIEnv* env, const std::vector<FormWidgetInfo>& widget_infos) {
