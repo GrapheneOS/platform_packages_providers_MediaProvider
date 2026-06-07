@@ -25,7 +25,7 @@ import static android.provider.mediaprocessingservice.MediaProcessingService.Pro
 import static android.provider.mediaprocessingservice.MediaProcessingService.ProcessingType.DEFAULT_MEDIA_LABELS_PROCESSING;
 import static android.provider.mediaprocessingservice.MediaProcessingService.ProcessingType.DEFAULT_METADATA_PROCESSING;
 
-import static com.android.providers.media.localsearch.ProcessingHelper.DEFAULT_MEDIA_LABEL_PROCESSING_LIMIT;
+import static com.android.providers.media.localsearch.ProcessingConstants.DEFAULT_MEDIA_LABEL_PROCESSING_LIMIT;
 
 import android.content.Context;
 import android.content.res.Resources;
