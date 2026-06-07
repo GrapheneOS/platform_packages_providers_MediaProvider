@@ -83,6 +83,7 @@ class TestPhotopickerConfiguration {
         private var embeddedUiCustomizationParams: EmbeddedPhotoPickerUiCustomizationParams? = null
         private var selectionParams: PhotoPickerSelectionParams? = null
         private var embeddedCollapsedModeScrollingEnabled: Boolean = false
+        private var embeddedUiCustomizationParams: EmbeddedPhotoPickerUiCustomizationParams? = null
 
         fun action(value: String) = apply { this.action = value }
 
@@ -135,6 +136,11 @@ class TestPhotopickerConfiguration {
             this.embeddedCollapsedModeScrollingEnabled = value
         }
 
+        fun embeddedUiCustomizationParams(value: EmbeddedPhotoPickerUiCustomizationParams?) =
+            apply {
+                this.embeddedUiCustomizationParams = value
+            }
+
         fun build(): PhotopickerConfiguration {
             return PhotopickerConfiguration(
                 action = action,
@@ -155,6 +161,7 @@ class TestPhotopickerConfiguration {
                 embeddedUiCustomizationParams = embeddedUiCustomizationParams,
                 selectionParams = selectionParams,
                 embeddedCollapsedModeScrollingEnabled = embeddedCollapsedModeScrollingEnabled,
+                embeddedUiCustomizationParams = embeddedUiCustomizationParams,
             )
         }
     }

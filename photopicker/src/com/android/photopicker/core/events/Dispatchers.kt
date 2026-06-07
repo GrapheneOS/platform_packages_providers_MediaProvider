@@ -18,6 +18,7 @@ package com.android.photopicker.core.events
 
 import android.media.ApplicationMediaCapabilities
 import android.media.MediaFeature
+import android.os.Build
 import android.provider.MediaStore
 import android.util.Log
 import android.widget.photopicker.PhotoPickerSelectionParams
@@ -99,6 +100,13 @@ fun dispatchReportPhotopickerApiInfoEvent(
 
     val selectionParams = photopickerConfiguration.selectionParams
 
+    val isSelectionBarVisibleInExpandedModeInEmbedded =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            photopickerConfiguration.getSelectionBarVisibilityInExpanded()
+        } else {
+            true
+        }
+
     coroutineScope.launch {
         val eventBus = lazyEvents.get()
         eventBus.dispatch(
@@ -119,6 +127,10 @@ fun dispatchReportPhotopickerApiInfoEvent(
                 isTranscodingRequested = isTranscodingRequested,
                 highlightQuery = highlightQuery,
                 thumbnailAspectRatio = thumbnailAspectRatio,
+                isCollapsedModeScrollingEnabledInEmbedded =
+                    photopickerConfiguration.embeddedCollapsedModeScrollingEnabled,
+                isSelectionBarVisibleInExpandedModeInEmbedded =
+                    isSelectionBarVisibleInExpandedModeInEmbedded,
             )
         )
         if (selectionParams != null) {
