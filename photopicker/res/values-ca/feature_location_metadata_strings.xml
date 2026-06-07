@@ -17,8 +17,8 @@
 
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-    <string name="photopicker_location_included" msgid="3883661194757596779">"S\'ha inclòs la ubicació"</string>
-    <string name="photopicker_location_not_included" msgid="1092307223034905627">"No s\'ha inclòs la ubicació"</string>
+    <string name="photopicker_location_included" msgid="3883661194757596779">"Ubicació inclosa"</string>
+    <string name="photopicker_location_not_included" msgid="1092307223034905627">"Ubicació no inclosa"</string>
     <string name="photopicker_location_enabled_description" msgid="1477258638440812978">"S\'ha activat la compartició d\'ubicació"</string>
     <string name="photopicker_location_disabled_description" msgid="8617624526962773044">"S\'ha desactivat la compartició d\'ubicació"</string>
     <string name="photopicker_location_consent_dialog_heading" msgid="4742218958010380922">"Vols incloure informació d\'ubicació?"</string>
