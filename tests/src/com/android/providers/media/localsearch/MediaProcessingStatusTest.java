@@ -82,7 +82,7 @@ public class MediaProcessingStatusTest {
     }
 
     private void assertLabelProcessingStatus(Cursor c, int mediaLabelStatus,
-            int locationLabelStatus, int metadataLabelStatus) {
+            int locationLabelStatus, int metadataLabelStatus, int mediaEmbeddingStatus) {
         assertThat(c.getInt(
                 c.getColumnIndexOrThrow(MediaProcessingStatus.METADATA_LABEL_STATUS))).isEqualTo(
                 metadataLabelStatus);
@@ -92,6 +92,9 @@ public class MediaProcessingStatusTest {
         assertThat(c.getInt(
                 c.getColumnIndexOrThrow(MediaProcessingStatus.MEDIA_LABEL_STATUS))).isEqualTo(
                 mediaLabelStatus);
+        assertThat(c.getInt(
+                c.getColumnIndexOrThrow(MediaProcessingStatus.MEDIA_EMBEDDING_STATUS))).isEqualTo(
+                mediaEmbeddingStatus);
     }
 
     @Test
@@ -112,7 +115,8 @@ public class MediaProcessingStatusTest {
                 assertLabelProcessingStatus(c,
                         /* mediaLabelStatus */ 0,
                         /* locationLabelStatus */ 0,
-                        /* metadataLabelStatus */ STATUS_COMPLETED);
+                        /* metadataLabelStatus */ STATUS_COMPLETED,
+                        /* mediaEmbeddingStatus */ 0);
             }
             return null;
         });
@@ -132,7 +136,8 @@ public class MediaProcessingStatusTest {
                 assertLabelProcessingStatus(c,
                         /* mediaLabelStatus */ 0,
                         /* locationLabelStatus */ STATUS_COMPLETED,
-                        /* metadataLabelStatus */ STATUS_COMPLETED);
+                        /* metadataLabelStatus */ STATUS_COMPLETED,
+                        /* mediaEmbeddingStatus */ 0);
             }
             return null;
         });
@@ -152,7 +157,8 @@ public class MediaProcessingStatusTest {
                 assertLabelProcessingStatus(c,
                         /* mediaLabelStatus */ 0,
                         /* locationLabelStatus */ 1,
-                        /* metadataLabelStatus */ STATUS_COMPLETED);
+                        /* metadataLabelStatus */ STATUS_COMPLETED,
+                        /* mediaEmbeddingStatus */ 0);
             }
 
             // Fail 2
@@ -163,7 +169,8 @@ public class MediaProcessingStatusTest {
                 assertLabelProcessingStatus(c,
                         /* mediaLabelStatus */ 0,
                         /* locationLabelStatus */ 2,
-                        /* metadataLabelStatus */ STATUS_COMPLETED);
+                        /* metadataLabelStatus */ STATUS_COMPLETED,
+                        /* mediaEmbeddingStatus */ 0);
             }
 
             return null;

@@ -61,6 +61,7 @@ public class MediaProcessingStatus {
     public static final String MEDIA_LABEL_STATUS = "is_media_label_processed";
     public static final String LOCATION_LABEL_STATUS = "is_location_label_processed";
     public static final String METADATA_LABEL_STATUS = "is_metadata_label_processed";
+    public static final String MEDIA_EMBEDDING_STATUS = "is_media_embedding_processed";
 
     /**
      * The maximum number of times processing will be attempted.
@@ -167,6 +168,14 @@ public class MediaProcessingStatus {
         return updateRowInStatusTable(db, mediaId, MEDIA_LABEL_STATUS, isSuccess);
     }
 
+    /**
+     * Updates the processing status for media embeddings for a specific media item.
+     */
+    public static boolean updateMediaEmbeddingStatus(SQLiteDatabase db, long mediaId,
+            boolean isSuccess) {
+        return updateRowInStatusTable(db, mediaId, MEDIA_EMBEDDING_STATUS, isSuccess);
+    }
+
     private static boolean updateRowInStatusTable(SQLiteDatabase db, long mediaId,
             String statusColumn, boolean isSuccess) {
         int status = isSuccess ? STATUS_COMPLETED : incrementRetryCount(db, mediaId,
@@ -206,6 +215,7 @@ public class MediaProcessingStatus {
         values.put(METADATA_LABEL_STATUS, STATUS_UNSAFE_MEDIA);
         values.put(LOCATION_LABEL_STATUS, STATUS_UNSAFE_MEDIA);
         values.put(MEDIA_LABEL_STATUS, STATUS_UNSAFE_MEDIA);
+        values.put(MEDIA_EMBEDDING_STATUS, STATUS_UNSAFE_MEDIA);
 
         db.update(MEDIA_PROCESSING_STATUS_TABLE, values, selection, selectionArgs);
     }
@@ -230,6 +240,11 @@ public class MediaProcessingStatus {
                 String[]::new);
 
         final ContentValues values = new ContentValues();
+
+        if (MEDIA_LABEL_STATUS.equals(statusColumn)) {
+            values.put(MEDIA_EMBEDDING_STATUS, STATUS_NON_RETRYABLE);
+        }
+
         values.put(statusColumn, STATUS_NON_RETRYABLE);
 
         db.update(MEDIA_PROCESSING_STATUS_TABLE, values, selection, selectionArgs);
