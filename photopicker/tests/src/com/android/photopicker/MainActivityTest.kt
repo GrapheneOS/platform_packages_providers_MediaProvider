@@ -34,6 +34,7 @@ import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import android.provider.MediaStore
 import android.test.mock.MockContentResolver
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ActivityScenario.launchActivityForResult
 import androidx.test.platform.app.InstrumentationRegistry
@@ -485,56 +486,27 @@ class MainActivityTest {
 
     @Test
     @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
-    fun testMainActivityClose_onMediaSelectionConfirmed_persistsLocationChoice() {
+    fun testMainActivity_onStop_persistsLocationChoice() {
         val intent = getMainActivityIntent()
 
         with(launchActivityForResult<MainActivity>(intent)) {
             testScope.runTest {
                 onActivity { activity ->
-                    // Simulate the user making a choice so sharingState is
-                    // LocationSharingState.Loaded
+                    // Simulate the user making a choice
                     val viewModel = activity.locationMetadataViewModel
                     viewModel.updateLocationSharingState(LocationSharingState.Loaded(true))
-
-                    // Trigger the selection confirmed gate using the test's mainScope
-                    mainScope.launch { activity.onMediaSelectionConfirmed() }
                 }
 
-                // Advance time to allow the coroutines and the database save to complete
-                advanceTimeBy(100)
-            }
+                // Simulate the user pressing the Home button (or swiping away)
+                moveToState(Lifecycle.State.CREATED)
 
-            // Verify the persistence method was called
-            val testManager = locationSharingManager as TestLocationSharingManagerImpl
-            assertWithMessage(
-                    "Expected location sharing choice to be persisted on selection confirm"
-                )
-                .that(testManager.invokeCount)
-                .isEqualTo(1)
-        }
-    }
-
-    @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
-    fun testMainActivityClose_onBottomSheetDismiss_persistsLocationChoice() {
-        val intent = getMainActivityIntent()
-
-        with(launchActivityForResult<MainActivity>(intent)) {
-            testScope.runTest {
-                onActivity { activity ->
-                    // Simulate user choice
-                    val viewModel = activity.locationMetadataViewModel
-                    viewModel.updateLocationSharingState(LocationSharingState.Loaded(false))
-
-                    activity.onBackPressedDispatcher.onBackPressed()
-                }
-
+                // Advance time to allow the background coroutine launched in onStop to complete
                 advanceTimeBy(100)
             }
 
             val testManager = locationSharingManager as TestLocationSharingManagerImpl
             assertWithMessage(
-                    "Expected location sharing choice to be persisted on back press / sheet dismiss"
+                    "Expected location sharing choice to be persisted when Activity reaches onStop"
                 )
                 .that(testManager.invokeCount)
                 .isEqualTo(1)
