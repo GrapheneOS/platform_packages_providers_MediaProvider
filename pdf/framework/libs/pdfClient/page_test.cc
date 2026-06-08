@@ -973,4 +973,128 @@ TEST(Test, SetRotation_InvalidValue) {
     EXPECT_EQ(page->GetRotation(), Rotation::Clockwise_90);
 }
 
+/*
+ * Verifies that the page can be rendered successfully for display.
+ * This test ensures that the Render method does not crash and processes
+ * the bitmap correctly by verifying that the rendered bitmap contains
+ * non-background pixels.
+ */
+TEST(Test, RenderPageForDisplayTest) {
+    Document doc(LoadTestDocument(kSekretNoPassword), false);
+    std::shared_ptr<Page> page = doc.GetPage(0);
+
+    int width = page->Width();
+    int height = page->Height();
+
+    // Create a bitmap to render the page into
+    ScopedFPDFBitmap bitmap(FPDFBitmap_Create(width, height, 0));
+    ASSERT_NE(nullptr, bitmap.get());
+
+    // Fill with white background
+    FPDFBitmap_FillRect(bitmap.get(), 0, 0, width, height, 0xFFFFFFFF);
+
+    FS_MATRIX transform = {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f};
+
+    // Render the page for display (render_mode = 1)
+    page->Render(bitmap.get(), transform, 0, 0, width, height, 1, 0, false, 0);
+
+    // Verify that the bitmap was modified by checking if any pixel is not white
+    uint8_t* buffer = static_cast<uint8_t*>(FPDFBitmap_GetBuffer(bitmap.get()));
+    int stride = FPDFBitmap_GetStride(bitmap.get());
+    bool has_non_white_pixel = false;
+    for (int y = 0; y < height; ++y) {
+        uint32_t* row = reinterpret_cast<uint32_t*>(buffer + y * stride);
+        for (int x = 0; x < width; ++x) {
+            if (row[x] != 0xFFFFFFFF) {
+                has_non_white_pixel = true;
+                break;
+            }
+        }
+        if (has_non_white_pixel) break;
+    }
+    EXPECT_TRUE(has_non_white_pixel);
+}
+
+/*
+ * Verifies that the page can be rendered successfully for print.
+ * This test ensures that the Render method handles the print render mode
+ * without errors and modifies the bitmap.
+ */
+TEST(Test, RenderPageForPrintTest) {
+    Document doc(LoadTestDocument(kSekretNoPassword), false);
+    std::shared_ptr<Page> page = doc.GetPage(0);
+
+    int width = page->Width();
+    int height = page->Height();
+
+    // Create a bitmap to render the page into
+    ScopedFPDFBitmap bitmap(FPDFBitmap_Create(width, height, 0));
+    ASSERT_NE(nullptr, bitmap.get());
+
+    // Fill with white background
+    FPDFBitmap_FillRect(bitmap.get(), 0, 0, width, height, 0xFFFFFFFF);
+
+    FS_MATRIX transform = {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f};
+
+    // Render the page for print (render_mode = 2)
+    page->Render(bitmap.get(), transform, 0, 0, width, height, 2, 0, false, 0);
+
+    // Verify that the bitmap was modified by checking if any pixel is not white
+    uint8_t* buffer = static_cast<uint8_t*>(FPDFBitmap_GetBuffer(bitmap.get()));
+    int stride = FPDFBitmap_GetStride(bitmap.get());
+    bool has_non_white_pixel = false;
+    for (int y = 0; y < height; ++y) {
+        uint32_t* row = reinterpret_cast<uint32_t*>(buffer + y * stride);
+        for (int x = 0; x < width; ++x) {
+            if (row[x] != 0xFFFFFFFF) {
+                has_non_white_pixel = true;
+                break;
+            }
+        }
+        if (has_non_white_pixel) break;
+    }
+    EXPECT_TRUE(has_non_white_pixel);
+}
+
+/*
+ * Verifies that the page can be rendered successfully with form fields enabled.
+ * This test ensures that the Render method correctly processes the render_form_fields flag
+ * and modifies the bitmap.
+ */
+TEST(Test, RenderPageWithFormFieldsTest) {
+    Document doc(LoadTestDocument(kSekretNoPassword), false);
+    std::shared_ptr<Page> page = doc.GetPage(0);
+
+    int width = page->Width();
+    int height = page->Height();
+
+    // Create a bitmap to render the page into
+    ScopedFPDFBitmap bitmap(FPDFBitmap_Create(width, height, 0));
+    ASSERT_NE(nullptr, bitmap.get());
+
+    // Fill with white background
+    FPDFBitmap_FillRect(bitmap.get(), 0, 0, width, height, 0xFFFFFFFF);
+
+    FS_MATRIX transform = {1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f};
+
+    // Render the page with form fields (render_form_fields = true)
+    page->Render(bitmap.get(), transform, 0, 0, width, height, 1, 0, true, 0);
+
+    // Verify that the bitmap was modified by checking if any pixel is not white
+    uint8_t* buffer = static_cast<uint8_t*>(FPDFBitmap_GetBuffer(bitmap.get()));
+    int stride = FPDFBitmap_GetStride(bitmap.get());
+    bool has_non_white_pixel = false;
+    for (int y = 0; y < height; ++y) {
+        uint32_t* row = reinterpret_cast<uint32_t*>(buffer + y * stride);
+        for (int x = 0; x < width; ++x) {
+            if (row[x] != 0xFFFFFFFF) {
+                has_non_white_pixel = true;
+                break;
+            }
+        }
+        if (has_non_white_pixel) break;
+    }
+    EXPECT_TRUE(has_non_white_pixel);
+}
+
 }  // namespace
