@@ -21,13 +21,16 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.UserManager
+import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.platform.test.flag.junit.SetFlagsRule
 import android.provider.MediaStore
 import android.test.mock.MockContentResolver
+import android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -41,6 +44,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.test.filters.SdkSuppress
 import com.android.photopicker.R
 import com.android.photopicker.core.ActivityModule
 import com.android.photopicker.core.ApplicationModule
@@ -274,6 +278,61 @@ class SelectionBarFeatureTest : PhotopickerFeatureBaseTest() {
             )
         assertWithMessage("SelectionBarFeature not always enabled for EMBEDDED mode")
             .that(SelectionBarFeature.Registration.isEnabled(configTwo))
+            .isEqualTo(true)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS, Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2)
+    fun testSelectionBarIsDisabledInEmbeddedExpandedMode_whenDisabledByApp() {
+        val configOne =
+            TestPhotopickerConfiguration.build {
+                runtimeEnv(PhotopickerRuntimeEnv.EMBEDDED)
+                selectionLimit(1)
+                sessionId(sessionId)
+                embeddedUiCustomizationParams(
+                    EmbeddedPhotoPickerUiCustomizationParams.Builder()
+                        .setSelectionBarVisibleInExpandedMode(true)
+                        .build()
+                )
+            }
+        assertWithMessage("SelectionBarFeature is not enabled for EMBEDDED mode")
+            .that(SelectionBarFeature.Registration.isEnabled(configOne))
+            .isEqualTo(true)
+
+        val configTwo: PhotopickerConfiguration =
+            TestPhotopickerConfiguration.build {
+                runtimeEnv(PhotopickerRuntimeEnv.EMBEDDED)
+                selectionLimit(1)
+                sessionId(sessionId)
+                embeddedUiCustomizationParams(
+                    EmbeddedPhotoPickerUiCustomizationParams.Builder()
+                        .setSelectionBarVisibleInExpandedMode(false)
+                        .build()
+                )
+            }
+        assertWithMessage("SelectionBarFeature is not disabled in EMBEDDED mode")
+            .that(SelectionBarFeature.Registration.isEnabled(configTwo))
+            .isEqualTo(false)
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @DisableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2)
+    fun testSelectionBarIsEnabledInEmbeddedExpandedMode_whenV2FlagsDisabled() {
+        val config =
+            TestPhotopickerConfiguration.build {
+                runtimeEnv(PhotopickerRuntimeEnv.EMBEDDED)
+                selectionLimit(1)
+                sessionId(sessionId)
+                embeddedUiCustomizationParams(
+                    EmbeddedPhotoPickerUiCustomizationParams.Builder()
+                        .setSelectionBarVisibleInExpandedMode(false) // Attempt to disable
+                        .build()
+                )
+            }
+        assertWithMessage("SelectionBarFeature should be enabled when V2 flag is off")
+            .that(SelectionBarFeature.Registration.isEnabled(config))
             .isEqualTo(true)
     }
 

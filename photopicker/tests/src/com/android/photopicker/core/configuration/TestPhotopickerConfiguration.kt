@@ -18,6 +18,7 @@ package com.android.photopicker.core.configuration
 
 import android.content.Intent
 import android.media.ApplicationMediaCapabilities
+import android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams
 import android.widget.photopicker.PhotoPickerSelectionParams
 import android.widget.photopicker.PhotoPickerUiCustomizationParams
 import com.android.photopicker.core.events.generatePickerSessionId
@@ -79,8 +80,10 @@ class TestPhotopickerConfiguration {
             DEFAULT_HIGHLIGHT_QUERY_RESULTS_PARAMS
         private var startDestination: PhotopickerDestinations = PhotopickerDestinations.DEFAULT
         private var uiCustomizationParams: PhotoPickerUiCustomizationParams? = null
+        private var embeddedUiCustomizationParams: EmbeddedPhotoPickerUiCustomizationParams? = null
         private var selectionParams: PhotoPickerSelectionParams? = null
         private var embeddedCollapsedModeScrollingEnabled: Boolean = false
+        private var embeddedUiCustomizationParams: EmbeddedPhotoPickerUiCustomizationParams? = null
 
         fun action(value: String) = apply { this.action = value }
 
@@ -116,6 +119,11 @@ class TestPhotopickerConfiguration {
             this.uiCustomizationParams = value
         }
 
+        fun embeddedUiCustomizationParams(value: EmbeddedPhotoPickerUiCustomizationParams?) =
+            apply {
+                this.embeddedUiCustomizationParams = value
+            }
+
         fun startDestination(value: PhotopickerDestinations) = apply {
             this.startDestination = value
         }
@@ -127,6 +135,11 @@ class TestPhotopickerConfiguration {
         fun embeddedCollapsedModeScrollingEnabled(value: Boolean) = apply {
             this.embeddedCollapsedModeScrollingEnabled = value
         }
+
+        fun embeddedUiCustomizationParams(value: EmbeddedPhotoPickerUiCustomizationParams?) =
+            apply {
+                this.embeddedUiCustomizationParams = value
+            }
 
         fun build(): PhotopickerConfiguration {
             return PhotopickerConfiguration(
@@ -145,8 +158,10 @@ class TestPhotopickerConfiguration {
                 highlightQueryResultsParams = highlightQueryResultsParams,
                 startDestination = startDestination,
                 uiCustomizationParams = uiCustomizationParams,
+                embeddedUiCustomizationParams = embeddedUiCustomizationParams,
                 selectionParams = selectionParams,
                 embeddedCollapsedModeScrollingEnabled = embeddedCollapsedModeScrollingEnabled,
+                embeddedUiCustomizationParams = embeddedUiCustomizationParams,
             )
         }
     }

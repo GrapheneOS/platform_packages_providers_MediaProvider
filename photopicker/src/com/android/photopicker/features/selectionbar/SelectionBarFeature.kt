@@ -16,9 +16,11 @@
 
 package com.android.photopicker.features.selectionbar
 
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.android.photopicker.core.configuration.PhotopickerConfiguration
+import com.android.photopicker.core.configuration.PhotopickerRuntimeEnv
 import com.android.photopicker.core.events.Event
 import com.android.photopicker.core.events.RegisteredEventClass
 import com.android.photopicker.core.features.FeatureManager
@@ -38,13 +40,26 @@ class SelectionBarFeature : PhotopickerUiFeature {
     companion object Registration : FeatureRegistration {
         override val TAG: String = "PhotopickerSelectionBarFeature"
 
-        // The selection bar is only shown when in multi-select mode. For single select,
-        // the activity ends as soon as the first Media is selected, so this feature is
-        // disabled to prevent it's animation for playing when the selection changes.
+        // The selection bar is generally enabled. However, in the embedded picker:
+        // - In expanded mode, its visibility can be customized and potentially disabled by the
+        //  host app via [EmbeddedPhotoPickerUiCustomizationParams].
+        // - In collapsed mode, it is hidden by default.
         override fun isEnabled(
             config: PhotopickerConfiguration,
             deferredPrefetchResultsMap: Map<PrefetchResultKey, Deferred<Any?>>,
-        ): Boolean = true
+        ): Boolean {
+            if (
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                    config.flags.EMBEDDED_PICKER_V2_ENABLED &&
+                    config.runtimeEnv == PhotopickerRuntimeEnv.EMBEDDED
+            ) {
+                val embeddedUiConfig = config.embeddedUiCustomizationParams
+                if (embeddedUiConfig != null) {
+                    return embeddedUiConfig.isSelectionBarVisibleInExpandedMode
+                }
+            }
+            return true
+        }
 
         override fun build(featureManager: FeatureManager) = SelectionBarFeature()
     }
