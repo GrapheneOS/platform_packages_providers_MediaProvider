@@ -80,7 +80,6 @@ class TestPhotopickerConfiguration {
             DEFAULT_HIGHLIGHT_QUERY_RESULTS_PARAMS
         private var startDestination: PhotopickerDestinations = PhotopickerDestinations.DEFAULT
         private var uiCustomizationParams: PhotoPickerUiCustomizationParams? = null
-        private var embeddedUiCustomizationParams: EmbeddedPhotoPickerUiCustomizationParams? = null
         private var selectionParams: PhotoPickerSelectionParams? = null
         private var embeddedCollapsedModeScrollingEnabled: Boolean = false
         private var embeddedUiCustomizationParams: EmbeddedPhotoPickerUiCustomizationParams? = null
@@ -119,11 +118,6 @@ class TestPhotopickerConfiguration {
             this.uiCustomizationParams = value
         }
 
-        fun embeddedUiCustomizationParams(value: EmbeddedPhotoPickerUiCustomizationParams?) =
-            apply {
-                this.embeddedUiCustomizationParams = value
-            }
-
         fun startDestination(value: PhotopickerDestinations) = apply {
             this.startDestination = value
         }
@@ -158,7 +152,6 @@ class TestPhotopickerConfiguration {
                 highlightQueryResultsParams = highlightQueryResultsParams,
                 startDestination = startDestination,
                 uiCustomizationParams = uiCustomizationParams,
-                embeddedUiCustomizationParams = embeddedUiCustomizationParams,
                 selectionParams = selectionParams,
                 embeddedCollapsedModeScrollingEnabled = embeddedCollapsedModeScrollingEnabled,
                 embeddedUiCustomizationParams = embeddedUiCustomizationParams,
