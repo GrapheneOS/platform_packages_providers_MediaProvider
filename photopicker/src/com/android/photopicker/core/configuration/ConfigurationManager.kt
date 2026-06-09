@@ -481,7 +481,6 @@ class ConfigurationManager(
             PICKER_HIGHLIGHT_MEDIA_FEATURE_ENABLED = Flags.enablePickerHighlightSearchResultsApis(),
             PICKER_DATESCRUBBER_ENABLED = Flags.enablePhotopickerDatescrubber(),
             PICKER_LOCATION_METADATA_ENABLED = Flags.enablePhotopickerLocationMetadata(),
-            PICKER_TRANSCODING_ENABLED = Flags.enablePhotopickerTranscoding(),
             PICKER_THUMBNAIL_PRELOAD_ENABLED = Flags.enablePhotopickerThumbnailPreload(),
             MODERN_CLOUD_SETTINGS_ENABLED = Flags.enableModernPhotopickerCloudSettingsPage(),
             PICKER_DELETE_HISTORY_SUGGESTION = Flags.enablePhotopickerDeleteHistorySuggestion(),

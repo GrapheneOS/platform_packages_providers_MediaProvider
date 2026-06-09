@@ -341,7 +341,6 @@ constructor(
     private suspend fun initialMediaPreparation(selection: Set<Media>) {
         val config = configurationManager.configuration.value
         val mediaCapabilities = config.callingPackageMediaCapabilities
-        val isTranscodingEnabled = config.flags.PICKER_TRANSCODING_ENABLED
 
         // Initial preparation states.
         mutex.withLock {
@@ -359,7 +358,7 @@ constructor(
 
                 // Check if media need to be transcoded.
                 val transcodeStatus =
-                    if (isTranscodingEnabled && mediaCapabilities != null && item is Media.Video) {
+                    if (mediaCapabilities != null && item is Media.Video) {
                         TranscodeStatus.QUEUED
                     } else {
                         TranscodeStatus.NOT_APPLIED
