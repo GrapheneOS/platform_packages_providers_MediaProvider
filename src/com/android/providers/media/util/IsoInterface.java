@@ -346,6 +346,32 @@ public class IsoInterface {
     }
 
     /**
+     * Return contents of ALL XMP UUID boxes.
+     */
+    public @NonNull List<byte[]> getBoxesBytesForXmpUuid() {
+        List<byte[]> res = new ArrayList<>();
+        for (Box box : mFlattened) {
+            if (box.type == BOX_UUID && Objects.equals(box.uuid, XMP_UUID)) {
+                res.add(box.data);
+            }
+        }
+        return res;
+    }
+
+    /**
+     * Return contents of ALL boxes of requested type.
+     */
+    public @NonNull List<byte[]> getBoxesBytes(int type) {
+        List<byte[]> res = new ArrayList<>();
+        for (Box box : mFlattened) {
+            if (box.type == type) {
+                res.add(box.data);
+            }
+        }
+        return res;
+    }
+
+    /**
      * Returns whether IsoInterface currently supports parsing data from the specified mime type
      * or not.
      *
