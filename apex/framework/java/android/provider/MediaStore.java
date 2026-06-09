@@ -5507,7 +5507,6 @@ public final class MediaStore {
      * @throws FileNotFoundException if no file exists under the URI.
      * @throws IllegalArgumentException if The URI is not for {@link MediaStore#AUTHORITY}
      */
-    @FlaggedApi(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public static @Nullable ParcelFileDescriptor openFileDescriptor(
             @NonNull ContentResolver resolver, @NonNull Uri uri, @NonNull String mode,
             @Nullable CancellationSignal cancellationSignal)
@@ -5593,7 +5592,6 @@ public final class MediaStore {
      * @throws FileNotFoundException if no file exists under the URI.
      * @throws IllegalArgumentException if The URI is not for {@link MediaStore#AUTHORITY}
      */
-    @FlaggedApi(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public static @Nullable AssetFileDescriptor openAssetFileDescriptor(
             @NonNull ContentResolver resolver, @NonNull Uri uri, @NonNull String mode,
             @Nullable CancellationSignal cancellationSignal)
@@ -5649,7 +5647,6 @@ public final class MediaStore {
      * @throws FileNotFoundException if no data of the desired type exists under the URI.
      * @throws IllegalArgumentException if The URI is not for {@link MediaStore#AUTHORITY}
      */
-    @FlaggedApi(Flags.FLAG_MEDIA_STORE_OPEN_FILE)
     public static @Nullable AssetFileDescriptor openTypedAssetFileDescriptor(
             @NonNull ContentResolver resolver, @NonNull Uri uri,
             @NonNull String mimeType, @Nullable Bundle opts,
