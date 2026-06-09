@@ -15,20 +15,25 @@
  */
 package com.android.photopicker.core
 
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.compose.LocalSavedStateRegistryOwner
 import com.android.photopicker.core.configuration.LocalPhotopickerConfiguration
 import com.android.photopicker.core.configuration.PhotopickerRuntimeEnv
 import com.android.photopicker.core.embedded.LocalEmbeddedLifecycle
+import com.android.providers.media.flags.Flags
 
 /**
  * A composable function that obtains the requested [ViewModel] based on the current
@@ -40,13 +45,13 @@ import com.android.photopicker.core.embedded.LocalEmbeddedLifecycle
  * created view model is properly re-used, and it is cleared when the ViewModelStore is cleared.
  *
  * @param <VM> the type of the viewModel to obtain
- * @param isActivityScoped boolean value indicating if an activiy-scoped instance of this ViewModel
- *   type is required
+ * @param isSessionScoped boolean value indicating if a session-scoped instance of this ViewModel
+ *   type is required (session is Activity in activity mode, and EmbeddedLifecycle in embedded mode)
  * @return the current instance of the view model, or a newly created view model if none existed in
  *   the [ViewModelStore]
  */
 @Composable
-inline fun <reified VM : ViewModel> obtainViewModel(isActivityScoped: Boolean = false): VM {
+inline fun <reified VM : ViewModel> obtainViewModel(isSessionScoped: Boolean = false): VM {
     val configuration = LocalPhotopickerConfiguration.current
     var viewModel: VM =
         when (configuration.runtimeEnv) {
@@ -60,14 +65,52 @@ inline fun <reified VM : ViewModel> obtainViewModel(isActivityScoped: Boolean = 
                         " LocalEmbeddedLifecycle is not set."
                 }
                 var embeddedViewModel: VM? = null
+                // In Embedded mode, we don't have a standard Activity. By default, we scope
+                // ViewModels to the session-scoped [EmbeddedLifecycle] (Activity-equivalent).
+                // However, if the ViewModel is route-scoped (isSessionScoped = false), we try
+                // to retrieve the current [NavBackStackEntry] from the Compose tree.
+                // In Jetpack Navigation Compose, [NavHost] provides the current [NavBackStackEntry]
+                // as the [LocalViewModelStoreOwner] via [NavBackStackEntry.LocalOwnersProvider].
+                val shouldUseNavigationScope =
+                    !isSessionScoped && Flags.photopickerLatencyImprovementsPhaseOne()
+
+                val viewModelStoreOwner: ViewModelStoreOwner =
+                    if (shouldUseNavigationScope) {
+                        val currentOwner = LocalViewModelStoreOwner.current
+                        if (currentOwner == null || currentOwner == embeddedLifecycle) {
+                            Log.w(
+                                "ObtainViewModel",
+                                "Route-scoped ViewModel (${VM::class.simpleName}) requested but no " +
+                                    "navigation owner found. Falling back to session scope.",
+                            )
+                        }
+                        currentOwner ?: embeddedLifecycle
+                    } else {
+                        embeddedLifecycle
+                    }
+
+                val lifecycleOwner: LifecycleOwner =
+                    if (shouldUseNavigationScope) {
+                        (viewModelStoreOwner as? LifecycleOwner) ?: embeddedLifecycle
+                    } else {
+                        embeddedLifecycle
+                    }
+
+                val savedStateRegistryOwner: SavedStateRegistryOwner =
+                    if (shouldUseNavigationScope) {
+                        (viewModelStoreOwner as? SavedStateRegistryOwner) ?: embeddedLifecycle
+                    } else {
+                        embeddedLifecycle
+                    }
+
                 CompositionLocalProvider(
-                    LocalViewModelStoreOwner provides embeddedLifecycle,
-                    LocalLifecycleOwner provides embeddedLifecycle,
-                    LocalSavedStateRegistryOwner provides embeddedLifecycle,
+                    LocalViewModelStoreOwner provides viewModelStoreOwner,
+                    LocalLifecycleOwner provides lifecycleOwner,
+                    LocalSavedStateRegistryOwner provides savedStateRegistryOwner,
                 ) {
                     embeddedViewModel =
                         viewModel(
-                            embeddedLifecycle,
+                            viewModelStoreOwner,
                             factory = embeddedLifecycle.defaultViewModelProviderFactory,
                         )
                 }
@@ -80,17 +123,17 @@ inline fun <reified VM : ViewModel> obtainViewModel(isActivityScoped: Boolean = 
             }
             // When the current run time is activity, rely on the standard hiltViewModel injection,
             // which scopes the view model to the navigation graph's current backstack entry.
-            // However, if an activity-scoped instance of the ViewModel is required, we prevent the
-            // call from going to the ViewModelStore of the navigation graph's current backstack
-            // entry and directly fetch the instance scoped to the activity context which is
-            // fetch from the ViewModelStoreOwner of the activity. An example usage
+            // However, if a session-scoped (embedded or activity-scoped) instance of the ViewModel
+            // is required, we prevent the call from going to the ViewModelStore of the navigation
+            // graph's current backstack entry and directly fetch the instance scoped to the
+            // activity context (obtained from the activity's ViewModelStoreOwner). An example usage
             // here is the SearchViewModel.
             PhotopickerRuntimeEnv.ACTIVITY,
             PhotopickerRuntimeEnv.DESKTOP -> {
-                if (isActivityScoped) {
+                if (isSessionScoped) {
                     val activity = LocalContext.current as? ComponentActivity
                     checkNotNull(activity) {
-                        "Cannot obtain the activity scoped ViewModel when current context is " +
+                        "Cannot obtain the session-scoped (activity-scoped) ViewModel when current context is " +
                             "not a ComponentActivity."
                     }
                     var activityScopedViewModel: VM? = null
@@ -103,7 +146,7 @@ inline fun <reified VM : ViewModel> obtainViewModel(isActivityScoped: Boolean = 
                             viewModel(activity, factory = activity.defaultViewModelProviderFactory)
                     }
                     checkNotNull(activityScopedViewModel) {
-                        "Unable to obtain activity scoped" +
+                        "Unable to obtain session-scoped (activity-scoped)" +
                             " ViewModel for Activity: ${VM::class.simpleName}"
                     }
                 } else {

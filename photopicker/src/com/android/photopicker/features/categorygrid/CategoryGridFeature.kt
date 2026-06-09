@@ -342,7 +342,7 @@ class CategoryGridFeature : PhotopickerUiFeature {
 
                     if (highlightQuery is HighlightQuery.Album && canOpenToAlbumPage) {
                         val viewModel: CategoryGridViewModel =
-                            obtainViewModel(isActivityScoped = true)
+                            obtainViewModel(isSessionScoped = true)
                         val context = LocalContext.current
                         val album =
                             Group.BaseAlbum(

@@ -88,7 +88,7 @@ private const val CORNER_RADIUS_PERCENT_DISABLED = 50
 @Composable
 fun LocationButton(
     modifier: Modifier = Modifier,
-    viewModel: LocationMetadataViewModel = obtainViewModel(isActivityScoped = true),
+    viewModel: LocationMetadataViewModel = obtainViewModel(isSessionScoped = true),
     params: LocationParams,
 ) {
     // If locationMetadataParameter is null, return early

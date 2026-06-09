@@ -101,6 +101,7 @@ import com.android.photopicker.extensions.navigateToMediaSetContentGrid
 import com.android.photopicker.features.PhotopickerFeatureBaseTest
 import com.android.photopicker.features.categorygrid.categoryIcon.IconGrid
 import com.android.photopicker.features.categorygrid.data.CategoryDataService
+import com.android.photopicker.features.categorygrid.data.TestCategoryDataServiceImpl
 import com.android.photopicker.inject.PhotopickerTestModule
 import com.android.photopicker.tests.HiltTestActivity
 import com.android.photopicker.util.test.MockContentProviderWrapper
@@ -132,7 +133,6 @@ import org.junit.Test
 import org.mockito.Mock
 import org.mockito.Mockito.any
 import org.mockito.MockitoAnnotations
-import src.com.android.photopicker.features.categorygrid.data.TestCategoryDataServiceImpl
 
 @UninstallModules(
     ActivityModule::class,

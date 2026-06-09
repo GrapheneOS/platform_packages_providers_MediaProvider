@@ -14,17 +14,15 @@
  * limitations under the License.
  */
 
-package src.com.android.photopicker.features.categorygrid.inject
+package com.android.photopicker.features.categorygrid.inject
 
 import com.android.photopicker.features.categorygrid.data.CategoryDataService
-import com.android.photopicker.features.categorygrid.inject.CategoryActivityRetainedModule
-import com.android.photopicker.features.categorygrid.inject.CategoryEmbeddedServiceModule
+import com.android.photopicker.features.categorygrid.data.TestCategoryDataServiceImpl
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.components.SingletonComponent
 import dagger.hilt.testing.TestInstallIn
 import javax.inject.Singleton
-import src.com.android.photopicker.features.categorygrid.data.TestCategoryDataServiceImpl
 
 @Module
 @TestInstallIn(

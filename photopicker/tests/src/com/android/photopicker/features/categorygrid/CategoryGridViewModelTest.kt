@@ -34,6 +34,7 @@ import com.android.photopicker.data.TestPrefetchDataService
 import com.android.photopicker.data.model.Group
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.data.model.MediaSource
+import com.android.photopicker.features.categorygrid.data.TestCategoryDataServiceImpl
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -42,7 +43,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import src.com.android.photopicker.features.categorygrid.data.TestCategoryDataServiceImpl
 
 @SmallTest
 @RunWith(AndroidJUnit4::class)
