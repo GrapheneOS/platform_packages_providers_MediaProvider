@@ -211,4 +211,103 @@ class MediaSetContentViewModelTest {
             job.cancel()
         }
     }
+
+    @Test
+    fun testMediaSetContentFlowIsCached() {
+        runTest {
+            val selection =
+                SelectionImpl<Media>(
+                    scope = this.backgroundScope,
+                    configuration = provideTestConfigurationFlow(scope = this.backgroundScope),
+                    preSelectedMedia = TestDataServiceImpl().preSelectionMediaData,
+                )
+
+            val featureManager =
+                FeatureManager(
+                    configuration = provideTestConfigurationFlow(scope = this.backgroundScope),
+                    scope = this.backgroundScope,
+                    prefetchDataService = TestPrefetchDataService(),
+                    coreEventsConsumed = setOf<RegisteredEventClass>(),
+                    coreEventsProduced = setOf<RegisteredEventClass>(),
+                )
+
+            val events =
+                Events(
+                    scope = this.backgroundScope,
+                    provideTestConfigurationFlow(scope = this.backgroundScope),
+                    featureManager = featureManager,
+                )
+
+            val viewModel =
+                MediaSetContentViewModel(
+                    this.backgroundScope,
+                    StandardTestDispatcher(this.testScheduler),
+                    TestCategoryDataServiceImpl(),
+                    selection,
+                    events,
+                )
+
+            val flow1 = viewModel.getMediaSetContentFlow(mediaSet)
+            val flow2 = viewModel.getMediaSetContentFlow(mediaSet)
+
+            assertWithMessage("Expected same flow instance (cached)")
+                .that(flow1)
+                .isSameInstanceAs(flow2)
+
+            val differentMediaSet = mediaSet.copy(id = "different_mediaset")
+            val flow3 = viewModel.getMediaSetContentFlow(differentMediaSet)
+
+            assertWithMessage("Expected different flow instance for different mediaset")
+                .that(flow1)
+                .isNotSameInstanceAs(flow3)
+        }
+    }
+
+    @Test
+    fun testMediaSetContentFlowCancelledOnMediaSetChange() {
+        runTest {
+            val selection =
+                SelectionImpl<Media>(
+                    scope = this.backgroundScope,
+                    configuration = provideTestConfigurationFlow(scope = this.backgroundScope),
+                    preSelectedMedia = TestDataServiceImpl().preSelectionMediaData,
+                )
+
+            val featureManager =
+                FeatureManager(
+                    configuration = provideTestConfigurationFlow(scope = this.backgroundScope),
+                    scope = this.backgroundScope,
+                    prefetchDataService = TestPrefetchDataService(),
+                    coreEventsConsumed = setOf<RegisteredEventClass>(),
+                    coreEventsProduced = setOf<RegisteredEventClass>(),
+                )
+
+            val events =
+                Events(
+                    scope = this.backgroundScope,
+                    provideTestConfigurationFlow(scope = this.backgroundScope),
+                    featureManager = featureManager,
+                )
+
+            val viewModel =
+                MediaSetContentViewModel(
+                    this.backgroundScope,
+                    StandardTestDispatcher(this.testScheduler),
+                    TestCategoryDataServiceImpl(),
+                    selection,
+                    events,
+                )
+
+            val flow1 = viewModel.getMediaSetContentFlow(mediaSet)
+            val job1 = viewModel.cacheJob
+            assertWithMessage("Job1 should be active").that(job1.isActive).isTrue()
+
+            val differentMediaSet = mediaSet.copy(id = "different_mediaset")
+            viewModel.getMediaSetContentFlow(differentMediaSet)
+
+            assertWithMessage("Job1 should be cancelled on mediaset change")
+                .that(job1.isCancelled)
+                .isTrue()
+        }
+    }
 }

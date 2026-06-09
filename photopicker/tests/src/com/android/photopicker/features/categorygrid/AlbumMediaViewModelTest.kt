@@ -204,4 +204,91 @@ class AlbumMediaViewModelTest {
             job.cancel()
         }
     }
+
+    @Test
+    fun testAlbumMediaFlowIsCached() {
+        runTest {
+            val selection =
+                SelectionImpl<Media>(
+                    scope = this.backgroundScope,
+                    configuration = provideTestConfigurationFlow(scope = this.backgroundScope),
+                    preSelectedMedia = TestDataServiceImpl().preSelectionMediaData,
+                )
+
+            val featureManager =
+                FeatureManager(
+                    configuration = provideTestConfigurationFlow(scope = this.backgroundScope),
+                    scope = this.backgroundScope,
+                    prefetchDataService = TestPrefetchDataService(),
+                    coreEventsConsumed = setOf<RegisteredEventClass>(),
+                    coreEventsProduced = setOf<RegisteredEventClass>(),
+                )
+
+            val events =
+                Events(
+                    scope = this.backgroundScope,
+                    provideTestConfigurationFlow(scope = this.backgroundScope),
+                    featureManager = featureManager,
+                )
+
+            val viewModel =
+                AlbumMediaViewModel(this.backgroundScope, selection, TestDataServiceImpl(), events)
+
+            val flow1 = viewModel.getAlbumMediaFlow(album)
+            val flow2 = viewModel.getAlbumMediaFlow(album)
+
+            assertWithMessage("Expected same flow instance (cached)")
+                .that(flow1)
+                .isSameInstanceAs(flow2)
+
+            val differentAlbum = album.copy(id = "different_album")
+            val flow3 = viewModel.getAlbumMediaFlow(differentAlbum)
+
+            assertWithMessage("Expected different flow instance for different album")
+                .that(flow1)
+                .isNotSameInstanceAs(flow3)
+        }
+    }
+
+    @Test
+    fun testAlbumMediaFlowCancelledOnAlbumChange() {
+        runTest {
+            val selection =
+                SelectionImpl<Media>(
+                    scope = this.backgroundScope,
+                    configuration = provideTestConfigurationFlow(scope = this.backgroundScope),
+                    preSelectedMedia = TestDataServiceImpl().preSelectionMediaData,
+                )
+
+            val featureManager =
+                FeatureManager(
+                    configuration = provideTestConfigurationFlow(scope = this.backgroundScope),
+                    scope = this.backgroundScope,
+                    prefetchDataService = TestPrefetchDataService(),
+                    coreEventsConsumed = setOf<RegisteredEventClass>(),
+                    coreEventsProduced = setOf<RegisteredEventClass>(),
+                )
+
+            val events =
+                Events(
+                    scope = this.backgroundScope,
+                    provideTestConfigurationFlow(scope = this.backgroundScope),
+                    featureManager = featureManager,
+                )
+
+            val viewModel =
+                AlbumMediaViewModel(this.backgroundScope, selection, TestDataServiceImpl(), events)
+
+            val flow1 = viewModel.getAlbumMediaFlow(album)
+            val job1 = viewModel.cacheJob
+            assertWithMessage("Job1 should be active").that(job1.isActive).isTrue()
+
+            val differentAlbum = album.copy(id = "different_album")
+            viewModel.getAlbumMediaFlow(differentAlbum)
+
+            assertWithMessage("Job1 should be cancelled on album change")
+                .that(job1.isCancelled)
+                .isTrue()
+        }
+    }
 }

@@ -138,7 +138,7 @@ fun MediaSetGrid(
     when (category) {
         null -> {}
         else -> {
-            val items = remember(category) { viewModel.getMediaSetsFlow(category) }
+            val items = viewModel.getMediaSetsFlow(category)
             val navController = LocalNavController.current
             val scope = rememberCoroutineScope()
             val events = LocalEvents.current

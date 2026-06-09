@@ -265,10 +265,7 @@ fun HighlightMedia(
                             var albumName by rememberSaveable {
                                 mutableStateOf(highlightBaseAlbum.displayName)
                             }
-                            val pagingItems =
-                                remember(albumName) {
-                                    viewModel.getHighlightAlbumMediaFlow(highlightBaseAlbum)
-                                }
+                            val pagingItems = viewModel.getHighlightAlbumMedia(highlightBaseAlbum)
 
                             HighlightSectionContent(
                                 highlightQuery = highlightBaseAlbum.displayName,

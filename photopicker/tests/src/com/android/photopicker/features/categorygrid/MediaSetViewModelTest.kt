@@ -66,4 +66,43 @@ class MediaSetViewModelTest {
             job.cancel()
         }
     }
+
+    @Test
+    fun testMediaSetsFlowIsCached() {
+        runTest {
+            val viewModel = MediaSetViewModel(this.backgroundScope, TestCategoryDataServiceImpl())
+
+            val flow1 = viewModel.getMediaSetsFlow(category)
+            val flow2 = viewModel.getMediaSetsFlow(category)
+
+            assertWithMessage("Expected same flow instance (cached)")
+                .that(flow1)
+                .isSameInstanceAs(flow2)
+
+            val differentCategory = category.copy(id = "different_category")
+            val flow3 = viewModel.getMediaSetsFlow(differentCategory)
+
+            assertWithMessage("Expected different flow instance for different category")
+                .that(flow1)
+                .isNotSameInstanceAs(flow3)
+        }
+    }
+
+    @Test
+    fun testMediaSetsFlowCancelledOnCategoryChange() {
+        runTest {
+            val viewModel = MediaSetViewModel(this.backgroundScope, TestCategoryDataServiceImpl())
+
+            val flow1 = viewModel.getMediaSetsFlow(category)
+            val job1 = viewModel.cacheJob
+            assertWithMessage("Job1 should be active").that(job1.isActive).isTrue()
+
+            val differentCategory = category.copy(id = "different_category")
+            viewModel.getMediaSetsFlow(differentCategory)
+
+            assertWithMessage("Job1 should be cancelled on category change")
+                .that(job1.isCancelled)
+                .isTrue()
+        }
+    }
 }

@@ -15,6 +15,7 @@
  */
 package com.android.photopicker.features.highlightmediaresults
 
+import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.Pager
@@ -38,6 +39,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -65,17 +69,45 @@ constructor(
     private val selection: Selection<Media>,
     private val events: Events,
 ) : ViewModel() {
+    // Check if a scope override was injected before using the default [viewModelScope]
     private val scope: CoroutineScope = scopeOverride ?: this.viewModelScope
 
+    // The album for which the media items are currently cached.
+    private var cachedAlbum: Group.BaseAlbum? = null
+
+    // We use a SupervisorJob tied to the parent's Job so that:
+    // 1. Cancelling this child job/scope (on album switch) does not cancel the parent ViewModel
+    // scope.
+    // 2. Cancelling the parent scope (on ViewModel clear) automatically cancels this child scope.
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+    var cacheJob = SupervisorJob(parent = scope.coroutineContext[Job])
+        private set
+
+    // A child scope combining parent context and the child Job. We cache flows in this scope
+    // to ensure that the caching coroutine launched by cachedIn() can be cancelled when the user
+    // switches albums, avoiding a coroutine leak.
+    private var cacheScope = CoroutineScope(scope.coroutineContext + cacheJob)
+
+    // The cached flow of album media. We only keep the flow for the latest album
+    // to limit memory usage (avoiding keeping a map of all albums).
+    private var cachedFlow: Flow<PagingData<MediaGridItem>>? = null
+
+    /** Represents the visibility state of the highlight section. */
     private val _showHighlightSection = MutableStateFlow(true)
     val showHighlightSection: StateFlow<Boolean> = _showHighlightSection
 
     init {
         scope.launch(backgroundDispatcher) {
+            // When available providers change, reset the highlight section visibility to true.
             dataService.availableProviders.collect { setShowHighlightSection(true) }
         }
     }
 
+    /**
+     * Sets the visibility of the highlight section.
+     *
+     * @param show The new visibility state.
+     */
     fun setShowHighlightSection(show: Boolean) {
         _showHighlightSection.value = show
     }
@@ -84,27 +116,63 @@ constructor(
     private val CATEGORY_GRID_HIGHLIGHT_PAGE_SIZE = 10
     private val CATEGORY_GRID_MAX_ITEMS_IN_MEMORY = CATEGORY_GRID_PAGE_SIZE * 10
 
+    /** Fetches the local album authority */
     fun getLocalAlbumAuthority(): String? {
         val localProvider =
             dataService.availableProviders.value.firstOrNull { it.mediaSource == MediaSource.LOCAL }
         return localProvider?.authority
     }
 
-    fun getHighlightAlbumMediaFlow(album: Group.BaseAlbum): Flow<PagingData<MediaGridItem>> {
-        val pagerForAlbumMedia =
-            Pager(
-                PagingConfig(
-                    pageSize = CATEGORY_GRID_HIGHLIGHT_PAGE_SIZE,
-                    prefetchDistance = 0,
-                    maxSize = CATEGORY_GRID_MAX_ITEMS_IN_MEMORY,
-                )
-            ) {
-                dataService.albumMediaPagingSource(album, CATEGORY_GRID_HIGHLIGHT_PAGE_SIZE)
-            }
+    /**
+     * Returns [PagingData] of type [MediaGridItem.MediaItem] as a [Flow] containing media for the
+     * album represented by [Group.BaseAlbum] without any date separators.
+     *
+     * Note: This method lives in [HighlightMediaViewModel] rather than [AlbumMediaViewModel]
+     * because the highlight preview is displayed on the main grid screen. At this point, the
+     * route-scoped [AlbumMediaViewModel] is not active. Keeping this here keeps the highlight
+     * preview decoupled from the full album grid lifecycle.
+     */
+    fun getHighlightAlbumMedia(album: Group.BaseAlbum): Flow<PagingData<MediaGridItem>> {
+        if (album.id != cachedAlbum?.id || album.authority != cachedAlbum?.authority) {
+            // Cancel the previous child scope to clean up Paging caching coroutines
+            cacheScope.cancel()
 
-        return pagerForAlbumMedia.flow.toMediaGridItemBaseFromMedia().cachedIn(scope)
+            // Recreate the job and scope for the new album. Re-creation is required
+            // because a cancelled Job cannot be transitioned back to active state.
+            cacheJob = SupervisorJob(parent = scope.coroutineContext[Job])
+            cacheScope = CoroutineScope(scope.coroutineContext + cacheJob)
+
+            val pagerForAlbumMedia =
+                Pager(
+                    PagingConfig(
+                        pageSize = CATEGORY_GRID_HIGHLIGHT_PAGE_SIZE,
+                        prefetchDistance = 0,
+                        maxSize = CATEGORY_GRID_MAX_ITEMS_IN_MEMORY,
+                    )
+                ) {
+                    // pagingSource
+                    dataService.albumMediaPagingSource(album, CATEGORY_GRID_HIGHLIGHT_PAGE_SIZE)
+                }
+
+            /** Export the data from the pager and prepare it for use in the [HighlightMedia] */
+            cachedFlow =
+                pagerForAlbumMedia.flow
+                    .toMediaGridItemBaseFromMedia()
+                    // After the load and transformations, cache the data in the cacheScope.
+                    // This ensures that the list position and state will be remembered by the
+                    // MediaGrid when the user returns.
+                    .cachedIn(cacheScope)
+            cachedAlbum = album
+        }
+
+        return checkNotNull(cachedFlow) { "cachedFlow was not initialized" }
     }
 
+    /**
+     * Click handler that is called when items in the grid are clicked. Selection updates are made
+     * in the viewModelScope to ensure they aren't cancelled if the user navigates away from the
+     * HighlightMedia composable.
+     */
     fun handleAlbumMediaGridItemSelection(
         item: Media,
         selectionLimitExceededMessage: String,
@@ -117,6 +185,7 @@ constructor(
             scope.launch { events.dispatch(Event.ShowSnackbarMessage(CATEGORY_GRID.token, it)) }
             return
         }
+        // Update the selectable values in the received media item.
         val updatedMediaItem = Media.withSelectable(item, selectionSource, album)
         scope.launch {
             val result = selection.toggle(updatedMediaItem)

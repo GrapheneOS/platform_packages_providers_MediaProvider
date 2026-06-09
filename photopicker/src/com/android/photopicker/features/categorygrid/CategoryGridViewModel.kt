@@ -75,9 +75,12 @@ constructor(
     /**
      * Returns [PagingData] of type [MediaGridItem] as a [Flow] containing data for root categories
      * and albums.
+     *
+     * This is exposed as a cached property to ensure that the list position and state will be
+     * remembered by the MediaGrid when navigating back to the CategoryGrid route.
      */
-    fun getCategoriesAndAlbumsFlow(): Flow<PagingData<MediaGridItem>> {
-        return Pager(
+    val categoriesAndAlbumsFlow: Flow<PagingData<MediaGridItem>> by lazy {
+        Pager(
                 PagingConfig(
                     pageSize = CATEGORY_GRID_PAGE_SIZE,
                     maxSize = CATEGORY_GRID_MAX_ITEMS_IN_MEMORY,

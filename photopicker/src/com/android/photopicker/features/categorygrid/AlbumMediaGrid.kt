@@ -91,7 +91,7 @@ fun AlbumMediaGrid(
         when (album) {
             null -> {}
             else -> {
-                val albumItems = remember(album) { viewModel.getAlbumMediaFlow(album) }
+                val albumItems = viewModel.getAlbumMediaFlow(album)
                 AlbumMediaGrid(album = album, albumItems = albumItems, viewModel = viewModel)
             }
         }
