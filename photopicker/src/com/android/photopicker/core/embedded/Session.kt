@@ -134,6 +134,9 @@ internal typealias SessionFactory =
  * @property featureInfo The API featureInfo from the client to set in [photopickerConfiguration]
  * @property clientCallback The Binder IPC callback for the session to send signals to the client.
  *   dependencies.
+ * @property grantUriPermission A function to grant URI permissions to the client package.
+ * @property revokeUriPermission A function to revoke URI permissions from the client package.
+ * @property onSessionClosed A callback function to be invoked when the session is closed.
  * @see [EmbeddedServiceModule] for dependency implementations
  */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -150,6 +153,7 @@ open class Session(
     private val clientCallback: IEmbeddedPhotoPickerClient,
     private val grantUriPermission: (packageName: String, uri: Uri) -> EmbeddedService.GrantResult,
     private val revokeUriPermission: (packageName: String, uri: Uri) -> EmbeddedService.GrantResult,
+    private val onSessionClosed: (session: Session) -> Unit,
     // TODO(b/354929684): Replace AIDL implementations with wrapper classes.
 ) : IEmbeddedPhotoPickerSession.Stub(), IBinder.DeathRecipient {
 
@@ -375,6 +379,9 @@ open class Session(
 
         // Closing this session, and it can never be reactivated.
         isActive.set(false)
+
+        // Call the callback to remove the session from service list
+        onSessionClosed(this)
 
         if (isLocationMetadataFeatureEnabled) {
             // Explicitly clear the URI tracking map to free memory
