@@ -846,7 +846,6 @@ public final class MediaStore {
      * @see #EXTRA_OUTPUT
      */
     @SdkConstant(SdkConstantType.ACTIVITY_INTENT_ACTION)
-    @FlaggedApi(com.android.providers.media.flags.Flags.FLAG_MOTION_PHOTO_INTENT)
     public static final String ACTION_MOTION_PHOTO_CAPTURE =
             "android.provider.action.MOTION_PHOTO_CAPTURE";
 
@@ -872,7 +871,6 @@ public final class MediaStore {
      * @see #EXTRA_OUTPUT
      */
     @SdkConstant(SdkConstantType.ACTIVITY_INTENT_ACTION)
-    @FlaggedApi(com.android.providers.media.flags.Flags.FLAG_MOTION_PHOTO_INTENT)
     public static final String ACTION_MOTION_PHOTO_CAPTURE_SECURE =
             "android.provider.action.MOTION_PHOTO_CAPTURE_SECURE";
 
