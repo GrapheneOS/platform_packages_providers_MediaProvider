@@ -29,6 +29,7 @@ import android.os.UserHandle
 import android.os.UserManager
 import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
+import android.platform.test.annotations.RequiresFlagsEnabled
 import android.platform.test.flag.junit.CheckFlagsRule
 import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.platform.test.flag.junit.SetFlagsRule
@@ -58,6 +59,9 @@ import com.android.photopicker.data.TestDataServiceImpl
 import com.android.photopicker.data.TestPrefetchDataService
 import com.android.photopicker.data.model.MediaSource
 import com.android.photopicker.data.model.Provider
+import com.android.photopicker.features.cloudmedia.CloudMediaFeature
+import com.android.photopicker.features.cloudmedia.UserCloudMediaProviderSelection
+import com.android.photopicker.features.cloudmedia.UserCloudMediaProviderSelectionDao
 import com.android.photopicker.features.highpriorityuifeature.HighPriorityUiFeature
 import com.android.photopicker.features.simpleuifeature.SimpleUiFeature
 import com.android.photopicker.util.test.mockSystemService
@@ -83,12 +87,12 @@ import org.junit.runner.RunWith
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.Mock
-import org.mockito.Mockito.anyInt
 import org.mockito.Mockito.anyString
 import org.mockito.Mockito.eq
 import org.mockito.Mockito.isNull
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
+import org.mockito.Mockito.spy
 import org.mockito.Mockito.verify
 import org.mockito.MockitoAnnotations
 
@@ -169,7 +173,7 @@ class BannerManagerImplTest {
                 label = PLATFORM_PROVIDED_PROFILE_LABEL,
             )
 
-        databaseManager = DatabaseManagerTestImpl()
+        databaseManager = spy(DatabaseManagerTestImpl())
         // Default mock behavior for databaseManager
         whenever(
             databaseManager.bannerInteractionState.getBannerInteractionStates(anyInt(), anyString())
@@ -184,6 +188,12 @@ class BannerManagerImplTest {
     fun setup() {
         MockitoAnnotations.openMocks(this)
         deviceConfigProxy.reset()
+        deviceConfigProxy.setFlag(
+            "mediaprovider",
+            "allowed_cloud_providers",
+            "com.photos,com.old.photos,com.new.photos",
+        )
+        deviceConfigProxy.setFlag("mediaprovider", "enable_photopicker_banner_redesign", "true")
         val resources = InstrumentationRegistry.getInstrumentation().getContext().getResources()
 
         mockSystemService(mockContext, UserManager::class.java) { mockUserManager }
@@ -973,6 +983,7 @@ class BannerManagerImplTest {
                     )
                 )
             )
+            dataService.setUserSelectedCloudProviderAuthority("")
 
             bannerManager =
                 createBannerManager(
@@ -1146,6 +1157,408 @@ class BannerManagerImplTest {
             assertWithMessage("Banner should be dismissed after reaching max show count.")
                 .that(bannerManager.getBannerFlow(BannerLocation.PHOTO_GRID_BANNER).value)
                 .isNull()
+        }
+
+    @Test
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP,
+        Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN,
+    )
+    fun testUserSelectedCmpCollectionOnEmptyTableWithNonNullCmp() =
+        testScope.runTest {
+            featureManager =
+                createFeatureManager(
+                    this,
+                    configurationManager,
+                    setOf(SimpleUiFeature.Registration, CloudMediaFeature.Registration),
+                )
+
+            whenever(
+                    databaseManager.userCloudMediaProviderSelection
+                        .getUserCloudMediaProviderSelection(USER_ID_PRIMARY)
+                )
+                .thenReturn(null)
+
+            bannerManager =
+                createBannerManager(
+                    this,
+                    configurationManager,
+                    featureManager,
+                    dataService = dataService,
+                    userMonitor = userMonitor,
+                    networkMonitor = networkMonitor,
+                )
+
+            advanceTimeBy(100)
+
+            val newAuthority = "com.photos"
+            dataService.setUserSelectedCloudProviderAuthority(newAuthority)
+
+            advanceTimeBy(100)
+
+            val expectedBanners =
+                listOf(
+                    BannerDefinition.CLOUD_CHOOSE_PROVIDER,
+                    BannerDefinition.CLOUD_CHOOSE_ACCOUNT,
+                    BannerDefinition.CLOUD_MEDIA_AVAILABLE,
+                )
+
+            val config = configurationManager.configuration.value
+            verify(databaseManager, never())
+                .resetBannersAndUpdateCloudAuthority(
+                    nonNullableEq(USER_ID_PRIMARY),
+                    nonNullableEq(newAuthority),
+                    nonNullableEq(config),
+                    nonNullableEq(expectedBanners),
+                )
+            verify(databaseManager.acquireDao(UserCloudMediaProviderSelectionDao::class.java))
+                .setUserCloudMediaProviderSelection(
+                    nonNullableAny(
+                        UserCloudMediaProviderSelection::class.java,
+                        UserCloudMediaProviderSelection(0, newAuthority),
+                    )
+                )
+        }
+
+    @Test
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP,
+        Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN,
+    )
+    fun testUserSelectedCmpCollectionOnEmptyTableWithNullCmp() =
+        testScope.runTest {
+            featureManager =
+                createFeatureManager(
+                    this,
+                    configurationManager,
+                    setOf(SimpleUiFeature.Registration, CloudMediaFeature.Registration),
+                )
+
+            whenever(
+                    databaseManager.userCloudMediaProviderSelection
+                        .getUserCloudMediaProviderSelection(USER_ID_PRIMARY)
+                )
+                .thenReturn(null)
+
+            bannerManager =
+                createBannerManager(
+                    this,
+                    configurationManager,
+                    featureManager,
+                    dataService = dataService,
+                    userMonitor = userMonitor,
+                    networkMonitor = networkMonitor,
+                )
+
+            advanceTimeBy(100)
+
+            val newAuthority = null
+            dataService.setUserSelectedCloudProviderAuthority(newAuthority)
+
+            advanceTimeBy(100)
+
+            val expectedBanners =
+                listOf(
+                    BannerDefinition.CLOUD_CHOOSE_PROVIDER,
+                    BannerDefinition.CLOUD_CHOOSE_ACCOUNT,
+                    BannerDefinition.CLOUD_MEDIA_AVAILABLE,
+                )
+
+            val config = configurationManager.configuration.value
+            verify(databaseManager, never())
+                .resetBannersAndUpdateCloudAuthority(
+                    nonNullableEq(USER_ID_PRIMARY),
+                    isNull(),
+                    nonNullableEq(config),
+                    nonNullableEq(expectedBanners),
+                )
+            verify(databaseManager.acquireDao(UserCloudMediaProviderSelectionDao::class.java))
+                .setUserCloudMediaProviderSelection(
+                    nonNullableAny(
+                        UserCloudMediaProviderSelection::class.java,
+                        UserCloudMediaProviderSelection(0, null),
+                    )
+                )
+        }
+
+    @Test
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP,
+        Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN,
+    )
+    fun testUserSelectedCmpCollectionNullAuthorityCollected() =
+        testScope.runTest {
+            configurationManager.setCaller(
+                callingPackage = "com.android.test.package",
+                callingPackageUid = 12345,
+                callingPackageLabel = "Test Package",
+            )
+
+            featureManager =
+                createFeatureManager(
+                    this,
+                    configurationManager,
+                    setOf(SimpleUiFeature.Registration, CloudMediaFeature.Registration),
+                )
+
+            val oldAuth = "com.old.photos"
+            whenever(
+                    databaseManager.userCloudMediaProviderSelection
+                        .getUserCloudMediaProviderSelection(USER_ID_PRIMARY)
+                )
+                .thenReturn(
+                    UserCloudMediaProviderSelection(userId = USER_ID_PRIMARY, authority = oldAuth)
+                )
+
+            bannerManager =
+                createBannerManager(
+                    this,
+                    configurationManager,
+                    featureManager,
+                    dataService = dataService,
+                    userMonitor = userMonitor,
+                    networkMonitor = networkMonitor,
+                )
+
+            advanceTimeBy(100)
+
+            dataService.setUserSelectedCloudProviderAuthority(null)
+
+            advanceTimeBy(100)
+
+            val expectedBanners =
+                listOf(
+                    BannerDefinition.CLOUD_CHOOSE_PROVIDER,
+                    BannerDefinition.CLOUD_CHOOSE_ACCOUNT,
+                    BannerDefinition.CLOUD_MEDIA_AVAILABLE,
+                )
+
+            val config = configurationManager.configuration.value
+            verify(databaseManager)
+                .resetBannersAndUpdateCloudAuthority(
+                    nonNullableEq(USER_ID_PRIMARY),
+                    isNull(),
+                    nonNullableEq(config),
+                    nonNullableEq(expectedBanners),
+                )
+        }
+
+    @Test
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP,
+        Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN,
+    )
+    fun testUserSelectedCmpAuthorityCollectionNonNullAuthorityCollected() =
+        testScope.runTest {
+            configurationManager.setCaller(
+                callingPackage = "com.android.test.package",
+                callingPackageUid = 12345,
+                callingPackageLabel = "Test Package",
+            )
+
+            featureManager =
+                createFeatureManager(
+                    this,
+                    configurationManager,
+                    setOf(SimpleUiFeature.Registration, CloudMediaFeature.Registration),
+                )
+
+            val oldAuth = "com.old.photos"
+            whenever(
+                    databaseManager.userCloudMediaProviderSelection
+                        .getUserCloudMediaProviderSelection(USER_ID_PRIMARY)
+                )
+                .thenReturn(
+                    UserCloudMediaProviderSelection(userId = USER_ID_PRIMARY, authority = oldAuth)
+                )
+
+            bannerManager =
+                createBannerManager(
+                    this,
+                    configurationManager,
+                    featureManager,
+                    dataService = dataService,
+                    userMonitor = userMonitor,
+                    networkMonitor = networkMonitor,
+                )
+
+            advanceTimeBy(100)
+
+            val newAuth = "com.new.photos"
+            dataService.setUserSelectedCloudProviderAuthority(newAuth)
+
+            advanceTimeBy(100)
+
+            val expectedBanners =
+                listOf(
+                    BannerDefinition.CLOUD_CHOOSE_PROVIDER,
+                    BannerDefinition.CLOUD_CHOOSE_ACCOUNT,
+                    BannerDefinition.CLOUD_MEDIA_AVAILABLE,
+                )
+
+            val config = configurationManager.configuration.value
+            verify(databaseManager)
+                .resetBannersAndUpdateCloudAuthority(
+                    nonNullableEq(USER_ID_PRIMARY),
+                    nonNullableEq(newAuth),
+                    nonNullableEq(config),
+                    nonNullableEq(expectedBanners),
+                )
+        }
+
+    @Test
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP,
+        Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN,
+    )
+    fun testUserSelectedCmpAuthorityCollectionSameAuthority() =
+        testScope.runTest {
+            featureManager =
+                createFeatureManager(
+                    this,
+                    configurationManager,
+                    setOf(SimpleUiFeature.Registration, CloudMediaFeature.Registration),
+                )
+
+            val authority = "com.old.photos"
+            whenever(
+                    databaseManager.userCloudMediaProviderSelection
+                        .getUserCloudMediaProviderSelection(USER_ID_PRIMARY)
+                )
+                .thenReturn(
+                    UserCloudMediaProviderSelection(userId = USER_ID_PRIMARY, authority = authority)
+                )
+
+            bannerManager =
+                createBannerManager(
+                    this,
+                    configurationManager,
+                    featureManager,
+                    dataService = dataService,
+                    userMonitor = userMonitor,
+                    networkMonitor = networkMonitor,
+                )
+            advanceTimeBy(100)
+
+            dataService.setUserSelectedCloudProviderAuthority(authority)
+
+            advanceTimeBy(100)
+
+            verify(databaseManager.userCloudMediaProviderSelection, never())
+                .setUserCloudMediaProviderSelection(
+                    nonNullableAny(
+                        UserCloudMediaProviderSelection::class.java,
+                        UserCloudMediaProviderSelection(0, authority),
+                    )
+                )
+        }
+
+    @Test
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP,
+        Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN,
+    )
+    fun testUserSelectedCmpAuthorityCollectionDifferentActiveUser() =
+        testScope.runTest {
+            featureManager =
+                createFeatureManager(
+                    this,
+                    configurationManager,
+                    setOf(SimpleUiFeature.Registration, CloudMediaFeature.Registration),
+                )
+
+            bannerManager =
+                createBannerManager(
+                    this,
+                    configurationManager,
+                    featureManager,
+                    dataService = dataService,
+                    userMonitor = userMonitor,
+                    networkMonitor = networkMonitor,
+                )
+
+            advanceTimeBy(100)
+            userMonitor.requestSwitchActiveUserProfile(MANAGED_PROFILE_BASE, mockContext)
+            advanceTimeBy(100)
+
+            dataService.setUserSelectedCloudProviderAuthority("com.new.photos")
+            advanceTimeBy(100)
+
+            verify(databaseManager.userCloudMediaProviderSelection, never())
+                .getUserCloudMediaProviderSelection(anyInt())
+            verify(databaseManager.userCloudMediaProviderSelection, never())
+                .setUserCloudMediaProviderSelection(
+                    nonNullableAny(
+                        UserCloudMediaProviderSelection::class.java,
+                        UserCloudMediaProviderSelection(0, null),
+                    )
+                )
+        }
+
+    @Test
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP,
+        Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN,
+    )
+    fun testProfilesAreClear() =
+        testScope.runTest {
+            val testFeatureManager =
+                createFeatureManager(
+                    this,
+                    configurationManager,
+                    setOf(SimpleUiFeature.Registration, CloudMediaFeature.Registration),
+                )
+            val isCloudEnabled = testFeatureManager.isFeatureEnabled(CloudMediaFeature::class.java)
+            val isRedesignEnabled =
+                configurationManager.configuration.value.flags.PICKER_BANNER_REDESIGN_ENABLED
+
+            val active = userMonitor.userStatus.value.activeUserProfile
+            val launching = userMonitor.launchingProfile
+
+            assertWithMessage(
+                    "Feature flags check: isCloudEnabled=$isCloudEnabled, isRedesignEnabled=$isRedesignEnabled"
+                )
+                .that(isCloudEnabled && isRedesignEnabled)
+                .isTrue()
+
+            assertWithMessage(
+                    "Profiles are not equal! active: ${active.identifier}, launching: ${launching.identifier}"
+                )
+                .that(active.identifier)
+                .isEqualTo(launching.identifier)
+        }
+
+    @Test
+    @RequiresFlagsEnabled(
+        Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP,
+        Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN,
+    )
+    fun testCmpFlow_skipsUnknownConstant() =
+        testScope.runTest {
+            featureManager =
+                createFeatureManager(
+                    this,
+                    configurationManager,
+                    setOf(SimpleUiFeature.Registration, CloudMediaFeature.Registration),
+                )
+
+            bannerManager =
+                createBannerManager(
+                    this,
+                    configurationManager,
+                    featureManager,
+                    dataService = dataService,
+                    userMonitor = userMonitor,
+                    networkMonitor = networkMonitor,
+                )
+
+            dataService.setUserSelectedCloudProviderAuthority(
+                DataService.UNKNOWN_PROVIDER_AUTHORITY
+            )
+            advanceUntilIdle()
+
+            verify(databaseManager.userCloudMediaProviderSelection, never())
+                .getUserCloudMediaProviderSelection(anyInt())
         }
 
     private fun createConfigurationManager(scope: TestScope): ConfigurationManager {

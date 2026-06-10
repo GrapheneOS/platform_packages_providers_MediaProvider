@@ -16,6 +16,9 @@
 
 package com.android.photopicker.core.database
 
+import com.android.photopicker.core.banners.BannerDefinition
+import com.android.photopicker.core.configuration.PhotopickerConfiguration
+
 /**
  * Interface for the wrapper around the [PhotopickerDatabase] to allow a prod / test implementation
  * to be provided via Hilt.
@@ -40,4 +43,15 @@ interface DatabaseManager {
     fun <T> acquireDao(daoClass: Class<T>): T {
         throw IllegalArgumentException("Cannot acquire ${daoClass.simpleName} from DatabaseManager")
     }
+
+    /**
+     * Updates the cached CMP authority and resets the dismissed state of the specified banners in a
+     * single transaction.
+     */
+    suspend fun resetBannersAndUpdateCloudAuthority(
+        userId: Int,
+        newAuthority: String?,
+        configuration: PhotopickerConfiguration,
+        bannersToReset: List<BannerDefinition>,
+    )
 }

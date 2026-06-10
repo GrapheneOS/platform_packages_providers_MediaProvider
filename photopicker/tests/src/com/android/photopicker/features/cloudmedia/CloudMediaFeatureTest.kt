@@ -992,6 +992,7 @@ class CloudMediaFeatureTest : PhotopickerFeatureBaseTest() {
             checkNotNull(testDataService) { "Expected a TestDataServiceImpl" }
             testDataService.allowedProviders = listOf(cloudProvider)
             testDataService.setAvailableProviders(listOf(localProvider))
+            testDataService.setUserSelectedCloudProviderAuthority(cloudProvider.authority)
             val feature = CloudMediaFeature()
             val chooseProviderPriority =
                 feature.getBannerPriority(
@@ -1065,6 +1066,7 @@ class CloudMediaFeatureTest : PhotopickerFeatureBaseTest() {
                     accountConfigurationIntent = Intent(),
                 ),
             )
+            testDataService.setUserSelectedCloudProviderAuthority(cloudProvider.authority)
 
             val resources = getTestableContext().getResources()
             val expectedTitle =
@@ -1108,6 +1110,7 @@ class CloudMediaFeatureTest : PhotopickerFeatureBaseTest() {
                     accountConfigurationIntent = Intent(),
                 ),
             )
+            testDataService?.setUserSelectedCloudProviderAuthority(cloudProvider.authority)
 
             val resources = getTestableContext().getResources()
             val expectedTitle =
@@ -1139,6 +1142,7 @@ class CloudMediaFeatureTest : PhotopickerFeatureBaseTest() {
             checkNotNull(testDataService) { "Expected a TestDataServiceImpl" }
             testDataService.allowedProviders = listOf(cloudProvider)
             testDataService.setAvailableProviders(emptyList())
+            testDataService.setUserSelectedCloudProviderAuthority(cloudProvider.authority)
 
             val resources = getTestableContext().getResources()
             val expectedTitle =
@@ -1196,6 +1200,7 @@ class CloudMediaFeatureTest : PhotopickerFeatureBaseTest() {
                     accountConfigurationIntent = Intent(),
                 ),
             )
+            testDataService.setUserSelectedCloudProviderAuthority(cloudProvider.authority)
 
             val resources = getTestableContext().getResources()
             val expectedTitle =
