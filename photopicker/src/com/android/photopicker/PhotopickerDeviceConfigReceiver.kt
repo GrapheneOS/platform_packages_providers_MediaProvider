@@ -24,6 +24,7 @@ import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
 import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 import android.content.pm.PackageManager.DONT_KILL_APP
 import android.util.Log
+import com.android.modules.utils.build.SdkLevel
 import com.android.photopicker.core.configuration.DeviceConfigProxy
 import com.android.photopicker.core.configuration.DeviceConfigProxyImpl
 import com.android.photopicker.core.configuration.NAMESPACE_MEDIAPROVIDER
@@ -40,8 +41,8 @@ class PhotopickerDeviceConfigReceiver : BroadcastReceiver() {
     companion object {
         const val TAG = "PhotopickerDeviceConfigReceiver"
         /** A list of activities that need to be enabled or disabled based on flag state. */
-        val activities = listOf("MainActivity", "PhotopickerGetContentActivity",
-        "PhotopickerUserSelectActivity")
+        val activities =
+            listOf("MainActivity", "PhotopickerGetContentActivity", "PhotopickerUserSelectActivity")
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -59,7 +60,7 @@ class PhotopickerDeviceConfigReceiver : BroadcastReceiver() {
             deviceConfig.getFlag(
                 namespace = NAMESPACE_MEDIAPROVIDER,
                 key = "enable_modern_picker",
-                defaultValue = false
+                defaultValue = SdkLevel.isAtLeastT(),
             )
 
         val packageName = MainActivity::class.java.getPackage()?.getName()
@@ -82,7 +83,7 @@ class PhotopickerDeviceConfigReceiver : BroadcastReceiver() {
     private fun setComponentState(
         context: Context,
         enabled: Boolean,
-        componentName: ComponentName
+        componentName: ComponentName,
     ) {
 
         val state =
