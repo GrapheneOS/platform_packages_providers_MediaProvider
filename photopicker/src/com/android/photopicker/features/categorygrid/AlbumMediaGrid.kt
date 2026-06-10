@@ -82,7 +82,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun AlbumMediaGrid(
     flow: StateFlow<Group.BaseAlbum?>,
-    viewModel: CategoryGridViewModel = obtainViewModel(),
+    viewModel: AlbumMediaViewModel = obtainViewModel(),
 ) {
     val albumState by flow.collectAsStateWithLifecycle(initialValue = null)
     val album = albumState
@@ -91,8 +91,8 @@ fun AlbumMediaGrid(
         when (album) {
             null -> {}
             else -> {
-                val albumItems = remember(album) { viewModel.getAlbumMedia(album) }
-                AlbumMediaGrid(album = album, albumItems = albumItems)
+                val albumItems = viewModel.getAlbumMediaFlow(album)
+                AlbumMediaGrid(album = album, albumItems = albumItems, viewModel = viewModel)
             }
         }
     }
@@ -103,7 +103,7 @@ fun AlbumMediaGrid(
 private fun AlbumMediaGrid(
     album: Group.BaseAlbum,
     albumItems: Flow<PagingData<MediaGridItem>>,
-    viewModel: CategoryGridViewModel = obtainViewModel(),
+    viewModel: AlbumMediaViewModel = obtainViewModel(),
 ) {
     val featureManager = LocalFeatureManager.current
     val isPreviewEnabled = remember { featureManager.isFeatureEnabled(PreviewFeature::class.java) }

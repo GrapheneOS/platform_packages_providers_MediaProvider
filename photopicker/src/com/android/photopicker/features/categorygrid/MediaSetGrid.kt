@@ -131,14 +131,14 @@ private fun getGridCellPadding(categoryType: CategoryType): Dp {
 @Composable
 fun MediaSetGrid(
     flow: StateFlow<Group.Category?>,
-    viewModel: CategoryGridViewModel = obtainViewModel(),
+    viewModel: MediaSetViewModel = obtainViewModel(),
 ) {
     val categoryState by flow.collectAsStateWithLifecycle(initialValue = null)
     val category = categoryState
     when (category) {
         null -> {}
         else -> {
-            val items = remember(category) { viewModel.getMediaSets(category) }
+            val items = viewModel.getMediaSetsFlow(category)
             val navController = LocalNavController.current
             val scope = rememberCoroutineScope()
             val events = LocalEvents.current

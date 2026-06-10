@@ -34,7 +34,7 @@ import com.android.photopicker.core.obtainViewModel
 fun Camera(
     // Scope the view model explicitly to the activity (Photopicker session) and not the
     // navigation graph entry.
-    viewModel: CameraViewModel = obtainViewModel(isActivityScoped = true)
+    viewModel: CameraViewModel = obtainViewModel(isSessionScoped = true)
 ) {
     val navController = LocalNavController.current
 

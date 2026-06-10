@@ -52,7 +52,7 @@ import com.android.photopicker.extensions.navigateToCamera
  */
 @Composable
 fun CameraEntryPoint(
-    viewModel: CameraViewModel = obtainViewModel(isActivityScoped = true),
+    viewModel: CameraViewModel = obtainViewModel(isSessionScoped = true),
     modifier: Modifier = Modifier,
 ) {
     val isCameraAvailable by viewModel.isCameraAvailable.collectAsStateWithLifecycle()

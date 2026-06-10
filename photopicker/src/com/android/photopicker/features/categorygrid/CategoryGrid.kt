@@ -30,7 +30,6 @@ import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +72,7 @@ import com.android.photopicker.extensions.navigateToMediaSetGrid
 import com.android.photopicker.extensions.navigateToPhotoGrid
 import com.android.photopicker.features.navigationbar.NavigationBarButton
 import com.android.photopicker.features.photogrid.PhotoGridFeature
+import com.android.providers.media.flags.Flags
 import kotlinx.coroutines.launch
 
 /** The number of grid cells per row for Phone / narrow layouts */
@@ -91,8 +91,11 @@ private val MEASUREMENT_HORIZONTAL_CELL_SPACING_CATEGORY_GRID = 16.dp
  *   from the backstack entry by using obtainViewModel()
  */
 @Composable
-fun CategoryGrid(viewModel: CategoryGridViewModel = obtainViewModel()) {
-    val itemsFlow = remember { viewModel.getCategoriesAndAlbums() }
+fun CategoryGrid(
+    viewModel: CategoryGridViewModel =
+        obtainViewModel(isSessionScoped = Flags.photopickerLatencyImprovementsPhaseOne())
+) {
+    val itemsFlow = viewModel.categoriesAndAlbumsFlow
     val items = itemsFlow.collectAsLazyPagingItems()
     val navController = LocalNavController.current
     val featureManager = LocalFeatureManager.current

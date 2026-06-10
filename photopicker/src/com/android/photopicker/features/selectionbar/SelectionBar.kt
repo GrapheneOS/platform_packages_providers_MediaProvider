@@ -184,7 +184,7 @@ fun SelectionBar(modifier: Modifier = Modifier, params: LocationParams) {
             }
         }
     } else {
-        val viewModel: LocationMetadataViewModel = obtainViewModel(isActivityScoped = true)
+        val viewModel: LocationMetadataViewModel = obtainViewModel(isSessionScoped = true)
 
         /**
          * Determines the visibility of the location button.

@@ -76,6 +76,10 @@ constructor(
     /** Check if a scope override was injected before using the default [viewModelScope] */
     private val scope: CoroutineScope = scopeOverride ?: this.viewModelScope
 
+    /** Tracks the state currently saved in the database to avoid redundant writes. */
+    private var currentlySavedLocationSharingState: LocationSharingState =
+        LocationSharingState.Uninitialized
+
     /** Internal [MutableStateFlow] representing the current location sharing state. */
     private val _locationSharingState =
         MutableStateFlow<LocationSharingState>(LocationSharingState.Uninitialized)
@@ -108,14 +112,15 @@ constructor(
                         _locationSharingState.update { LocationSharingState.Loading }
 
                         // Query the user's choice table for their saved preference
-                        val state = locationSharingManager.getLocationSharingState(uid, packageName)
+                        currentlySavedLocationSharingState =
+                            locationSharingManager.getLocationSharingState(uid, packageName)
 
                         Log.d(
                             TAG,
-                            "Retrieved location sharing state from database: $state for package: $packageName (UID: $uid)",
+                            "Retrieved location sharing state from database: $currentlySavedLocationSharingState for package: $packageName (UID: $uid)",
                         )
 
-                        state
+                        currentlySavedLocationSharingState
                     } catch (ex: IllegalStateException) {
                         Log.w(
                             TAG,
@@ -188,6 +193,15 @@ constructor(
             return
         }
 
+        // Avoid redundant database writes if the state hasn't changed from the known database state
+        if (currentState == currentlySavedLocationSharingState) {
+            Log.i(
+                TAG,
+                "Skipping database write: Location sharing choice ($currentState) hasn't changed.",
+            )
+            return
+        }
+
         val isEnabled = currentState.isLocationEnabled
 
         try {
@@ -207,6 +221,9 @@ constructor(
                     withTimeout(DB_WRITE_TIMEOUT_MS) {
                         locationSharingManager.setLocationSharingChoice(uid, packageName, isEnabled)
                     }
+
+                    // SUCCESS: Update local tracker to match what is now in the database!
+                    currentlySavedLocationSharingState = currentState
 
                     Log.d(
                         TAG,

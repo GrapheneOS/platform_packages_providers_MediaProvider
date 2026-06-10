@@ -100,7 +100,6 @@ import com.android.photopicker.data.model.Group
 import com.android.photopicker.data.model.SelectionDisabledReason
 import com.android.photopicker.extensions.navigateToAlbumMediaGridForCategories
 import com.android.photopicker.extensions.shimmerEffect
-import com.android.photopicker.features.categorygrid.CategoryGridViewModel
 import com.android.photopicker.features.highlightmediaresults.model.HighlightAlbum.Companion.getAlbumNameFromAlbum
 import com.android.photopicker.features.highlightmediaresults.model.HighlightQuery
 import com.android.photopicker.features.highlightmediaresults.model.HighlightQueryResultsParams
@@ -149,7 +148,7 @@ val MEASUREMENT_ZERO = 0.dp
 fun HighlightMedia(
     params: LocationParams = LocationParams.None,
     modifier: Modifier = Modifier,
-    highlightMediaViewModel: HighlightMediaViewModel = obtainViewModel(isActivityScoped = true),
+    highlightMediaViewModel: HighlightMediaViewModel = obtainViewModel(isSessionScoped = true),
 ) {
     val configuration = LocalPhotopickerConfiguration.current
     val highlightParams: HighlightQueryResultsParams = configuration.highlightQueryResultsParams
@@ -186,7 +185,7 @@ fun HighlightMedia(
             Box(modifier = modifier.animateContentSize()) {
                 when (highlightQuery) {
                     is HighlightQuery.Search -> {
-                        val viewModel: SearchViewModel = obtainViewModel(isActivityScoped = true)
+                        val viewModel: SearchViewModel = obtainViewModel(isSessionScoped = true)
                         var searchQuery by rememberSaveable {
                             mutableStateOf(highlightQuery.searchQuery)
                         }
@@ -246,68 +245,70 @@ fun HighlightMedia(
 
                     is HighlightQuery.Album -> {
                         val navController = LocalNavController.current
-                        val viewModel: CategoryGridViewModel =
-                            obtainViewModel(isActivityScoped = true)
+                        val viewModel = highlightMediaViewModel
                         val context = LocalContext.current
 
                         // Create the album object to fetch the album media. Fetching the album
                         // media requires only the base album data: album id and its authority.
-                        val highlightBaseAlbum =
-                            Group.BaseAlbum(
-                                id = highlightQuery.album.albumId,
-                                authority = viewModel.getLocalAlbumAuthority(),
-                                displayName = getAlbumNameFromAlbum(context, highlightQuery.album),
-                            )
+                        val localAuthority = viewModel.getLocalAlbumAuthority()
+                        if (localAuthority == null) {
+                            highlightMediaViewModel.setShowHighlightSection(false)
+                        } else {
+                            val highlightBaseAlbum =
+                                Group.BaseAlbum(
+                                    id = highlightQuery.album.albumId,
+                                    authority = localAuthority,
+                                    displayName =
+                                        getAlbumNameFromAlbum(context, highlightQuery.album),
+                                )
 
-                        var albumName by rememberSaveable {
-                            mutableStateOf(highlightBaseAlbum.displayName)
-                        }
-                        val pagingItems =
-                            remember(albumName) {
-                                viewModel.getHighlightAlbumMedia(highlightBaseAlbum)
+                            var albumName by rememberSaveable {
+                                mutableStateOf(highlightBaseAlbum.displayName)
                             }
+                            val pagingItems = viewModel.getHighlightAlbumMedia(highlightBaseAlbum)
 
-                        HighlightSectionContent(
-                            highlightQuery = highlightBaseAlbum.displayName,
-                            isSearchHighlight = false,
-                            highlightMediaItems = pagingItems.collectAsLazyPagingItems(),
-                            onClick = {
-                                navController.navigateToAlbumMediaGridForCategories(
-                                    album = highlightBaseAlbum
-                                )
-                            },
-                            modifier = modifier,
-                            dispatcher = viewModel.backgroundDispatcher,
-                            onGridItemSelection = { highlightMediaItem ->
-                                val disabledReasonMessage =
-                                    highlightMediaItem.media.disabledReason?.getDisabledMessage(
-                                        configuration,
-                                        localizationHelper,
-                                        resources,
+                            HighlightSectionContent(
+                                highlightQuery = highlightBaseAlbum.displayName,
+                                isSearchHighlight = false,
+                                highlightMediaItems = pagingItems.collectAsLazyPagingItems(),
+                                onClick = {
+                                    navController.navigateToAlbumMediaGridForCategories(
+                                        album = highlightBaseAlbum
                                     )
-                                viewModel.handleAlbumMediaGridItemSelection(
-                                    highlightMediaItem.media,
-                                    selectionLimitExceededMessage,
-                                    highlightBaseAlbum,
-                                    disabledReasonMessage,
-                                    selectionBatchSizeLimitExceededMessage,
-                                    Telemetry.MediaLocation.HIGHLIGHT_MEDIA_GRID,
-                                )
-                                scope.launch {
-                                    events.dispatch(
-                                        Event.LogPhotopickerUIEvent(
-                                            FeatureToken.HIGHLIGHT_MEDIA_RESULTS.token,
-                                            configuration.sessionId,
-                                            configuration.callingPackageUid ?: -1,
-                                            Telemetry.UiEvent.PICKER_SELECT_HSR_RESULT,
+                                },
+                                modifier = modifier,
+                                dispatcher = viewModel.backgroundDispatcher,
+                                onGridItemSelection = { highlightMediaItem ->
+                                    val disabledReasonMessage =
+                                        highlightMediaItem.media.disabledReason?.getDisabledMessage(
+                                            configuration,
+                                            localizationHelper,
+                                            resources,
                                         )
+                                    viewModel.handleAlbumMediaGridItemSelection(
+                                        highlightMediaItem.media,
+                                        selectionLimitExceededMessage,
+                                        highlightBaseAlbum,
+                                        disabledReasonMessage,
+                                        selectionBatchSizeLimitExceededMessage,
+                                        Telemetry.MediaLocation.HIGHLIGHT_MEDIA_GRID,
                                     )
-                                }
-                            },
-                            onEmptyResults = {
-                                highlightMediaViewModel.setShowHighlightSection(false)
-                            },
-                        )
+                                    scope.launch {
+                                        events.dispatch(
+                                            Event.LogPhotopickerUIEvent(
+                                                FeatureToken.HIGHLIGHT_MEDIA_RESULTS.token,
+                                                configuration.sessionId,
+                                                configuration.callingPackageUid ?: -1,
+                                                Telemetry.UiEvent.PICKER_SELECT_HSR_RESULT,
+                                            )
+                                        )
+                                    }
+                                },
+                                onEmptyResults = {
+                                    highlightMediaViewModel.setShowHighlightSection(false)
+                                },
+                            )
+                        }
                     }
                 }
             }

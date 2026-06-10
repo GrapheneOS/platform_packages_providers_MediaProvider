@@ -22,36 +22,15 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
-import com.android.photopicker.core.Background
 import com.android.photopicker.core.components.MediaGridItem
-import com.android.photopicker.core.events.Event
-import com.android.photopicker.core.events.Events
-import com.android.photopicker.core.events.Telemetry
-import com.android.photopicker.core.features.FeatureToken.CATEGORY_GRID
-import com.android.photopicker.core.selection.Selection
-import com.android.photopicker.core.selection.SelectionModifiedResult.FAILURE_SELECTION_BATCH_SIZE_LIMIT_EXCEEDED
-import com.android.photopicker.core.selection.SelectionModifiedResult.FAILURE_SELECTION_LIMIT_EXCEEDED
-import com.android.photopicker.core.selection.SelectionModifiedResult.SUCCESS
-import com.android.photopicker.data.DataService
-import com.android.photopicker.data.model.CategoryType
-import com.android.photopicker.data.model.Group
-import com.android.photopicker.data.model.Media
-import com.android.photopicker.data.model.MediaSource
-import com.android.photopicker.extensions.insertMonthSeparators
-import com.android.photopicker.extensions.toMediaGridItemBaseFromMedia
 import com.android.photopicker.extensions.toMediaGridItemFromCategory
-import com.android.photopicker.extensions.toMediaGridItemFromMedia
-import com.android.photopicker.extensions.toMediaGridItemFromMediaSet
-import com.android.photopicker.extensions.toMediaGridItemFromPeopleMediaSet
 import com.android.photopicker.features.categorygrid.data.CategoryDataService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 
 /**
  * The view model for the primary album grid.
@@ -65,24 +44,14 @@ class CategoryGridViewModel
 @Inject
 constructor(
     private val scopeOverride: CoroutineScope?,
-    @Background val backgroundDispatcher: CoroutineDispatcher,
-    private val selection: Selection<Media>,
     private val categoryDataService: CategoryDataService,
-    private val dataService: DataService,
-    private val events: Events,
 ) : ViewModel() {
+
     // Check if a scope override was injected before using the default [viewModelScope]
-    private val scope: CoroutineScope =
-        if (scopeOverride == null) {
-            this.viewModelScope
-        } else {
-            scopeOverride
-        }
+    private val scope: CoroutineScope = scopeOverride ?: this.viewModelScope
 
     // Request Media in batches of 50 items
     private val CATEGORY_GRID_PAGE_SIZE = 50
-
-    private val CATEGORY_GRID_HIGHLIGHT_PAGE_SIZE = 10
 
     // Keep up to 10 pages loaded in memory before unloading pages.
     private val CATEGORY_GRID_MAX_ITEMS_IN_MEMORY = CATEGORY_GRID_PAGE_SIZE * 10
@@ -104,233 +73,23 @@ constructor(
     }
 
     /**
-     * Returns [PagingData] of type [MediaGridItem] as a [Flow] containing media for the album
-     * represented by [albumId].
+     * Returns [PagingData] of type [MediaGridItem] as a [Flow] containing data for root categories
+     * and albums.
+     *
+     * This is exposed as a cached property to ensure that the list position and state will be
+     * remembered by the MediaGrid when navigating back to the CategoryGrid route.
      */
-    fun getAlbumMedia(album: Group.BaseAlbum): Flow<PagingData<MediaGridItem>> {
-        val pagerForAlbumMedia =
-            Pager(
+    val categoriesAndAlbumsFlow: Flow<PagingData<MediaGridItem>> by lazy {
+        Pager(
                 PagingConfig(
                     pageSize = CATEGORY_GRID_PAGE_SIZE,
                     maxSize = CATEGORY_GRID_MAX_ITEMS_IN_MEMORY,
                 )
             ) {
-                // pagingSource
-                dataService.albumMediaPagingSource(album, CATEGORY_GRID_PAGE_SIZE)
+                categoryDataService.getCategories()
             }
-
-        /** Export the data from the pager and prepare it for use in the [AlbumMediaGrid] */
-        val albumMedia =
-            pagerForAlbumMedia.flow
-                .toMediaGridItemFromMedia()
-                .insertMonthSeparators()
-                // After the load and transformations, cache the data in the viewModelScope.
-                // This ensures that the list position and state will be remembered by the MediaGrid
-                // when navigating back to the AlbumGrid route.
-                .cachedIn(scope)
-
-        return albumMedia
-    }
-
-    /** Fetches the local album authority */
-    fun getLocalAlbumAuthority(): String {
-        val localProvider =
-            dataService.availableProviders.value.filter { it.mediaSource == MediaSource.LOCAL }
-        return localProvider.first().authority
-    }
-
-    /**
-     * Returns [PagingData] of type [MediaGridItem.MediaItem] as a [Flow] containing media for the
-     * album represented by [Group.CoreAlbum] without any date separators.
-     */
-    fun getHighlightAlbumMedia(album: Group.BaseAlbum): Flow<PagingData<MediaGridItem>> {
-        val pagerForAlbumMedia =
-            Pager(
-                PagingConfig(
-                    pageSize = CATEGORY_GRID_HIGHLIGHT_PAGE_SIZE,
-                    prefetchDistance = 0,
-                    maxSize = CATEGORY_GRID_MAX_ITEMS_IN_MEMORY,
-                )
-            ) {
-                // pagingSource
-                dataService.albumMediaPagingSource(album, CATEGORY_GRID_HIGHLIGHT_PAGE_SIZE)
-            }
-
-        /** Export the data from the pager and prepare it for use in the [AlbumMediaGrid] */
-        val albumMedia =
-            pagerForAlbumMedia.flow
-                .toMediaGridItemBaseFromMedia()
-                // After the load and transformations, cache the data in the viewModelScope.
-                // This ensures that the list position and state will be remembered by the MediaGrid
-                // when navigating back to the AlbumGrid route.
-                .cachedIn(scope)
-
-        return albumMedia
-    }
-
-    /**
-     * Returns [PagingData] of type [MediaGridItem] as a [Flow] containing data for user's albums.
-     */
-    fun getCategoriesAndAlbums(category: Group.Category? = null): Flow<PagingData<MediaGridItem>> {
-        val pagerForCategories =
-            Pager(
-                PagingConfig(
-                    pageSize = CATEGORY_GRID_PAGE_SIZE,
-                    maxSize = CATEGORY_GRID_MAX_ITEMS_IN_MEMORY,
-                )
-            ) {
-                when {
-                    category != null -> {
-                        categoryDataService.getCategories(parentCategory = category)
-                    }
-                    else -> {
-                        categoryDataService.getCategories()
-                    }
-                }
-            }
-
-        /** Export the data from the pager and prepare it for use in the [CategoryGrid] */
-        val group =
-            pagerForCategories.flow
-                .toMediaGridItemFromCategory(category)
-                // After the load and transformations, cache the data in the viewModelScope.
-                // This ensures that the list position and state will be remembered by the MediaGrid
-                // when navigating back to the AlbumGrid route.
-                .cachedIn(scope)
-        return group
-    }
-
-    /**
-     * Returns [PagingData] of type [MediaGridItem] as a [Flow] containing media for the mediaset
-     * represented by [mediaset].
-     */
-    fun getMediaSetContent(mediaset: Group.MediaSet): Flow<PagingData<MediaGridItem>> {
-        val pagerForMediaSetContents =
-            Pager(
-                PagingConfig(
-                    pageSize = CATEGORY_GRID_PAGE_SIZE,
-                    maxSize = CATEGORY_GRID_MAX_ITEMS_IN_MEMORY,
-                )
-            ) {
-                categoryDataService.getMediaSetContents(mediaset, CATEGORY_GRID_PAGE_SIZE)
-            }
-
-        return pagerForMediaSetContents.flow
-            .toMediaGridItemFromMedia()
-            .insertMonthSeparators()
-            // After the load and transformations, cache the data in the viewModelScope.
-            // This ensures that the list position and state will be remembered by the MediaGrid
-            // when navigating back to the AlbumGrid route.
+            .flow
+            .toMediaGridItemFromCategory(null)
             .cachedIn(scope)
-    }
-
-    /**
-     * Returns [PagingData] of type [MediaGridItem] as a [Flow] containing media for the category
-     * represented by [categoryId].
-     */
-    fun getMediaSets(category: Group.Category): Flow<PagingData<MediaGridItem>> {
-        val pagerForMediaSets =
-            Pager(
-                PagingConfig(
-                    pageSize = CATEGORY_GRID_PAGE_SIZE,
-                    maxSize = CATEGORY_GRID_MAX_ITEMS_IN_MEMORY,
-                )
-            ) {
-                categoryDataService.getMediaSets(category)
-            }
-
-        /** Export the data from the pager and prepare it for use in the [CategoryGrid] */
-        val mediaSets =
-            if (category.categoryType == CategoryType.PEOPLE_AND_PETS) {
-                pagerForMediaSets.flow
-                    .toMediaGridItemFromPeopleMediaSet()
-                    // data should always be cached after all transformations are applied
-                    .cachedIn(scope)
-            } else {
-                pagerForMediaSets.flow
-                    .toMediaGridItemFromMediaSet()
-                    // data should always be cached after all transformations are applied
-                    .cachedIn(scope)
-            }
-        return mediaSets
-    }
-
-    /**
-     * Click handler that is called when items in the grid are clicked. Selection updates are made
-     * in the viewModelScope to ensure they aren't cancelled if the user navigates away from the
-     * AlbumMediaGrid composable.
-     */
-    fun handleAlbumMediaGridItemSelection(
-        item: Media,
-        selectionLimitExceededMessage: String,
-        album: Group.BaseAlbum,
-        disabledReasonMessage: String? = null,
-        selectionBatchSizeLimitExceededMessage: String? = null,
-        selectionSource: Telemetry.MediaLocation = Telemetry.MediaLocation.ALBUM,
-    ) {
-        disabledReasonMessage?.let {
-            scope.launch { events.dispatch(Event.ShowSnackbarMessage(CATEGORY_GRID.token, it)) }
-            return
-        }
-        // Update the selectable values in the received media item.
-        val updatedMediaItem =
-            Media.withSelectable(item, /* selectionSource */ selectionSource, album)
-        scope.launch {
-            val result = selection.toggle(updatedMediaItem)
-            when (result) {
-                SUCCESS -> {
-                    events.dispatch(Event.DismissSnackbar(CATEGORY_GRID.token))
-                }
-                FAILURE_SELECTION_LIMIT_EXCEEDED -> {
-                    events.dispatch(
-                        Event.ShowSnackbarMessage(
-                            CATEGORY_GRID.token,
-                            selectionLimitExceededMessage,
-                        )
-                    )
-                }
-                FAILURE_SELECTION_BATCH_SIZE_LIMIT_EXCEEDED -> {
-                    selectionBatchSizeLimitExceededMessage?.let {
-                        events.dispatch(Event.ShowSnackbarMessage(CATEGORY_GRID.token, it))
-                    }
-                }
-            }
-        }
-    }
-
-    fun handleMediaSetItemSelection(
-        item: Media,
-        selectionLimitExceededMessage: String,
-        disabledReasonMessage: String?,
-        selectionBatchSizeLimitExceededMessage: String? = null,
-    ) {
-        disabledReasonMessage?.let {
-            scope.launch { events.dispatch(Event.ShowSnackbarMessage(CATEGORY_GRID.token, it)) }
-            return
-        }
-        // Update the selectable values in the received media item.
-        val updatedMediaItem =
-            Media.withSelectable(item, /* selectionSource */ Telemetry.MediaLocation.CATEGORY, null)
-        scope.launch {
-            val result = selection.toggle(updatedMediaItem)
-            when (result) {
-                SUCCESS -> {
-                    events.dispatch(Event.DismissSnackbar(CATEGORY_GRID.token))
-                }
-                FAILURE_SELECTION_LIMIT_EXCEEDED -> {
-                    events.dispatch(
-                        Event.ShowSnackbarMessage(
-                            CATEGORY_GRID.token,
-                            selectionLimitExceededMessage,
-                        )
-                    )
-                }
-                FAILURE_SELECTION_BATCH_SIZE_LIMIT_EXCEEDED -> {
-                    selectionBatchSizeLimitExceededMessage?.let {
-                        events.dispatch(Event.ShowSnackbarMessage(CATEGORY_GRID.token, it))
-                    }
-                }
-            }
-        }
     }
 }

@@ -29,7 +29,10 @@ import com.android.photopicker.core.user.UserMonitor
 import com.android.photopicker.data.DataService
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.features.camera.CameraViewModel
+import com.android.photopicker.features.categorygrid.AlbumMediaViewModel
 import com.android.photopicker.features.categorygrid.CategoryGridViewModel
+import com.android.photopicker.features.categorygrid.MediaSetContentViewModel
+import com.android.photopicker.features.categorygrid.MediaSetViewModel
 import com.android.photopicker.features.categorygrid.data.CategoryDataService
 import com.android.photopicker.features.datescrubber.DateScrubberViewModel
 import com.android.photopicker.features.datescrubber.data.DateScrubberDataService
@@ -145,17 +148,29 @@ class EmbeddedViewModelFactory(
                     )
                         as T
                 isAssignableFrom(CategoryGridViewModel::class.java) ->
-                    CategoryGridViewModel(
+                    CategoryGridViewModel(null, categoryDataService.get()) as T
+                isAssignableFrom(MediaSetViewModel::class.java) ->
+                    MediaSetViewModel(null, categoryDataService.get()) as T
+                isAssignableFrom(MediaSetContentViewModel::class.java) ->
+                    MediaSetContentViewModel(
                         null,
                         backgroundDispatcher,
-                        selection.get(),
                         categoryDataService.get(),
-                        dataService.get(),
+                        selection.get(),
                         events.get(),
                     )
                         as T
+                isAssignableFrom(AlbumMediaViewModel::class.java) ->
+                    AlbumMediaViewModel(null, selection.get(), dataService.get(), events.get()) as T
                 isAssignableFrom(HighlightMediaViewModel::class.java) ->
-                    HighlightMediaViewModel(null, backgroundDispatcher, dataService.get()) as T
+                    HighlightMediaViewModel(
+                        null,
+                        backgroundDispatcher,
+                        dataService.get(),
+                        selection.get(),
+                        events.get(),
+                    )
+                        as T
                 isAssignableFrom(DateScrubberViewModel::class.java) ->
                     DateScrubberViewModel(null, dateScrubberDataService.get()) as T
                 isAssignableFrom(CameraViewModel::class.java) ->

@@ -50,6 +50,7 @@ import com.android.photopicker.core.navigation.PhotopickerDestinations.PHOTO_GRI
 import com.android.photopicker.core.navigation.Route
 import com.android.photopicker.core.obtainViewModel
 import com.android.photopicker.data.model.Group
+import com.android.photopicker.features.highlightmediaresults.HighlightMediaViewModel
 import com.android.photopicker.features.highlightmediaresults.model.HighlightAlbum.Companion.getAlbumNameFromAlbum
 import com.android.photopicker.features.highlightmediaresults.model.HighlightQuery
 import kotlinx.coroutines.Deferred
@@ -340,14 +341,19 @@ class CategoryGridFeature : PhotopickerUiFeature {
                             (pickerRuntimeEnv == PhotopickerRuntimeEnv.EMBEDDED &&
                                 configuration.embeddedPickerLaunchedInExpandedState)
 
-                    if (highlightQuery is HighlightQuery.Album && canOpenToAlbumPage) {
-                        val viewModel: CategoryGridViewModel =
-                            obtainViewModel(isActivityScoped = true)
+                    val viewModel: HighlightMediaViewModel = obtainViewModel(isSessionScoped = true)
+                    val localAuthority = viewModel.getLocalAlbumAuthority()
+
+                    if (
+                        highlightQuery is HighlightQuery.Album &&
+                            canOpenToAlbumPage &&
+                            localAuthority != null
+                    ) {
                         val context = LocalContext.current
                         val album =
                             Group.BaseAlbum(
                                 id = highlightQuery.album.albumId,
-                                authority = viewModel.getLocalAlbumAuthority(),
+                                authority = localAuthority,
                                 displayName = getAlbumNameFromAlbum(context, highlightQuery.album),
                             )
                         // Set the album so that it can be retrieved by the nav bar.
