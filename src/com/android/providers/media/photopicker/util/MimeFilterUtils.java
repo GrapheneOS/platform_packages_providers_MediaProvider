@@ -32,8 +32,6 @@ public class MimeFilterUtils {
      * Checks if mime type filters set via {@link Intent#setType(String)} and
      * {@link Intent#EXTRA_MIME_TYPES} on the intent requires more than media items.
      *
-     * Note: TODO(b/224756380): Returns true if there are more than 1 mime type filters.
-     *
      * @param intent the intent to check mimeType filters of
      */
     public static boolean requiresUnsupportedFilters(Intent intent) {
