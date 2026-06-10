@@ -10337,8 +10337,16 @@ public class MediaProvider extends ContentProvider {
         // update() from /sdcard/DCIM/Foo.jpeg - Allowed
         // update() from /sdcard/Android/media/com.foo/image.jpeg - Allowed for
         // callingPackage=com.foo, not allowed for callingPackage=com.bar
+        // Apps with legacy write access are granted an exception to cross-package move restrictions
+        // specifically for moving files to or from .trash-storage, preserving their ability to
+        // trash and restore files belonging to other packages under the new trash flow.
+        final boolean isLegacyWriteAppWithNewTrashFlow = isCallingPackageLegacyWrite()
+                && (FileUtils.isTrashedFileInTrashDirectory(srcPath)
+                        || FileUtils.isTrashedFileInTrashDirectory(destPath));
+
         final boolean isSrcUpdateAllowed = srcOwner == null
-                || isCallingIdentitySharedPackageName(srcOwner);
+                || isCallingIdentitySharedPackageName(srcOwner)
+                || isLegacyWriteAppWithNewTrashFlow;
 
         // 4. Allow update to dstPath if the destination is not a owned path or calling package is
         // the owner of the destination path or calling package shares the UID with the owner of the
@@ -10347,7 +10355,8 @@ public class MediaProvider extends ContentProvider {
         // update() to /sdcard/Android/media/com.foo/image.jpeg - Allowed for
         // callingPackage=com.foo, not allowed for callingPackage=com.bar
         final boolean isDestUpdateAllowed = destOwner == null
-                || isCallingIdentitySharedPackageName(destOwner);
+                || isCallingIdentitySharedPackageName(destOwner)
+                || isLegacyWriteAppWithNewTrashFlow;
 
         return isSrcUpdateAllowed && isDestUpdateAllowed;
     }
@@ -13855,8 +13864,7 @@ public class MediaProvider extends ContentProvider {
     @VisibleForTesting
     protected boolean isCallingPackageTargetSdkVersionGreaterThanB() {
         // If the calling app's target SDK version is greater than Baklava (API 36)
-        return getCallingPackageTargetSdkVersion() > Build.VERSION_CODES.BAKLAVA
-                && CompatChanges.isChangeEnabled(TRASH_BEHAVIOR_CHANGE);
+        return CompatChanges.isChangeEnabled(TRASH_BEHAVIOR_CHANGE);
     }
 
     /**
