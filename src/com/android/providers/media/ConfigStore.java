@@ -65,7 +65,7 @@ public interface ConfigStore {
     boolean DEFAULT_TRANSCODE_OPT_OUT_STRATEGY_ENABLED = false;
     int DEFAULT_TRANSCODE_MAX_DURATION = 60 * 1000; // 1 minute
 
-    boolean DEFAULT_MODERN_PICKER_ENABLED = SdkLevel.isAtLeastT();
+    boolean DEFAULT_MODERN_PICKER_ENABLED = false;
 
     boolean DEFAULT_PICKER_GET_CONTENT_PRELOAD = true;
     boolean DEFAULT_PICKER_PICK_IMAGES_PRELOAD = true;
@@ -394,9 +394,9 @@ public interface ConfigStore {
             // prior to T, the modern picker is always disabled.
             if (SdkLevel.isAtLeastT()) {
                 return getBooleanDeviceConfig(
-                        NAMESPACE_MEDIAPROVIDER,
-                        KEY_MODERN_PICKER_ENABLED,
-                        DEFAULT_MODERN_PICKER_ENABLED);
+                                NAMESPACE_MEDIAPROVIDER,
+                                KEY_MODERN_PICKER_ENABLED,
+                                DEFAULT_MODERN_PICKER_ENABLED);
             } else {
                 return false;
             }
