@@ -29,6 +29,7 @@ import android.os.UserHandle
 import android.os.UserManager
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
+import android.provider.MediaStore
 import android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams
 import android.widget.photopicker.PhotoPickerSelectionParams
 import android.widget.photopicker.PhotoPickerUiCustomizationParams
@@ -418,6 +419,7 @@ class DispatchersTest {
                 thumbnailAspectRatio = Telemetry.ThumbnailAspectRatio.UNSET,
                 isCollapsedModeScrollingEnabledInEmbedded = false,
                 isSelectionBarVisibleInExpandedModeInEmbedded = true,
+                isLocationMetadataRequested = false,
             )
 
         // Action
@@ -434,6 +436,113 @@ class DispatchersTest {
         assertEventDispatched(expectedEvent)
         assertThat(expectedEvent.mediaFilter).isEqualTo(telemetryMimeTypeMapping)
     }
+
+    @Test
+    fun testDispatchReportPhotopickerApiInfoEventWithLocationMetadataRequestedForActionPickImages() =
+        runTest {
+            // Setup
+            setup(testScope = this)
+
+            val pickerIntentAction = Telemetry.PickerIntentAction.ACTION_PICK_IMAGES
+            val cloudSearch = lazyFeatureManager.get().isFeatureEnabled(SearchFeature::class.java)
+            val photopickerConfiguration =
+                TestPhotopickerConfiguration.build {
+                    action(value = MediaStore.ACTION_PICK_IMAGES)
+                    sessionId(value = sessionId)
+                    callingPackageUid(value = packageUid)
+                    runtimeEnv(value = PhotopickerRuntimeEnv.ACTIVITY)
+                    locationMetadataAccessRequested(value = true)
+                }
+
+            val expectedEvent =
+                Event.ReportPhotopickerApiInfo(
+                    dispatcherToken = FeatureToken.CORE.token,
+                    sessionId = sessionId,
+                    pickerIntentAction = pickerIntentAction,
+                    pickerSize = Telemetry.PickerSize.COLLAPSED,
+                    mediaFilter = Telemetry.MediaType.PHOTO_VIDEO, // Default
+                    maxPickedItemsCount = 1,
+                    selectedTab = Telemetry.SelectedTab.UNSET_SELECTED_TAB,
+                    selectedAlbum = Telemetry.SelectedAlbum.UNSET_SELECTED_ALBUM,
+                    isOrderedSelectionSet = false,
+                    isAccentColorSet = false,
+                    isDefaultTabSet = false,
+                    isCloudSearchEnabled = cloudSearch,
+                    isLocalSearchEnabled = false,
+                    isTranscodingRequested = false,
+                    highlightQuery = Telemetry.HighlightQuery.QUERY_UNSET,
+                    thumbnailAspectRatio = Telemetry.ThumbnailAspectRatio.UNSET,
+                    isCollapsedModeScrollingEnabledInEmbedded = false,
+                    isSelectionBarVisibleInExpandedModeInEmbedded = true,
+                    isLocationMetadataRequested = true,
+                )
+
+            // Action
+            dispatchReportPhotopickerApiInfoEvent(
+                coroutineScope = backgroundScope,
+                lazyEvents = lazyEvents,
+                photopickerConfiguration = photopickerConfiguration,
+                pickerIntentAction = pickerIntentAction,
+                lazyFeatureManager = lazyFeatureManager,
+            )
+            advanceTimeBy(delayTimeMillis = 50)
+
+            // Assert
+            assertEventDispatched(expectedEvent)
+        }
+
+    @Test
+    fun testDispatchReportPhotopickerApiInfoEventWithLocationMetadataRequestedForEmbedded() =
+        runTest {
+            // Setup
+            setup(testScope = this)
+
+            val cloudSearch = lazyFeatureManager.get().isFeatureEnabled(SearchFeature::class.java)
+            val photopickerConfiguration =
+                TestPhotopickerConfiguration.build {
+                    action(value = "")
+                    sessionId(value = sessionId)
+                    callingPackageUid(value = packageUid)
+                    runtimeEnv(value = PhotopickerRuntimeEnv.EMBEDDED)
+                    locationMetadataAccessRequested(value = true)
+                }
+
+            val expectedEvent =
+                Event.ReportPhotopickerApiInfo(
+                    dispatcherToken = FeatureToken.CORE.token,
+                    sessionId = sessionId,
+                    pickerIntentAction = Telemetry.PickerIntentAction.UNSET_PICKER_INTENT_ACTION,
+                    pickerSize = Telemetry.PickerSize.COLLAPSED,
+                    mediaFilter = Telemetry.MediaType.PHOTO_VIDEO, // Default
+                    maxPickedItemsCount = 1,
+                    selectedTab = Telemetry.SelectedTab.UNSET_SELECTED_TAB,
+                    selectedAlbum = Telemetry.SelectedAlbum.UNSET_SELECTED_ALBUM,
+                    isOrderedSelectionSet = false,
+                    isAccentColorSet = false,
+                    isDefaultTabSet = false,
+                    isCloudSearchEnabled = cloudSearch,
+                    isLocalSearchEnabled = false,
+                    isTranscodingRequested = false,
+                    highlightQuery = Telemetry.HighlightQuery.QUERY_UNSET,
+                    thumbnailAspectRatio = Telemetry.ThumbnailAspectRatio.UNSET,
+                    isCollapsedModeScrollingEnabledInEmbedded = false,
+                    isSelectionBarVisibleInExpandedModeInEmbedded = true,
+                    isLocationMetadataRequested = true,
+                )
+
+            // Action
+            dispatchReportPhotopickerApiInfoEvent(
+                coroutineScope = backgroundScope,
+                lazyEvents = lazyEvents,
+                photopickerConfiguration = photopickerConfiguration,
+                // Do not pass pickerIntentAction to simulate embedded default
+                lazyFeatureManager = lazyFeatureManager,
+            )
+            advanceTimeBy(delayTimeMillis = 50)
+
+            // Assert
+            assertEventDispatched(expectedEvent)
+        }
 
     @Test
     fun testDispatchReportPhotopickerApiInfoEventWithVideoMimeType() = runTest {
@@ -474,6 +583,7 @@ class DispatchersTest {
                 thumbnailAspectRatio = Telemetry.ThumbnailAspectRatio.UNSET,
                 isCollapsedModeScrollingEnabledInEmbedded = false,
                 isSelectionBarVisibleInExpandedModeInEmbedded = true,
+                isLocationMetadataRequested = false,
             )
 
         // Action
@@ -530,6 +640,7 @@ class DispatchersTest {
                 thumbnailAspectRatio = Telemetry.ThumbnailAspectRatio.UNSET,
                 isCollapsedModeScrollingEnabledInEmbedded = false,
                 isSelectionBarVisibleInExpandedModeInEmbedded = true,
+                isLocationMetadataRequested = false,
             )
 
         // Action
@@ -586,6 +697,7 @@ class DispatchersTest {
                 thumbnailAspectRatio = Telemetry.ThumbnailAspectRatio.UNSET,
                 isCollapsedModeScrollingEnabledInEmbedded = false,
                 isSelectionBarVisibleInExpandedModeInEmbedded = true,
+                isLocationMetadataRequested = false,
             )
 
         // Action
@@ -692,6 +804,7 @@ class DispatchersTest {
                 thumbnailAspectRatio = Telemetry.ThumbnailAspectRatio.UNSET,
                 isCollapsedModeScrollingEnabledInEmbedded = false,
                 isSelectionBarVisibleInExpandedModeInEmbedded = true,
+                isLocationMetadataRequested = false,
             )
 
         // Action
@@ -761,6 +874,7 @@ class DispatchersTest {
                 thumbnailAspectRatio = Telemetry.ThumbnailAspectRatio.UNSET,
                 isCollapsedModeScrollingEnabledInEmbedded = false,
                 isSelectionBarVisibleInExpandedModeInEmbedded = true,
+                isLocationMetadataRequested = false,
             )
 
         // Action
@@ -822,6 +936,7 @@ class DispatchersTest {
                 thumbnailAspectRatio = Telemetry.ThumbnailAspectRatio.UNSET,
                 isCollapsedModeScrollingEnabledInEmbedded = false,
                 isSelectionBarVisibleInExpandedModeInEmbedded = true,
+                isLocationMetadataRequested = false,
             )
 
         // Action
@@ -918,6 +1033,7 @@ class DispatchersTest {
                 thumbnailAspectRatio = Telemetry.ThumbnailAspectRatio.PORTRAIT_9_16,
                 isCollapsedModeScrollingEnabledInEmbedded = false,
                 isSelectionBarVisibleInExpandedModeInEmbedded = true,
+                isLocationMetadataRequested = false,
             )
 
         // Action
@@ -1032,6 +1148,7 @@ class DispatchersTest {
                 thumbnailAspectRatio = Telemetry.ThumbnailAspectRatio.UNSET,
                 isCollapsedModeScrollingEnabledInEmbedded = true,
                 isSelectionBarVisibleInExpandedModeInEmbedded = true,
+                isLocationMetadataRequested = false,
             )
 
         // Action
@@ -1093,6 +1210,7 @@ class DispatchersTest {
                     thumbnailAspectRatio = Telemetry.ThumbnailAspectRatio.UNSET,
                     isCollapsedModeScrollingEnabledInEmbedded = true,
                     isSelectionBarVisibleInExpandedModeInEmbedded = false,
+                    isLocationMetadataRequested = false,
                 )
 
             // Action
