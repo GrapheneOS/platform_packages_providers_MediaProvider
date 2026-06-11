@@ -131,12 +131,14 @@ fun MediaPreparer(
                     viewModel.hideAllDialogs()
                 },
             )
+
         is PreparerDialogData.PreparingErrorDialog ->
             MediaPreparerErrorDialog(
+                dialogData = data,
                 onDismissRequest = {
                     viewModel.cancelPrepare(preparerParameters?.obtainDeferred())
                     viewModel.hideAllDialogs()
-                }
+                },
             )
     }
 }
@@ -153,8 +155,8 @@ fun MediaPreparer(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MediaPreparerPreparingDialog(
-    onDismissRequest: () -> Unit,
     dialogData: PreparerDialogData.PreparingDialogData,
+    onDismissRequest: () -> Unit,
 ) {
     BasicAlertDialog(onDismissRequest = {}) {
         Surface(
@@ -201,8 +203,10 @@ private fun MediaPreparerPreparingDialog(
  *
  * The user can dismiss the dialog to return to the previous screen.
  */
-private fun MediaPreparerErrorDialog(onDismissRequest: () -> Unit) {
-
+private fun MediaPreparerErrorDialog(
+    dialogData: PreparerDialogData.PreparingErrorDialog,
+    onDismissRequest: () -> Unit,
+) {
     BasicAlertDialog(onDismissRequest = onDismissRequest) {
         Surface(
             modifier = Modifier.wrapContentWidth().wrapContentHeight(),
@@ -210,13 +214,30 @@ private fun MediaPreparerErrorDialog(onDismissRequest: () -> Unit) {
             tonalElevation = AlertDialogDefaults.TonalElevation,
         ) {
             Column(modifier = Modifier.padding(MEASUREMENT_DIALOG_PADDING)) {
-                Text(
-                    stringResource(R.string.photopicker_preloading_dialog_error_title),
-                    style = MaterialTheme.typography.titleLarge,
-                )
+                val errorTitleResId =
+                    when {
+                        dialogData.failedImageCount == 1 && dialogData.failedVideoCount == 0 ->
+                            R.string.photopicker_preloading_error_single_photo_unavailable
+
+                        dialogData.failedImageCount > 1 && dialogData.failedVideoCount == 0 ->
+                            R.string.photopicker_preloading_error_some_photos_unavailable
+
+                        dialogData.failedImageCount == 0 && dialogData.failedVideoCount == 1 ->
+                            R.string.photopicker_preloading_error_single_video_unavailable
+
+                        dialogData.failedImageCount == 0 && dialogData.failedVideoCount > 1 ->
+                            R.string.photopicker_preloading_error_some_videos_unavailable
+
+                        dialogData.failedImageCount == 1 && dialogData.failedVideoCount == 1 ->
+                            R.string.photopicker_preloading_error_single_photo_and_video_unavailable
+
+                        else -> // Fallback
+                        R.string.photopicker_preloading_error_some_photos_and_videos_unavailable
+                    }
+                Text(stringResource(errorTitleResId), style = MaterialTheme.typography.titleLarge)
                 Spacer(modifier = Modifier.height(MEASUREMENT_DIALOG_SPACER_SIZE))
                 Text(
-                    stringResource(R.string.photopicker_preloading_dialog_error_message),
+                    stringResource(R.string.photopicker_preloading_error_message),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(modifier = Modifier.height(MEASUREMENT_DIALOG_SPACER_SIZE))

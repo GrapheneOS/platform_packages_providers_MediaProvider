@@ -164,6 +164,13 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
     @Inject lateinit var deviceConfig: DeviceConfigProxy
     @Inject lateinit var events: Lazy<Events>
 
+    // Use a distinct ID range (101-110) for videos to avoid collisions with
+    // image IDs (1-20) during combined preparation tests.
+    companion object {
+        private val IMAGE_MEDIA_ID_RANGE = 1..20
+        private val VIDEO_MEDIA_ID_RANGE = 101..110
+    }
+
     val mediaToPrepare = MutableSharedFlow<Set<Media>>()
 
     val VIDEO =
@@ -184,7 +191,7 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
         )
     val DATA =
         buildList<Media>() {
-            for (i in 1..20) {
+            for (i in IMAGE_MEDIA_ID_RANGE) {
                 val uri =
                     Uri.EMPTY.buildUpon()
                         .apply {
@@ -218,7 +225,7 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
         }
     val LOCAL_IMAGE_DATA =
         buildList<Media>() {
-            for (i in 1..20) {
+            for (i in IMAGE_MEDIA_ID_RANGE) {
                 val uri =
                     Uri.EMPTY.buildUpon()
                         .apply {
@@ -247,7 +254,7 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
         }
     val VIDEO_DATA =
         buildList<Media> {
-            for (i in 1..10) {
+            for (i in VIDEO_MEDIA_ID_RANGE) {
                 val uri =
                     Uri.EMPTY.buildUpon()
                         .apply {
@@ -284,9 +291,20 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
                 )
             }
         }
+    val MIXED_FAILURE_DATA =
+        setOf(
+            DATA.first { it.mediaSource == MediaSource.REMOTE }, // A remote image
+            VIDEO_DATA.first { it.mediaSource == MediaSource.REMOTE }, // A remote video
+        )
+    val MULTIPLE_MIXED_FAILURE_DATA = buildSet {
+        // Add 5 remote images
+        addAll(DATA.filter { it.mediaSource == MediaSource.REMOTE && it is Media.Image }.take(5))
+        // Add 5 remote videos
+        addAll(VIDEO_DATA.filter { it.mediaSource == MediaSource.REMOTE }.take(5))
+    }
     val LOCAL_VIDEO_DATA_WITH_HALF_OUT_OF_DURATION_LIMITATION =
         buildList<Media> {
-            for (i in 1..10) {
+            for (i in VIDEO_MEDIA_ID_RANGE) {
                 val uri =
                     Uri.EMPTY.buildUpon()
                         .apply {
@@ -580,13 +598,13 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    fun testMediaPreparerFailureShowsErrorDialog() =
+    fun testMediaPreparerFailureShowsErrorDialog_MultipleImageFailure() =
         testScope.runTest {
             val resources = getTestableContext().getResources()
             val errorDialogTitle =
-                resources.getString(R.string.photopicker_preloading_dialog_error_title)
+                resources.getString(R.string.photopicker_preloading_error_some_photos_unavailable)
             val errorDialogMessage =
-                resources.getString(R.string.photopicker_preloading_dialog_error_message)
+                resources.getString(R.string.photopicker_preloading_error_message)
 
             whenever(mockContentProvider.openTypedAssetFile(any(), any(), any()))
                 .thenThrow(FileNotFoundException())
@@ -603,6 +621,183 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
             composeTestRule.waitUntilExactlyOneExists(hasText(errorDialogTitle))
             composeTestRule.onNode(hasText(errorDialogTitle)).assertIsDisplayed()
             composeTestRule.onNode(hasText(errorDialogMessage)).assertIsDisplayed()
+        }
+
+    @Test
+    fun testMediaPreparerFailureShowsErrorDialog_SingleImageFailure() =
+        testScope.runTest {
+            val resources = getTestableContext().getResources()
+            val errorDialogTitle =
+                resources.getString(R.string.photopicker_preloading_error_single_photo_unavailable)
+            val errorDialogMessage =
+                resources.getString(R.string.photopicker_preloading_error_message)
+
+            whenever(mockContentProvider.openTypedAssetFile(any(), any(), any()))
+                .thenThrow(FileNotFoundException())
+
+            initialMediaPreparer(CompletableDeferred())
+
+            // Single remote image
+            val singleRemoteImage =
+                listOf(DATA.first { it.mediaSource == MediaSource.REMOTE && it is Media.Image })
+            selection.get().addAll(singleRemoteImage)
+            advanceTimeBy(100)
+
+            mediaToPrepare.emit(selection.get().snapshot())
+            advanceTimeBy(500)
+            composeTestRule.waitForIdle()
+
+            composeTestRule.waitUntilExactlyOneExists(hasText(errorDialogTitle))
+            composeTestRule.onNode(hasText(errorDialogTitle)).assertIsDisplayed()
+            composeTestRule.onNode(hasText(errorDialogMessage)).assertIsDisplayed()
+        }
+
+    @Test
+    fun testMediaPreparerFailureShowsErrorDialog_SingleVideoFailure() =
+        testScope.runTest {
+            val resources = getTestableContext().getResources()
+            val errorDialogTitle =
+                resources.getString(R.string.photopicker_preloading_error_single_video_unavailable)
+            val errorDialogMessage =
+                resources.getString(R.string.photopicker_preloading_error_message)
+
+            whenever(mockContentProvider.openTypedAssetFile(any(), any(), any()))
+                .thenThrow(FileNotFoundException())
+
+            initialMediaPreparer(CompletableDeferred())
+
+            // Single remote video
+            val singleRemoteVideo =
+                listOf(VIDEO_DATA.first { it.mediaSource == MediaSource.REMOTE })
+            selection.get().addAll(singleRemoteVideo)
+            advanceTimeBy(100)
+
+            mediaToPrepare.emit(selection.get().snapshot())
+            advanceTimeBy(500)
+            composeTestRule.waitForIdle()
+
+            composeTestRule.waitUntilExactlyOneExists(hasText(errorDialogTitle))
+            composeTestRule.onNode(hasText(errorDialogTitle)).assertIsDisplayed()
+            composeTestRule.onNode(hasText(errorDialogMessage)).assertIsDisplayed()
+        }
+
+    @Test
+    fun testMediaPreparerFailureShowsErrorDialog_MultipleVideoFailure() =
+        testScope.runTest {
+            val resources = getTestableContext().getResources()
+            val errorDialogTitle =
+                resources.getString(R.string.photopicker_preloading_error_some_videos_unavailable)
+            val errorDialogMessage =
+                resources.getString(R.string.photopicker_preloading_error_message)
+
+            whenever(mockContentProvider.openTypedAssetFile(any(), any(), any()))
+                .thenThrow(FileNotFoundException())
+
+            initialMediaPreparer(CompletableDeferred())
+
+            // VIDEO_DATA has 5 remote videos
+            selection.get().addAll(VIDEO_DATA)
+            advanceTimeBy(100)
+
+            mediaToPrepare.emit(selection.get().snapshot())
+            advanceTimeBy(500)
+            composeTestRule.waitForIdle()
+
+            composeTestRule.waitUntilExactlyOneExists(hasText(errorDialogTitle))
+            composeTestRule.onNode(hasText(errorDialogTitle)).assertIsDisplayed()
+            composeTestRule.onNode(hasText(errorDialogMessage)).assertIsDisplayed()
+        }
+
+    @Test
+    fun testMediaPreparerFailureShowsErrorDialog_SinglePhotoVideoFailure() =
+        testScope.runTest {
+            val resources = getTestableContext().getResources()
+            val errorDialogTitle =
+                resources.getString(
+                    R.string.photopicker_preloading_error_single_photo_and_video_unavailable
+                )
+            val errorDialogMessage =
+                resources.getString(R.string.photopicker_preloading_error_message)
+
+            whenever(mockContentProvider.openTypedAssetFile(any(), any(), any()))
+                .thenThrow(FileNotFoundException())
+
+            initialMediaPreparer(CompletableDeferred())
+
+            selection.get().addAll(MIXED_FAILURE_DATA)
+            advanceTimeBy(100)
+
+            mediaToPrepare.emit(selection.get().snapshot())
+            advanceTimeBy(500)
+            composeTestRule.waitForIdle()
+
+            composeTestRule.waitUntilExactlyOneExists(hasText(errorDialogTitle))
+            composeTestRule.onNode(hasText(errorDialogTitle)).assertIsDisplayed()
+            composeTestRule.onNode(hasText(errorDialogMessage)).assertIsDisplayed()
+        }
+
+    @Test
+    fun testMediaPreparerFailureShowsErrorDialog_MultiplePhotoVideoFailure() =
+        testScope.runTest {
+            val resources = getTestableContext().getResources()
+            val errorDialogTitle =
+                resources.getString(
+                    R.string.photopicker_preloading_error_some_photos_and_videos_unavailable
+                )
+            val errorDialogMessage =
+                resources.getString(R.string.photopicker_preloading_error_message)
+
+            whenever(mockContentProvider.openTypedAssetFile(any(), any(), any()))
+                .thenThrow(FileNotFoundException())
+
+            initialMediaPreparer(CompletableDeferred())
+
+            selection.get().addAll(MULTIPLE_MIXED_FAILURE_DATA)
+            advanceTimeBy(100)
+
+            mediaToPrepare.emit(selection.get().snapshot())
+            advanceTimeBy(500)
+            composeTestRule.waitForIdle()
+
+            composeTestRule.waitUntilExactlyOneExists(hasText(errorDialogTitle))
+            composeTestRule.onNode(hasText(errorDialogTitle)).assertIsDisplayed()
+            composeTestRule.onNode(hasText(errorDialogMessage)).assertIsDisplayed()
+        }
+
+    @Test
+    fun testMediaPreparerNoFailureShowsNoDialog() =
+        testScope.runTest {
+            val resources = getTestableContext().getResources()
+            val errorDialogTitles =
+                listOf(
+                        R.string.photopicker_preloading_error_some_photos_unavailable,
+                        R.string.photopicker_preloading_error_single_photo_unavailable,
+                        R.string.photopicker_preloading_error_some_videos_unavailable,
+                        R.string.photopicker_preloading_error_single_video_unavailable,
+                        R.string.photopicker_preloading_error_single_photo_and_video_unavailable,
+                        R.string.photopicker_preloading_error_some_photos_and_videos_unavailable,
+                    )
+                    .map { resources.getString(it) }
+            val loadingDialogTitle =
+                resources.getString(R.string.photopicker_preloading_dialog_title)
+
+            initialMediaPreparer(CompletableDeferred())
+
+            selection.get().addAll(DATA)
+            advanceTimeBy(100)
+
+            mediaToPrepare.emit(selection.get().snapshot())
+            composeTestRule.waitForIdle()
+            advanceTimeBy(500)
+            composeTestRule.waitForIdle()
+
+            // Verify that the loading dialog is still displayed while awaiting activity finish
+            composeTestRule.onNode(hasText(loadingDialogTitle)).assertIsDisplayed()
+
+            // Verify that none of the error dialogs are displayed
+            errorDialogTitles.forEach { title ->
+                composeTestRule.onNode(hasText(title)).assertIsNotDisplayed()
+            }
         }
 
     private fun initialMediaPreparer(prepareDeferred: CompletableDeferred<PrepareMediaResult>) {
