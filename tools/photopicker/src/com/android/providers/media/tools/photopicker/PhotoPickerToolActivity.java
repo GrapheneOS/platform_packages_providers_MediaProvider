@@ -46,6 +46,7 @@ import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo;
 import android.widget.photopicker.EmbeddedPhotoPickerProvider;
 import android.widget.photopicker.EmbeddedPhotoPickerProviderFactory;
 import android.widget.photopicker.EmbeddedPhotoPickerSession;
+import android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams;
 import android.widget.photopicker.PhotoPickerUiCustomizationParams;
 
 import androidx.annotation.NonNull;
@@ -89,6 +90,7 @@ public class PhotoPickerToolActivity extends Activity {
     private CheckBox mEmbeddedPhotoPickerCheckBox;
     private CheckBox mEmbeddedPhotoPickerScrollCollapsedModeCheckBox;
     private CheckBox mEmbeddedPhotoPickerExpandedCheckBox;
+    private CheckBox mEmbeddedPhotoPickerDisableSelectionBarCheckBox;
 
     private CheckBox mOrderedSelectionCheckBox;
 
@@ -142,6 +144,8 @@ public class PhotoPickerToolActivity extends Activity {
         mEmbeddedPhotoPickerScrollCollapsedModeCheckBox =
                 findViewById(R.id.cbx_embedded_photopicker_scroll);
         mEmbeddedPhotoPickerExpandedCheckBox = findViewById(R.id.cbx_embedded_photopicker_expanded);
+        mEmbeddedPhotoPickerDisableSelectionBarCheckBox =
+                findViewById(R.id.cbx_embedded_photopicker_disable_selection_bar);
         mEmbeddedThemeNightModeCheckBox = findViewById(R.id.cbx_set_theme_night_mode);
         mHighlightParamsCheckBox = findViewById(R.id.cbx_set_hsr_params);
         mHighlightSearchCheckBox = findViewById(R.id.cbx_search_highlight);
@@ -209,6 +213,7 @@ public class PhotoPickerToolActivity extends Activity {
         mEmbeddedPhotoPickerCheckBox.setVisibility(View.VISIBLE);
         mEmbeddedPhotoPickerScrollCollapsedModeCheckBox.setVisibility(View.VISIBLE);
         mEmbeddedPhotoPickerExpandedCheckBox.setVisibility(View.VISIBLE);
+        mEmbeddedPhotoPickerDisableSelectionBarCheckBox.setVisibility(View.VISIBLE);
 
         // Prepare Bottom Sheet
         View bottomSheet = findViewById(R.id.bottomSheet);
@@ -637,8 +642,8 @@ public class PhotoPickerToolActivity extends Activity {
             }
         }
 
-        embeddedPhotoPickerFeatureInfoBuilder.setUiCustomizationParams(
-                buildUiCustomizationParams());
+        embeddedPhotoPickerFeatureInfoBuilder.setEmbeddedUiCustomizationParams(
+                buildEmbeddedUiCustomizationParams());
 
         if (mPickerLaunchTabCheckBox.isChecked()) {
             int launchTab;
@@ -800,6 +805,30 @@ public class PhotoPickerToolActivity extends Activity {
             builder.setAspectRatio(PhotoPickerUiCustomizationParams.ASPECT_RATIO_SQUARE_1_1);
         } else if (mAspectRatioPortraitButton.isChecked()) {
             builder.setAspectRatio(PhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16);
+        }
+        return builder.build();
+    }
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @Nullable
+    private EmbeddedPhotoPickerUiCustomizationParams buildEmbeddedUiCustomizationParams() {
+        if (!mAspectRatioCheckBox.isChecked()
+                && !mEmbeddedPhotoPickerDisableSelectionBarCheckBox.isChecked()) {
+            return null;
+        }
+        EmbeddedPhotoPickerUiCustomizationParams.Builder builder =
+                new EmbeddedPhotoPickerUiCustomizationParams.Builder();
+        if (mAspectRatioCheckBox.isChecked()) {
+            if (mAspectRatioSquareButton.isChecked()) {
+                builder.setAspectRatio(
+                        EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_SQUARE_1_1);
+            } else if (mAspectRatioPortraitButton.isChecked()) {
+                builder.setAspectRatio(
+                        EmbeddedPhotoPickerUiCustomizationParams.ASPECT_RATIO_PORTRAIT_9_16);
+            }
+        }
+        if (mEmbeddedPhotoPickerDisableSelectionBarCheckBox.isChecked()) {
+            builder.setSelectionBarVisibleInExpandedMode(false);
         }
         return builder.build();
     }

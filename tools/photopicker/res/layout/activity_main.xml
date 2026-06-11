@@ -112,6 +112,13 @@
                 android:textSize="16sp"
                 android:visibility="gone"/>
             <CheckBox
+                android:id="@+id/cbx_embedded_photopicker_disable_selection_bar"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="DISABLE EMBEDDED SELECTION BAR"
+                android:textSize="16sp"
+                android:visibility="gone"/>
+            <CheckBox
                 android:id="@+id/cbx_embedded_photopicker_expanded"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
