@@ -263,6 +263,7 @@ android_test {
         "android-support-test",
         "mockito-target-minus-junit4",
         "platform-compat-test-rules",
+        "statslog-mediaprovider",
     ] + select(release_flag("RELEASE_MEDIA3_MIGRATION_FOR_MEDIAPROVIDER"), {
         true: [
             "androidx.media3.media3-ui",

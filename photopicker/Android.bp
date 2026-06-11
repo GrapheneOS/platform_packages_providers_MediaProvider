@@ -8,7 +8,6 @@ android_library {
     manifest: "AndroidManifest.xml",
     srcs: [
         "src/**/*.kt",
-        ":statslog-mediaprovider-java-gen",
     ],
     resource_dirs: ["res"],
     sdk_version: "module_current",
@@ -69,6 +68,7 @@ android_library {
         "modules-utils-build",
         "androidx.media3.media3-common",
         "androidx.media3.media3-inspector",
+        "statslog-mediaprovider",
     ],
     apex_available: [
         "//apex_available:platform",
