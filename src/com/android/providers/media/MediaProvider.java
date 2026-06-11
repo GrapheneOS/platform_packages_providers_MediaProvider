@@ -4352,6 +4352,11 @@ public class MediaProvider extends ContentProvider {
                 case AUDIO_PLAYLISTS_ID_MEMBERS_ID:
                 case AUDIO_ARTISTS_ID:
                 case AUDIO_ALBUMS_ID:
+                case AUDIO_GENRES_ALL_MEMBERS:
+                case AUDIO_GENRES_ID_MEMBERS:
+                case AUDIO_PLAYLISTS_ID_MEMBERS:
+                case AUDIO_ARTISTS_ID_ALBUMS:
+                case AUDIO_MEDIA_ID_GENRES:
                     return PackageManager.PERMISSION_DENIED;
                 default:
                     // continue below
