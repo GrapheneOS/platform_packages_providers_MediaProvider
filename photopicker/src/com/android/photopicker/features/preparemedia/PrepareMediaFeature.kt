@@ -58,8 +58,7 @@ class PrepareMediaFeature : PhotopickerUiFeature {
                     return false
                 }
 
-                val pickerTranscodingEnabled =
-                    flags.PICKER_TRANSCODING_ENABLED && callingPackageMediaCapabilities != null
+                val pickerTranscodingEnabled = callingPackageMediaCapabilities != null
                 return pickerTranscodingEnabled || CloudMediaFeature.isEnabled(this)
             }
         }

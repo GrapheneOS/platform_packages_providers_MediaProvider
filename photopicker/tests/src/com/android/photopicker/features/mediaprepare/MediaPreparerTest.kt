@@ -26,9 +26,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.UserManager
-import android.platform.test.annotations.RequiresFlagsEnabled
-import android.platform.test.flag.junit.CheckFlagsRule
-import android.platform.test.flag.junit.DeviceFlagsValueProvider
 import android.provider.MediaStore
 import android.test.mock.MockContentResolver
 import androidx.activity.viewModels
@@ -78,7 +75,6 @@ import com.android.photopicker.tests.HiltTestActivity
 import com.android.photopicker.util.test.MockContentProviderWrapper
 import com.android.photopicker.util.test.nonNullableAny
 import com.android.photopicker.util.test.whenever
-import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertWithMessage
 import dagger.Lazy
 import dagger.Module
@@ -125,8 +121,6 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
     @get:Rule(order = 1)
     val composeTestRule = createAndroidComposeRule(activityClass = HiltTestActivity::class.java)
     @get:Rule(order = 2) val glideRule = GlideTestRule()
-    @get:Rule(order = 3)
-    val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     /* Setup dependencies for the UninstallModules for the test class. */
     @Module @InstallIn(SingletonComponent::class) class TestModule : PhotopickerTestModule()
@@ -525,7 +519,6 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
         }
 
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PHOTOPICKER_TRANSCODING)
     @Test
     fun testMediaPreparerTranscodeMedia() =
         testScope.runTest {
@@ -562,7 +555,6 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
         }
 
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
-    @RequiresFlagsEnabled(Flags.FLAG_ENABLE_PHOTOPICKER_TRANSCODING)
     @Test
     fun testMediaPreparerTranscodeMedia_notTranscodeOverDurationLimitVideos() =
         testScope.runTest {
