@@ -770,8 +770,10 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     // Wait for the long press to register to enable drag-to-select
                     advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
                     dragInIncrements(
-                        // Drag across 3 items in the grid.
-                        totalOffset = getBoundsInRoot().right.toPx() * 3,
+                        // Drag by 2 item widths to select 3 items in the grid.
+                        // Using a multiplier of 2 prevents overshooting into the 4th item on
+                        // tablets.
+                        totalOffset = getBoundsInRoot().right.toPx() * 2,
                         vertical = false,
                     )
                     // Wait for the scroll to finish.
@@ -874,8 +876,10 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     // Wait for the long press to register to enable drag-to-select
                     advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
                     dragInIncrements(
-                        // Drag across 3 items in the grid.
-                        totalOffset = getBoundsInRoot().right.toPx() * 3,
+                        // Drag by 2 item widths to select 3 items in the grid.
+                        // Using a multiplier of 2 prevents overshooting into the 4th item on
+                        // tablets.
+                        totalOffset = getBoundsInRoot().right.toPx() * 2,
                         vertical = false,
                     )
                     // Wait for the scroll to finish.
