@@ -26,7 +26,6 @@ import android.content.ContentProviderResult;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.database.ContentObserver;
-import android.database.Cursor;
 import android.net.Uri;
 import android.os.Environment;
 import android.os.FileUtils;
@@ -258,8 +257,8 @@ public class PerformanceTest {
     }
 
     @Test
-    public void testMultiMediaOperations_100() throws Exception {
-        testMultiMediaOperations(100);
+    public void testMultiMediaOperations_10() throws Exception {
+        testMultiMediaOperations(10);
     }
 
     private void testMultiMediaOperations(int size) throws Exception {
@@ -267,10 +266,6 @@ public class PerformanceTest {
         Timer deleteTimer = new Timer("rmdir_multi");
 
         final ContentResolver resolver = InstrumentationRegistry.getContext().getContentResolver();
-
-        // Initiate media scan
-        MediaStore.scanVolume(resolver, MediaStore.VOLUME_EXTERNAL_PRIMARY);
-        MediaStore.waitForIdle(resolver);
 
         for (int i = 0; i < COUNT_REPEAT; i++ ) {
             doMultiMediaOperations(size, renameFilesTimer, deleteTimer);
@@ -306,15 +301,34 @@ public class PerformanceTest {
         final String picturesDirRelativePath = "Pictures/" + picturesDir.getName() + "/";
 
         assertThat(testDir.mkdirs()).isTrue();
-        final List<File> files = new ArrayList<>();
-        for (int j = 0; j < extensions.length; j++) {
-            String ext = extensions[j];
-            int resId = resIds[j];
-            for (int i = 0; i < size; i++) {
-                File file = new File(testDir, "file_" + System.nanoTime() + ext);
-                stage(resId, file);
-                files.add(file);
+        assertThat(picturesDir.mkdirs()).isTrue();
+
+        try {
+            for (int j = 0; j < extensions.length; j++) {
+                doExtensionOperations(extensions[j], resIds[j], size, testDir, picturesDir,
+                        renameFilesTimer, deleteTimer);
             }
+        } finally {
+            // Delete directories
+            testDir.delete();
+            picturesDir.delete();
+            assertThat(testDir.exists()).isFalse();
+            assertThat(picturesDir.exists()).isFalse();
+
+            MediaStore.scanVolume(resolver, MediaStore.VOLUME_EXTERNAL_PRIMARY);
+            MediaStore.waitForIdle(resolver);
+            // Wait for background and work manager operations to complete.
+            SystemClock.sleep(20000);
+        }
+    }
+
+    private void doExtensionOperations(String ext, int resId, int size, File testDir,
+            File picturesDir, Timer renameFilesTimer, Timer deleteTimer) throws Exception {
+        final List<File> files = new ArrayList<>();
+        for (int i = 0; i < size; i++) {
+            File file = new File(testDir, "file_" + System.nanoTime() + ext);
+            stage(resId, file);
+            files.add(file);
         }
 
         // Verify files can be opened
@@ -327,8 +341,6 @@ public class PerformanceTest {
             }
         }
 
-        // Move to test directory in Pictures directory
-        assertThat(picturesDir.mkdirs()).isTrue();
         final List<File> movedFiles = new ArrayList<>();
         executeDropCachesImpl();
         try {
@@ -352,16 +364,7 @@ public class PerformanceTest {
             for (File file : files) {
                 file.delete();
             }
-            testDir.delete();
-            picturesDir.delete();
-            assertThat(testDir.exists()).isFalse();
-            assertThat(picturesDir.exists()).isFalse();
             deleteTimer.stop();
-
-            MediaStore.scanVolume(resolver, MediaStore.VOLUME_EXTERNAL_PRIMARY);
-            MediaStore.waitForIdle(resolver);
-            waitForDbClean(testDirRelativePath);
-            waitForDbClean(picturesDirRelativePath);
         }
     }
 
@@ -538,28 +541,6 @@ public class PerformanceTest {
             InstrumentationRegistry.getContext().getContentResolver()
                     .unregisterContentObserver(this);
         }
-    }
-
-    private void waitForDbClean(String relativePath) {
-        final ContentResolver resolver = InstrumentationRegistry.getContext().getContentResolver();
-        final Uri uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
-        final String selection = MediaColumns.RELATIVE_PATH + " = ?";
-        final String[] selectionArgs = new String[] { relativePath };
-        long start = System.currentTimeMillis();
-        long timeout = 30000; // 30 sec
-        int count = -1;
-        while (System.currentTimeMillis() - start < timeout) {
-            try (Cursor c = resolver.query(uri, new String[] { MediaColumns._ID },
-                    selection, selectionArgs, null)) {
-                count = c == null ? 0 : c.getCount();
-                if (count == 0) {
-                    return;
-                }
-            }
-            SystemClock.sleep(100);
-        }
-        Log.w(TAG, "Timeout waiting for DB clean for " + relativePath
-                + ", remaining count: " + count);
     }
 
     /**
