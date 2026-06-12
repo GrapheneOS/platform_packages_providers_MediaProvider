@@ -1323,7 +1323,6 @@ public final class CloudMediaProviderContract {
      * @see MediaCategoryColumns#MEDIA_CATEGORY_TYPE
      * Type: STRING
      */
-    /* TODO: b/415912822 add mention of the category type in the calling apis */
     @FlaggedApi(Flags.FLAG_CLOUD_PROVIDER_ALBUMS_AS_CATEGORY_API)
     public static final String MEDIA_CATEGORY_TYPE_USER_ALBUMS =
             "com.android.providers.media.MEDIA_CATEGORY_TYPE_USER_ALBUMS";

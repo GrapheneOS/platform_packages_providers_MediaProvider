@@ -26,6 +26,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.UserManager
+import android.platform.test.annotations.DisableFlags
+import android.platform.test.annotations.EnableFlags
+import android.platform.test.flag.junit.SetFlagsRule
 import android.provider.CloudMediaProvider.CloudMediaSurfaceStateChangedCallback.PLAYBACK_STATE_ERROR_PERMANENT_FAILURE
 import android.provider.CloudMediaProvider.CloudMediaSurfaceStateChangedCallback.PLAYBACK_STATE_ERROR_RETRIABLE_FAILURE
 import android.provider.CloudMediaProvider.CloudMediaSurfaceStateChangedCallback.PLAYBACK_STATE_PAUSED
@@ -107,6 +110,7 @@ import com.android.photopicker.util.test.capture
 import com.android.photopicker.util.test.mockSystemService
 import com.android.photopicker.util.test.nonNullableEq
 import com.android.photopicker.util.test.whenever
+import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertWithMessage
 import dagger.Lazy
 import dagger.Module
@@ -162,6 +166,7 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
     @get:Rule(order = 1)
     val composeTestRule = createAndroidComposeRule(activityClass = HiltTestActivity::class.java)
     @get:Rule(order = 2) val glideRule = GlideTestRule()
+    @get:Rule(order = 3) var setFlagsRule = SetFlagsRule()
 
     /* Setup dependencies for the UninstallModules for the test class. */
     @Module @InstallIn(SingletonComponent::class) class TestModule : PhotopickerTestModule()
@@ -722,7 +727,86 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    fun testPreviewDisabledItemShowsSnackbarInSingleSelect() =
+    @EnableFlags(Flags.FLAG_ENABLE_SELECTION_PARAMS_FOLLOW_UPS)
+    fun testPreviewDisabledItemShowsSnackbarInSingleSelect_withFollowUps() =
+        testScope.runTest {
+            val maxFileSize = SIZE_100KB
+            val selectionParams =
+                PhotoPickerSelectionParams.Builder().setMaxMediaItemSizeInBytes(maxFileSize).build()
+
+            val mediaWithDisabledReason =
+                createImage(
+                    mediaId = "1",
+                    pickerId = 1L,
+                    selectionParams = selectionParams,
+                    sizeInBytes = maxFileSize * 2,
+                )
+
+            val intent =
+                Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                    putExtra(MediaStore.EXTRA_PICK_IMAGES_SELECTION_PARAMS, selectionParams)
+                }
+            configurationManager.get().setIntent(intent)
+            configurationManager.get().setCaller("com.android.test", 123, TEST_APP_LABEL)
+
+            composeTestRule.setContent {
+                // Set an explicit size to prevent errors in glide being unable to measure
+                Column(modifier = Modifier.defaultMinSize(minHeight = 100.dp, minWidth = 100.dp)) {
+                    callPhotopickerMain(
+                        featureManager = featureManager,
+                        selection = selection,
+                        events = events,
+                    )
+                }
+            }
+
+            val initialRoute = navController.currentBackStackEntry?.destination?.route
+            assertWithMessage("initial route was null").that(initialRoute).isNotNull()
+
+            // Navigate on the UI thread
+            composeTestRule.runOnUiThread({
+                navController.navigateToPreviewMedia(mediaWithDisabledReason)
+            })
+
+            val resources = getTestableContext().resources
+            val buttonLabel = resources.getString(R.string.photopicker_select_current_button_label)
+
+            // Wait until the previewed media item is visible and in focus
+            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                advanceTimeBy(100)
+                composeTestRule
+                    .onAllNodes(hasContentDescription("taken on", substring = true) and isFocused())
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+
+            composeTestRule
+                .onNode(hasText(buttonLabel))
+                .assertIsDisplayed()
+                .assert(hasClickAction())
+                .performClick()
+
+            composeTestRule.waitForIdle()
+
+            // Assert selection is not updated
+            advanceTimeBy(100)
+            assertWithMessage("Expected selection snapshot to be empty")
+                .that(selection.snapshot())
+                .isEmpty()
+
+            // Verify snackbar message
+            val expectedMessage =
+                resources.getString(
+                    R.string.photopicker_selection_max_media_item_size_error_kb_with_app_icon,
+                    maxFileSize / 1024,
+                )
+
+            assertSnackbarIsShown(expectedMessage, composeTestRule)
+        }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENABLE_SELECTION_PARAMS_FOLLOW_UPS)
+    fun testPreviewDisabledItemShowsSnackbarInSingleSelect_withoutFollowUps() =
         testScope.runTest {
             val maxFileSize = SIZE_100KB
             val selectionParams =
@@ -800,7 +884,88 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    fun testPreviewItemExceedingBatchSizeLimitShowsSnackbarInSingleSelect() =
+    @EnableFlags(Flags.FLAG_ENABLE_SELECTION_PARAMS_FOLLOW_UPS)
+    fun testPreviewItemExceedingBatchSizeLimitShowsSnackbarInSingleSelect_withFollowUps() =
+        testScope.runTest {
+            val batchSizeLimit = SIZE_100KB
+            val selectionParams =
+                PhotoPickerSelectionParams.Builder()
+                    .setMaxSelectionBatchSizeInBytes(batchSizeLimit)
+                    .build()
+
+            val mediaWithDisabledReason =
+                createImage(
+                    mediaId = "1",
+                    pickerId = 1L,
+                    selectionParams = selectionParams,
+                    sizeInBytes = batchSizeLimit * 2,
+                )
+
+            val intent =
+                Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                    putExtra(MediaStore.EXTRA_PICK_IMAGES_SELECTION_PARAMS, selectionParams)
+                }
+            configurationManager.get().setIntent(intent)
+            configurationManager.get().setCaller("com.android.test", 123, TEST_APP_LABEL)
+
+            composeTestRule.setContent {
+                // Set an explicit size to prevent errors in glide being unable to measure
+                Column(modifier = Modifier.defaultMinSize(minHeight = 100.dp, minWidth = 100.dp)) {
+                    callPhotopickerMain(
+                        featureManager = featureManager,
+                        selection = selection,
+                        events = events,
+                    )
+                }
+            }
+
+            val initialRoute = navController.currentBackStackEntry?.destination?.route
+            assertWithMessage("initial route was null").that(initialRoute).isNotNull()
+
+            // Navigate on the UI thread
+            composeTestRule.runOnUiThread({
+                navController.navigateToPreviewMedia(mediaWithDisabledReason)
+            })
+
+            val resources = getTestableContext().resources
+            val buttonLabel = resources.getString(R.string.photopicker_select_current_button_label)
+
+            // Wait until the previewed media item is visible and in focus
+            composeTestRule.waitUntil(timeoutMillis = 5_000) {
+                advanceTimeBy(100)
+                composeTestRule
+                    .onAllNodes(hasContentDescription("taken on", substring = true) and isFocused())
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
+
+            composeTestRule
+                .onNode(hasText(buttonLabel))
+                .assertIsDisplayed()
+                .assert(hasClickAction())
+                .performClick()
+
+            composeTestRule.waitForIdle()
+
+            // Assert selection is not updated
+            advanceTimeBy(100)
+            assertWithMessage("Expected selection snapshot to be empty")
+                .that(selection.snapshot())
+                .isEmpty()
+
+            // Verify snackbar message
+            val expectedMessage =
+                resources.getString(
+                    R.string.photopicker_selection_max_selection_batch_size_error_kb_with_app_icon,
+                    batchSizeLimit / 1024,
+                )
+
+            assertSnackbarIsShown(expectedMessage, composeTestRule)
+        }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENABLE_SELECTION_PARAMS_FOLLOW_UPS)
+    fun testPreviewItemExceedingBatchSizeLimitShowsSnackbarInSingleSelect_withoutFollowUps() =
         testScope.runTest {
             val batchSizeLimit = SIZE_100KB
             val selectionParams =

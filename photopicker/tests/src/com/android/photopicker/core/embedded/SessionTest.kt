@@ -227,6 +227,7 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
     // closed at the end of each test to prevent any existing UI activity from leaking into the next
     // test. Hold a reference to it in the test class and try to call close in the @After block.
     private var session: Session? = null
+    private var isSessionClosedCallbackCalled = false
 
     /**
      * This is the method test cases should use to acquire a Session. This ensures the [Session]
@@ -254,6 +255,7 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
                 clientCallback = mockClient,
                 grantUriPermission = { _, uri -> mockTextContextWrapper.grantUriPermission(uri) },
                 revokeUriPermission = { _, uri -> mockTextContextWrapper.revokeUriPermission(uri) },
+                onSessionClosed = { isSessionClosedCallbackCalled = true },
             )
         session = newSession
         return newSession
@@ -337,6 +339,7 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
         }
         setupTestForUserMonitor(mockContext, mockUserManager, contentResolver, mockPackageManager)
         mockSystemService(mockContext, ConnectivityManager::class.java) { mockConnectivityManager }
+        isSessionClosedCallbackCalled = false
     }
 
     @After()
@@ -491,6 +494,7 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
                     clientCallback = mockClient,
                     grantUriPermission = { _, _ -> EmbeddedService.GrantResult.SUCCESS },
                     revokeUriPermission = { _, _ -> EmbeddedService.GrantResult.SUCCESS },
+                    onSessionClosed = {},
                 )
             }
             advanceTimeBy(100)
@@ -508,6 +512,21 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
             assertWithMessage("Expected state to be DESTROYED")
                 .that(sessionLifecycle.lifecycle.currentState)
                 .isEqualTo(Lifecycle.State.DESTROYED)
+        }
+
+    @Test
+    fun testSessionClose_callsOnSessionClosedCallback() =
+        testScope.runTest {
+            val component = embeddedServiceComponentBuilder.build()
+            val session = getSessionUnderTest(component)
+            advanceTimeBy(100)
+
+            assertThat(isSessionClosedCallbackCalled).isFalse()
+
+            session.close()
+            advanceTimeBy(100)
+
+            assertThat(isSessionClosedCallbackCalled).isTrue()
         }
 
     @Test

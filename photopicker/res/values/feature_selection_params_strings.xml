@@ -51,4 +51,37 @@
 
     <!-- A generic term to replace app name if callingPackageLabel can't be determined at runtime. -->
     <string name="photopicker_selection_param_generic_app_label" translation_description="A generic identifier of an application that is used in place of the name of the app if one is not defined or can not be fetched.">This app</string>
+
+    <!-- Error message shown when a media item is too large (KB) (with app icon) [CHAR LIMIT=80] -->
+    <string name="photopicker_selection_max_media_item_size_error_kb_with_app_icon" translation_description="Error message shown when the user tries to select a file that is larger than the maximum allowed size. %1$s is the maximum size in KB.">Photos and videos must be smaller than <xliff:g id="size" example="10">%1$s</xliff:g> KB</string>
+
+    <!-- Error message shown when a media item is too large (MB) (with app icon) [CHAR LIMIT=80] -->
+    <string name="photopicker_selection_max_media_item_size_error_mb_with_app_icon" translation_description="Error message shown when the user tries to select a file that is larger than the maximum allowed size. %1$s is the maximum size in MB.">Photos and videos must be smaller than <xliff:g id="size" example="10">%1$s</xliff:g> MB</string>
+
+    <!-- Error message shown when a media item is too large (GB) (with app icon) [CHAR LIMIT=80] -->
+    <string name="photopicker_selection_max_media_item_size_error_gb_with_app_icon" translation_description="Error message shown when the user tries to select a file that is larger than the maximum allowed size. %1$s is the maximum size in GB.">Photos and videos must be smaller than <xliff:g id="size" example="10">%1$s</xliff:g> GB</string>
+
+    <!-- Error message shown when a video is too long (with app icon) [CHAR LIMIT=80] -->
+    <string name="photopicker_selection_max_video_duration_error_with_app_icon" translation_description="Error message shown when the user tries to select a video that is longer than the maximum allowed duration. %1$s is the maximum duration in seconds.">Videos must be shorter than <xliff:g id="duration" example="60">%1$s</xliff:g> seconds</string>
+
+    <!-- Error message shown when a video is too short (with app icon) [CHAR LIMIT=80] -->
+    <string name="photopicker_selection_min_video_duration_error_with_app_icon" translation_description="Error message shown when the user tries to select a video that is shorter than the minimum allowed duration. %1$s is the minimum duration in seconds.">Videos must be longer than <xliff:g id="duration" example="5">%1$s</xliff:g> seconds</string>
+
+    <!-- Error message shown when a media item resolution is too high (with app icon) [CHAR LIMIT=80] -->
+    <string name="photopicker_selection_max_media_item_resolution_error_with_app_icon" translation_description="Error message shown when the user tries to select a file that has a resolution higher than the maximum allowed resolution.">Photos and videos must have a lower resolution</string>
+
+    <!-- Error message shown when a media item resolution is too low (with app icon) [CHAR LIMIT=80] -->
+    <string name="photopicker_selection_min_media_item_resolution_error_with_app_icon" translation_description="Error message shown when the user tries to select a file that has a resolution lower than the minimum allowed resolution.">Photos and videos must have a higher resolution</string>
+
+    <!-- Error message shown when the mime type is not supported (with app icon) [CHAR LIMIT=80] -->
+    <string name="photopicker_selection_unsupported_mime_type_error_with_app_icon" translation_description="Error message shown when the user tries to select a file with a mime type that is not supported by the calling app.">File type isn’t supported</string>
+
+    <!-- Error message shown when the total selection size exceeds the limit (KB) (with app icon) [CHAR LIMIT=80] -->
+    <string name="photopicker_selection_max_selection_batch_size_error_kb_with_app_icon" translation_description="Error message shown when the collective size of selected media items exceeds the maximum allowed batch size. %1$s is the maximum batch size in KB.">Total file size must be smaller than <xliff:g id="size" example="100">%1$s</xliff:g> KB</string>
+
+    <!-- Error message shown when the total selection size exceeds the limit (MB) (with app icon) [CHAR LIMIT=80] -->
+    <string name="photopicker_selection_max_selection_batch_size_error_mb_with_app_icon" translation_description="Error message shown when the collective size of selected media items exceeds the maximum allowed batch size. %1$s is the maximum batch size in MB.">Total file size must be smaller than <xliff:g id="size" example="100">%1$s</xliff:g> MB</string>
+
+    <!-- Error message shown when the total selection size exceeds the limit (GB) (with app icon) [CHAR LIMIT=80] -->
+    <string name="photopicker_selection_max_selection_batch_size_error_gb_with_app_icon" translation_description="Error message shown when the collective size of selected media items exceeds the maximum allowed batch size. %1$s is the maximum batch size in GB.">Total file size must be smaller than <xliff:g id="size" example="100">%1$s</xliff:g> GB</string>
 </resources>

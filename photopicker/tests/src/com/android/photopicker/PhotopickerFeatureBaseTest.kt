@@ -221,8 +221,11 @@ abstract class PhotopickerFeatureBaseTest {
         composeTestRule: ComposeContentTestRule,
     ) {
         composeTestRule.waitUntil(timeoutMillis = 5000) {
-            composeTestRule.onAllNodes(hasText(expectedMessage)).fetchSemanticsNodes().size == 1
+            composeTestRule
+                .onAllNodes(hasText(expectedMessage), useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .size == 1
         }
-        composeTestRule.onNode(hasText(expectedMessage)).assertIsDisplayed()
+        composeTestRule.onNode(hasText(expectedMessage), useUnmergedTree = true).assertIsDisplayed()
     }
 }

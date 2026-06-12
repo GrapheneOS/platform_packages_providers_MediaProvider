@@ -21,6 +21,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.io.BufferedInputStream;
 import java.io.EOFException;
 import java.io.File;
 import java.io.FileInputStream;
@@ -125,7 +126,7 @@ public final class GainmapUtils {
         }
 
         // Stage 2: Binary Scan for ISO 21496-1 (APP2) AND Extended XMP (APP1)
-        try (InputStream inputStream = new FileInputStream(file)) {
+        try (InputStream inputStream = new BufferedInputStream(new FileInputStream(file))) {
             if (inputStream.read() != MARKER_PREFIX || inputStream.read() != MARKER_SOI) {
                 Log.d(TAG, "JPEG Check Failed: Missing valid SOI header.");
                 return false;
@@ -214,7 +215,7 @@ public final class GainmapUtils {
     }
 
     private static boolean hasPngGainmap(@NonNull File file) throws IOException {
-        try (InputStream inputStream = new FileInputStream(file)) {
+        try (InputStream inputStream = new BufferedInputStream(new FileInputStream(file))) {
             byte[] signature = new byte[8];
             readFully(inputStream, signature);
             if (!Arrays.equals(signature, PNG_SIGNATURE)) {
