@@ -1338,7 +1338,13 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
                 + "file_id INTEGER PRIMARY KEY, " + "media_type INTEGER, "
                 + "generation_modified INTEGER, " + "is_media_label_processed INTEGER DEFAULT 0, "
                 + "is_location_label_processed INTEGER DEFAULT 0, "
-                + "is_metadata_label_processed INTEGER DEFAULT 0" + ")");
+                + "is_metadata_label_processed INTEGER DEFAULT 0, "
+                + "is_media_embedding_processed INTEGER DEFAULT 0" + ")");
+    }
+
+    private static void updateAddMediaEmbeddingProcessedColumn(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE media_processing_status "
+                + "ADD COLUMN is_media_embedding_processed INTEGER DEFAULT 0;");
     }
 
     /**
@@ -2226,7 +2232,7 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
     static final int VERSION_U = 1409;
     static final int VERSION_V = 1506;
     static final int VERSION_B = 1604;
-    static final int VERSION_C = 1702;
+    static final int VERSION_C = 1703;
     public static final int VERSION_LATEST = VERSION_C;
 
     /**
@@ -2489,7 +2495,9 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
             }
 
             if (fromVersion < 1604) {
-                createMediaProcessingStatusTable(db);
+                if (isExternal()) {
+                    createMediaProcessingStatusTable(db);
+                }
             }
 
             if (fromVersion < 1700) {
@@ -2502,6 +2510,12 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
 
             if (fromVersion < 1702) {
                 // Empty version bump to ensure triggers are recreated
+            }
+
+            if (fromVersion < 1703) {
+                if (isExternal() && fromVersion >= 1604) {
+                    updateAddMediaEmbeddingProcessedColumn(db);
+                }
             }
 
             // If this is the legacy database, it's not worth recomputing data
