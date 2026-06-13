@@ -21,7 +21,7 @@
     <string name="photopicker_location_not_included" msgid="1092307223034905627">"Локация қосылмады."</string>
     <string name="photopicker_location_enabled_description" msgid="1477258638440812978">"Локацияны бөлісу қосылды."</string>
     <string name="photopicker_location_disabled_description" msgid="8617624526962773044">"Локацияны бөлісу өшірілді."</string>
-    <string name="photopicker_location_consent_dialog_heading" msgid="4742218958010380922">"Геодеректі қосу керек пе?"</string>
+    <string name="photopicker_location_consent_dialog_heading" msgid="4742218958010380922">"Локация дерегін қосу керек пе?"</string>
     <string name="photopicker_location_consent_request_desc" msgid="7382841478433987706">"<xliff:g id="APP_NAME">%1$s</xliff:g> қолданбасы сіз таңдаған фотосуреттер мен бейнелерге қоса геодеректі сұрап жатыр."</string>
     <string name="photopicker_location_dont_include" msgid="6383376008723552388">"Қоспау"</string>
     <string name="photopicker_location_include" msgid="436001203396264693">"Локацияны қосу"</string>
