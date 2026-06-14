@@ -17,11 +17,9 @@
 package android.graphics.pdf.component;
 
 import android.annotation.ColorInt;
-import android.annotation.FlaggedApi;
 import android.annotation.NonNull;
 import android.graphics.Color;
 import android.graphics.RectF;
-import android.graphics.pdf.flags.Flags;
 import android.graphics.pdf.utils.Preconditions;
 
 import java.util.List;
@@ -32,7 +30,6 @@ import java.util.List;
  * <p>If the highlight color is not explicitly set using {@link #setColor(Color)},
  * the default color is yellow.</p>
  */
-@FlaggedApi(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
 public final class HighlightAnnotation extends PdfAnnotation {
     @NonNull private List<RectF> mBoundsList;
     private @ColorInt int mColor;
