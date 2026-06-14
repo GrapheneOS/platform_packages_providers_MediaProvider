@@ -18,7 +18,6 @@ package com.android.providers.media.backupandrestore;
 
 import static com.android.providers.media.backupandrestore.BackupExecutor.getBackupFilePath;
 import static com.android.providers.media.backupandrestore.RestoreExecutor.getRestoredFilePath;
-import static com.android.providers.media.flags.Flags.enableBackupAndRestore;
 
 import android.annotation.NonNull;
 import android.content.Context;
@@ -264,10 +263,6 @@ public final class BackupAndRestoreUtils {
      */
     static boolean isBackupAndRestoreSupported(Context context) {
         if (!SdkLevel.isAtLeastB()) {
-            return false;
-        }
-
-        if (!enableBackupAndRestore() && !IS_BACKUP_AND_RESTORE_ENABLED) {
             return false;
         }
 
