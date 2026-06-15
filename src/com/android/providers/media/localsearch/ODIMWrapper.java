@@ -93,6 +93,9 @@ public class ODIMWrapper {
             + "Prioritize clarity in your description. The description should be "
             + "of 40 to 45 words.";
 
+    private static final Object sEmbeddingModelLock = new Object();
+    private static final Object sImageDescriptionModelLock = new Object();
+
     private static volatile Optional<EmbeddingModel> sEmbeddingModel = Optional.empty();
     private static volatile int sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_UNAVAILABLE;
 
@@ -123,27 +126,31 @@ public class ODIMWrapper {
             throw new UnsupportedOperationException("OnDeviceIntelligenceManager is not available");
         }
 
-        CompletableFuture<List<EmbeddingModel>> future = new CompletableFuture<>();
-        mIntelligenceManager.listEmbeddingModels(mExecutor,
-                new OutcomeReceiver<List<EmbeddingModel>, OnDeviceIntelligenceException>() {
-                    @Override
-                    public void onResult(List<EmbeddingModel> result) {
-                        future.complete(result);
-                    }
+        ListenableFuture<List<EmbeddingModel>> future = CallbackToFutureAdapter.getFuture(
+                completer -> {
+                    mIntelligenceManager.listEmbeddingModels(mExecutor,
+                            new OutcomeReceiver<List<EmbeddingModel>,
+                                    OnDeviceIntelligenceException>() {
+                                @Override
+                                public void onResult(List<EmbeddingModel> result) {
+                                    if (result == null || result.isEmpty()) {
+                                        completer.setException(new UnsupportedOperationException(
+                                                "Embedding models list is null or empty"));
+                                        return;
+                                    }
+                                    completer.set(result);
+                                }
 
-                    @Override
-                    public void onError(OnDeviceIntelligenceException error) {
-                        future.completeExceptionally(error);
-                    }
+                                @Override
+                                public void onError(OnDeviceIntelligenceException error) {
+                                    completer.setException(error);
+                                }
+                            });
+                    return "listEmbeddingModels";
                 });
 
         try {
-            List<EmbeddingModel> models = future.get(LIST_EMBEDDING_MODELS_TIMEOUT_SECONDS,
-                    TimeUnit.SECONDS);
-            if (models == null || models.isEmpty()) {
-                throw new UnsupportedOperationException("Embedding models list is null or empty");
-            }
-            return models;
+            return future.get(LIST_EMBEDDING_MODELS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
             Log.e(TAG, "listEmbeddingModels: Error getting embedding models", e);
             throw new IllegalStateException(e);
@@ -166,27 +173,30 @@ public class ODIMWrapper {
             throw new UnsupportedOperationException("OnDeviceIntelligenceManager is not available");
         }
 
-        CompletableFuture<EmbeddingModel> future = new CompletableFuture<>();
-        mIntelligenceManager.fetchEmbeddingModel(modelSignature, mExecutor,
-                new OutcomeReceiver<EmbeddingModel, OnDeviceIntelligenceException>() {
-                    @Override
-                    public void onResult(EmbeddingModel result) {
-                        future.complete(result);
-                    }
+        ListenableFuture<EmbeddingModel> future = CallbackToFutureAdapter.getFuture(completer -> {
+            mIntelligenceManager.fetchEmbeddingModel(modelSignature, mExecutor,
+                    new OutcomeReceiver<EmbeddingModel, OnDeviceIntelligenceException>() {
+                        @Override
+                        public void onResult(EmbeddingModel result) {
+                            if (result == null) {
+                                completer.setException(new UnsupportedOperationException(
+                                        "Embedding Model is null"));
+                                return;
+                            }
 
-                    @Override
-                    public void onError(@NonNull OnDeviceIntelligenceException error) {
-                        future.completeExceptionally(error);
-                    }
-                });
+                            completer.set(result);
+                        }
+
+                        @Override
+                        public void onError(@NonNull OnDeviceIntelligenceException error) {
+                            completer.setException(error);
+                        }
+                    });
+            return "fetchEmbeddingModel: " + modelSignature;
+        });
 
         try {
-            EmbeddingModel model = future.get(FETCH_EMBEDDING_MODEL_TIMEOUT_SECONDS,
-                    TimeUnit.SECONDS);
-            if (model == null) {
-                throw new UnsupportedOperationException("Embedding Model is null");
-            }
-            return model;
+            return future.get(FETCH_EMBEDDING_MODEL_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
             Log.e(TAG, "fetchEmbeddingModel: Error fetching embedding model", e);
             throw new IllegalStateException(e);
@@ -206,25 +216,30 @@ public class ODIMWrapper {
             throw new IllegalArgumentException("Embedding Model is null");
         }
 
-        CompletableFuture<Integer> future = new CompletableFuture<>();
-        model.getStatus(mExecutor, new OutcomeReceiver<Integer, OnDeviceIntelligenceException>() {
-            @Override
-            public void onResult(Integer result) {
-                future.complete(result);
-            }
+        ListenableFuture<Integer> future = CallbackToFutureAdapter.getFuture(completer -> {
+            model.getStatus(mExecutor,
+                    new OutcomeReceiver<Integer, OnDeviceIntelligenceException>() {
+                        @Override
+                        public void onResult(Integer result) {
+                            if (result == null) {
+                                completer.setException(new UnsupportedOperationException(
+                                        "Embedding Model status is null"));
+                                return;
+                            }
 
-            @Override
-            public void onError(@NonNull OnDeviceIntelligenceException error) {
-                future.completeExceptionally(error);
-            }
+                            completer.set(result);
+                        }
+
+                        @Override
+                        public void onError(@NonNull OnDeviceIntelligenceException error) {
+                            completer.setException(error);
+                        }
+                    });
+            return "getEmbeddingModelStatus: " + model.getModelSignature();
         });
 
         try {
-            Integer status = future.get(GET_MODEL_STATUS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
-            if (status == null) {
-                throw new UnsupportedOperationException("Embedding Model status is null");
-            }
-            return status;
+            return future.get(GET_MODEL_STATUS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
             Log.e(TAG, "getEmbeddingModelStatus: Error fetching model status", e);
             throw new IllegalStateException(e);
@@ -239,7 +254,7 @@ public class ODIMWrapper {
      * @return a {@link CompletableFuture} that resolves to {@code true} if the download was
      * successful, {@code false} otherwise.
      */
-    private CompletableFuture<Boolean> downloadEmbeddingModel(EmbeddingModel model,
+    private ListenableFuture<Boolean> downloadEmbeddingModel(EmbeddingModel model,
             CancellationSignal signal) {
         if (model == null) {
             throw new IllegalArgumentException("Embedding Model is null");
@@ -247,45 +262,49 @@ public class ODIMWrapper {
 
         long downloadStartTime = SystemClock.elapsedRealtime();
 
-        CompletableFuture<Boolean> future = new CompletableFuture<>();
+        return CallbackToFutureAdapter.getFuture(completer -> {
+            model.download(signal, mExecutor, new ModelDownloadCallback() {
+                @Override
+                public void onDownloadStarted(long bytesToDownload) {
+                    Log.d(TAG, "Download started for " + model.getModelSignature()
+                            + ", Total bytes to download: " + bytesToDownload);
+                }
 
-        model.download(signal, mExecutor, new ModelDownloadCallback() {
-            @Override
-            public void onDownloadStarted(long bytesToDownload) {
-                Log.d(TAG, "Download started for " + model.getModelSignature() + ", Total "
-                        + "bytes to download: " + bytesToDownload);
-            }
+                @Override
+                public void onDownloadProgress(long bytesDownloaded) {
+                    Log.d(TAG, "Download in progress for " + model.getModelSignature()
+                            + ", bytes downloaded: " + bytesDownloaded + " Time elapsed: "
+                            + (SystemClock.elapsedRealtime() - downloadStartTime) + "ms");
+                }
 
-            @Override
-            public void onDownloadProgress(long bytesDownloaded) {
-                Log.d(TAG, "Download in progress for " + model.getModelSignature()
-                        + ", bytes downloaded: " + bytesDownloaded + " Time elapsed: " + (
-                        SystemClock.elapsedRealtime() - downloadStartTime) + "ms");
-            }
+                @Override
+                public void onDownloadFailed(int failureStatus, @Nullable String errorMessage) {
+                    Log.d(TAG, "Download failed for " + model.getModelSignature()
+                            + ". Failure Status: " + failureStatus + " Error: " + errorMessage
+                            + " Time elapsed: "
+                            + (SystemClock.elapsedRealtime() - downloadStartTime) + "ms");
+                    completer.set(false);
+                }
 
-            @Override
-            public void onDownloadFailed(int failureStatus, @Nullable String errorMessage) {
-                Log.d(TAG, "Download failed for " + model.getModelSignature() + ". Error: "
-                        + errorMessage + " Time elapsed: " + (SystemClock.elapsedRealtime()
-                        - downloadStartTime) + "ms");
-                future.complete(false);
-            }
+                @Override
+                public void onDownloadCompleted() {
+                    Log.d(TAG, "Download completed for " + model.getModelSignature()
+                            + " Time elapsed: "
+                            + (SystemClock.elapsedRealtime() - downloadStartTime) + "ms");
+                    completer.set(true);
+                }
+            });
 
-            @Override
-            public void onDownloadCompleted() {
-                Log.d(TAG, "Download completed for " + model.getModelSignature() + " Time elapsed: "
-                        + (SystemClock.elapsedRealtime() - downloadStartTime) + "ms");
-                future.complete(true);
-            }
+            return "downloadEmbeddingModel: " + model.getModelSignature();
         });
-
-        return future;
     }
 
     /**
      * Synchronously generates embeddings for a list of media files identified by their Uris.
      *
      * @param uriToDescriptionMap a map of media URIs to their corresponding text descriptions.
+     * @param uriToErrorCodeMap   a map populated with error codes for URIs that fail embedding
+     *                            generation.
      * @param signal              a cancellation signal to stop the generation.
      * @return a map of media URIs to their generated list of {@link EmbeddingVector}s.
      * @throws IllegalArgumentException if model is null or the requests batch exceeds size limit.
@@ -295,7 +314,7 @@ public class ODIMWrapper {
     public Map<Uri, List<EmbeddingVector>> generateEmbeddingsForMedia(
             Map<Uri, List<String>> uriToDescriptionMap, Map<Uri, Integer> uriToErrorCodeMap,
             CancellationSignal signal) {
-        Optional<EmbeddingModel> model = getEmbeddingModel(signal);
+        Optional<EmbeddingModel> model = getEmbeddingModel(signal, /*isProcessingJob*/ true);
         if (model.isEmpty()) {
             return new HashMap<>();
         }
@@ -394,8 +413,10 @@ public class ODIMWrapper {
     /**
      * Synchronously generates embeddings for the provided text string.
      *
-     * @param text   the text to generate embeddings for.
-     * @param signal a cancellation signal to stop the generation.
+     * @param text            the text to generate embeddings for.
+     * @param signal          a cancellation signal to stop the generation.
+     * @param isProcessingJob whether the generation is invoked as part of a background processing
+     *                        job.
      * @return a list of generated {@link EmbeddingVector}s, or an empty list if input is empty.
      * @throws IllegalArgumentException if model is null.
      * @throws IllegalStateException    if there is an error generating the embeddings for search
@@ -403,8 +424,8 @@ public class ODIMWrapper {
      */
     @NonNull
     public List<androidx.appsearch.app.EmbeddingVector> generateEmbeddingForSearchText(
-            String text, CancellationSignal signal) {
-        Optional<EmbeddingModel> model = getEmbeddingModel(signal);
+            String text, CancellationSignal signal, boolean isProcessingJob) {
+        Optional<EmbeddingModel> model = getEmbeddingModel(signal, isProcessingJob);
         if (model.isEmpty()) {
             return new ArrayList<>();
         }
@@ -592,8 +613,10 @@ public class ODIMWrapper {
      * Synchronously generates image descriptions for a list of media files identified by their
      * URIs.
      *
-     * @param uris   a list of URIs to generate image descriptions for.
-     * @param signal a cancellation signal to stop the generation.
+     * @param uris              a list of URIs to generate image descriptions for.
+     * @param uriToErrorCodeMap a map populated with error codes for URIs that fail image
+     *                          description generation.
+     * @param signal            a cancellation signal to stop the generation.
      * @return a map of URIs to their generated list of image descriptions.
      */
     @NonNull
@@ -713,33 +736,41 @@ public class ODIMWrapper {
      * {@link #downloadEmbeddingModel(EmbeddingModel, CancellationSignal)}.
      * The cache and status are updated asynchronously upon completion.</li>
      *
-     * @param signal a cancellation signal to stop the download if it's initiated.
+     * @param signal          a cancellation signal to stop the download if it's initiated.
+     * @param isProcessingJob whether the request originates from a background processing job.
      * @return the {@link EmbeddingModel} if it's currently available.
      * @throws IllegalStateException if SDK version is not supported, download is in progress,
      *                               failed to download or if model is not available.
      */
     @NonNull
-    public Optional<EmbeddingModel> getEmbeddingModel(CancellationSignal signal) {
+    public Optional<EmbeddingModel> getEmbeddingModel(CancellationSignal signal,
+            boolean isProcessingJob) {
         if (sEmbeddingModel.isPresent()
                 && sEmbeddingModelStatus == EmbeddingModel.MODEL_STATUS_AVAILABLE) {
             return sEmbeddingModel;
         }
 
-        if (sEmbeddingModelStatus == EmbeddingModel.MODEL_STATUS_DOWNLOADING) {
-            Log.d(TAG, "Embedding Model download is in progress");
+        if (!isProcessingJob) {
+            // Do not attempt to download embedding model if embedding generation is required by
+            // the default Search service.
+            Log.d(TAG, "Embedding Model is not available");
             return Optional.empty();
         }
 
         return loadEmbeddingModel(signal);
     }
 
-    private synchronized Optional<EmbeddingModel> loadEmbeddingModel(CancellationSignal signal) {
+    private Optional<EmbeddingModel> loadEmbeddingModel(CancellationSignal signal) {
         signal.throwIfCanceled();
 
-        if (sEmbeddingModel.isEmpty()) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
-                throw new IllegalStateException(
-                        "SDK version " + Build.VERSION.SDK_INT + " is not supported");
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
+            throw new IllegalStateException(
+                    "SDK version " + Build.VERSION.SDK_INT + " is not supported");
+        }
+
+        synchronized (sEmbeddingModelLock) {
+            if (sEmbeddingModelStatus == EmbeddingModel.MODEL_STATUS_DOWNLOADING) {
+                Log.d(TAG, "Embedding Model download is in progress");
             }
 
             Optional<String> modelSignature = fetchExistingEmbeddingModelSig();
@@ -766,27 +797,36 @@ public class ODIMWrapper {
                 sEmbeddingModel = Optional.of(model);
                 storeModelSignatureInSharedPref(model.getModelSignature());
                 return sEmbeddingModel;
-            } else if (sEmbeddingModelStatus == EmbeddingModel.MODEL_STATUS_DOWNLOADABLE
-                    || sEmbeddingModelStatus == EmbeddingModel.MODEL_STATUS_DOWNLOADING) {
+            } else if (sEmbeddingModelStatus == EmbeddingModel.MODEL_STATUS_DOWNLOADABLE) {
                 signal.throwIfCanceled();
 
                 sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_DOWNLOADING;
                 final EmbeddingModel finalModel = model;
-                downloadEmbeddingModel(model, signal).thenAccept(success -> {
-                    if (success) {
-                        sEmbeddingModel = Optional.of(finalModel);
-                        sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_AVAILABLE;
-                        storeModelSignatureInSharedPref(finalModel.getModelSignature());
-                        Log.i(TAG, "Successfully downloaded embedding model.");
-                    } else {
-                        Log.e(TAG, "Failed to download embedding model.");
-                        sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_UNAVAILABLE;
+                ListenableFuture<Boolean> future = downloadEmbeddingModel(model, signal);
+                Futures.addCallback(future, new FutureCallback<Boolean>() {
+                    @Override
+                    public void onSuccess(Boolean success) {
+                        synchronized (sEmbeddingModelLock) {
+                            if (success) {
+                                sEmbeddingModel = Optional.of(finalModel);
+                                sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_AVAILABLE;
+                                storeModelSignatureInSharedPref(finalModel.getModelSignature());
+                                Log.i(TAG, "Successfully downloaded embedding model.");
+                            } else {
+                                Log.e(TAG, "Failed to download embedding model.");
+                                sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_UNAVAILABLE;
+                            }
+                        }
                     }
-                }).exceptionally(error -> {
-                    sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_UNAVAILABLE;
-                    Log.e(TAG, "Failed to download embedding model.", error);
-                    return null;
-                });
+
+                    @Override
+                    public void onFailure(Throwable t) {
+                        synchronized (sEmbeddingModelLock) {
+                            sEmbeddingModelStatus = EmbeddingModel.MODEL_STATUS_UNAVAILABLE;
+                            Log.e(TAG, "Failed to download embedding model.", t);
+                        }
+                    }
+                }, mExecutor);
             }
         }
 
@@ -876,7 +916,7 @@ public class ODIMWrapper {
                     "SDK version " + Build.VERSION.SDK_INT + " is not supported");
         }
 
-        synchronized (ODIMWrapper.class) {
+        synchronized (sImageDescriptionModelLock) {
             if (sImageDescriptionModelStatus == ImageDescriptionModel.MODEL_STATUS_DOWNLOADING) {
                 Log.d(TAG, "Image Description Model download is in progress");
             }
@@ -898,7 +938,7 @@ public class ODIMWrapper {
                 Futures.addCallback(future, new FutureCallback<Boolean>() {
                     @Override
                     public void onSuccess(Boolean success) {
-                        synchronized (ODIMWrapper.class) {
+                        synchronized (sImageDescriptionModelLock) {
                             if (success) {
                                 sImageDescriptionModel = Optional.of(model);
                                 sImageDescriptionModelStatus =
@@ -914,7 +954,7 @@ public class ODIMWrapper {
 
                     @Override
                     public void onFailure(Throwable t) {
-                        synchronized (ODIMWrapper.class) {
+                        synchronized (sImageDescriptionModelLock) {
                             sImageDescriptionModelStatus =
                                     ImageDescriptionModel.MODEL_STATUS_UNAVAILABLE;
                             Log.e(TAG, "Failed to download image description model.", t);
