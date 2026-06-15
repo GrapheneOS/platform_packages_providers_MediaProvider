@@ -29,4 +29,15 @@
     <string name="photopicker_selection_max_selection_batch_size_error_mb" msgid="6553564213388278454">"「<xliff:g id="APP_NAME">%1$s</xliff:g>」要求檔案總大小小於 <xliff:g id="SIZE">%2$s</xliff:g>MB"</string>
     <string name="photopicker_selection_max_selection_batch_size_error_gb" msgid="8822825384335455169">"「<xliff:g id="APP_NAME">%1$s</xliff:g>」要求檔案總大小小於 <xliff:g id="SIZE">%2$s</xliff:g>GB"</string>
     <string name="photopicker_selection_param_generic_app_label" msgid="7183699800416571898">"此應用程式"</string>
+    <string name="photopicker_selection_max_media_item_size_error_kb_with_app_icon" msgid="4407670674685545124">"相片和影片必須小於 <xliff:g id="SIZE">%1$s</xliff:g>KB"</string>
+    <string name="photopicker_selection_max_media_item_size_error_mb_with_app_icon" msgid="4110551962253029503">"相片和影片必須小於 <xliff:g id="SIZE">%1$s</xliff:g>MB"</string>
+    <string name="photopicker_selection_max_media_item_size_error_gb_with_app_icon" msgid="3480878103972506556">"相片和影片必須小於 <xliff:g id="SIZE">%1$s</xliff:g>GB"</string>
+    <string name="photopicker_selection_max_video_duration_error_with_app_icon" msgid="288730526581966257">"影片長度不得超過 <xliff:g id="DURATION">%1$s</xliff:g>秒"</string>
+    <string name="photopicker_selection_min_video_duration_error_with_app_icon" msgid="6974741817118854035">"影片長度必須超過 <xliff:g id="DURATION">%1$s</xliff:g> 秒"</string>
+    <string name="photopicker_selection_max_media_item_resolution_error_with_app_icon" msgid="654206008515883532">"必須使用解像度較低的相片和影片"</string>
+    <string name="photopicker_selection_min_media_item_resolution_error_with_app_icon" msgid="8332592371076558833">"必須使用解像度較高的相片和影片"</string>
+    <string name="photopicker_selection_unsupported_mime_type_error_with_app_icon" msgid="1617721430133196713">"不支援此檔案類型"</string>
+    <string name="photopicker_selection_max_selection_batch_size_error_kb_with_app_icon" msgid="1626450193994174593">"檔案總大小必須小於 <xliff:g id="SIZE">%1$s</xliff:g>KB"</string>
+    <string name="photopicker_selection_max_selection_batch_size_error_mb_with_app_icon" msgid="8394859192599862766">"檔案總大小必須小於 <xliff:g id="SIZE">%1$s</xliff:g>MB"</string>
+    <string name="photopicker_selection_max_selection_batch_size_error_gb_with_app_icon" msgid="8559634322532069609">"檔案總大小必須小於 <xliff:g id="SIZE">%1$s</xliff:g>GB"</string>
 </resources>
