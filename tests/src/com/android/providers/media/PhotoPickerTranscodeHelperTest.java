@@ -68,6 +68,8 @@ public class PhotoPickerTranscodeHelperTest {
     private final Uri mTestUri = Uri.parse("content://media/picker/" + mTestUserId + "/"
             + mTestHost + "/media/" + mTestMediaId);
     private static final long LATCH_TIMEOUT_SECONDS = 5;
+    private static final String TEST_RELATIVE_PATH_TRAVERSAL = "../outside_file.jpg";
+    private static final String TEST_VALID_FILE_NAME = "test_valid_file.jpg";
     private PhotoPickerTranscodeHelper mHelper;
     private File mTestDirectory;
 
@@ -380,6 +382,23 @@ public class PhotoPickerTranscodeHelperTest {
 
         // Act & Assert.
         assertThat(helper.transcode(getTargetContext(), mTestUri)).isFalse();
+    }
+
+    @Test
+    public void testTranscode_pathTraversal_returnsFalse() throws IOException {
+        PhotoPickerTranscodeHelper helper = new PhotoPickerTranscodeHelper(mTestDirectory);
+        Uri traversalUri = Uri.parse("content://media/picker/" + mTestUserId + "/"
+                + mTestHost + "/media/" + TEST_RELATIVE_PATH_TRAVERSAL);
+        assertThat(helper.transcode(getTargetContext(), traversalUri)).isFalse();
+    }
+
+    @Test
+    public void testGetValidatedDestinationFile_validPath_returnsFile() throws IOException {
+        File validFile = new File(mTestDirectory, TEST_VALID_FILE_NAME);
+        File validatedFile = mHelper.getValidatedDestinationFile(validFile);
+
+        assertThat(validatedFile).isNotNull();
+        assertThat(validatedFile.getName()).isEqualTo(TEST_VALID_FILE_NAME);
     }
 
     @Test

@@ -26,6 +26,8 @@ import static com.android.providers.media.PickerUriResolver.unwrapProviderUri;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.ImageDecoder;
 import android.net.Uri;
 import android.os.CancellationSignal;
 import android.os.Handler;
@@ -52,6 +54,8 @@ import com.android.providers.media.util.StringUtils;
 
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -72,8 +76,33 @@ public class PhotoPickerTranscodeHelper {
     private static final int VIDEO_TRANSCODING_TIMEOUT_SECOND = 90;
     private static final int IMAGE_TRANSCODING_TIMEOUT_SECOND = 10;
 
+    // Limit for image dimensions beyond which downscaling is triggered during transcoding.
+    // MAX_SAFE_IMAGE_SIDE_PX is a safe limit that prevents OutOfMemory errors on devices with
+    // low RAM while preserving excellent visual quality.
+    static final int MAX_SAFE_IMAGE_SIDE_PX = 6000;
+
+    // Default sample size indicating no downscaling.
+    static final int DEFAULT_IMAGE_SAMPLE_SIZE = 1;
+
+    /**
+     * Calculates the sample size needed to downscale an image.
+     *
+     * @param width The width of the image.
+     * @param height The height of the image.
+     * @return The calculated sample size.
+     */
+    public static int getSampleSizeForDimensions(int width, int height) {
+        int maxDimension = Math.max(width, height);
+        // Round off the sample size calculation so that when the value is only slightly
+        // greater than the required sample size (e.g. 1.02 or 1.23), it does not directly
+        // jump to 2.
+        int sampleSize = Math.round((float) maxDimension / MAX_SAFE_IMAGE_SIDE_PX);
+        return Math.max(DEFAULT_IMAGE_SAMPLE_SIZE, sampleSize);
+    }
+
     private static final String STORAGE_PREFIX = "/storage/emulated/";
     private static final String DIRECTORY_TRANSCODE = ".picker_transcoded";
+    private static final long INVALID_FILE_SIZE = -1L;
 
     @NonNull
     private final File mTranscodeDirectory;
@@ -127,7 +156,7 @@ public class PhotoPickerTranscodeHelper {
             return transcodedFile.length();
         }
 
-        return -1L;
+        return INVALID_FILE_SIZE;
     }
 
     /**
@@ -145,10 +174,17 @@ public class PhotoPickerTranscodeHelper {
                     "User id is not matched, not able to handle the uri : " + source);
         }
 
-        final String destination = toTranscodedFilePath(source);
+        final String destination;
+        final File transcodedFile;
+        try {
+            destination = toTranscodedFilePath(source);
+            transcodedFile = getValidatedDestinationFile(new File(destination));
+        } catch (IllegalArgumentException | IOException | SecurityException e) {
+            Log.e(TAG, "Failed to resolve or validate destination file path for URI: " + source, e);
+            return false;
+        }
 
         // No need to transcode if transcoded file is already cached.
-        final File transcodedFile = new File(destination);
         if (transcodedFile.exists()) {
             return true;
         }
@@ -272,6 +308,27 @@ public class PhotoPickerTranscodeHelper {
     private String toTranscodedFilePath(@NonNull String host, @NonNull String mediaId) {
         String transcodedId = host + "_" + mediaId;
         return new File(mTranscodeDirectory, transcodedId).getAbsolutePath();
+    }
+
+    /**
+     * Validates that the given destination file resides strictly within mTranscodeDirectory.
+     *
+     * @param destinationFile The destination file to validate.
+     * @return The validated destination file.
+     * @throws IOException If retrieving canonical paths fails.
+     * @throws SecurityException If the destination file is outside mTranscodeDirectory.
+     */
+    @NonNull
+    @VisibleForTesting
+    File getValidatedDestinationFile(@NonNull File destinationFile)
+            throws IOException {
+        final String canonicalDest = destinationFile.getCanonicalPath();
+        final String canonicalDir = mTranscodeDirectory.getCanonicalPath();
+        if (!canonicalDest.startsWith(canonicalDir + File.separator)) {
+            throw new SecurityException("Destination file is outside transcode directory: "
+                    + destinationFile);
+        }
+        return destinationFile;
     }
 
     /**
@@ -426,6 +483,22 @@ public class PhotoPickerTranscodeHelper {
     @VisibleForTesting
     static class ImageTranscoder implements MediaTranscoder {
 
+        // 85% compression quality offers the best balance between file size and visual quality.
+        // Higher values (e.g., 90%) increase output file size significantly with negligible
+        // improvement in perceived image quality.
+        private static final int JPEG_COMPRESSION_QUALITY = 85;
+        // 2 seconds is chosen as a balance between giving the background thread enough
+        // time to clean up (e.g. close file descriptors) and not blocking the
+        // coordinator thread for too long if the background thread is stuck.
+        private static final long TRANSCODE_THREAD_JOIN_TIMEOUT_MS = 2000;
+
+        private static final String THREAD_NAME_PREFIX = "ImageTranscoder-Thread-";
+        private static final String UNKNOWN_SEGMENT = "unknown";
+
+
+        @Nullable
+        private volatile Thread mTranscodeThread = null;
+        private volatile FileOutputStream mCurrentOutputStream = null;
         @Override
         public boolean transcode(@NonNull Context context, @NonNull Uri sourceUri,
                 @NonNull String destinationPath, int timeoutSec) {
@@ -433,16 +506,319 @@ public class PhotoPickerTranscodeHelper {
             return status == TRANSCODING_SUCCESS;
         }
 
+        /**
+         * Transcodes the specified image URI to a JPEG destination file on a background worker
+         * thread within the given timeout duration.
+         *
+         * <p>Any previous unfinished task is cancelled before starting. If transcoding fails,
+         * times out, or is interrupted, the background worker thread is cancelled and the partial
+         * destination file is cleaned up.
+         *
+         * @param context The application context.
+         * @param sourceUri The content URI of the source image to transcode.
+         * @param destinationPath The absolute file system path where the transcoded JPEG
+         *         should be written.
+         * @param timeoutSec The maximum time in seconds to wait for the transcoding to complete.
+         * @return An integer status code indicating success ({@link #TRANSCODING_SUCCESS}) or the
+         *         specific failure reason ({@link #TRANSCODING_EXPORT_EXCEPTION},
+         *         {@link #TRANSCODING_TIMEOUT_EXCEPTION}, {@link #TRANSCODING_OTHER_EXCEPTION}).
+         */
+        @VisibleForTesting
         int transcodeInternal(@NonNull Context context, @NonNull Uri sourceUri,
                 @NonNull String destinationPath, int timeoutSec) {
-            return TRANSCODING_SUCCESS;
+            // Cancel previous unfinished task (if existed). This is for safety
+            // during testing or if the transcoder is reused.
+            cancelRunningTask();
+
+            final File destinationFile = new File(destinationPath);
+
+            // Ensure any stale or incomplete file from a prior crash is deleted before starting.
+            if (destinationFile.exists()) {
+                Log.w(TAG, "ImageTranscoder: Stale destination file exists, deleting: "
+                        + destinationFile);
+                destinationFile.delete();
+            }
+
+            final CompletableFuture<Void> future = new CompletableFuture<>();
+
+            // Spawn a helper thread for the actual transcoding work. Since ImageDecoder and bitmap
+            // compression are blocking and synchronous APIs, running them on a separate thread is
+            // the only way to enforce a timeout on the coordinator thread.
+            final Thread thread = createTranscodeThread(
+                    context, sourceUri, destinationFile, future);
+            mTranscodeThread = thread;
+            thread.start();
+
+            boolean success = false;
+            try {
+                future.get(timeoutSec, TimeUnit.SECONDS);
+                success = true;
+                return TRANSCODING_SUCCESS;
+            } catch (ExecutionException e) {
+                // Thrown by future.get() when the worker thread completes exceptionally
+                // (e.g. via future.completeExceptionally(t)), indicating an export or
+                // decoding failure.
+                Log.w(TAG, "ImageTranscoder: Transcoding failed for " + sourceUri, e);
+                return TRANSCODING_EXPORT_EXCEPTION;
+            } catch (TimeoutException e) {
+                Log.w(TAG, "ImageTranscoder: Transcoding timed out for " + sourceUri, e);
+                return TRANSCODING_TIMEOUT_EXCEPTION;
+            } catch (InterruptedException e) {
+                Log.e(TAG, "ImageTranscoder: Transcoding interrupted for " + sourceUri, e);
+                Thread.currentThread().interrupt();
+                return TRANSCODING_OTHER_EXCEPTION;
+            } finally {
+                if (!success) {
+                    // Transcoding failed, was interrupted, or timed out.
+                    // We must manually cancel the helper thread and delete the incomplete
+                    // file from disk, as standard file stream APIs do not handle cleanup
+                    // automatically.
+                    Log.w(TAG, "ImageTranscoder: Transcoding failed/timedout/interrupted, "
+                            + "cleaning up destination: " + destinationFile);
+                    cancelRunningTask();
+                    destinationFile.delete();
+                } else {
+                    // Transcoding succeeded. Clear the thread reference so we don't
+                    // leak it or run unnecessary cleanup (interrupt/join) on the next run.
+                    mTranscodeThread = null;
+                }
+            }
         }
 
         /**
          * Cancels the currently running transcoding task.
          */
         @Override
-        public void cancelRunningTask() {}
+        public void cancelRunningTask() {
+            final Thread thread = mTranscodeThread;
+            if (thread != null) {
+                // Closing the stream immediately aborts native Bitmap.compress(),
+                // which cannot be interrupted by Thread.interrupt().
+                abortActiveWrite();
+                // Cancel transcode thread.
+                thread.interrupt();
+                try {
+                    // Wait for the thread to terminate to avoid race conditions on the
+                    // destination file. Use a timeout to prevent hanging the coordinator
+                    // thread indefinitely.
+                    thread.join(TRANSCODE_THREAD_JOIN_TIMEOUT_MS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    Log.w(TAG, "Interrupted while waiting for transcode thread to exit", e);
+                }
+                mTranscodeThread = null;
+            }
+        }
+
+        /**
+         * Aborts the active file write by force-closing the current output stream.
+         * This causes any ongoing compressBitmap write operation on the worker thread to fail.
+         */
+        private void abortActiveWrite() {
+            final FileOutputStream fos = mCurrentOutputStream;
+            if (fos != null) {
+                Log.d(TAG, "Force closing output stream to abort transcoding");
+                FileUtils.closeQuietly(fos);
+            }
+        }
+
+        /**
+         * Creates a background worker thread that performs the synchronous image transcoding work.
+         * The thread decodes the source image, compresses it to JPEG, and completes the future
+         * when done. It ensures resources are cleaned up on failure.
+         *
+         * @param context The current context.
+         * @param sourceUri The URI of the source image to transcode.
+         * @param destinationFile The destination file where the JPEG will be saved.
+         * @param future The future to complete when transcoding succeeds or fails.
+         * @return The initialized but unstarted worker Thread.
+         */
+        @NonNull
+        private Thread createTranscodeThread(
+                @NonNull Context context,
+                @NonNull Uri sourceUri,
+                @NonNull File destinationFile,
+                @NonNull CompletableFuture<Void> future) {
+            final Thread thread = new Thread(() -> {
+                Bitmap decodedBitmap = null;
+                try {
+                    checkInterrupted();
+
+                    decodedBitmap = decodeSourceToBitmap(context, sourceUri);
+
+                    checkInterrupted();
+                    if (decodedBitmap == null) {
+                        throw new IOException("Decoded bitmap is null.");
+                    }
+                    compressBitmapToFile(decodedBitmap, destinationFile);
+                    Log.d(TAG, "ImageTranscoder-Thread: Compressed successfully. "
+                            + "Output file size=" + destinationFile.length());
+
+                    checkInterrupted();
+                    future.complete(null);
+                } catch (Throwable t) {
+                    Log.e(TAG, "ImageTranscoder-Thread: Error during transcoding of "
+                            + sourceUri, t);
+                    // Completing exceptionally causes future.get() on the coordinator thread to
+                    // throw an ExecutionException, returning TRANSCODING_EXPORT_EXCEPTION (1).
+                    future.completeExceptionally(t);
+                } finally {
+                    cleanupResources(decodedBitmap);
+                }
+            });
+            final String lastSegment = sourceUri.getLastPathSegment();
+            thread.setName(THREAD_NAME_PREFIX
+                    + (lastSegment != null ? lastSegment : UNKNOWN_SEGMENT));
+            return thread;
+        }
+
+        /**
+         * Decodes the source image to a Bitmap.
+         *
+         * @param context The current context.
+         * @param sourceUri The URI of the source image.
+         * @return The decoded Bitmap.
+         */
+        @NonNull
+        private Bitmap decodeSourceToBitmap(
+                @NonNull Context context,
+                @NonNull Uri sourceUri)
+                throws IOException {
+            final ImageDecoder.Source decoderSource =
+                    ImageDecoder.createSource(context.getContentResolver(), sourceUri);
+
+            return ImageDecoder.decodeBitmap(
+                    decoderSource,
+                    createHeaderDecodedListener(sourceUri));
+        }
+
+        /**
+         * Creates an {@link ImageDecoder.OnHeaderDecodedListener} configured to decode the image
+         * safely.
+         *
+         * Configurations:
+         * 1. Uses {@link ImageDecoder#ALLOCATOR_SOFTWARE} to ensure the resulting bitmap can be
+         *    compressed and modified.
+         * 2. Registers a partial image listener that gracefully ignores gainmap extraction failures
+         *    (error code 4) to fall back to SDR rendering instead of aborting the entire decode.
+         * 3. Calculates the appropriate sample size and sets the target size to downscale the image
+         *    if its dimensions exceed the safe limits (preventing native OOMs).
+         *
+         * @param sourceUri The URI of the source image (used for logging context).
+         * @return The configured header decoded listener.
+         */
+        @NonNull
+        private ImageDecoder.OnHeaderDecodedListener createHeaderDecodedListener(
+                @NonNull Uri sourceUri) {
+            return (decoder, imageInfo, source) -> {
+                // Force software allocator because Bitmap.compress() requires CPU-accessible
+                // pixel memory.
+                decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+
+                registerPartialImageListener(decoder, sourceUri);
+                applyDownscaling(decoder, imageInfo, sourceUri);
+            };
+        }
+
+        /**
+         * Registers an {@link ImageDecoder.OnPartialImageListener} on the decoder to handle
+         * partial image errors gracefully.
+         *
+         * If the error is {@link ImageDecoder.DecodeException#GAINMAP_EXTRACTION_FAILED},
+         * the listener returns {@code true} to ignore the error and proceed with decoding
+         * the base SDR image.
+         * For all other errors, it returns {@code false} to let the decoder fail.
+         *
+         * @param decoder The image decoder.
+         * @param sourceUri The URI of the source image (used for logging context).
+         */
+        private void registerPartialImageListener(
+                @NonNull ImageDecoder decoder,
+                @NonNull Uri sourceUri) {
+            // Handle partial errors during decoding.
+            decoder.setOnPartialImageListener((exception) -> {
+                Log.w(TAG, "ImageTranscoder: Partial image error for " + sourceUri
+                        + ". Error code: " + exception.getError(), exception);
+                // If the gainmap (HDR layer) failed to extract, ignore the error and
+                // continue decoding the base SDR image. This is much better than failing
+                // the entire transcoding process (which would block sharing).
+                if (exception.getError()
+                        == ImageDecoder.DecodeException.GAINMAP_EXTRACTION_FAILED) {
+                    Log.w(TAG, "ImageTranscoder: Ignoring gainmap extraction failure "
+                            + "to proceed with SDR decoding for " + sourceUri);
+                    return true; // Ignore and proceed
+                }
+                return false; // Fail for other critical format errors
+            });
+        }
+
+        /**
+         * Checks the dimensions of the image and applies downscaling if they exceed the
+         * safe pixel limit ({@link #MAX_SAFE_IMAGE_SIDE_PX}) to prevent OutOfMemory crashes.
+         *
+         * @param decoder The image decoder to configure.
+         * @param imageInfo The decoded image header metadata containing original dimensions.
+         * @param sourceUri The URI of the source image (used for logging context).
+         */
+        private void applyDownscaling(
+                @NonNull ImageDecoder decoder,
+                @NonNull ImageDecoder.ImageInfo imageInfo,
+                @NonNull Uri sourceUri) {
+            int width = imageInfo.getSize().getWidth();
+            int height = imageInfo.getSize().getHeight();
+            Log.d(TAG, "ImageTranscoder: Header decoded. Original size: "
+                    + width + "x" + height);
+
+            // Calculate sample size to downscale the image if it exceeds the
+            // MAX_SAFE_IMAGE_SIDE_PX safety limit.
+            int sampleSize = getSampleSizeForDimensions(width, height);
+            if (sampleSize > DEFAULT_IMAGE_SAMPLE_SIZE) {
+                int targetWidth = Math.max(1, width / sampleSize);
+                int targetHeight = Math.max(1, height / sampleSize);
+                decoder.setTargetSize(targetWidth, targetHeight);
+                Log.d(TAG, String.format(
+                        "ImageTranscoder: Scaling image to %dx%d (sampleSize %d) for %s",
+                        targetWidth, targetHeight, sampleSize, sourceUri));
+            }
+        }
+
+        /**
+         * Compresses the given Bitmap into the destination file as a JPEG.
+         * Stores the output stream in a member variable during compression to allow cancellation.
+         *
+         * @param bitmap The Bitmap to compress.
+         * @param destinationFile The destination file where the JPEG will be saved.
+         * @throws IOException If compression fails.
+         */
+        private void compressBitmapToFile(@NonNull Bitmap bitmap, @NonNull File destinationFile)
+                throws IOException {
+            try (FileOutputStream outputStream = new FileOutputStream(destinationFile)) {
+                mCurrentOutputStream = outputStream;
+                if (!bitmap.compress(
+                        Bitmap.CompressFormat.JPEG, JPEG_COMPRESSION_QUALITY, outputStream)) {
+                    throw new IOException("Failed to compress bitmap to JPEG.");
+                }
+            } finally {
+                mCurrentOutputStream = null;
+            }
+        }
+
+        /**
+         * Safely recycles the given Bitmap if it is not null.
+         *
+         * @param bitmap The Bitmap to recycle.
+         */
+        private void cleanupResources(@Nullable Bitmap bitmap) {
+            if (bitmap != null) {
+                bitmap.recycle();
+            }
+        }
+
+        private static void checkInterrupted() throws InterruptedException {
+            if (Thread.interrupted()) {
+                throw new InterruptedException();
+            }
+        }
     }
 
     public interface MediaTranscoder {
