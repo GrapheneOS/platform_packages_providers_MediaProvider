@@ -145,7 +145,6 @@ import static com.android.providers.media.PickerUriResolver.getMediaUri;
 import static com.android.providers.media.flags.Flags.enableDeletedFilesApi;
 import static com.android.providers.media.flags.Flags.enableSpecialFormatColumn;
 import static com.android.providers.media.flags.Flags.indexMediaLatitudeLongitude;
-import static com.android.providers.media.flags.Flags.versionLockdown;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.FILE_ID_COLUMN;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_PROCESSING_STATUS_TABLE;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_LOCATION_LABEL;
@@ -8234,7 +8233,7 @@ public class MediaProvider extends ContentProvider {
 
     @VisibleForTesting
     boolean shouldLockdownMediaStoreVersion() {
-        return versionLockdown() && CompatChanges.isChangeEnabled(
+        return CompatChanges.isChangeEnabled(
                 LOCKDOWN_MEDIASTORE_VERSION, mCallingIdentity.get().uid);
     }
 
