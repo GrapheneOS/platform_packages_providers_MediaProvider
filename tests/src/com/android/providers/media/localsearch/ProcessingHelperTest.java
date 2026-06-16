@@ -314,6 +314,49 @@ public class ProcessingHelperTest {
 
     @Test
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    public void testProcessImageDescriptions() throws Exception {
+        // 1. Insert test image file
+        long genModified = 100L;
+        String fileName = "image_desc_test_" + System.currentTimeMillis() + ".jpg";
+        long fileId = insertFile(FileColumns.MEDIA_TYPE_IMAGE, fileName,
+                "/storage/emulated/0/DCIM/" + fileName, genModified, null, null);
+        Uri uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY, fileId);
+
+        // 2. Run metadata processing to ensure entry in MEDIA_PROCESSING_STATUS_TABLE
+        mProcessingHelper.runProcessMetadataLabels();
+
+        // 3. Mock resolver responses
+        List<String> testDescriptions = List.of("A cute dog", "playing in the park");
+        mMediaLabelResolver.mockGenerateImageDescriptionForMedia(uri, testDescriptions);
+
+        // 4. Run image description processing
+        mProcessingHelper.runProcessImageDescriptions();
+
+        // 5. Verify DB status updated to success
+        mDatabaseHelper.runWithoutTransaction((db) -> {
+            try (Cursor c = db.query(MEDIA_PROCESSING_STATUS_TABLE,
+                    new String[]{MEDIA_LABEL_STATUS}, FILE_ID_COLUMN + "=?",
+                    new String[]{String.valueOf(fileId)}, null, null, null)) {
+                assertThat(c.moveToFirst()).isTrue();
+                assertThat(c.getInt(0)).isEqualTo(STATUS_COMPLETED);
+            }
+            return null;
+        });
+
+        // 6. Verify AppSearch updated with the joined description
+        List<GenericDocument> results = mAppSearchDbManager.getDocumentsByFileIds(List.of(fileId));
+        assertThat(results).hasSize(1);
+        GenericDocument doc = results.get(0);
+        String actualDescription = doc.getPropertyString(MediaItem.PROPERTY_MEDIA_DESCRIPTION);
+        assertThat(actualDescription).isEqualTo(String.join(" ", testDescriptions));
+
+        // 7. Verify SharedPreferences updated
+        long lastGen = mProcessingHelper.mPrefs.getLong(LAST_GEN_MODIFIED_WITH_MEDIA_LABEL, -1);
+        assertEquals(genModified, lastGen);
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     public void testMaybeInitializeSafetyAnchors() throws Exception {
         mockSafetyAnchors();
 
@@ -721,6 +764,7 @@ public class ProcessingHelperTest {
             return db.insert(MediaStore.Files.TABLE, null, values);
         });
     }
+
 
     private void deleteAllAppSearchDocuments() throws Exception {
         SearchSpec searchSpec = new SearchSpec.Builder()
