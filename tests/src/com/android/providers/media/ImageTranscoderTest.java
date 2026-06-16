@@ -17,6 +17,8 @@
 package com.android.providers.media;
 
 import static com.android.providers.media.PhotoPickerTranscodeHelper.ImageTranscoder.TRANSCODING_EXPORT_EXCEPTION;
+import static com.android.providers.media.PhotoPickerTranscodeHelper.ImageTranscoder.TRANSCODING_OTHER_EXCEPTION;
+import static com.android.providers.media.PhotoPickerTranscodeHelper.ImageTranscoder.TRANSCODING_TIMEOUT_EXCEPTION;
 import static com.android.providers.media.PhotoPickerTranscodeHelper.ImageTranscoder.TRANSCODING_SUCCESS;
 import static com.android.providers.media.PhotoPickerTranscodeHelper.MAX_SAFE_IMAGE_SIDE_PX;
 import static com.android.providers.media.PickerUriResolver.isValidPickerUri;
@@ -63,6 +65,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Objects;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Integration tests for {@link ImageTranscoder}.
@@ -107,6 +112,8 @@ public class ImageTranscoderTest {
 
     // Test Configuration
     private static final int TRANSCODE_TIMEOUT_SECONDS = 10;
+    private static final int SHORT_TRANSCODE_TIMEOUT_SECONDS = 1;
+    private static final int LATCH_AWAIT_TIMEOUT_SECONDS = 5;
     // Quality of 50 is sufficient for dynamically generating dummy large/boundary JPEG images
     // to test downscaling logic without excessive temp file sizes.
     private static final int JPEG_QUALITY = 50;
@@ -129,6 +136,7 @@ public class ImageTranscoderTest {
     private static final String PREFIX_ULTRA_HIGH_RES_IMAGE = "ultra_high_res_";
     private static final String PREFIX_EXTREME_RES_IMAGE = "extreme_res_";
     private static final String PREFIX_STANDARD_RES_IMAGE = "standard_res_";
+    private static final String PREFIX_CORRUPT_HEIF_IMAGE = "corrupt_heif_";
 
     private ImageTranscoder mImageTranscoder;
     private File mTestDirectory;
@@ -445,6 +453,127 @@ public class ImageTranscoderTest {
         assertDirectoryContainsOnlyExpectedFile(mTestDirectory, mDestinationFile.getName());
     }
 
+    @Test(timeout = 20000)
+    public void testTranscode_transcodingTimesOut_returnsTimeoutException() throws Exception {
+        // Configure blocking content provider to simulate slow file reading
+        runBlockingTranscodeTest((context, openLatch, startedLatch, sourceFile) -> {
+            // Verify transcoding times out and returns timeout exception code
+            int result = executeTranscodeWithTimeout(context, SHORT_TRANSCODE_TIMEOUT_SECONDS);
+            assertThat(result).isEqualTo(TRANSCODING_TIMEOUT_EXCEPTION);
+            assertThat(mDestinationFile.exists()).isFalse();
+
+            // Verify no temporary files leaked in the test directory
+            assertDirectoryContainsOnlyExpectedFile(mTestDirectory, sourceFile.getName());
+        });
+    }
+
+    @Test(timeout = 20000)
+    public void testTranscode_threadInterrupted_returnsOtherException() throws Exception {
+        // Configure background worker thread to run transcoding with blocking provider
+        runBlockingTranscodeTest((context, openLatch, startedLatch, sourceFile) -> {
+            AtomicInteger transcodeExitCode = new AtomicInteger(-1);
+            CountDownLatch testFinishedLatch = new CountDownLatch(1);
+
+            Thread testThread = new Thread(() -> {
+                try {
+                    transcodeExitCode.set(executeTranscode(context));
+                } finally {
+                    testFinishedLatch.countDown();
+                }
+            });
+            testThread.start();
+
+            assertThat(startedLatch.await(
+                    LATCH_AWAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+
+            // Interrupt blocked transcoding thread and verify it exits with error code
+            testThread.interrupt();
+
+            assertThat(testFinishedLatch.await(
+                    LATCH_AWAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+            assertThat(transcodeExitCode.get()).isEqualTo(TRANSCODING_OTHER_EXCEPTION);
+            assertThat(mDestinationFile.exists()).isFalse();
+
+            // Verify no temporary files leaked in the test directory
+            assertDirectoryContainsOnlyExpectedFile(mTestDirectory, sourceFile.getName());
+        });
+    }
+
+    @Test
+    public void testTranscode_corruptSourceImage_returnsExportException() throws Exception {
+        // Create temporary source file containing invalid corrupted bytes
+        File corruptedSourceFile = createCorruptTempFile(
+                PREFIX_CORRUPT_HEIF_IMAGE, HEIC_FILE_EXTENSION);
+        try {
+            TestFileContentProvider provider = new TestFileContentProvider(
+                    mContext, TEST_SOURCE_URI, corruptedSourceFile, MIME_TYPE_HEIF);
+            Context mockContext = createMockContextWithProvider(provider);
+
+            // Verify corrupted image fails gracefully without crashing
+            int result = executeTranscode(mockContext);
+            assertThat(result).isEqualTo(TRANSCODING_EXPORT_EXCEPTION);
+            assertThat(mDestinationFile.exists()).isFalse();
+
+            // Verify no temporary files leaked in the test directory
+            assertDirectoryContainsOnlyExpectedFile(mTestDirectory, corruptedSourceFile.getName());
+        } finally {
+            corruptedSourceFile.delete();
+        }
+    }
+
+    @Test(timeout = 20000)
+    public void testTranscode_cancelRunningTask_abortsTranscodingImmediately()
+            throws Exception {
+        // Configure background worker thread to run transcoding with blocking provider
+        runBlockingTranscodeTest((context, openLatch, startedLatch, sourceFile) -> {
+            AtomicInteger transcodeExitCode = new AtomicInteger(-1);
+            CountDownLatch testFinishedLatch = new CountDownLatch(1);
+
+            Thread testThread = new Thread(() -> {
+                try {
+                    transcodeExitCode.set(executeTranscode(context));
+                } finally {
+                    testFinishedLatch.countDown();
+                }
+            });
+            testThread.start();
+
+            assertThat(startedLatch.await(
+                    LATCH_AWAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+
+            // Directly invoke cancelRunningTask and verify worker thread aborts with error code
+            mImageTranscoder.cancelRunningTask();
+            openLatch.countDown();
+
+            assertThat(testFinishedLatch.await(
+                    LATCH_AWAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+            assertThat(transcodeExitCode.get()).isEqualTo(TRANSCODING_EXPORT_EXCEPTION);
+            assertThat(mDestinationFile.exists()).isFalse();
+
+            // Verify no temporary files leaked in the test directory
+            assertDirectoryContainsOnlyExpectedFile(mTestDirectory, sourceFile.getName());
+        });
+    }
+
+    @Test
+    public void testTranscode_sequentialTranscodesOnSameInstance_bothSucceed()
+            throws Exception {
+        // Configure and execute first transcoding job and verify valid JPEG output
+        runTranscodeTestWithResource(TEST_HEIC_SDR_RES_ID, MIME_TYPE_HEIC, (provider) -> {
+            assertTranscodeOutputIsValidJpeg(mDestinationFile);
+        });
+
+        mDestinationFile.delete();
+
+        // Configure and execute second transcoding job to verify clean reuse
+        runTranscodeTestWithResource(TEST_HEIC_HDR_RES_ID, MIME_TYPE_HEIC, (provider) -> {
+            assertTranscodeOutputIsValidJpeg(mDestinationFile);
+        });
+
+        // Verify no temporary files leaked in the test directory
+        assertDirectoryContainsOnlyExpectedFile(mTestDirectory, mDestinationFile.getName());
+    }
+
     /**
      * Creates a mock Context that registers the given TestFileContentProvider for
      * standard MediaStore, picker, and multi-user authorities.
@@ -485,11 +614,15 @@ public class ImageTranscoderTest {
      * @return The transcoding exit status (success or error codes).
      */
     private int executeTranscode(Context context) {
+        return executeTranscodeWithTimeout(context, TRANSCODE_TIMEOUT_SECONDS);
+    }
+
+    private int executeTranscodeWithTimeout(Context context, int timeoutSec) {
         return mImageTranscoder.transcodeInternal(
                 context,
                 TEST_SOURCE_URI,
                 mDestinationFile.getAbsolutePath(),
-                TRANSCODE_TIMEOUT_SECONDS
+                timeoutSec
         );
     }
 
@@ -619,7 +752,7 @@ public class ImageTranscoderTest {
          * @param uri The URI to check.
          * @return True if the URI matches our mocked test content, false otherwise.
          */
-        private boolean matchUri(Uri uri) {
+        boolean matchUri(Uri uri) {
             if (uri == null) return false;
 
             if (isValidPickerUri(uri)) {
@@ -815,5 +948,106 @@ public class ImageTranscoderTest {
                 .that(bitmapOptions.outWidth).isEqualTo(expectedWidth);
         assertWithMessage("Transcoded image height for " + file.getName())
                 .that(bitmapOptions.outHeight).isEqualTo(expectedHeight);
+    }
+    /**
+     * A mock {@link ContentProvider} that blocks on {@link #openFile} operations
+     * for matching test URIs. This is used to simulate slow or blocking content
+     * providers to test transcoding timeout and thread interruption behaviors.
+     */
+    private static class BlockingTestFileContentProvider extends TestFileContentProvider {
+        private static final int PROVIDER_BLOCK_TIMEOUT_SECONDS = 30;
+
+        private final CountDownLatch mOpenFileBlockLatch;
+        private final CountDownLatch mTranscodeStartedLatch;
+
+        BlockingTestFileContentProvider(Context context, Uri targetUri, File file, String mimeType,
+                CountDownLatch openFileBlockLatch, CountDownLatch transcodeStartedLatch) {
+            super(context, targetUri, file, mimeType);
+            mOpenFileBlockLatch = openFileBlockLatch;
+            mTranscodeStartedLatch = transcodeStartedLatch;
+        }
+
+        @Override
+        public ParcelFileDescriptor openFile(Uri uri, String mode)
+                throws FileNotFoundException {
+            if (matchUri(uri)) {
+                if (mTranscodeStartedLatch != null) {
+                    mTranscodeStartedLatch.countDown();
+                }
+                if (mOpenFileBlockLatch != null) {
+                    try {
+                        assertThat(mOpenFileBlockLatch.await(
+                                PROVIDER_BLOCK_TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new FileNotFoundException("Interrupted during open");
+                    }
+                }
+            }
+            return super.openFile(uri, mode);
+        }
+    }
+
+    /**
+     * Functional callback interface used for executing timeout and interruption tests.
+     */
+    @FunctionalInterface
+    private interface BlockingTestRunnable {
+        /**
+         * Runs test operations and assertions using a mock context and latch synchronization.
+         *
+         * @param context The mock context configured with a
+         *                {@link BlockingTestFileContentProvider}.
+         * @param openLatch The latch controlling when openFile() is allowed to unblock.
+         * @param startedLatch The latch signaled as soon as transcoding attempts to open the file.
+         * @param sourceFile The temporary source file being served by the provider.
+         * @throws Exception If any test operation fails.
+         */
+        void run(Context context, CountDownLatch openLatch,
+                CountDownLatch startedLatch, File sourceFile) throws Exception;
+    }
+
+    /**
+     * Helper to execute timeout and interruption tests with a blocking content provider.
+     * It manages source file staging, latches, mock context registration, cleanup, and leak checks.
+     *
+     * @param testRunnable The functional callback containing test assertions.
+     * @throws Exception If transcoding or test execution fails.
+     */
+    private void runBlockingTranscodeTest(BlockingTestRunnable testRunnable) throws Exception {
+        File sourceHeifFile = copyResourceToTempFile(TEST_HEIC_SDR_RES_ID);
+        CountDownLatch openFileBlockLatch = new CountDownLatch(1);
+        CountDownLatch transcodeStartedLatch = new CountDownLatch(1);
+        try {
+            TestFileContentProvider blockingProvider = new BlockingTestFileContentProvider(
+                    mContext, TEST_SOURCE_URI, sourceHeifFile, MIME_TYPE_HEIF,
+                    openFileBlockLatch, transcodeStartedLatch);
+            Context blockingContext = createMockContextWithProvider(blockingProvider);
+
+            testRunnable.run(blockingContext, openFileBlockLatch,
+                    transcodeStartedLatch, sourceHeifFile);
+        } finally {
+            openFileBlockLatch.countDown();
+            sourceHeifFile.delete();
+        }
+    }
+
+    /**
+     * Creates a temporary file populated with invalid bytes to test graceful error recovery.
+     *
+     * @param prefix The prefix for the temporary file name.
+     * @param extension The file extension (e.g. {@code .heic}).
+     * @return The created temporary file containing corrupted bytes.
+     * @throws IOException If file creation or writing fails.
+     */
+    private File createCorruptTempFile(String prefix, String extension) throws IOException {
+        File file = File.createTempFile(prefix, extension, mTestDirectory);
+        try (FileOutputStream fos = new FileOutputStream(file)) {
+            fos.write("this is not an image file! corrupted bytes 12345".getBytes(UTF_8));
+            return file;
+        } catch (Throwable t) {
+            file.delete();
+            throw t;
+        }
     }
 }
