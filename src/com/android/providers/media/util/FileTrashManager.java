@@ -28,8 +28,11 @@ import android.system.ErrnoException;
 import android.system.Os;
 import android.util.Log;
 
+import androidx.annotation.VisibleForTesting;
+
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -90,13 +93,14 @@ public final class FileTrashManager {
     public static String trashFile(String filePath,
             FileRenameCallback fileRenameCallback) throws IllegalArgumentException,
             FileNotFoundException, IllegalStateException {
-        File destinationFile = getTrashedFile(filePath);
+        File originalFile = getValidatedFilePath(filePath);
+        File destinationFile = getTrashedFile(originalFile);
 
-        boolean isRenameSuccess = fileRenameCallback.renameFile(filePath,
+        boolean isRenameSuccess = fileRenameCallback.renameFile(originalFile.getAbsolutePath(),
                 destinationFile.getAbsolutePath()) == 0;
         if (!isRenameSuccess) {
             throw new IllegalStateException("Failed to trash file: "
-                    + filePath + " to " + destinationFile.getAbsolutePath());
+                    + originalFile.getAbsolutePath() + " to " + destinationFile.getAbsolutePath());
         }
 
         return destinationFile.getAbsolutePath();
@@ -283,6 +287,10 @@ public final class FileTrashManager {
      */
     private static File getTrashedFile(String filePath) throws FileNotFoundException {
         File originalFile = getValidatedFilePath(filePath);
+        return getTrashedFile(originalFile);
+    }
+
+    private static File getTrashedFile(File originalFile) throws FileNotFoundException {
         File trashBaseDirectory = getOrCreateTrashBaseDirectory(originalFile);
         final long dateExpires =
                 (System.currentTimeMillis() + FileUtils.DEFAULT_DURATION_TRASHED) / 1000;
@@ -292,10 +300,10 @@ public final class FileTrashManager {
     }
 
     /**
-     * Validates the provided file path and returns the corresponding File object.
+     * Validates the provided file path and returns the corresponding canonical File object.
      *
      * @param filePath The absolute path of the file or directory.
-     * @return The File object representing the original item.
+     * @return The canonical File object representing the original item.
      * @throws IllegalArgumentException if the file path is null or empty, or if the path is not
      *                                  allowed to be trashed.
      * @throws FileNotFoundException    if the original file does not exist.
@@ -306,7 +314,13 @@ public final class FileTrashManager {
             throw new IllegalArgumentException("File path cannot be null or empty.");
         }
 
-        File original = new File(filePath);
+        File original;
+        try {
+            original = FileUtils.getCanonicalFile(filePath);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Invalid file path: " + filePath, e);
+        }
+
         if (!original.exists()) {
             throw new FileNotFoundException("Original file not found: " + filePath);
         }
@@ -378,7 +392,20 @@ public final class FileTrashManager {
         return trashBase;
     }
 
-    private static boolean isAllowedToTrash(File file) {
+    /**
+     * Verifies whether the specified file is legally allowed to be moved to the trash
+     * based on its relative path and system visibility restrictions.
+     */
+    @VisibleForTesting
+    public static boolean isAllowedToTrash(File file) {
+        try {
+            file = FileUtils.getCanonicalFile(file.getAbsolutePath());
+        } catch (IOException e) {
+            Log.w(TAG, "Cannot trash, failed to resolve canonical path: "
+                    + file.getAbsolutePath(), e);
+            return false;
+        }
+
         final String[] relativePath = sanitizePath(extractRelativePath(file.getAbsolutePath()));
 
         // Trash not allowed on paths that can't be translated to RELATIVE_PATH.
@@ -395,15 +422,14 @@ public final class FileTrashManager {
             }
         }
 
-        // Should not be invisible path.
-        if (FileUtils.shouldBeInvisible(file.getAbsolutePath())) {
-            Log.w(TAG, "Cannot trash restricted path: " + file.getAbsolutePath());
+
+        if (FileUtils.isRestrictedSystemPath(file)) {
+            Log.w(TAG, "Cannot trash restricted system path: " + file.getAbsolutePath());
             return false;
         }
 
         // Files present in .trash-storage directory can't be trashed.
-        File trashBase = getOrCreateTrashBaseDirectory(file);
-        if (FileUtils.contains(trashBase, file)) {
+        if (FileUtils.isPathInTrashDirectory(file.getAbsolutePath())) {
             Log.w(TAG, "Cannot trash, item already in trash: " + file.getAbsolutePath());
             return false;
         }

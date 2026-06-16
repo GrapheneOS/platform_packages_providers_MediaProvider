@@ -22,8 +22,11 @@ import android.system.OsConstants;
 import android.text.TextUtils;
 import android.util.Log;
 
+import androidx.annotation.VisibleForTesting;
+
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -69,7 +72,12 @@ public final class FileRestoreManager {
                     "Trashed file path cannot be null or empty for restore.");
         }
 
-        File trashedFile = new File(trashedFilePath);
+        File trashedFile;
+        try {
+            trashedFile = FileUtils.getCanonicalFile(trashedFilePath);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Invalid trashed file path: " + trashedFilePath, e);
+        }
         if (!trashedFile.exists()) {
             throw new FileNotFoundException("Trashed file not found: " + trashedFilePath);
         }
@@ -87,11 +95,19 @@ public final class FileRestoreManager {
         }
 
         String targetPath = targetParentPath.orElseGet(() -> getTargetPath(trashedFile));
+        if (targetPath == null) {
+            throw new IllegalArgumentException("Cannot determine restore target path.");
+        }
 
         String validTargetPath = getValidTargetPath(targetPath);
         Log.d(TAG, "Restoring: " + trashedFilePath + " to " + validTargetPath);
 
-        File targetParent = new File(validTargetPath);
+        File targetParent;
+        try {
+            targetParent = FileUtils.getCanonicalFile(validTargetPath);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Invalid target path: " + validTargetPath, e);
+        }
 
         if (!isFileAllowedToRestore(trashedFile, targetParent)) {
             throw new IllegalArgumentException("Not allowed to restore file");
@@ -111,7 +127,7 @@ public final class FileRestoreManager {
 
         // method to avoid file name collisions with suffix (1), (2) etc.
         File originalLocation = FileUtils.buildUniqueFile(targetParent, originalFileName);
-        boolean isRenameSuccess = fileRenameCallback.renameFile(trashedFilePath,
+        boolean isRenameSuccess = fileRenameCallback.renameFile(trashedFile.getAbsolutePath(),
                 originalLocation.getAbsolutePath()) == 0;
 
         if (!isRenameSuccess) {
@@ -327,7 +343,9 @@ public final class FileRestoreManager {
                 currentParentPath);
         File resultantFile = new File(resultantPath);
         if (!resultantFile.getParent().equalsIgnoreCase(cleanNonTrashedCurrentParent)) {
-            return false;
+            if (!isFileAllowedToRestore(new File(currentPath), resultantFile.getParentFile())) {
+                return false;
+            }
         }
 
         String currentFileName = cleanTrashPrefix(new File(currentPath).getName());
@@ -356,7 +374,20 @@ public final class FileRestoreManager {
         return segment;
     }
 
-    private static boolean isFileAllowedToRestore(File trashedFile, File targetParent) {
+    /**
+     * Verifies whether the specified trashed file is legally allowed to be restored
+     * to the requested target parent folder based on system visibility rules.
+     */
+    @VisibleForTesting
+    public static boolean isFileAllowedToRestore(File trashedFile, File targetParent) {
+        try {
+            trashedFile = FileUtils.getCanonicalFile(trashedFile.getAbsolutePath());
+            targetParent = FileUtils.getCanonicalFile(targetParent.getAbsolutePath());
+        } catch (IOException e) {
+            Log.w(TAG, "Cannot restore, failed to resolve canonical path", e);
+            return false;
+        }
+
         String trashedFileVolumePath = FileUtils.extractVolumePath(trashedFile.getAbsolutePath());
         String targetParentVolumePath = FileUtils.extractVolumePath(targetParent.getAbsolutePath());
 
@@ -381,8 +412,9 @@ public final class FileRestoreManager {
             return false;
         }
 
-        if (FileUtils.shouldBeInvisible(targetParent.getParent())) {
-            Log.w(TAG, "Cannot restored to restricted path");
+
+        if (FileUtils.isRestrictedSystemPath(targetParent)) {
+            Log.w(TAG, "Cannot restore to restricted system path: " + targetParent);
             return false;
         }
 

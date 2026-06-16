@@ -485,6 +485,11 @@ public class ModernMediaScannerTest {
 
         // Top level directories should always be visible
         for (String dirName : FileUtils.DEFAULT_FOLDER_NAMES) {
+            // Skip .trash-storage because it is an internal directory that does not allow direct
+            // file creation.
+            if (dirName.equalsIgnoreCase(FileUtils.DIRECTORY_TRASH_STORAGE)) {
+                continue;
+            }
             final File defaultFolder = new File(root, dirName);
             assertVisibleFolder(defaultFolder);
         }
@@ -495,6 +500,10 @@ public class ModernMediaScannerTest {
 
         // Screenshots should always be visible
         for (String dirName : FileUtils.DEFAULT_FOLDER_NAMES) {
+            // Skip .trash-storage for Screenshots directory checking.
+            if (dirName.equalsIgnoreCase(FileUtils.DIRECTORY_TRASH_STORAGE)) {
+                continue;
+            }
             File screenshotsDir = new File(root, dirName + "/" + Environment.DIRECTORY_SCREENSHOTS);
             assertVisibleFolder(screenshotsDir);
         }

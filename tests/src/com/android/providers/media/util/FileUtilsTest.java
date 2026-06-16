@@ -53,6 +53,7 @@ import static com.android.providers.media.util.FileUtils.isDirectoryHidden;
 import static com.android.providers.media.util.FileUtils.isExternalMediaDirectory;
 import static com.android.providers.media.util.FileUtils.isFileHidden;
 import static com.android.providers.media.util.FileUtils.isObbOrChildRelativePath;
+import static com.android.providers.media.util.FileUtils.isRestrictedSystemPath;
 import static com.android.providers.media.util.FileUtils.isTrashedFileInTrashDirectory;
 import static com.android.providers.media.util.FileUtils.toFuseFile;
 import static com.android.providers.media.util.FileUtils.translateModeAccessToPosix;
@@ -1200,6 +1201,46 @@ public class FileUtilsTest {
         assertThat(isObbOrChildRelativePath("Pictures/")).isFalse();
         assertThat(isObbOrChildRelativePath("Android/obbfoo")).isFalse();
         assertThat(isObbOrChildRelativePath("Android/data")).isFalse();
+    }
+
+    @Test
+    public void testIsRestrictedSystemPath() {
+        assertThat(isRestrictedSystemPath(new File("/storage/emulated/0/Android/data"))).isTrue();
+        assertThat(isRestrictedSystemPath(new File("/storage/emulated/0/Android/obb"))).isTrue();
+        assertThat(
+                isRestrictedSystemPath(new File("/storage/emulated/0/Android/sandbox"))).isTrue();
+        assertThat(isRestrictedSystemPath(
+                new File("/storage/emulated/0/Android/data/com.example/files/foo.txt"))).isTrue();
+        assertThat(isRestrictedSystemPath(new File("/storage/emulated/0/.transforms"))).isTrue();
+        assertThat(isRestrictedSystemPath(
+                new File("/storage/emulated/0/.transforms/hello.jpeg"))).isTrue();
+        assertThat(isRestrictedSystemPath(
+                new File("/storage/emulated/0/.picker_transcoded"))).isTrue();
+        assertThat(isRestrictedSystemPath(
+                new File("/storage/emulated/0/.picker_transcoded/foo.mp4"))).isTrue();
+        assertThat(isRestrictedSystemPath(
+                new File("/storage/emulated/0/.trash-storage"))).isTrue();
+        assertThat(isRestrictedSystemPath(
+                new File("/storage/emulated/0/.trash-storage/foo.jpg"))).isTrue();
+        assertThat(isRestrictedSystemPath(
+                new File("/storage/emulated/0/Pictures/.thumbnails"))).isTrue();
+        assertThat(isRestrictedSystemPath(
+                new File("/storage/emulated/0/Pictures/.thumbnails/foo.jpg"))).isTrue();
+        assertThat(isRestrictedSystemPath(
+                new File("/storage/emulated/0/Movies/.thumbnails/foo.jpg"))).isTrue();
+        assertThat(isRestrictedSystemPath(
+                new File("/storage/emulated/0/Music/.thumbnails/foo.jpg"))).isTrue();
+
+        assertThat(
+                isRestrictedSystemPath(new File("/storage/emulated/0/Pictures/foo.jpg"))).isFalse();
+        assertThat(
+                isRestrictedSystemPath(new File("/storage/emulated/0/Download/foo.txt"))).isFalse();
+        assertThat(isRestrictedSystemPath(
+                new File("/storage/emulated/0/Android/media/com.example/foo.mp4"))).isFalse();
+        assertThat(isRestrictedSystemPath(
+                new File("/storage/emulated/0/Pictures/.thumbnails_backup/foo.jpg"))).isFalse();
+        assertThat(isRestrictedSystemPath(
+                new File("/storage/emulated/0/My.transforms.folder/foo.jpg"))).isFalse();
     }
 
     private File getNewDirInDownload(String name) {
