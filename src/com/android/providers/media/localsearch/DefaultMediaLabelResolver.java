@@ -175,48 +175,92 @@ public class DefaultMediaLabelResolver {
     public List<MediaProcessingResponse> generateEmbeddingsForMedia(
             @NonNull List<MediaProcessingRequest> requests,
             @NonNull Map<Uri, Integer> failedUriToErrorCodeMap) {
+        try {
+            Map<Uri, List<String>> uriToDescriptionMap =
+                    generateImageDescriptionsForMedia(requests, failedUriToErrorCodeMap);
+
+            return generateEmbeddingsForMedia(uriToDescriptionMap, requests,
+                    failedUriToErrorCodeMap);
+        } catch (IllegalStateException e) {
+            Log.e(TAG, "Unable to generate embeddings for media files. " + e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
+    /**
+     * Generates image descriptions for the provided media requests.
+     *
+     * @param requests                the list of media items to generate descriptions for.
+     * @param failedUriToErrorCodeMap a map populated with error codes for URIs that fail.
+     * @return a map of media URIs to their generated list of text descriptions.
+     * @throws UnsupportedOperationException if the device's SDK version is below
+     *                                       {@link Build.VERSION_CODES#CINNAMON_BUN}
+     */
+    @NonNull
+    public Map<Uri, List<String>> generateImageDescriptionsForMedia(
+            @NonNull List<MediaProcessingRequest> requests,
+            @NonNull Map<Uri, Integer> failedUriToErrorCodeMap) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
             throw new UnsupportedOperationException("SDK version not supported");
         }
 
         if (requests == null || requests.isEmpty()) {
-            Log.d(TAG, "No requests to process.");
+            Log.d(TAG, "No requests to process for image descriptions.");
+            return new HashMap<>();
+        }
+
+        List<Uri> requestedUris = new ArrayList<>();
+        for (MediaProcessingRequest request : requests) {
+            requestedUris.add(request.getUri());
+        }
+
+        return mODIManager.generateImageDescriptionForMedia(requestedUris,
+                failedUriToErrorCodeMap, mCancellationSignal);
+    }
+
+    /**
+     * Generates embeddings for the provided media descriptions.
+     *
+     * @param uriToDescriptionMap a map of media URIs to their corresponding text descriptions.
+     * @param requests the original list of media requests (used to get generation numbers).
+     * @param failedUriToErrorCodeMap a map populated with error codes for URIs that fail.
+     * @return a list of {@link MediaProcessingResponse} objects containing the results.
+     * @throws UnsupportedOperationException if the device's SDK version is below
+     *                                       {@link Build.VERSION_CODES#CINNAMON_BUN}
+     */
+    @NonNull
+    public List<MediaProcessingResponse> generateEmbeddingsForMedia(
+            @NonNull Map<Uri, List<String>> uriToDescriptionMap,
+            @NonNull List<MediaProcessingRequest> requests,
+            @NonNull Map<Uri, Integer> failedUriToErrorCodeMap) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
+            throw new UnsupportedOperationException("SDK version not supported");
+        }
+
+        if (uriToDescriptionMap == null || uriToDescriptionMap.isEmpty()) {
+            Log.d(TAG, "No descriptions to generate embeddings for.");
             return new ArrayList<>();
         }
 
-        try {
-            List<Uri> requestedUris = new ArrayList<>();
-            HashMap<Uri, Long> uriToGenModifiedMap = new HashMap<>();
-
-            for (MediaProcessingRequest request : requests) {
-                Uri uri = request.getUri();
-                requestedUris.add(uri);
-                uriToGenModifiedMap.put(uri, request.getProcessingGenerationNumber());
-            }
-
-            Map<Uri, List<String>> uriToDescriptionMap =
-                    mODIManager.generateImageDescriptionForMedia(requestedUris,
-                            failedUriToErrorCodeMap, mCancellationSignal);
-
-            Map<Uri, List<EmbeddingVector>> uriToEmbeddingVectorMap =
-                    mODIManager.generateEmbeddingsForMedia(uriToDescriptionMap,
-                            failedUriToErrorCodeMap, mCancellationSignal);
-
-            List<MediaProcessingResponse> responses = new ArrayList<>();
-
-            for (Map.Entry<Uri, List<EmbeddingVector>> entry : uriToEmbeddingVectorMap.entrySet()) {
-                Uri uri = entry.getKey();
-                MediaProcessingResponse response = new MediaProcessingResponse.Builder(uri,
-                        uriToGenModifiedMap.get(uri)).setEmbeddingVectorList(
-                        entry.getValue()).build();
-                responses.add(response);
-            }
-
-            return responses;
-        } catch (IllegalStateException e) {
-            Log.e(TAG, "Unable to generate embeddings for media files. " + e.getMessage());
-            return new ArrayList<>();
+        HashMap<Uri, Long> uriToGenModifiedMap = new HashMap<>();
+        for (MediaProcessingRequest request : requests) {
+            uriToGenModifiedMap.put(request.getUri(), request.getProcessingGenerationNumber());
         }
+
+        Map<Uri, List<EmbeddingVector>> uriToEmbeddingVectorMap =
+                mODIManager.generateEmbeddingsForMedia(uriToDescriptionMap,
+                        failedUriToErrorCodeMap, mCancellationSignal);
+
+        List<MediaProcessingResponse> responses = new ArrayList<>();
+        for (Map.Entry<Uri, List<EmbeddingVector>> entry : uriToEmbeddingVectorMap.entrySet()) {
+            Uri uri = entry.getKey();
+            MediaProcessingResponse response = new MediaProcessingResponse.Builder(uri,
+                    uriToGenModifiedMap.get(uri)).setEmbeddingVectorList(
+                    entry.getValue()).build();
+            responses.add(response);
+        }
+
+        return responses;
     }
 
     /**
