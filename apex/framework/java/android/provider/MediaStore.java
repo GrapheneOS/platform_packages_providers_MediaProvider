@@ -5474,8 +5474,7 @@ public final class MediaStore {
      * Checks if the EXCLUDE_UNRELIABLE_STORAGE_VOLUMES appcompat flag is enabled.
      */
     private static boolean shouldExcludeUnReliableStorageVolumes() {
-        return CompatChanges.isChangeEnabled(EXCLUDE_UNRELIABLE_STORAGE_VOLUMES)
-                && Flags.excludeUnreliableVolumes();
+        return CompatChanges.isChangeEnabled(EXCLUDE_UNRELIABLE_STORAGE_VOLUMES);
     }
 
     /**
