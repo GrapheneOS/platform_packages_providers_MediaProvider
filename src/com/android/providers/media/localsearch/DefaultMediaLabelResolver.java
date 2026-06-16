@@ -25,7 +25,10 @@ import static android.provider.mediaprocessingservice.MediaProcessingService.Pro
 import static android.provider.mediaprocessingservice.MediaProcessingService.ProcessingType.DEFAULT_MEDIA_LABELS_PROCESSING;
 import static android.provider.mediaprocessingservice.MediaProcessingService.ProcessingType.DEFAULT_METADATA_PROCESSING;
 
-import static com.android.providers.media.localsearch.ProcessingConstants.DEFAULT_MEDIA_LABEL_PROCESSING_LIMIT;
+import static com.android.providers.media.localsearch.ProcessingConstants.DEFAULT_IMAGE_DESCRIPTION_PROCESSING_LIMIT;
+import static com.android.providers.media.localsearch.ProcessingConstants.DEFAULT_MEDIA_EMBEDDING_PROCESSING_LIMIT;
+import static com.android.providers.media.localsearch.ProcessingConstants.MAX_BATCH_SIZE_FOR_IMAGE_DESCRIPTION_PROCESSING;
+import static com.android.providers.media.localsearch.ProcessingConstants.MAX_BATCH_SIZE_FOR_MEDIA_EMBEDDING_PROCESSING;
 
 import android.content.Context;
 import android.content.res.Resources;
@@ -111,16 +114,48 @@ public class DefaultMediaLabelResolver {
     }
 
     /**
-     * Returns processing limit for default media label processing
+     * Returns processing limit for default image description processing
      */
-    public static int getProcessingLimit(Context context) {
+    public static int getProcessingLimitForImageDescriptions(Context context) {
         try {
-            return context.getResources().getInteger(
-                    R.integer.config_default_media_processing_batch_size);
+            int limitConfig = context.getResources().getInteger(
+                    R.integer.config_default_image_description_processing_batch_size);
+
+            if (limitConfig > MAX_BATCH_SIZE_FOR_IMAGE_DESCRIPTION_PROCESSING) {
+                Log.w(TAG, "Batch size for image description processing is too large. "
+                        + "Expected: <=" + MAX_BATCH_SIZE_FOR_IMAGE_DESCRIPTION_PROCESSING
+                        + " but found: " + limitConfig + ".");
+                return MAX_BATCH_SIZE_FOR_IMAGE_DESCRIPTION_PROCESSING;
+            }
+
+            return limitConfig;
         } catch (Resources.NotFoundException e) {
-            Log.e(TAG, "Default config for media label processing batch size not found. Using"
-                    + " default value " + DEFAULT_MEDIA_LABEL_PROCESSING_LIMIT, e);
-            return DEFAULT_MEDIA_LABEL_PROCESSING_LIMIT;
+            Log.e(TAG, "Default config for image description processing batch size not found. Using"
+                    + " default value " + DEFAULT_IMAGE_DESCRIPTION_PROCESSING_LIMIT, e);
+            return DEFAULT_IMAGE_DESCRIPTION_PROCESSING_LIMIT;
+        }
+    }
+
+    /**
+     * Returns processing limit for default media embedding processing
+     */
+    public static int getProcessingLimitForMediaEmbeddings(Context context) {
+        try {
+            int limitConfig = context.getResources().getInteger(
+                    R.integer.config_default_media_embedding_processing_batch_size);
+
+            if (limitConfig > MAX_BATCH_SIZE_FOR_MEDIA_EMBEDDING_PROCESSING) {
+                Log.w(TAG, "Batch size for media embedding processing is too large. "
+                        + "Expected: <=" + MAX_BATCH_SIZE_FOR_MEDIA_EMBEDDING_PROCESSING
+                        + " but found: " + limitConfig + ".");
+                return MAX_BATCH_SIZE_FOR_MEDIA_EMBEDDING_PROCESSING;
+            }
+
+            return limitConfig;
+        } catch (Resources.NotFoundException e) {
+            Log.e(TAG, "Default config for media embedding processing batch size not found. Using"
+                    + " default value " + DEFAULT_MEDIA_EMBEDDING_PROCESSING_LIMIT, e);
+            return DEFAULT_MEDIA_EMBEDDING_PROCESSING_LIMIT;
         }
     }
 

@@ -52,8 +52,17 @@ public class ProcessingConstants {
     /** Maximum number of media files allowed for media label processing in one batch. */
     public static final int MAX_BATCH_SIZE_FOR_MEDIA_LABEL_PROCESSING = 50;
 
-    /** Number of media files to process for media labels in one batch. */
-    public static final int DEFAULT_MEDIA_LABEL_PROCESSING_LIMIT = 10;
+    /** Maximum number of media files allowed for image description processing in one batch. */
+    public static final int MAX_BATCH_SIZE_FOR_IMAGE_DESCRIPTION_PROCESSING = 50;
+
+    /** Number of media files to process for image descriptions in one batch. */
+    public static final int DEFAULT_IMAGE_DESCRIPTION_PROCESSING_LIMIT = 10;
+
+    /** Maximum number of media files allowed for media embedding processing in one batch. */
+    public static final int MAX_BATCH_SIZE_FOR_MEDIA_EMBEDDING_PROCESSING = 50;
+
+    /** Number of media files to process for media embeddings in one batch. */
+    public static final int DEFAULT_MEDIA_EMBEDDING_PROCESSING_LIMIT = 20;
 
     /** Maximum number of stale documents to delete from AppSearch in one batch. */
     public static final int DELETE_STALE_ROWS_FROM_APPSEARCH_LIMIT = 500;

@@ -475,13 +475,15 @@ public class ProcessingHelper implements AutoCloseable {
     }
 
     /**
-     * Gets the map of processing types requested per media type from MediaProcessingService.
+     * Gets the media labels processing limit from MediaProcessingService.
+     * If DefaultMediaLabelResolver is used, this method returns processing limit for embedding
+     * generation.
      */
     public int getProcessingLimitForMediaLabels() {
         Trace.beginSection("MediaProcessing.getProcessingLimitForMediaLabels");
         try {
             if (mMediaProcessingServicePackage.isEmpty()) {
-                return DefaultMediaLabelResolver.getProcessingLimit(mContext);
+                return DefaultMediaLabelResolver.getProcessingLimitForMediaEmbeddings(mContext);
             }
 
             if (mMediaProcessingService == null) {

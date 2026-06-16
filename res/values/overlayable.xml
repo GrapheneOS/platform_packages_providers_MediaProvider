@@ -35,6 +35,8 @@
             <item type="bool" name="config_disable_media_processing_for_search" />
 
             <item type="integer" name="config_default_media_processing_batch_size" />
+            <item type="integer" name="config_default_image_description_processing_batch_size" />
+            <item type="integer" name="config_default_media_embedding_processing_batch_size" />
             <item type="integer" name="config_default_metadata_processing_batch_size" />
             <item type="integer" name="config_default_location_processing_batch_size" />
         </policy>
