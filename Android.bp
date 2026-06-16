@@ -41,6 +41,7 @@ android_app {
         "mediaprovider_flags_java_lib",
         "androidx.media3.media3-common",
         "androidx.media3.media3-transformer",
+        "statslog-mediaprovider",
     ] + select(release_flag("RELEASE_MEDIA3_MIGRATION_FOR_MEDIAPROVIDER"), {
         true: [
             "androidx.media3.media3-ui",
@@ -133,7 +134,6 @@ filegroup {
     srcs: [
         "src/**/*.aidl",
         "src/**/*.java",
-        ":statslog-mediaprovider-java-gen",
     ] + select(release_flag("RELEASE_MEDIA3_MIGRATION_FOR_MEDIAPROVIDER"), {
         true: [
             ":gen_mediaprovider_remote_surface_controller_media3",
@@ -185,13 +185,18 @@ platform_compat_config {
     src: ":MediaProvider",
 }
 
-genrule {
-    name: "statslog-mediaprovider-java-gen",
-    tools: ["stats-log-api-gen"],
-    cmd: "$(location stats-log-api-gen) --java $(out) --module mediaprovider" +
-        " --javaPackage com.android.providers.media --javaClass MediaProviderStatsLog" +
-        " --minApiLevel 30",
-    out: ["com/android/providers/media/MediaProviderStatsLog.java"],
+java_stats_log_library {
+    name: "statslog-mediaprovider",
+    module_name: "mediaprovider",
+    package_name: "com.android.providers.media",
+    class_name: "MediaProviderStatsLog",
+    sdk_version: "module_current",
+    libs: ["framework-statsd.stubs.module_lib"],
+    min_sdk_version: "30",
+    apex_available: [
+        "//apex_available:platform",
+        "com.android.mediaprovider",
+    ],
 }
 
 prebuilt_etc {

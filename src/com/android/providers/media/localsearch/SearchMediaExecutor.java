@@ -380,8 +380,8 @@ public class SearchMediaExecutor {
         try {
             Trace.beginSection("SearchMediaExecutor.getEmbeddingForSearchText");
 
-            List<EmbeddingVector> embeddings =
-                    mODIMWrapper.get().generateEmbeddingForSearchText(searchText, signal);
+            List<EmbeddingVector> embeddings = mODIMWrapper.get().generateEmbeddingForSearchText(
+                    searchText, signal, /* isProcessingJob */ false);
 
             if (embeddings.isEmpty()) {
                 return Optional.empty();

@@ -1542,7 +1542,7 @@ public class PickerDataLayerV2 {
                     Log.d(TAG, "Don't return cloud categories when full sync is pending.");
                     return null;
                 }
-            } catch (RequestObsoleteException | RuntimeException e) {
+            } catch (RequestObsoleteException | UnableToAcquireLockException | RuntimeException e) {
                 Log.e(TAG, "Could not check if full sync is pending. "
                         + "Not returning cloud categories", e);
                 return null;
@@ -1650,8 +1650,14 @@ public class PickerDataLayerV2 {
                     localCollectionInfo
             );
 
-            final ProviderCollectionInfo cloudCollectionInfo =
-                    syncController.getCloudProviderLatestCollectionInfo();
+            ProviderCollectionInfo cloudCollectionInfo = null;
+            try {
+                cloudCollectionInfo = syncController.getCloudProviderLatestCollectionInfo();
+            } catch (UnableToAcquireLockException | RequestObsoleteException e) {
+                Log.e(TAG, "Failed to get cloud provider latest collection info in "
+                        + "queryCollectionInfo(). Cloud collection info will be excluded "
+                        + "from the cursor.", e);
+            }
             if (cloudCollectionInfo != null
                     && syncController.shouldQueryCloudMedia(cloudCollectionInfo.getAuthority())) {
                 addCollectionInfoToCursor(

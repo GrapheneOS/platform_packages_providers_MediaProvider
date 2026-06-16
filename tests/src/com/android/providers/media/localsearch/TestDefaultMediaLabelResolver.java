@@ -19,6 +19,7 @@ package com.android.providers.media.localsearch;
 import static android.app.ondeviceintelligence.embedding.EmbeddingModel.MODALITY_IMAGE;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.doAnswer;
@@ -116,7 +117,8 @@ public class TestDefaultMediaLabelResolver extends DefaultMediaLabelResolver {
      */
     public void mockGenerateEmbeddingForText(String text,
             List<androidx.appsearch.app.EmbeddingVector> embeddings) {
-        when(mODIMWrapper.generateEmbeddingForSearchText(eq(text), any())).thenReturn(embeddings);
+        when(mODIMWrapper.generateEmbeddingForSearchText(eq(text), any(), anyBoolean()))
+                .thenReturn(embeddings);
     }
 
     /**
