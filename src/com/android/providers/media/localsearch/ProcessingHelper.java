@@ -86,6 +86,7 @@ import android.text.TextUtils;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
 import androidx.appsearch.app.EmbeddingVector;
@@ -1202,14 +1203,19 @@ public class ProcessingHelper implements AutoCloseable {
     }
 
     /**
-     * Finds the maximum generation modified for the location processing batch.
+     * Finds the maximum generation modified value for batch of files that require processing
+     * based on the specified processing type column.
      */
-    private long findMaxGenerationModifiedToProcessForLocation(SQLiteDatabase db,
-            long lastGenModified, int limit, String[] requestedMediaTypes) {
+    private long findMaxGenModifiedForProcessingType(SQLiteDatabase db, long lastGenModified,
+            int limit, String[] requestedMediaTypes, String processingStatusColumn,
+            @Nullable String extraSelection) {
         String selectMediaTypes = TextUtils.join(",", requestedMediaTypes);
         String selection = GEN_MODIFIED + " > ?"
-                + " AND " + MediaProcessingStatus.LOCATION_LABEL_STATUS + " < " + RETRY_LIMIT
+                + " AND " + processingStatusColumn + " < " + RETRY_LIMIT
                 + " AND " + MEDIA_TYPE + " IN (" + selectMediaTypes + ")";
+        if (extraSelection != null) {
+            selection += " AND " + extraSelection;
+        }
 
         String[] selectionArgs = new String[]{String.valueOf(lastGenModified)};
 
@@ -1224,6 +1230,36 @@ public class ProcessingHelper implements AutoCloseable {
         }
 
         return maxGenModifiedToProcess;
+    }
+
+    /**
+     * Finds the maximum generation modified for the location processing batch.
+     */
+    private long findMaxGenerationModifiedToProcessForLocation(SQLiteDatabase db,
+            long lastGenModified, int limit, String[] requestedMediaTypes) {
+        return findMaxGenModifiedForProcessingType(db, lastGenModified, limit, requestedMediaTypes,
+                MediaProcessingStatus.LOCATION_LABEL_STATUS, /*extraSelection*/ null);
+    }
+
+    /**
+     * Finds the maximum generation modified for the image description processing batch.
+     */
+    private long findMaxGenModifiedToProcessForImageDesc(SQLiteDatabase db, long lastGenModified,
+            int limit, String[] requestedMediaTypes) {
+        return findMaxGenModifiedForProcessingType(db, lastGenModified, limit, requestedMediaTypes,
+                MediaProcessingStatus.MEDIA_LABEL_STATUS, /*extraSelection*/ null);
+    }
+
+    /**
+     * Finds the maximum generation modified for the embeddings processing batch.
+     */
+    private long findMaxGenModifiedToProcessForEmbeddings(SQLiteDatabase db, long lastGenModified,
+            int limit, String[] requestedMediaTypes) {
+        // TODO: In a later change:
+        //  1. Update extraSelection to check for image description status completed.
+        //  2. Use status column MEDIA_EMBEDDING_STATUS here
+        return findMaxGenModifiedForProcessingType(db, lastGenModified, limit, requestedMediaTypes,
+                MediaProcessingStatus.MEDIA_LABEL_STATUS, /*extraSelection*/ null);
     }
 
     /**
@@ -1305,31 +1341,6 @@ public class ProcessingHelper implements AutoCloseable {
                 mediaInfos.add(info);
             }
         }
-    }
-
-    /**
-     * Finds the maximum generation modified for the embeddings processing batch.
-     */
-    private long findMaxGenModifiedToProcessForEmbeddings(SQLiteDatabase db,
-            long lastGenModified, int limit, String[] requestedMediaTypes) {
-        String selectMediaTypes = TextUtils.join(",", requestedMediaTypes);
-        String selection = GEN_MODIFIED + " > ?"
-                + " AND " + MediaProcessingStatus.MEDIA_LABEL_STATUS + " < " + RETRY_LIMIT
-                + " AND " + MEDIA_TYPE + " IN (" + selectMediaTypes + ")";
-
-        String[] selectionArgs = new String[]{String.valueOf(lastGenModified)};
-
-        long maxGenModifiedToProcess = lastGenModified;
-        try (Cursor c = db.query(/*distinct*/ false, MEDIA_PROCESSING_STATUS_TABLE,
-                new String[]{GEN_MODIFIED}, selection, selectionArgs, /*groupBy*/ null,
-                /*having*/ null, /*orderBy*/ GEN_MODIFIED, /*limit*/ String.valueOf(limit),
-                mCancellationSignal)) {
-            if (c.moveToLast()) {
-                maxGenModifiedToProcess = c.getLong(0);
-            }
-        }
-
-        return maxGenModifiedToProcess;
     }
 
     /**
