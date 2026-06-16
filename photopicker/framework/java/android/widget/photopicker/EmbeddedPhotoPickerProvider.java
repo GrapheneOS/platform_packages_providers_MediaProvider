@@ -66,7 +66,7 @@ import java.util.concurrent.Executor;
  * todo(b/358513325): Move this to new package when its ready
  */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-@FlaggedApi("com.android.providers.media.flags.enable_embedded_photopicker")
+@FlaggedApi(com.android.providers.media.flags.Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER)
 public interface EmbeddedPhotoPickerProvider {
 
     /**
