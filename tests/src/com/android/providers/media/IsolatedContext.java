@@ -174,9 +174,9 @@ public class IsolatedContext extends ContextWrapper {
             }
 
             @Override
-            public void verifyCallerHasManageExternalStoragePermission() {
+            public void verifyCallerHasManageExternalStorageAndAccess(@Nullable String path) {
                 if (!mByPassManageExternalStorageCheckForTrash) {
-                    super.verifyCallerHasManageExternalStoragePermission();
+                    super.verifyCallerHasManageExternalStorageAndAccess(path);
                 }
             }
 

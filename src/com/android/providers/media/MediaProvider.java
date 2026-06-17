@@ -4138,6 +4138,14 @@ public class MediaProvider extends ContentProvider {
                 return OsConstants.EPERM;
             }
 
+            // Block moving files to or from .trash-storage via FUSE directly to prevent
+            // bypassing Trash API.
+            if (Flags.enableTrashAndRestoreByFilePathApi()
+                    && (FileUtils.isPathInTrashDirectory(oldPath)
+                    || FileUtils.isPathInTrashDirectory(newPath))) {
+                return OsConstants.EPERM;
+            }
+
             if (shouldBypassDatabaseAndSetDirtyForFuse(uid, oldPath)
                     && shouldBypassDatabaseAndSetDirtyForFuse(uid, newPath)) {
                 return renameInLowerFs(oldPath, newPath);
@@ -5289,17 +5297,44 @@ public class MediaProvider extends ContentProvider {
                     ? new File(currentPath).getParent() : null;
             boolean validPath = resultantFile.getParent().equals(currentDir);
 
+            if (Flags.enableTrashAndRestoreByFilePathApi()
+                    && FileUtils.isPathInTrashDirectory(resultantFile.getPath())
+                    && !isCallingPackageSelf()) {
+                // Validate that this is a legitimate trash request initiated via the API.
+                boolean isValidTrashRequest = isFileTrashRestoreEnabled()
+                        && currentPath != null
+                        && DatabaseUtils.getAsBoolean(values, MediaStore.MediaColumns.IS_TRASHED,
+                        false)
+                        && FileTrashManager.isValidTrashOperation(currentPath,
+                        resultantFile.getPath());
+
+                if (!isValidTrashRequest) {
+                    throw new IllegalArgumentException(
+                            "Moving files to .trash-storage directly is not allowed.");
+                }
+            }
+
             // If the file is being moved to or from the .trash-storage, the path validation
             // logic should compare the untrashed paths to determine if the move is valid.
-            if (isFileTrashRestoreEnabled() && !validPath && currentPath != null) {
+            if (isFileTrashRestoreEnabled() && currentPath != null) {
                 if (FileUtils.isTrashedFileInTrashDirectory(resultantFile.getPath())) {
                     // Trash case, where the res path is trashed path.
-                    validPath = FileTrashManager.isValidTrashOperation(currentPath,
-                            resultantFile.getPath());
+                    if (!FileTrashManager.isValidTrashOperation(currentPath,
+                            resultantFile.getPath())) {
+                        throw new IllegalArgumentException(
+                                "Invalid trash operation: " + currentPath + " -> "
+                                        + resultantFile.getPath());
+                    }
+                    validPath = true;
                 } else if (FileUtils.isTrashedFileInTrashDirectory(currentPath)) {
                     // Restore case, where the current path is trashed path.
-                    validPath = FileRestoreManager.isValidRestoreOperation(currentPath,
-                            resultantFile.getPath());
+                    if (!FileRestoreManager.isValidRestoreOperation(currentPath,
+                            resultantFile.getPath())) {
+                        throw new IllegalArgumentException(
+                                "Invalid restore operation: " + currentPath + " -> "
+                                        + resultantFile.getPath());
+                    }
+                    validPath = true;
                 }
             }
 
@@ -7839,17 +7874,16 @@ public class MediaProvider extends ContentProvider {
             throw new UnsupportedOperationException("File trash not supported");
         }
 
-        // Apps cannot access trash API without MANAGE_EXTERNAL_STORAGE permission
-        verifyCallerHasManageExternalStoragePermission();
+        // Verify caller has MANAGE_EXTERNAL_STORAGE permission and access to the file path.
+        final String path = extras.getString(MediaStore.FILE_PATH);
+        verifyCallerHasManageExternalStorageAndAccess(path);
 
         Bundle result = new Bundle();
 
-        String path = null;
+        final LocalCallingIdentity token = clearLocalCallingIdentity();
         try {
-            path = extras.getString(MediaStore.FILE_PATH);
             String trashedPath = FileTrashManager.trashFile(path,
                     this::renameUncheckedForFuse);
-
             // Since the trash operation involves low-level file rename and move operations,
             // need to invalidate the dentry cache for the affected paths.
             markPathAsDeletedAndInvalidateFuseDentry(path);
@@ -7858,6 +7892,8 @@ public class MediaProvider extends ContentProvider {
             result.putString(MediaStore.FILE_PATH, trashedPath);
         } catch (Exception e) {
             throw new RuntimeException(e);
+        } finally {
+            restoreLocalCallingIdentity(token);
         }
 
         return result;
@@ -7868,17 +7904,26 @@ public class MediaProvider extends ContentProvider {
             throw new UnsupportedOperationException("File restore not supported");
         }
 
-        // Apps cannot access Restore API without MANAGE_EXTERNAL_STORAGE permission
-        verifyCallerHasManageExternalStoragePermission();
+        // Verify caller has MANAGE_EXTERNAL_STORAGE permission and access to the restored paths.
+        final String trashedPath = extras.getString(MediaStore.FILE_PATH);
+        final String targetParentPath = extras.getString(
+                MediaStore.PARENT_FILE_PATH); // This can be null
+        verifyCallerHasManageExternalStorageAndAccess(trashedPath);
+        if (trashedPath != null) {
+            final File trashedFile = new File(trashedPath);
+            verifyCallerHasManageExternalStorageAndAccess(
+                    FileRestoreManager.getTargetPath(trashedFile));
+            if (targetParentPath != null) {
+                verifyCallerHasManageExternalStorageAndAccess(
+                        FileRestoreManager.getValidTargetPath(targetParentPath));
+            }
+        }
 
         Bundle result = new Bundle();
-        String trashedPath;
-        String targetPath;
+        final LocalCallingIdentity token = clearLocalCallingIdentity();
         try {
-            trashedPath = extras.getString(MediaStore.FILE_PATH);
-            targetPath = extras.getString(MediaStore.PARENT_FILE_PATH); // This can be null
             String restoredPath = FileRestoreManager.restoreFile(trashedPath,
-                    Optional.ofNullable(targetPath), this::renameUncheckedForFuse,
+                    Optional.ofNullable(targetParentPath), this::renameUncheckedForFuse,
                     this::scanFileAsMediaProvider);
 
             // Since the restore operation involves low-level file rename and move operations,
@@ -7889,16 +7934,38 @@ public class MediaProvider extends ContentProvider {
             result.putString(MediaStore.FILE_PATH, restoredPath);
         } catch (Exception e) {
             throw new RuntimeException(e);
+        } finally {
+            restoreLocalCallingIdentity(token);
         }
 
         return result;
     }
 
+    /**
+     * Verifies that the caller has MANAGE_EXTERNAL_STORAGE permission and access to the given path.
+     */
     @VisibleForTesting
-    protected void verifyCallerHasManageExternalStoragePermission() {
+    protected void verifyCallerHasManageExternalStorageAndAccess(@Nullable String path) {
         if (!isCallingPackageManager()) {
             throw new SecurityException("File restoring operations requires the "
                     + "MANAGE_EXTERNAL_STORAGE permission for the calling package");
+        }
+        if (path == null) {
+            return;
+        }
+        try {
+            final String canonicalPath = FileUtils.getCanonicalPath(path);
+            final int pathUserId = FileUtils.extractUserId(canonicalPath);
+            if (pathUserId != -1 && pathUserId != sUserId
+                    && !isAppCloneUserPair(sUserId, pathUserId)) {
+                throw new SecurityException("Cross-user operation not permitted for path: " + path);
+            }
+            if (isPrivatePackagePathNotAccessibleByCaller(canonicalPath)) {
+                throw new SecurityException("Calling package doesn't have access to private path: "
+                        + path);
+            }
+        } catch (IOException e) {
+            throw new SecurityException("Malformed or unresolvable path: " + path, e);
         }
     }
 
@@ -12466,6 +12533,13 @@ public class MediaProvider extends ContentProvider {
                 return OsConstants.EPERM;
             }
 
+            // Block creating files in .trash-storage via FUSE directly to prevent
+            // bypassing Trash API.
+            if (Flags.enableTrashAndRestoreByFilePathApi() && FileUtils.isPathInTrashDirectory(
+                    path)) {
+                return OsConstants.EPERM;
+            }
+
             if (shouldBypassDatabaseAndSetDirtyForFuse(uid, path)) {
                 if (path.endsWith("/.nomedia")) {
                     File parent = new File(path).getParentFile();
@@ -12676,6 +12750,16 @@ public class MediaProvider extends ContentProvider {
             if ("/storage/emulated".equals(path)) {
                 return OsConstants.EPERM;
             }
+
+            // Block direct creation or modification in .trash-storage via FUSE to prevent
+            // bypassing Trash API.
+            if (Flags.enableTrashAndRestoreByFilePathApi()
+                    && FileUtils.isPathInTrashDirectory(path)
+                    && (accessType == DIRECTORY_ACCESS_FOR_CREATE
+                    || accessType == DIRECTORY_ACCESS_FOR_WRITE)) {
+                return OsConstants.EPERM;
+            }
+
             if (isPrivatePackagePathNotAccessibleByCaller(path)) {
                 Log.e(TAG, "Can't access another app's external directory!");
                 return OsConstants.ENOENT;

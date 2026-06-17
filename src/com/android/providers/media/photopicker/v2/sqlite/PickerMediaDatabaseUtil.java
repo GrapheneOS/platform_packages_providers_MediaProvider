@@ -567,7 +567,7 @@ public class PickerMediaDatabaseUtil {
             if (albumId.equals(CloudMediaProviderContract.AlbumColumns.ALBUM_ID_VIDEOS)
                     && cloudAuthority != null) {
                 return new AlbumsCursorWrapper(
-                        getDefaultEmptyAlbum(albumId),
+                        getDefaultEmptyAlbum(appContext, albumId),
                         /* albumAuthority */ localAuthority,
                         /* localAuthority */ localAuthority);
             }
@@ -575,7 +575,7 @@ public class PickerMediaDatabaseUtil {
             // Always show Favorites album.
             if (albumId.equals(CloudMediaProviderContract.AlbumColumns.ALBUM_ID_FAVORITES)) {
                 return new AlbumsCursorWrapper(
-                        getDefaultEmptyAlbum(albumId),
+                        getDefaultEmptyAlbum(appContext, albumId),
                         /* albumAuthority */ localAuthority,
                         /* localAuthority */ localAuthority);
             }
@@ -588,9 +588,18 @@ public class PickerMediaDatabaseUtil {
             }
         }
     }
-
-    @Nullable
-    private static String getLocalizedDisplayName(
+    /**
+     * Resolves and returns the localized display name for a given album ID.
+     * If the album ID is null, the application context is null, or the album ID is not a
+     * recognized system-pinned album, the default display name is returned.
+     *
+     * @param albumId The unique ID of the album.
+     * @param appContext The application context used to retrieve string resources.
+     * @param defaultDisplayName The fallback display name to use if localization is not possible.
+     * @return The localized display name, or the default display name as a fallback.
+     */
+    @NonNull
+    public static String getLocalizedDisplayName(
             @Nullable String albumId,
             @Nullable Context appContext,
             @NonNull String defaultDisplayName) {
@@ -601,11 +610,17 @@ public class PickerMediaDatabaseUtil {
         Resources resources = appContext.getResources();
         return switch (albumId) {
             case CloudMediaProviderContract.AlbumColumns.ALBUM_ID_FAVORITES -> resources.getString(
-                    R.string.favorites_album_display_name);
+                     R.string.favorites_album_display_name);
             case CloudMediaProviderContract.AlbumColumns.ALBUM_ID_VIDEOS -> resources.getString(
-                    R.string.videos_album_display_name);
+                     R.string.videos_album_display_name);
+            case CloudMediaProviderContract.AlbumColumns.ALBUM_ID_CAMERA -> resources.getString(
+                     R.string.camera_album_display_name);
+            case CloudMediaProviderContract.AlbumColumns.ALBUM_ID_SCREENSHOTS ->
+                    resources.getString(R.string.screenshots_album_display_name);
+            case CloudMediaProviderContract.AlbumColumns.ALBUM_ID_DOWNLOADS -> resources.getString(
+                     R.string.downloads_album_display_name);
             default -> {
-                Log.e(TAG, "Unrecognized merged album id: " + albumId
+                Log.e(TAG, "Unrecognized album id: " + albumId
                         + ", Could not localize the display name.");
                 yield defaultDisplayName;
             }
