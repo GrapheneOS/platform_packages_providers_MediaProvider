@@ -58,8 +58,9 @@ public class PickerDatabaseHelper extends SQLiteOpenHelper {
     private static final int VERSION_ADDING_UNIQUE_CONSTRAINT_TO_MEDIA_IN_MEDIA_SETS_TABLE = 19;
     private static final int VERSION_MEDIA_INDEX_REFACTOR = 20;
     private static final int VERSION_ALBUM_MEDIA_INDEX_REFACTOR = 21;
+    public static final int VERSION_INTRODUCING_CATEGORIES_AND_ALBUMS_CACHE = 22;
     public static final int VERSION_LATEST =
-            VERSION_ALBUM_MEDIA_INDEX_REFACTOR;
+            VERSION_INTRODUCING_CATEGORIES_AND_ALBUMS_CACHE;
 
     final Context mContext;
     final String mName;
@@ -141,6 +142,10 @@ public class PickerDatabaseHelper extends SQLiteOpenHelper {
         }
         if (oldV < VERSION_ALBUM_MEDIA_INDEX_REFACTOR) {
             updateAlbumMediaTableIndexes(db);
+        }
+        if (oldV < VERSION_INTRODUCING_CATEGORIES_AND_ALBUMS_CACHE) {
+            createCategoriesTable(db);
+            createAlbumsTable(db);
         }
     }
 
@@ -234,6 +239,9 @@ public class PickerDatabaseHelper extends SQLiteOpenHelper {
 
         createSearchSuggestionsTable(db);
         createSearchHistoryTable(db);
+
+        createCategoriesTable(db);
+        createAlbumsTable(db);
     }
 
     private static void createMediaGrantsTable(SQLiteDatabase db) {
@@ -388,6 +396,68 @@ public class PickerDatabaseHelper extends SQLiteOpenHelper {
                 + "creation_time_ms INTEGER NOT NULL,"
                 + "CHECK(search_text IS NOT NULL OR media_set_id IS NOT NULL),"
                 + "UNIQUE(search_text, media_set_id))");
+    }
+
+    private static void createCategoriesTable(@NonNull SQLiteDatabase db) {
+        db.execSQL("DROP TABLE IF EXISTS categories");
+        db.execSQL("CREATE TABLE categories ("
+                // Auto-incrementing primary key used as a unique identifier
+                // and tie-breaker for sorting.
+                + "_id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                // Unique identifier of the category per provider.
+                + "category_id TEXT NOT NULL,"
+                // User-facing localized display name of the category.
+                + "display_name TEXT,"
+                // Type of the category. See CloudMediaProviderContract.MediaCategoryType.
+                + "category_type TEXT NOT NULL,"
+                // Cover thumbnail media ID 1.
+                + "cover_id1 TEXT,"
+                // Cover thumbnail media ID 2.
+                + "cover_id2 TEXT,"
+                // Cover thumbnail media ID 3.
+                + "cover_id3 TEXT,"
+                // Cover thumbnail media ID 4.
+                + "cover_id4 TEXT,"
+                // The authority of the provider that owns this category.
+                + "authority TEXT NOT NULL,"
+                // MIME type filter applied during the query.
+                + "mime_type_filter TEXT NOT NULL,"
+                // Predefined sort order of the categories and albums together in ascending order
+                // to support pinned items. If the category is not pinned, then this value will
+                // be Integer.MAX_VALUE.
+                + "predefined_sort_order INTEGER NOT NULL,"
+                + "UNIQUE(authority, category_id, mime_type_filter)"
+                + ")");
+    }
+
+    private static void createAlbumsTable(@NonNull SQLiteDatabase db) {
+        db.execSQL("DROP TABLE IF EXISTS albums");
+        db.execSQL("CREATE TABLE albums ("
+                // Auto-incrementing primary key used as a unique identifier
+                // and tie-breaker for sorting.
+                + "_id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                // Unique identifier of the album per provider.
+                + "album_id TEXT NOT NULL,"
+                // User-facing localized display name of the album.
+                + "display_name TEXT,"
+                // Date taken timestamp (in ms) of the newest media item in
+                // the album, used for sorting.
+                + "date_taken_ms INTEGER NOT NULL,"
+                // Cover thumbnail media ID.
+                + "cover_id TEXT,"
+                // Total count of media items in the album. Can be 0
+                // for merged albums (like Videos or Favorites) that are still shown.
+                + "media_count INTEGER NOT NULL,"
+                // The authority of the provider that owns this album.
+                + "authority TEXT NOT NULL,"
+                // MIME type filter applied during the query.
+                + "mime_type_filter TEXT NOT NULL,"
+                // Predefined sort order of the categories and albums together in ascending order
+                // to support pinned items. If the album is not pinned, then this value will
+                // be Integer.MAX_VALUE.
+                + "predefined_sort_order INTEGER NOT NULL,"
+                + "UNIQUE(authority, album_id, mime_type_filter)"
+                + ")");
     }
 
     private static void updateMediaTableIndexes(SQLiteDatabase db) {
