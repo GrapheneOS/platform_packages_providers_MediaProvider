@@ -105,6 +105,7 @@ class PhotopickerEventLogger(val dataService: Lazy<DataService>) {
                             event.thumbnailAspectRatio.ratio,
                             event.isCollapsedModeScrollingEnabledInEmbedded,
                             event.isSelectionBarVisibleInExpandedModeInEmbedded,
+                            event.isLocationMetadataRequested,
                         )
                     }
                     is Event.ReportPhotopickerSelectionParams -> {

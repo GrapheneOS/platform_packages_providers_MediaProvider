@@ -114,6 +114,7 @@ interface Event {
         val thumbnailAspectRatio: Telemetry.ThumbnailAspectRatio,
         val isCollapsedModeScrollingEnabledInEmbedded: Boolean,
         val isSelectionBarVisibleInExpandedModeInEmbedded: Boolean,
+        val isLocationMetadataRequested: Boolean,
     ) : Event
 
     /** Logs details about the selection params set by the app */
