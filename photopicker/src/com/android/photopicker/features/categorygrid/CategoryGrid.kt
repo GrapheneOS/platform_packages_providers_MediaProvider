@@ -56,6 +56,8 @@ import com.android.photopicker.R
 import com.android.photopicker.core.components.MediaGridItem
 import com.android.photopicker.core.components.mediaGrid
 import com.android.photopicker.core.configuration.LocalPhotopickerConfiguration
+import com.android.photopicker.core.configuration.PhotopickerRuntimeEnv
+import com.android.photopicker.core.embedded.LocalEmbeddedState
 import com.android.photopicker.core.events.Event
 import com.android.photopicker.core.events.LocalEvents
 import com.android.photopicker.core.events.Telemetry
@@ -112,33 +114,47 @@ fun CategoryGrid(
             else -> false
         }
 
-    val previouslySelectedItem by viewModel.previouslySelectedItem.collectAsStateWithLifecycle()
-    Column(
-        modifier =
-            Modifier.fillMaxSize().pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onHorizontalDrag = { _, dragAmount ->
-                        val adjustedDragAmount =
-                            if (layoutDirection == LayoutDirection.Rtl) -dragAmount else dragAmount
-                        if (adjustedDragAmount > 0) {
-                            // Positive adjusted drag amount indicates navigate to photo grid
-                            if (featureManager.isFeatureEnabled(PhotoGridFeature::class.java)) {
-                                navController.navigateToPhotoGrid()
-                                // Dispatch UI event to indicate switching to photos tab
-                                scope.launch {
-                                    events.dispatch(
-                                        Event.LogPhotopickerUIEvent(
-                                            FeatureToken.CATEGORY_GRID.token,
-                                            configuration.sessionId,
-                                            configuration.callingPackageUid ?: -1,
-                                            Telemetry.UiEvent.SWITCH_PICKER_TAB,
-                                        )
+    // Modifier applied when Category grid to photo grid navigation is disabled
+    val baseModifier = Modifier.fillMaxSize()
+    // Modifier applied when Category grid to photo grid navigation is enabled
+    val modifierWithNavigation =
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            detectHorizontalDragGestures(
+                onHorizontalDrag = { _, dragAmount ->
+                    val adjustedDragAmount =
+                        if (layoutDirection == LayoutDirection.Rtl) -dragAmount else dragAmount
+                    if (adjustedDragAmount > 0) {
+                        // Positive adjusted drag amount indicates navigate to photo grid
+                        if (featureManager.isFeatureEnabled(PhotoGridFeature::class.java)) {
+                            navController.navigateToPhotoGrid()
+                            // Dispatch UI event to indicate switching to photos tab
+                            scope.launch {
+                                events.dispatch(
+                                    Event.LogPhotopickerUIEvent(
+                                        FeatureToken.CATEGORY_GRID.token,
+                                        configuration.sessionId,
+                                        configuration.callingPackageUid ?: -1,
+                                        Telemetry.UiEvent.SWITCH_PICKER_TAB,
                                     )
-                                }
+                                )
                             }
                         }
                     }
-                )
+                }
+            )
+        }
+
+    val isExpanded = LocalEmbeddedState.current?.isExpanded ?: false
+    val isEmbedded = configuration.runtimeEnv == PhotopickerRuntimeEnv.EMBEDDED
+    val isEmbeddedAndCollapsed = isEmbedded && !isExpanded
+
+    val previouslySelectedItem by viewModel.previouslySelectedItem.collectAsStateWithLifecycle()
+    Column(
+        modifier =
+            if (isEmbeddedAndCollapsed) {
+                baseModifier
+            } else {
+                modifierWithNavigation
             }
     ) {
         // Invoke the composable for Category Grid. OnClick uses the navController to navigate to
