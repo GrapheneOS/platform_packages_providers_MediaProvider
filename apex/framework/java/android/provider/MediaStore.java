@@ -25,6 +25,7 @@ import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.annotation.RemovedFromApi;
 import android.annotation.SdkConstant;
 import android.annotation.SdkConstant.SdkConstantType;
 import android.annotation.StringDef;
@@ -2589,9 +2590,8 @@ public final class MediaStore {
          * {@code IMG1024.BURST001.JPG} and {@code IMG1024.BURST002.JPG}
          * will have the same {@link #GROUP_ID} because the first portion of
          * their filenames is identical.
-         *
-         * @removed
          */
+        @RemovedFromApi
         @Column(value = Cursor.FIELD_TYPE_INTEGER, readOnly = true)
         @Deprecated
         public static final String GROUP_ID = "group_id";
@@ -3173,7 +3173,10 @@ public final class MediaStore {
             @Column(Cursor.FIELD_TYPE_STRING)
             public static final String MIME_TYPE = "mime_type";
 
-            /** @removed promoted to parent interface */
+            /**
+             * promoted to parent interface
+             */
+            @RemovedFromApi
             public static final String TITLE = "title";
 
             /**
@@ -3492,9 +3495,8 @@ public final class MediaStore {
 
         /**
          * The description of the download.
-         *
-         * @removed
          */
+        @RemovedFromApi
         @Deprecated
         @Column(Cursor.FIELD_TYPE_STRING)
         String DESCRIPTION = "description";
@@ -3697,9 +3699,16 @@ public final class MediaStore {
             @Column(value = Cursor.FIELD_TYPE_FLOAT, readOnly = true)
             public static final String LONGITUDE = "longitude";
 
-            /** @removed promoted to parent interface */
+            /**
+             * promoted to parent interface
+             */
+            @RemovedFromApi
             public static final String DATE_TAKEN = "datetaken";
-            /** @removed promoted to parent interface */
+
+            /**
+             * promoted to parent interface
+             */
+            @RemovedFromApi
             public static final String ORIENTATION = "orientation";
 
             /**
@@ -3713,11 +3722,22 @@ public final class MediaStore {
             @Column(Cursor.FIELD_TYPE_INTEGER)
             public static final String MINI_THUMB_MAGIC = "mini_thumb_magic";
 
-            /** @removed promoted to parent interface */
+            /**
+             * promoted to parent interface
+             */
+            @RemovedFromApi
             public static final String BUCKET_ID = "bucket_id";
-            /** @removed promoted to parent interface */
+
+            /**
+             * promoted to parent interface
+             */
+            @RemovedFromApi
             public static final String BUCKET_DISPLAY_NAME = "bucket_display_name";
-            /** @removed promoted to parent interface */
+
+            /**
+             * promoted to parent interface
+             */
+            @RemovedFromApi
             public static final String GROUP_ID = "group_id";
 
             /**
@@ -4192,7 +4212,10 @@ public final class MediaStore {
             @Column(value = Cursor.FIELD_TYPE_STRING, readOnly = true)
             public static final String TITLE_KEY = "title_key";
 
-            /** @removed promoted to parent interface */
+            /**
+             * promoted to parent interface
+             */
+            @RemovedFromApi
             public static final String DURATION = "duration";
 
             /**
@@ -4209,7 +4232,10 @@ public final class MediaStore {
             @Column(value = Cursor.FIELD_TYPE_INTEGER, readOnly = true)
             public static final String ARTIST_ID = "artist_id";
 
-            /** @removed promoted to parent interface */
+            /**
+             * promoted to parent interface
+             */
+            @RemovedFromApi
             public static final String ARTIST = "artist";
 
             /**
@@ -4236,7 +4262,10 @@ public final class MediaStore {
             @Column(value = Cursor.FIELD_TYPE_STRING, readOnly = true)
             public static final String ARTIST_KEY = "artist_key";
 
-            /** @removed promoted to parent interface */
+            /**
+             * promoted to parent interface
+             */
+            @RemovedFromApi
             public static final String COMPOSER = "composer";
 
             /**
@@ -4245,7 +4274,10 @@ public final class MediaStore {
             @Column(value = Cursor.FIELD_TYPE_INTEGER, readOnly = true)
             public static final String ALBUM_ID = "album_id";
 
-            /** @removed promoted to parent interface */
+            /**
+             * promoted to parent interface
+             */
+            @RemovedFromApi
             public static final String ALBUM = "album";
 
             /**
@@ -5085,13 +5117,29 @@ public final class MediaStore {
          * Video metadata columns.
          */
         public interface VideoColumns extends MediaColumns {
-            /** @removed promoted to parent interface */
+
+            /**
+             * promoted to parent interface
+             */
+            @RemovedFromApi
             public static final String DURATION = "duration";
-            /** @removed promoted to parent interface */
+
+            /**
+             * promoted to parent interface
+             */
+            @RemovedFromApi
             public static final String ARTIST = "artist";
-            /** @removed promoted to parent interface */
+
+            /**
+             * promoted to parent interface
+             */
+            @RemovedFromApi
             public static final String ALBUM = "album";
-            /** @removed promoted to parent interface */
+
+            /**
+             * promoted to parent interface
+             */
+            @RemovedFromApi
             public static final String RESOLUTION = "resolution";
 
             /**
@@ -5148,7 +5196,10 @@ public final class MediaStore {
             @Column(value = Cursor.FIELD_TYPE_FLOAT, readOnly = true)
             public static final String LONGITUDE = "longitude";
 
-            /** @removed promoted to parent interface */
+            /**
+             * promoted to parent interface
+             */
+            @RemovedFromApi
             public static final String DATE_TAKEN = "datetaken";
 
             /**
@@ -5162,11 +5213,22 @@ public final class MediaStore {
             @Column(Cursor.FIELD_TYPE_INTEGER)
             public static final String MINI_THUMB_MAGIC = "mini_thumb_magic";
 
-            /** @removed promoted to parent interface */
+            /**
+             * promoted to parent interface
+             */
+            @RemovedFromApi
             public static final String BUCKET_ID = "bucket_id";
-            /** @removed promoted to parent interface */
+
+            /**
+             * promoted to parent interface
+             */
+            @RemovedFromApi
             public static final String BUCKET_DISPLAY_NAME = "bucket_display_name";
-            /** @removed promoted to parent interface */
+
+            /**
+             * promoted to parent interface
+             */
+            @RemovedFromApi
             public static final String GROUP_ID = "group_id";
 
             /**
