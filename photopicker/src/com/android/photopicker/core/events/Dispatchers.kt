@@ -98,6 +98,8 @@ fun dispatchReportPhotopickerApiInfoEvent(
     val thumbnailAspectRatio =
         getThumbnailAspectRatioTelemetry(photopickerConfiguration.uiCustomizationParams)
 
+    val isLocationMetadataRequested = photopickerConfiguration.locationMetadataAccessRequested
+
     val selectionParams = photopickerConfiguration.selectionParams
 
     val isSelectionBarVisibleInExpandedModeInEmbedded =
@@ -131,6 +133,7 @@ fun dispatchReportPhotopickerApiInfoEvent(
                     photopickerConfiguration.embeddedCollapsedModeScrollingEnabled,
                 isSelectionBarVisibleInExpandedModeInEmbedded =
                     isSelectionBarVisibleInExpandedModeInEmbedded,
+                isLocationMetadataRequested = isLocationMetadataRequested,
             )
         )
         if (selectionParams != null) {
