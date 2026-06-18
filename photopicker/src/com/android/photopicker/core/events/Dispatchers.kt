@@ -308,6 +308,10 @@ fun dispatchReportPhotopickerSessionInfoEvent(
     pickerStatus: Telemetry.PickerStatus = Telemetry.PickerStatus.UNSET_PICKER_STATUS,
     pickerCloseMethod: Telemetry.PickerCloseMethod =
         Telemetry.PickerCloseMethod.UNSET_PICKER_CLOSE_METHOD,
+    locationButtonInitialState: Telemetry.LocationSharingState =
+        Telemetry.LocationSharingState.LOCATION_SHARING_STATE_UNSPECIFIED,
+    locationButtonFinalState: Telemetry.LocationSharingState =
+        Telemetry.LocationSharingState.LOCATION_SHARING_STATE_UNSPECIFIED,
 ) {
     val dispatcherToken = FeatureToken.CORE.token
     val sessionId = photopickerConfiguration.sessionId
@@ -364,6 +368,8 @@ fun dispatchReportPhotopickerSessionInfoEvent(
                     profileSwitchButtonVisible = profileSwitchButtonVisible,
                     pickerMode = pickerMode,
                     pickerCloseMethod = pickerCloseMethod,
+                    locationButtonInitialState = locationButtonInitialState,
+                    locationButtonFinalState = locationButtonFinalState,
                 )
             )
     }

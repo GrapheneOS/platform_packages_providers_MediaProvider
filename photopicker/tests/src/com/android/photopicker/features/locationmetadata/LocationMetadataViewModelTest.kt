@@ -61,6 +61,9 @@ class LocationMetadataViewModelTest {
     private lateinit var configurationManager: ConfigurationManager
     private val deviceConfigProxy = TestDeviceConfigProxyImpl()
     private val sessionId = generatePickerSessionId()
+    private val testPackageName = "com.android.test.package"
+    private val testUid = 12345
+    private val testLabel = "Test Package"
 
     private lateinit var databaseManager: DatabaseManagerTestImpl
     private lateinit var locationSharingManager: LocationSharingManagerImpl
@@ -146,7 +149,7 @@ class LocationMetadataViewModelTest {
         val viewModel =
             createViewModelWithConfig(this, managerOverride = testLocationSharingManager) { config
                 ->
-                config.setCaller("com.android.test.package", 12345, "Test Package")
+                config.setCaller(testPackageName, testUid, testLabel)
             }
         viewModel.updateLocationSharingState(LocationSharingState.Uninitialized)
 
@@ -163,7 +166,7 @@ class LocationMetadataViewModelTest {
         val viewModel =
             createViewModelWithConfig(this, managerOverride = testLocationSharingManager) { config
                 ->
-                config.setCaller("com.android.test.package", 12345, "Test Package")
+                config.setCaller(testPackageName, testUid, testLabel)
             }
         viewModel.updateLocationSharingState(LocationSharingState.Loading)
 
@@ -180,7 +183,7 @@ class LocationMetadataViewModelTest {
         val viewModel =
             createViewModelWithConfig(this, managerOverride = testLocationSharingManager) { config
                 ->
-                config.setCaller("com.android.test.package", 12345, "Test Package")
+                config.setCaller(testPackageName, testUid, testLabel)
             }
         viewModel.updateLocationSharingState(LocationSharingState.NoState)
 
@@ -197,7 +200,7 @@ class LocationMetadataViewModelTest {
         val viewModel =
             createViewModelWithConfig(this, managerOverride = testLocationSharingManager) { config
                 ->
-                config.setCaller("com.android.test.package", 12345, "Test Package")
+                config.setCaller(testPackageName, testUid, testLabel)
             }
         viewModel.updateLocationSharingState(LocationSharingState.Crash)
 
@@ -215,7 +218,7 @@ class LocationMetadataViewModelTest {
             createViewModelWithConfig(this, managerOverride = testLocationSharingManager) { config
                 ->
                 // Intentionally DO NOT set caller identity correctly (null UID)
-                config.setCaller("com.android.test.package", null, "Test Package")
+                config.setCaller(testPackageName, null, testLabel)
             }
         viewModel.updateLocationSharingState(LocationSharingState.Loaded(true))
 
@@ -233,7 +236,7 @@ class LocationMetadataViewModelTest {
         val viewModel =
             createViewModelWithConfig(this, managerOverride = testLocationSharingManager) { config
                 ->
-                config.setCaller("com.android.test.package", 12345, "Test Package")
+                config.setCaller(testPackageName, testUid, testLabel)
             }
         viewModel.updateLocationSharingState(LocationSharingState.Loaded(false))
 
@@ -246,11 +249,11 @@ class LocationMetadataViewModelTest {
 
         assertWithMessage("Should save correct uid")
             .that(testLocationSharingManager.savedUid)
-            .isEqualTo(12345)
+            .isEqualTo(testUid)
 
         assertWithMessage("Should save correct package name")
             .that(testLocationSharingManager.savedPackageName)
-            .isEqualTo("com.android.test.package")
+            .isEqualTo(testPackageName)
 
         assertWithMessage("Should save correct user choice")
             .that(testLocationSharingManager.savedChoice)
@@ -266,7 +269,7 @@ class LocationMetadataViewModelTest {
                 testScope = this,
                 managerOverride = testLocationSharingManager,
             ) { config ->
-                config.setCaller("com.android.test.package", 12345, "Test Package")
+                config.setCaller(testPackageName, testUid, testLabel)
             }
         viewModel.updateLocationSharingState(LocationSharingState.Loaded(true))
 
@@ -288,7 +291,7 @@ class LocationMetadataViewModelTest {
         val viewModel =
             createViewModelWithConfig(this, managerOverride = testLocationSharingManager) { config
                 ->
-                config.setCaller("com.android.test.package", 12345, "Test Package")
+                config.setCaller(testPackageName, testUid, testLabel)
             }
 
         // 1. User toggles the location button to TRUE
@@ -324,7 +327,7 @@ class LocationMetadataViewModelTest {
         val viewModel =
             createViewModelWithConfig(this, managerOverride = testLocationSharingManager) { config
                 ->
-                config.setCaller("com.android.test.package", 12345, "Test Package")
+                config.setCaller(testPackageName, testUid, testLabel)
             }
 
         // 1. User sets the initial state to TRUE
@@ -385,13 +388,8 @@ class LocationMetadataViewModelTest {
     )
     fun testDatabaseIsQueried_whenActionPickImages_locationMetadataRequested_validCaller() =
         runTest {
-            whenever(
-                    databaseManager.locationButtonDefaultState.getState(
-                        12345,
-                        "com.android.test.package",
-                    )
-                )
-                .thenReturn(LocationButtonDefaultState(12345, "com.android.test.package", true))
+            whenever(databaseManager.locationButtonDefaultState.getState(testUid, testPackageName))
+                .thenReturn(LocationButtonDefaultState(testUid, testPackageName, true))
 
             val viewModel =
                 createViewModelWithConfig(this) { config ->
@@ -400,12 +398,11 @@ class LocationMetadataViewModelTest {
                             putExtra(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS, true)
                         }
                     config.setIntent(intent)
-                    config.setCaller("com.android.test.package", 12345, "Test Package")
+                    config.setCaller(testPackageName, testUid, testLabel)
                 }
             advanceTimeBy(100)
 
-            verify(databaseManager.locationButtonDefaultState)
-                .getState(12345, "com.android.test.package")
+            verify(databaseManager.locationButtonDefaultState).getState(testUid, testPackageName)
             assertWithMessage("State should resolve to Loaded(true)")
                 .that(viewModel.locationSharingState.value)
                 .isEqualTo(LocationSharingState.Loaded(true))
@@ -426,7 +423,7 @@ class LocationMetadataViewModelTest {
                         }
                     config.setIntent(intent)
                     // Missing UID
-                    config.setCaller("com.android.test.package", null, "label")
+                    config.setCaller(testPackageName, null, "label")
                 }
             advanceTimeBy(100)
 
@@ -443,12 +440,7 @@ class LocationMetadataViewModelTest {
     )
     fun testStateIsCrash_whenDatabaseThrowsException_actionPickImages() = runTest {
         // Mock the database to throw an exception when queried
-        whenever(
-                databaseManager.locationButtonDefaultState.getState(
-                    12345,
-                    "com.android.test.package",
-                )
-            )
+        whenever(databaseManager.locationButtonDefaultState.getState(testUid, testPackageName))
             .thenThrow(RuntimeException("Simulated database error"))
 
         val viewModel =
@@ -458,13 +450,12 @@ class LocationMetadataViewModelTest {
                         putExtra(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS, true)
                     }
                 config.setIntent(intent)
-                config.setCaller("com.android.test.package", 12345, "Test Package")
+                config.setCaller(testPackageName, testUid, testLabel)
             }
         advanceTimeBy(100)
 
         // Verify the database was indeed queried
-        verify(databaseManager.locationButtonDefaultState)
-            .getState(12345, "com.android.test.package")
+        verify(databaseManager.locationButtonDefaultState).getState(testUid, testPackageName)
 
         // Verify state resolves to Crash due to the handled exception
         assertWithMessage("State should be Crash due to database exception")
@@ -480,13 +471,8 @@ class LocationMetadataViewModelTest {
         Flags.FLAG_ENABLE_PICKER_LOCATION_METADATA_API,
     )
     fun testDatabaseIsQueried_whenEmbeddedMode_locationMetadataRequested_validCaller() = runTest {
-        whenever(
-                databaseManager.locationButtonDefaultState.getState(
-                    12345,
-                    "com.android.test.package",
-                )
-            )
-            .thenReturn(LocationButtonDefaultState(12345, "com.android.test.package", false))
+        whenever(databaseManager.locationButtonDefaultState.getState(testUid, testPackageName))
+            .thenReturn(LocationButtonDefaultState(testUid, testPackageName, false))
 
         val viewModel =
             createViewModelWithConfig(this, runtimeEnv = PhotopickerRuntimeEnv.EMBEDDED) { config ->
@@ -496,12 +482,11 @@ class LocationMetadataViewModelTest {
                         .build()
 
                 config.setEmbeddedPhotopickerFeatureInfo(featureInfo)
-                config.setCaller("com.android.test.package", 12345, "label")
+                config.setCaller(testPackageName, testUid, "label")
             }
         advanceTimeBy(100)
 
-        verify(databaseManager.locationButtonDefaultState)
-            .getState(12345, "com.android.test.package")
+        verify(databaseManager.locationButtonDefaultState).getState(testUid, testPackageName)
         assertWithMessage("State should resolve to Loaded(false) for Embedded Mode")
             .that(viewModel.locationSharingState.value)
             .isEqualTo(LocationSharingState.Loaded(false))
@@ -548,7 +533,7 @@ class LocationMetadataViewModelTest {
 
                     config.setEmbeddedPhotopickerFeatureInfo(featureInfo)
                     // Intentionally set missing caller identity (null UID)
-                    config.setCaller("com.android.test.package", null, "label")
+                    config.setCaller(testPackageName, null, "label")
                 }
             advanceTimeBy(100)
 
@@ -560,4 +545,42 @@ class LocationMetadataViewModelTest {
                 .that(viewModel.locationSharingState.value)
                 .isEqualTo(LocationSharingState.Crash)
         }
+
+    @Test
+    @EnableFlags(
+        Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA,
+        Flags.FLAG_ENABLE_PICKER_LOCATION_METADATA_API,
+    )
+    fun testLocationSharingInitialState_doesNotChangeWhenButtonToggled() = runTest {
+        whenever(databaseManager.locationButtonDefaultState.getState(testUid, testPackageName))
+            .thenReturn(LocationButtonDefaultState(testUid, testPackageName, true))
+
+        val viewModel =
+            createViewModelWithConfig(this) { config ->
+                val intent =
+                    Intent(MediaStore.ACTION_PICK_IMAGES).apply {
+                        putExtra(MediaStore.EXTRA_REQUEST_LOCATION_METADATA_ACCESS, true)
+                    }
+                config.setIntent(intent)
+                config.setCaller(testPackageName, testUid, testLabel)
+            }
+        advanceTimeBy(100)
+
+        assertWithMessage("Initial state should resolve to Loaded(true)")
+            .that(viewModel.locationSharingInitialState.value)
+            .isEqualTo(LocationSharingState.Loaded(true))
+        assertWithMessage("Current state should resolve to Loaded(true)")
+            .that(viewModel.locationSharingState.value)
+            .isEqualTo(LocationSharingState.Loaded(true))
+
+        // Toggle the button (simulating user clicking to disable sharing)
+        viewModel.updateLocationButtonStatus(false)
+
+        assertWithMessage("Initial state should REMAIN Loaded(true)")
+            .that(viewModel.locationSharingInitialState.value)
+            .isEqualTo(LocationSharingState.Loaded(true))
+        assertWithMessage("Current state should update to Loaded(false)")
+            .that(viewModel.locationSharingState.value)
+            .isEqualTo(LocationSharingState.Loaded(false))
+    }
 }

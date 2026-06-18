@@ -82,6 +82,8 @@ class PhotopickerEventLogger(val dataService: Lazy<DataService>) {
                             event.profileSwitchButtonVisible,
                             event.pickerMode.mode,
                             event.pickerCloseMethod.method,
+                            event.locationButtonInitialState.state,
+                            event.locationButtonFinalState.state,
                         )
                     }
                     is Event.ReportPhotopickerApiInfo -> {

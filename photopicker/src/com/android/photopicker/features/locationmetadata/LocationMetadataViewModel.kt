@@ -87,6 +87,13 @@ constructor(
     /** Publicly exposed [StateFlow] to observe the location sharing state. */
     val locationSharingState: StateFlow<LocationSharingState> = _locationSharingState.asStateFlow()
 
+    private val _locationSharingInitialState =
+        MutableStateFlow<LocationSharingState>(LocationSharingState.Uninitialized)
+
+    /** Represents the initial location sharing state when the session started. */
+    val locationSharingInitialState: StateFlow<LocationSharingState> =
+        _locationSharingInitialState.asStateFlow()
+
     init {
         initializeLocationButtonState()
     }
@@ -140,6 +147,7 @@ constructor(
                 // immediately visible on the UI. Ensure this is only done after the database query
                 // is complete.
                 _locationSharingState.update { fetchedState }
+                _locationSharingInitialState.update { fetchedState }
             }
         }
     }
