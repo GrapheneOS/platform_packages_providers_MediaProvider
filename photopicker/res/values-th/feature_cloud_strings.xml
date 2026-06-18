@@ -19,20 +19,13 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="photopicker_preloading_dialog_title" msgid="5873072481166085925">"กำลังเตรียมสื่อที่คุณเลือก"</string>
     <string name="photopicker_preloading_progress_message" msgid="2040744085284344354">"พร้อมแล้ว <xliff:g id="NUMBER_PRELOADED">%1$d</xliff:g> จาก <xliff:g id="NUMBER_TOTAL">%2$d</xliff:g> รายการ"</string>
-    <!-- no translation found for photopicker_preloading_error_single_photo_unavailable (5472242286761909388) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_some_photos_unavailable (1862232862681496032) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_single_video_unavailable (3850719602655702872) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_some_videos_unavailable (3154816377436452529) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_some_photos_and_videos_unavailable (1545887244661617128) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_single_photo_and_video_unavailable (8199657883368468579) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_message (5931908946527287887) -->
-    <skip />
+    <string name="photopicker_preloading_error_single_photo_unavailable" msgid="5472242286761909388">"รูปภาพ 1 รูปไม่พร้อมแสดง"</string>
+    <string name="photopicker_preloading_error_some_photos_unavailable" msgid="1862232862681496032">"รูปภาพบางรูปไม่พร้อมแสดง"</string>
+    <string name="photopicker_preloading_error_single_video_unavailable" msgid="3850719602655702872">"วิดีโอ 1 รายการไม่พร้อมแสดง"</string>
+    <string name="photopicker_preloading_error_some_videos_unavailable" msgid="3154816377436452529">"วิดีโอบางรายการไม่พร้อมแสดง"</string>
+    <string name="photopicker_preloading_error_some_photos_and_videos_unavailable" msgid="1545887244661617128">"รูปภาพและวิดีโอบางรายการไม่พร้อมแสดง"</string>
+    <string name="photopicker_preloading_error_single_photo_and_video_unavailable" msgid="8199657883368468579">"รูปภาพและวิดีโอไม่พร้อมแสดง"</string>
+    <string name="photopicker_preloading_error_message" msgid="5931908946527287887">"รูปภาพและวิดีโอจะพร้อมแสดงเมื่อปัญหาได้รับการแก้ไขแล้ว"</string>
     <string name="photopicker_banner_cloud_media_available_title" msgid="3630564281302679941">"รวมรูปภาพที่สำรองข้อมูลไว้แล้ว"</string>
     <string name="photopicker_banner_backed_up_cloud_media_available_title" msgid="2981612454807480612">"รวมรูปภาพและวิดีโอที่สำรองข้อมูลไว้แล้ว"</string>
     <string name="photopicker_banner_cloud_media_available_message" msgid="6224134038092008505">"คุณเลือกรูปภาพได้จากบัญชี <xliff:g id="USER_ACCOUNT">%2$s</xliff:g> ของ <xliff:g id="APP_NAME">%1$s</xliff:g>"</string>

@@ -19,20 +19,13 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="photopicker_preloading_dialog_title" msgid="5873072481166085925">"Pripravljanje izbranih predstavnostnih vsebin"</string>
     <string name="photopicker_preloading_progress_message" msgid="2040744085284344354">"Pripravljenih: <xliff:g id="NUMBER_PRELOADED">%1$d</xliff:g> od <xliff:g id="NUMBER_TOTAL">%2$d</xliff:g>"</string>
-    <!-- no translation found for photopicker_preloading_error_single_photo_unavailable (5472242286761909388) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_some_photos_unavailable (1862232862681496032) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_single_video_unavailable (3850719602655702872) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_some_videos_unavailable (3154816377436452529) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_some_photos_and_videos_unavailable (1545887244661617128) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_single_photo_and_video_unavailable (8199657883368468579) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_message (5931908946527287887) -->
-    <skip />
+    <string name="photopicker_preloading_error_single_photo_unavailable" msgid="5472242286761909388">"1 fotografija ni na voljo"</string>
+    <string name="photopicker_preloading_error_some_photos_unavailable" msgid="1862232862681496032">"Nekatere fotografije niso na voljo"</string>
+    <string name="photopicker_preloading_error_single_video_unavailable" msgid="3850719602655702872">"1 videoposnetek ni na voljo"</string>
+    <string name="photopicker_preloading_error_some_videos_unavailable" msgid="3154816377436452529">"Nekateri videoposnetki niso na voljo"</string>
+    <string name="photopicker_preloading_error_some_photos_and_videos_unavailable" msgid="1545887244661617128">"Nekatere fotografije in videoposnetki niso na voljo"</string>
+    <string name="photopicker_preloading_error_single_photo_and_video_unavailable" msgid="8199657883368468579">"Fotografija in videoposnetek nista na voljo"</string>
+    <string name="photopicker_preloading_error_message" msgid="5931908946527287887">"Fotografije in videoposnetki bodo na voljo, ko bo težava odpravljena."</string>
     <string name="photopicker_banner_cloud_media_available_title" msgid="3630564281302679941">"Varnostno kopirane fotografije so zdaj vključene"</string>
     <string name="photopicker_banner_backed_up_cloud_media_available_title" msgid="2981612454807480612">"Varnostno kopirane fotografije in videoposnetki so zdaj vključeni"</string>
     <string name="photopicker_banner_cloud_media_available_message" msgid="6224134038092008505">"Izberete lahko fotografije iz računa <xliff:g id="USER_ACCOUNT">%2$s</xliff:g> za aplikacijo <xliff:g id="APP_NAME">%1$s</xliff:g>"</string>
