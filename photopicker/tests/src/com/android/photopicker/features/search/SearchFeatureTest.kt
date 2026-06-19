@@ -1243,7 +1243,18 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
             composeTestRule.waitForIdle()
 
             composeTestRule.onNode(hasText("paris")).performTouchInput { longClick() }
-            composeTestRule.waitForIdle()
+
+            composeTestRule.waitUntil(timeoutMillis = 5000) {
+                composeTestRule
+                    .onAllNodes(
+                        hasContentDescription(
+                            resources.getString(R.string.photopicker_history_suggestion_delete_text)
+                        ),
+                        useUnmergedTree = true,
+                    )
+                    .fetchSemanticsNodes()
+                    .isNotEmpty()
+            }
 
             composeTestRule
                 .onNode(
