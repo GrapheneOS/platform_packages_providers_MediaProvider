@@ -21,21 +21,33 @@ import static android.os.Environment.getExternalStorageDirectory;
 
 import static androidx.test.InstrumentationRegistry.getTargetContext;
 
+import static com.android.providers.media.PhotoPickerTranscodeHelper.ImageTranscoder;
 import static com.android.providers.media.PhotoPickerTranscodeHelper.Media3Transcoder;
+import static com.android.providers.media.PhotoPickerTranscodeHelper.MediaTranscoder.TRANSCODING_EXPORT_EXCEPTION;
+import static com.android.providers.media.PhotoPickerTranscodeHelper.MediaTranscoder.TRANSCODING_OTHER_EXCEPTION;
+import static com.android.providers.media.PhotoPickerTranscodeHelper.MediaTranscoder.TRANSCODING_SUCCESS;
+import static com.android.providers.media.PhotoPickerTranscodeHelper.MediaTranscoder.TRANSCODING_TIMEOUT_EXCEPTION;
+import static com.android.providers.media.flags.Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING;
 
 import static com.google.common.truth.Truth.assertThat;
+
+import static org.junit.Assert.assertThrows;
 
 import android.content.Context;
 import android.net.Uri;
 import android.os.CancellationSignal;
 import android.os.ParcelFileDescriptor;
 import android.os.UserHandle;
+import android.platform.test.annotations.DisableFlags;
+import android.platform.test.annotations.EnableFlags;
+import android.platform.test.flag.junit.SetFlagsRule;
 
 import androidx.annotation.NonNull;
 import androidx.test.runner.AndroidJUnit4;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -44,6 +56,8 @@ import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 @RunWith(AndroidJUnit4.class)
 public class PhotoPickerTranscodeHelperTest {
@@ -53,8 +67,12 @@ public class PhotoPickerTranscodeHelperTest {
     private final String mTestMediaId = "123";
     private final Uri mTestUri = Uri.parse("content://media/picker/" + mTestUserId + "/"
             + mTestHost + "/media/" + mTestMediaId);
+    private static final long LATCH_TIMEOUT_SECONDS = 5;
     private PhotoPickerTranscodeHelper mHelper;
     private File mTestDirectory;
+
+    @Rule
+    public final SetFlagsRule mSetFlagsRule = new SetFlagsRule();
 
     @Before
     public void setUp() {
@@ -71,11 +89,11 @@ public class PhotoPickerTranscodeHelperTest {
     @Test
     public void transcode() throws IOException {
         // Act & Assert.
-        PhotoPickerTranscodeHelper helper = getTranscodeHelper(new Media3Transcoder() {
+        PhotoPickerTranscodeHelper helper = getVideoTranscodeHelper(new Media3Transcoder() {
             @Override
-            int transcode(@NonNull Context context, @NonNull Uri sourceUri,
+            int transcodeInternal(@NonNull Context context, @NonNull Uri sourceUri,
                     @NonNull String destinationPath, int timeoutSec, boolean useOpenGl) {
-                return Media3Transcoder.TRANSCODING_SUCCESS;
+                return TRANSCODING_SUCCESS;
             }
         });
         assertThat(helper.transcode(getTargetContext(), mTestUri)).isTrue();
@@ -90,11 +108,11 @@ public class PhotoPickerTranscodeHelperTest {
         }
 
         // Act & Assert.
-        PhotoPickerTranscodeHelper helper = getTranscodeHelper(new Media3Transcoder() {
+        PhotoPickerTranscodeHelper helper = getVideoTranscodeHelper(new Media3Transcoder() {
             @Override
-            int transcode(@NonNull Context context, @NonNull Uri sourceUri,
+            int transcodeInternal(@NonNull Context context, @NonNull Uri sourceUri,
                     @NonNull String destinationPath, int timeoutSec, boolean useOpenGl) {
-                return PhotoPickerTranscodeHelper.Media3Transcoder.TRANSCODING_OTHER_EXCEPTION;
+                return TRANSCODING_OTHER_EXCEPTION;
             }
         });
         assertThat(helper.transcode(getTargetContext(), mTestUri)).isTrue();
@@ -106,20 +124,20 @@ public class PhotoPickerTranscodeHelperTest {
     @Test
     public void transcode_canRetry_whenOpenGlExportFailed() throws IOException {
         // Act & Assert.
-        PhotoPickerTranscodeHelper helper = getTranscodeHelper(new Media3Transcoder() {
+        PhotoPickerTranscodeHelper helper = getVideoTranscodeHelper(new Media3Transcoder() {
 
             private boolean mHasTriedWithOpenGl = false;
 
             @Override
-            int transcode(@NonNull Context context, @NonNull Uri sourceUri,
+            int transcodeInternal(@NonNull Context context, @NonNull Uri sourceUri,
                     @NonNull String destinationPath, int timeoutSec, boolean useOpenGl) {
                 if (useOpenGl) {
                     mHasTriedWithOpenGl = true;
-                    return Media3Transcoder.TRANSCODING_EXPORT_EXCEPTION;
+                    return TRANSCODING_EXPORT_EXCEPTION;
                 } else if (mHasTriedWithOpenGl) {
-                    return Media3Transcoder.TRANSCODING_SUCCESS;
+                    return TRANSCODING_SUCCESS;
                 } else {
-                    return Media3Transcoder.TRANSCODING_OTHER_EXCEPTION;
+                    return TRANSCODING_OTHER_EXCEPTION;
                 }
             }
         });
@@ -129,11 +147,11 @@ public class PhotoPickerTranscodeHelperTest {
     @Test
     public void transcode_returnFalse_whenTranscoderFailed() throws IOException {
         // Act & Assert.
-        PhotoPickerTranscodeHelper helper = getTranscodeHelper(new Media3Transcoder() {
+        PhotoPickerTranscodeHelper helper = getVideoTranscodeHelper(new Media3Transcoder() {
             @Override
-            int transcode(@NonNull Context context, @NonNull Uri sourceUri,
+            int transcodeInternal(@NonNull Context context, @NonNull Uri sourceUri,
                     @NonNull String destinationPath, int timeoutSec, boolean useOpenGl) {
-                return Media3Transcoder.TRANSCODING_EXPORT_EXCEPTION;
+                return TRANSCODING_EXPORT_EXCEPTION;
             }
         });
         assertThat(helper.transcode(getTargetContext(), mTestUri)).isFalse();
@@ -142,14 +160,24 @@ public class PhotoPickerTranscodeHelperTest {
     @Test
     public void transcode_returnFalse_whenTimeout() throws IOException {
         // Act & Assert.
-        PhotoPickerTranscodeHelper helper = getTranscodeHelper(new Media3Transcoder() {
+        PhotoPickerTranscodeHelper helper = getVideoTranscodeHelper(new Media3Transcoder() {
             @Override
-            int transcode(@NonNull Context context, @NonNull Uri sourceUri,
+            int transcodeInternal(@NonNull Context context, @NonNull Uri sourceUri,
                     @NonNull String destinationPath, int timeoutSec, boolean useOpenGl) {
-                return Media3Transcoder.TRANSCODING_TIMEOUT_EXCEPTION;
+                return TRANSCODING_TIMEOUT_EXCEPTION;
             }
         });
         assertThat(helper.transcode(getTargetContext(), mTestUri)).isFalse();
+    }
+
+    @Test
+    public void transcode_throwsException_whenUserIdMismatch() throws IOException {
+        int mismatchUserId = mTestUserId + 1;
+        Uri mismatchUri = Uri.parse("content://media/picker/" + mismatchUserId + "/"
+                + mTestHost + "/media/" + mTestMediaId);
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> mHelper.transcode(getTargetContext(), mismatchUri));
+        assertThat(exception).hasMessageThat().contains("User id is not matched");
     }
 
     @Test
@@ -269,10 +297,201 @@ public class PhotoPickerTranscodeHelperTest {
         assertThat(fileToBeDeleted.exists()).isFalse();
     }
 
+    @Test
+    @EnableFlags(FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    public void transcode_image() throws IOException {
+        // Arrange.
+        PhotoPickerTranscodeHelper helper =
+                getImageTranscodeHelper(new ImageTranscoder() {
+                    @Override
+                    int transcodeInternal(@NonNull Context context, @NonNull Uri sourceUri,
+                            @NonNull String destinationPath, int timeoutSec) {
+                        return TRANSCODING_SUCCESS;
+                    }
+                });
+
+        // Act & Assert.
+        assertThat(helper.transcode(getTargetContext(), mTestUri)).isTrue();
+    }
+
+    @Test
+    @EnableFlags(FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    public void transcode_image_returnFalse_whenTranscoderFailed() throws IOException {
+        // Arrange.
+        PhotoPickerTranscodeHelper helper =
+                getImageTranscodeHelper(new ImageTranscoder() {
+                    @Override
+                    int transcodeInternal(@NonNull Context context, @NonNull Uri sourceUri,
+                            @NonNull String destinationPath, int timeoutSec) {
+                        return TRANSCODING_OTHER_EXCEPTION;
+                    }
+                });
+
+        // Act & Assert.
+        assertThat(helper.transcode(getTargetContext(), mTestUri)).isFalse();
+    }
+
+    @Test
+    @EnableFlags(FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    public void transcode_image_returnFalse_whenTranscoderThrowsException() throws IOException {
+        // Arrange.
+        PhotoPickerTranscodeHelper helper =
+                getImageTranscodeHelper(new ImageTranscoder() {
+                    @Override
+                    int transcodeInternal(@NonNull Context context, @NonNull Uri sourceUri,
+                            @NonNull String destinationPath, int timeoutSec) {
+                        throw new RuntimeException("Unexpected transcoder crash");
+                    }
+                });
+
+        // Act & Assert.
+        assertThat(helper.transcode(getTargetContext(), mTestUri)).isFalse();
+    }
+
+    @Test
+    @EnableFlags(FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    public void transcode_image_returnFalse_whenTimeout() throws IOException {
+        // Arrange.
+        PhotoPickerTranscodeHelper helper =
+                getImageTranscodeHelper(new ImageTranscoder() {
+                    @Override
+                    int transcodeInternal(@NonNull Context context, @NonNull Uri sourceUri,
+                            @NonNull String destinationPath, int timeoutSec) {
+                        return TRANSCODING_TIMEOUT_EXCEPTION;
+                    }
+                });
+
+        // Act & Assert.
+        assertThat(helper.transcode(getTargetContext(), mTestUri)).isFalse();
+    }
+
+    @Test
+    @DisableFlags(FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    public void transcode_image_returnFalse_whenFlagDisabled() throws IOException {
+        // Arrange.
+        PhotoPickerTranscodeHelper helper =
+                getImageTranscodeHelper(new ImageTranscoder() {
+                    @Override
+                    int transcodeInternal(@NonNull Context context, @NonNull Uri sourceUri,
+                            @NonNull String destinationPath, int timeoutSec) {
+                        return TRANSCODING_SUCCESS;
+                    }
+                });
+
+        // Act & Assert.
+        assertThat(helper.transcode(getTargetContext(), mTestUri)).isFalse();
+    }
+
+    @Test
+    @EnableFlags(FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    public void transcode_image_doNotUseTranscoder_whenCacheFileExists() throws IOException {
+        // Pre-create corresponded cached transcoded file.
+        final File cachedFile = new File(mTestDirectory,
+                mTestHost + "_" + mTestMediaId);
+        if (cachedFile.createNewFile()) {
+            assertThat(cachedFile.exists()).isTrue();
+        }
+
+        // Arrange.
+        PhotoPickerTranscodeHelper helper =
+                getImageTranscodeHelper(new ImageTranscoder() {
+                    @Override
+                    int transcodeInternal(@NonNull Context context, @NonNull Uri sourceUri,
+                            @NonNull String destinationPath, int timeoutSec) {
+                        throw new AssertionError(
+                                "Should not call image transcoder when cache file exists");
+                    }
+                });
+
+        // Act & Assert.
+        assertThat(helper.transcode(getTargetContext(), mTestUri)).isTrue();
+
+        // Cleanup.
+        cachedFile.delete();
+    }
+
+    @Test
+    @EnableFlags(FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    public void transcode_image_interrupted_callsCancelRunningTask() throws Exception {
+        CountDownLatch transcodeStartedLatch = new CountDownLatch(1);
+        CountDownLatch testFinishedLatch = new CountDownLatch(1);
+        CountDownLatch blockLatch = new CountDownLatch(1);
+        boolean[] cancelCalled = new boolean[]{false};
+        boolean[] transcodeResult = new boolean[]{true};
+
+        ImageTranscoder mockTranscoder =
+                new ImageTranscoder() {
+                    @Override
+                    int transcodeInternal(@NonNull Context context, @NonNull Uri sourceUri,
+                            @NonNull String destinationPath, int timeoutSec) {
+                        transcodeStartedLatch.countDown();
+                        try {
+                            // Block on the shared latch which we can release in finally.
+                            blockLatch.await();
+                        } catch (InterruptedException e) {
+                            // Expected
+                        }
+                        return TRANSCODING_SUCCESS;
+                    }
+
+                    @Override
+                    public void cancelRunningTask() {
+                        cancelCalled[0] = true;
+                    }
+                };
+
+        PhotoPickerTranscodeHelper helper = getImageTranscodeHelper(mockTranscoder);
+
+        try {
+            Thread testThread = new Thread(() -> {
+                try {
+                    transcodeResult[0] = helper.transcode(getTargetContext(), mTestUri);
+                } finally {
+                    testFinishedLatch.countDown();
+                }
+            });
+
+            testThread.start();
+
+            assertThat(transcodeStartedLatch.await(
+                    LATCH_TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+
+            testThread.interrupt();
+
+            assertThat(testFinishedLatch.await(
+                    LATCH_TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+
+            assertThat(transcodeResult[0]).isFalse();
+            assertThat(cancelCalled[0]).isTrue();
+        } finally {
+            // ALWAYS release the blocked executor thread to prevent thread leaks in the test suite.
+            blockLatch.countDown();
+        }
+    }
+
     @NonNull
-    private PhotoPickerTranscodeHelper getTranscodeHelper(@NonNull Media3Transcoder transcoder) {
-        PhotoPickerTranscodeHelper helper = new PhotoPickerTranscodeHelper(mTestDirectory);
-        helper.setTranscoder(transcoder);
+    private PhotoPickerTranscodeHelper getVideoTranscodeHelper(
+            @NonNull Media3Transcoder transcoder) {
+        PhotoPickerTranscodeHelper helper = new PhotoPickerTranscodeHelper(mTestDirectory) {
+            @Override
+            boolean isVideo(@NonNull Context context, @NonNull Uri uri) {
+                return true;
+            }
+        };
+        helper.setVideoTranscoder(transcoder);
+        return helper;
+    }
+
+    @NonNull
+    private PhotoPickerTranscodeHelper getImageTranscodeHelper(
+            @NonNull ImageTranscoder transcoder) {
+        PhotoPickerTranscodeHelper helper = new PhotoPickerTranscodeHelper(mTestDirectory) {
+            @Override
+            boolean isImage(@NonNull Context context, @NonNull Uri uri) {
+                return true;
+            }
+        };
+        helper.setImageTranscoder(transcoder);
         return helper;
     }
 

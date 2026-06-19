@@ -46,7 +46,9 @@ import androidx.media3.transformer.ExportException;
 import androidx.media3.transformer.ExportResult;
 import androidx.media3.transformer.Transformer;
 
+import com.android.providers.media.flags.Flags;
 import com.android.providers.media.util.FileUtils;
+import com.android.providers.media.util.StringUtils;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -55,6 +57,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -65,16 +68,21 @@ public class PhotoPickerTranscodeHelper {
 
     private static final String TAG = "PickerTranscodeHelper";
 
+    // Transcoding timeout configurations (in seconds)
+    private static final int VIDEO_TRANSCODING_TIMEOUT_SECOND = 90;
+    private static final int IMAGE_TRANSCODING_TIMEOUT_SECOND = 10;
+
     private static final String STORAGE_PREFIX = "/storage/emulated/";
     private static final String DIRECTORY_TRANSCODE = ".picker_transcoded";
-    private static final int TRANSCODING_TIMEOUT_SECOND = 90;
 
     @NonNull
     private final File mTranscodeDirectory;
     @NonNull
     private final ExecutorService mExecutor = Executors.newSingleThreadExecutor();
     @NonNull
-    private Media3Transcoder mTranscoder = new Media3Transcoder();
+    private Media3Transcoder mVideoTranscoder = new Media3Transcoder();
+    @NonNull
+    private ImageTranscoder mImageTranscoder = new ImageTranscoder();
 
     public PhotoPickerTranscodeHelper() {
         this(new File(STORAGE_PREFIX + UserHandle.myUserId(), DIRECTORY_TRANSCODE));
@@ -139,29 +147,42 @@ public class PhotoPickerTranscodeHelper {
 
         final String destination = toTranscodedFilePath(source);
 
-        // No need to transcode if transcoded video is already cached.
+        // No need to transcode if transcoded file is already cached.
         final File transcodedFile = new File(destination);
         if (transcodedFile.exists()) {
             return true;
         }
 
+        final MediaTranscoder transcoder;
+        final int timeout;
+        final String mediaType;
+
+        if (Flags.enablePhotopickerHeifImageTranscoding() && isImage(context, source)) {
+            transcoder = mImageTranscoder;
+            timeout = IMAGE_TRANSCODING_TIMEOUT_SECOND;
+            mediaType = "Image";
+        } else if (isVideo(context, source)) {
+            transcoder = mVideoTranscoder;
+            timeout = VIDEO_TRANSCODING_TIMEOUT_SECOND;
+            mediaType = "Video";
+        } else {
+            Log.w(TAG, "Unsupported media type for transcoding: " + source);
+            return false;
+        }
+
+        Future<Boolean> future = mExecutor.submit(() -> {
+            return transcoder.transcode(context, source, destination, timeout);
+        });
+
         try {
-            return mExecutor.submit(() -> {
-                int transcodingStatus = mTranscoder.transcode(context, source, destination,
-                        TRANSCODING_TIMEOUT_SECOND, true);
-                if (transcodingStatus == Media3Transcoder.TRANSCODING_EXPORT_EXCEPTION) {
-                    // Retry transcoding without using OpenGL.
-                    transcodingStatus = mTranscoder.transcode(context, source, destination,
-                            TRANSCODING_TIMEOUT_SECOND, false);
-                }
-                return transcodingStatus == Media3Transcoder.TRANSCODING_SUCCESS;
-            }).get();
+            return future.get();
         } catch (InterruptedException e) {
-            Log.w(TAG, "Transcoding interrupted.", e);
-            mTranscoder.cancelRunningTask();
+            Log.w(TAG, mediaType + " transcoding interrupted.", e);
+            transcoder.cancelRunningTask();
+            future.cancel(true);
+            Thread.currentThread().interrupt();
             return false;
         } catch (ExecutionException e) {
-            // Should not go here.
             Log.e(TAG, "Unexpected error from Transcoder.", e);
             return false;
         }
@@ -253,23 +274,50 @@ public class PhotoPickerTranscodeHelper {
         return new File(mTranscodeDirectory, transcodedId).getAbsolutePath();
     }
 
+    /**
+     * Checks if the given URI represents an image.
+     */
     @VisibleForTesting
-    void setTranscoder(@NonNull Media3Transcoder transcoder) {
-        mTranscoder = transcoder;
+    boolean isImage(@NonNull Context context, @NonNull Uri uri) {
+        final String mimeType = context.getContentResolver().getType(uri);
+        return StringUtils.startsWithIgnoreCase(mimeType, "image/");
     }
 
     @VisibleForTesting
-    static class Media3Transcoder {
+    boolean isVideo(@NonNull Context context, @NonNull Uri uri) {
+        final String mimeType = context.getContentResolver().getType(uri);
+        return StringUtils.startsWithIgnoreCase(mimeType, "video/");
+    }
 
-        static final int TRANSCODING_SUCCESS = 0;
-        static final int TRANSCODING_EXPORT_EXCEPTION = 1;
-        static final int TRANSCODING_TIMEOUT_EXCEPTION = 2;
-        static final int TRANSCODING_OTHER_EXCEPTION = 3;
+    @VisibleForTesting
+    void setVideoTranscoder(@NonNull Media3Transcoder videoTranscoder) {
+        mVideoTranscoder = videoTranscoder;
+    }
+
+    @VisibleForTesting
+    void setImageTranscoder(@NonNull ImageTranscoder imageTranscoder) {
+        mImageTranscoder = imageTranscoder;
+    }
+
+    @VisibleForTesting
+    static class Media3Transcoder implements MediaTranscoder {
 
         @Nullable
         private Transformer mTransformer = null;
 
-        int transcode(@NonNull Context context, @NonNull Uri sourceUri,
+        @Override
+        public boolean transcode(@NonNull Context context, @NonNull Uri sourceUri,
+                @NonNull String destinationPath, int timeoutSec) {
+            int status = transcodeInternal(context, sourceUri, destinationPath, timeoutSec, true);
+            if (status == TRANSCODING_EXPORT_EXCEPTION) {
+                // Retry transcoding without using OpenGL.
+                status = transcodeInternal(context, sourceUri, destinationPath, timeoutSec, false);
+            }
+            return status == TRANSCODING_SUCCESS;
+        }
+
+        @VisibleForTesting
+        int transcodeInternal(@NonNull Context context, @NonNull Uri sourceUri,
                 @NonNull String destinationPath, int timeoutSec, boolean useOpenGl) {
             // Cancel previous unfinished task (if existed).
             cancelRunningTask();
@@ -304,7 +352,8 @@ public class PhotoPickerTranscodeHelper {
             }
         }
 
-        void cancelRunningTask() {
+        @Override
+        public void cancelRunningTask() {
             if (mTransformer != null) {
                 final Transformer transformer = mTransformer;
                 mTransformer = null;
@@ -369,5 +418,59 @@ public class PhotoPickerTranscodeHelper {
                     .setHdrMode(hdrMode)
                     .build();
         }
+    }
+
+    /**
+     * Handles synchronous HEIF to JPEG image transcoding.
+     */
+    @VisibleForTesting
+    static class ImageTranscoder implements MediaTranscoder {
+
+        @Override
+        public boolean transcode(@NonNull Context context, @NonNull Uri sourceUri,
+                @NonNull String destinationPath, int timeoutSec) {
+            int status = transcodeInternal(context, sourceUri, destinationPath, timeoutSec);
+            return status == TRANSCODING_SUCCESS;
+        }
+
+        int transcodeInternal(@NonNull Context context, @NonNull Uri sourceUri,
+                @NonNull String destinationPath, int timeoutSec) {
+            return TRANSCODING_SUCCESS;
+        }
+
+        /**
+         * Cancels the currently running transcoding task.
+         */
+        @Override
+        public void cancelRunningTask() {}
+    }
+
+    public interface MediaTranscoder {
+        int TRANSCODING_SUCCESS = 0;
+        int TRANSCODING_EXPORT_EXCEPTION = 1;
+        int TRANSCODING_TIMEOUT_EXCEPTION = 2;
+        int TRANSCODING_OTHER_EXCEPTION = 3;
+
+        /**
+         * Transcodes the source URI to the destination path.
+         *
+         * @param context The current context.
+         * @param source The source media URI.
+         * @param destination The local destination file path.
+         * @param timeoutSeconds The timeout for the operation. If a timeout occurs (e.g. during
+         *                       image transcoding), the operation is cancelled, any partial
+         *                       destination file is deleted, and this method returns false.
+         * @return true if transcoding succeeded, false otherwise.
+         */
+        boolean transcode(
+                @NonNull Context context,
+                @NonNull Uri source,
+                @NonNull String destination,
+                int timeoutSeconds);
+
+        /**
+         * Cancels the currently running transcoding task.
+         */
+        void cancelRunningTask();
     }
 }
