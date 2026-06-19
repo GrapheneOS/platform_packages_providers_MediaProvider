@@ -28,15 +28,19 @@ import static com.android.providers.media.appsearch.MediaItem.PROPERTY_FILE_ID;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.FILE_ID_COLUMN;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.GEN_MODIFIED;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.LOCATION_LABEL_STATUS;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_EMBEDDING_STATUS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_LABEL_STATUS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_PROCESSING_STATUS_TABLE;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_TYPE;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.RETRY_LIMIT;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_COMPLETED;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.bulkUpdateLabelStatusAsSuccess;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.insertMetadataProcessedRowInStatusTable;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.updateLabelStatusNonRetryable;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.updateLocationLabelStatus;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.updateMediaEmbeddingStatus;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.updateMediaLabelStatus;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.updateRowInStatusTable;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.updateMediaStatusUnsafe;
 import static com.android.providers.media.localsearch.ProcessingConstants.DEFAULT_LOCATION_LABEL_PROCESSING_LIMIT;
 import static com.android.providers.media.localsearch.ProcessingConstants.DEFAULT_METADATA_LABEL_PROCESSING_LIMIT;
@@ -1005,7 +1009,7 @@ public class ProcessingHelper implements AutoCloseable {
 
         mCancellationSignal.throwIfCanceled();
 
-        handleUnprocessedMediaRequests(mediaProcessingRequests, processedIds,
+        handleUnprocessedMediaRequests(MEDIA_LABEL_STATUS, mediaProcessingRequests, processedIds,
                 failedUriToErrorCodeMap);
     }
 
@@ -1033,7 +1037,7 @@ public class ProcessingHelper implements AutoCloseable {
 
     @VisibleForTesting
     @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
-    void maybeInitializeSafetyAnchors() throws OperationCanceledException {
+    void maybeInitializeSafetyAnchors() {
         try {
             if (sSafetyAnchorsInitialised) {
                 return;
@@ -1085,7 +1089,6 @@ public class ProcessingHelper implements AutoCloseable {
             }
         } catch (Exception e) {
             Log.e(TAG, "Failed to initialize safety anchors", e);
-            throw new OperationCanceledException("Failed to initialize safety anchors");
         }
     }
 
@@ -1103,7 +1106,7 @@ public class ProcessingHelper implements AutoCloseable {
         }
 
         long lastProcessedGenModifiedForEmbeddings =
-                mPrefs.getLong(LAST_GEN_MODIFIED_WITH_MEDIA_LABEL, /* defaultValue */ 0);
+                mPrefs.getLong(LAST_GEN_MODIFIED_WITH_EMBEDDINGS, /* defaultValue */ 0);
 
         final List<MediaProcessingRequest> mediaProcessingRequests =
                 mExternalDatabase.runWithTransaction((db) -> {
@@ -1122,7 +1125,7 @@ public class ProcessingHelper implements AutoCloseable {
 
                     if (requests.isEmpty()) {
                         Log.d(TAG, "No media files require embeddings processing in this job run");
-                        updateRowTrackerInSharedPreferences(LAST_GEN_MODIFIED_WITH_MEDIA_LABEL,
+                        updateRowTrackerInSharedPreferences(LAST_GEN_MODIFIED_WITH_EMBEDDINGS,
                                 maxGenToProcess);
                     }
 
@@ -1174,7 +1177,7 @@ public class ProcessingHelper implements AutoCloseable {
                             createAppSearchEmbeddingFromResponse(response);
 
                     if (appSearchEmbeddings.isEmpty()) {
-                        updateMediaLabelStatus(db, fileId, /* isSuccess */ false);
+                        updateMediaEmbeddingStatus(db, fileId, /* isSuccess */ false);
                         updatedGenModified = Math.max(updatedGenModified,
                                 response.getProcessingGenerationNumber());
                         continue;
@@ -1191,7 +1194,7 @@ public class ProcessingHelper implements AutoCloseable {
                     } catch (Exception e) {
                         Log.e(TAG, "Failed to check if generated embedding is safe. "
                                 + "Retry processing", e);
-                        updateMediaLabelStatus(db, fileId, /* isSuccess */ false);
+                        updateMediaEmbeddingStatus(db, fileId, /* isSuccess */ false);
                         updatedGenModified = Math.max(updatedGenModified,
                                 response.getProcessingGenerationNumber());
                         continue;
@@ -1201,7 +1204,7 @@ public class ProcessingHelper implements AutoCloseable {
                     item.setEmbeddings(appSearchEmbeddings);
                     mediaItemsToUpsert.add(item);
 
-                    updateMediaLabelStatus(db, fileId, /* isSuccess */ true);
+                    updateMediaEmbeddingStatus(db, fileId, /* isSuccess */ true);
 
                     updatedGenModified = Math.max(updatedGenModified,
                             response.getProcessingGenerationNumber());
@@ -1215,12 +1218,11 @@ public class ProcessingHelper implements AutoCloseable {
 
                     mAppSearchDbManager.upsertDocuments(mediaItemsToUpsert, /* updateOnly */ true);
                 } catch (Exception e) {
-                    Log.e(TAG, "Failed to update AppSearch", e);
-                    throw new OperationCanceledException(e.getMessage());
+                    throw new RuntimeException("Failed to update AppSearch", e);
                 }
 
                 if (updatedGenModified > lastProcessedGenModifiedForEmbeddings) {
-                    updateRowTrackerInSharedPreferences(LAST_GEN_MODIFIED_WITH_MEDIA_LABEL,
+                    updateRowTrackerInSharedPreferences(LAST_GEN_MODIFIED_WITH_EMBEDDINGS,
                             updatedGenModified);
                 }
 
@@ -1232,14 +1234,15 @@ public class ProcessingHelper implements AutoCloseable {
 
         mCancellationSignal.throwIfCanceled();
 
-        handleUnprocessedMediaRequests(mediaProcessingRequests, processedIds,
-                failedUriToErrorCodeMap);
+        handleUnprocessedMediaRequests(MEDIA_EMBEDDING_STATUS, mediaProcessingRequests,
+                processedIds, failedUriToErrorCodeMap);
     }
 
     // Handle failures for media processing requests that didn't get a response
     @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
-    private void handleUnprocessedMediaRequests(List<MediaProcessingRequest> requests,
-            Set<Long> processedIds, Map<Uri, Integer> failedUriToErrorCodeMap) {
+    private void handleUnprocessedMediaRequests(String processingStatusColumn,
+            List<MediaProcessingRequest> requests, Set<Long> processedIds,
+            Map<Uri, Integer> failedUriToErrorCodeMap) {
         mExternalDatabase.runWithTransaction((db) -> {
             List<Long> unsafeIds = new ArrayList<>();
             List<Long> nonRetryableIds = new ArrayList<>();
@@ -1253,7 +1256,8 @@ public class ProcessingHelper implements AutoCloseable {
                     } else if (ProcessingUtils.isUnsafeError(errorCode)) {
                         unsafeIds.add(id);
                     } else {
-                        updateMediaLabelStatus(db, id, /* isSuccess */ false);
+                        updateRowInStatusTable(db, id, processingStatusColumn,
+                                /* isSuccess */ false);
                     }
                 }
             }
@@ -1264,7 +1268,7 @@ public class ProcessingHelper implements AutoCloseable {
                     mAppSearchDbManager.deleteDocumentsByFileIds(unsafeIds);
                 }
 
-                updateLabelStatusNonRetryable(db, nonRetryableIds, MEDIA_LABEL_STATUS);
+                updateLabelStatusNonRetryable(db, nonRetryableIds, processingStatusColumn);
             } catch (Exception e) {
                 Log.e(TAG, "Failed to update AppSearch", e);
                 throw new OperationCanceledException(e.getMessage());
@@ -1413,11 +1417,15 @@ public class ProcessingHelper implements AutoCloseable {
      */
     private long findMaxGenModifiedToProcessForEmbeddings(SQLiteDatabase db, long lastGenModified,
             int limit, String[] requestedMediaTypes) {
-        // TODO: In a later change:
-        //  1. Update extraSelection to check for image description status completed.
-        //  2. Use status column MEDIA_EMBEDDING_STATUS here
+        String extraSelection = null;
+        if (mMediaProcessingServicePackage.isEmpty()) {
+            // Check if image description is generated before embedding generation when using
+            // default media label resolver.
+            extraSelection = MEDIA_LABEL_STATUS + "=" + STATUS_COMPLETED;
+        }
+
         return findMaxGenModifiedForProcessingType(db, lastGenModified, limit, requestedMediaTypes,
-                MediaProcessingStatus.MEDIA_LABEL_STATUS, /*extraSelection*/ null);
+                MediaProcessingStatus.MEDIA_EMBEDDING_STATUS, extraSelection);
     }
 
     /**
@@ -1562,31 +1570,22 @@ public class ProcessingHelper implements AutoCloseable {
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private List<MediaProcessingRequest> getRequestsToProcessEmbeddings(SQLiteDatabase db,
             long lastGenModified, long maxGenModifiedToProcess, String[] requestedMediaTypes) {
-        // TODO: Update status column to MEDIA_EMBEDDING_STATUS and use extraSelection arg to only
-        //  pick files which have completed image description processing
+        String extraSelection = null;
+        if (mMediaProcessingServicePackage.isEmpty()) {
+            // Pick media files for which image description is generated before embedding generation
+            //  when using default media label resolver.
+            extraSelection = MEDIA_LABEL_STATUS + "=" + STATUS_COMPLETED;
+        }
+
         return getRequestsForProcessingType(db, lastGenModified, maxGenModifiedToProcess,
-                requestedMediaTypes, MediaProcessingStatus.MEDIA_LABEL_STATUS, /*extraSelection*/
-                null);
+                requestedMediaTypes, MEDIA_EMBEDDING_STATUS, extraSelection);
     }
 
     @NonNull
     private List<MediaProcessingResponse> getResponsesFromMediaProcessingService(
             List<MediaProcessingRequest> requests, Map<Uri, Integer> failedUriToErrorCodeMap) {
         try {
-            if (mMediaProcessingServicePackage.isEmpty()) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
-                    DefaultMediaLabelResolver resolver = getMediaLabelResolver();
-                    if (resolver != null) {
-                        return resolver.generateEmbeddingsForMedia(requests,
-                                failedUriToErrorCodeMap);
-                    }
-                    Log.w(TAG, "Failed to initialise default MediaLabelResolver");
-                } else {
-                    Log.w(TAG, "Unsupported Android SDK version for media embeddings generations");
-                }
-
-                return new ArrayList<>();
-            } else {
+            if (mMediaProcessingServicePackage.isPresent()) {
                 if (mMediaProcessingService == null) {
                     connectMediaProcessingService();
                 }
@@ -1599,6 +1598,63 @@ public class ProcessingHelper implements AutoCloseable {
                 return mMediaProcessingService.processMedia(requests,
                         PROCESS_MEDIA_LABELS_TIMEOUT_SECONDS);
             }
+
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
+                Log.w(TAG, "Unsupported Android SDK version for media embeddings generations");
+                return new ArrayList<>();
+            }
+
+            DefaultMediaLabelResolver resolver = getMediaLabelResolver();
+            if (resolver == null) {
+                Log.w(TAG, "Failed to initialise default MediaLabelResolver");
+                return new ArrayList<>();
+            }
+
+            if (mAppSearchDbManager == null || requests.isEmpty()) {
+                return new ArrayList<>();
+            }
+
+            Map<Uri, List<String>> uriToDescriptionMap = new HashMap<>();
+            try {
+                List<Long> fileIds = requests.stream()
+                        .map(r -> Long.parseLong(r.getUri().getLastPathSegment()))
+                        .collect(Collectors.toList());
+                List<GenericDocument> docs =
+                        mAppSearchDbManager.getDocumentsByFileIds(fileIds,
+                                List.of(MediaItem.PROPERTY_FILE_ID,
+                                        MediaItem.PROPERTY_MEDIA_DESCRIPTION));
+
+                Map<Long, String> fileIdToDescMap = new HashMap<>();
+                for (GenericDocument doc : docs) {
+                    long fileId = doc.getPropertyLong(MediaItem.PROPERTY_FILE_ID);
+                    String desc = doc.getPropertyString(MediaItem.PROPERTY_MEDIA_DESCRIPTION);
+                    if (desc != null && !desc.isEmpty()) {
+                        fileIdToDescMap.put(fileId, desc);
+                    }
+                }
+
+                for (MediaProcessingRequest request : requests) {
+                    long fileId = Long.parseLong(request.getUri().getLastPathSegment());
+                    if (fileIdToDescMap.containsKey(fileId)) {
+                        uriToDescriptionMap.put(request.getUri(),
+                                List.of(fileIdToDescMap.get(fileId)));
+                    }
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to fetch image descriptions from AppSearch. "
+                        + "Skip processing embeddings in this run", e);
+                return new ArrayList<>();
+            }
+
+            if (uriToDescriptionMap.isEmpty()) {
+                Log.d(TAG, "No existing image descriptions found in AppSearch. "
+                        + "Skip embedding generation.");
+                return new ArrayList<>();
+            }
+
+            return resolver.generateEmbeddingsForMedia(
+                    uriToDescriptionMap, requests, failedUriToErrorCodeMap);
+
         } catch (Exception e) {
             Log.e(TAG, "Failed to generate embeddings for media files", e);
             return new ArrayList<>();

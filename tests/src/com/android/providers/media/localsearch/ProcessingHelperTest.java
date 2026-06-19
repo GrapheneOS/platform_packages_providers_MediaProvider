@@ -20,6 +20,7 @@ import static com.android.providers.media.MediaProvider.MEDIAPROVIDER_PREFS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.FILE_ID_COLUMN;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.GEN_MODIFIED;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.LOCATION_LABEL_STATUS;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_EMBEDDING_STATUS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_LABEL_STATUS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_PROCESSING_STATUS_TABLE;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.METADATA_LABEL_STATUS;
@@ -28,6 +29,7 @@ import static com.android.providers.media.localsearch.MediaProcessingStatus.STAT
 import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_UNPROCESSED;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_UNSAFE_MEDIA;
 import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHORS;
+import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_EMBEDDINGS;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_LOCATION_LABEL;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_MEDIA_LABEL;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_METADATA_LABEL;
@@ -394,9 +396,10 @@ public class ProcessingHelperTest {
         // 2. Insert status row
         mProcessingHelper.runProcessMetadataLabels();
 
-        // 3. Mock resolver response
+        // 3. Mock resolver response and populate AppSearch image description
         String testDescription = "A test image description";
         mMediaLabelResolver.mockGenerateImageDescriptionForMedia(uri, List.of(testDescription));
+        mProcessingHelper.runProcessImageDescriptions();
 
         float[] vectorValues = {0.1f, 0.2f, 0.3f};
         EmbeddingVector testEmbedding = new EmbeddingVector(vectorValues, MODEL_SIG);
@@ -410,7 +413,7 @@ public class ProcessingHelperTest {
         // 6. Verify status updated in DB
         mDatabaseHelper.runWithoutTransaction((db) -> {
             try (Cursor c = db.query(MEDIA_PROCESSING_STATUS_TABLE,
-                    new String[]{MEDIA_LABEL_STATUS}, FILE_ID_COLUMN + "=?",
+                    new String[]{MEDIA_EMBEDDING_STATUS}, FILE_ID_COLUMN + "=?",
                     new String[]{String.valueOf(fileId)}, null, null, null)) {
                 assertThat(c.moveToFirst()).isTrue();
                 assertThat(c.getInt(0)).isEqualTo(STATUS_COMPLETED);
@@ -435,7 +438,7 @@ public class ProcessingHelperTest {
         assertThat(embeddings[0].getModelSignature()).isEqualTo(MODEL_SIG);
 
         // 8. Verify SharedPreferences updated
-        long lastGen = mProcessingHelper.mPrefs.getLong(LAST_GEN_MODIFIED_WITH_MEDIA_LABEL, -1);
+        long lastGen = mProcessingHelper.mPrefs.getLong(LAST_GEN_MODIFIED_WITH_EMBEDDINGS, -1);
         assertEquals(genModified, lastGen);
     }
 
@@ -454,6 +457,7 @@ public class ProcessingHelperTest {
 
         // 3. Mock resolver to fail with permanent error
         mMediaLabelResolver.mockGenerateImageDescriptionForMedia(uri, List.of("description"));
+        mProcessingHelper.runProcessImageDescriptions();
         mMediaLabelResolver.mockGenerateEmbeddingsForMediaFailure(uri,
                 OnDeviceIntelligenceException.PROCESSING_ERROR_BAD_DATA);
 
@@ -465,7 +469,7 @@ public class ProcessingHelperTest {
         // 5. Verify status updated to Unretryable
         mDatabaseHelper.runWithoutTransaction((db) -> {
             try (Cursor c = db.query(MEDIA_PROCESSING_STATUS_TABLE,
-                    new String[]{MEDIA_LABEL_STATUS}, FILE_ID_COLUMN + "=?",
+                    new String[]{MEDIA_EMBEDDING_STATUS}, FILE_ID_COLUMN + "=?",
                     new String[]{String.valueOf(fileId)}, null, null, null)) {
                 assertThat(c.moveToFirst()).isTrue();
                 assertThat(c.getInt(0)).isEqualTo(STATUS_NON_RETRYABLE);
@@ -497,6 +501,7 @@ public class ProcessingHelperTest {
 
         // 3. Mock resolver to fail with retryable error
         mMediaLabelResolver.mockGenerateImageDescriptionForMedia(uri, List.of("description"));
+        mProcessingHelper.runProcessImageDescriptions();
         mMediaLabelResolver.mockGenerateEmbeddingsForMediaFailure(uri,
                 OnDeviceIntelligenceException.PROCESSING_ERROR_BUSY);
 
@@ -508,7 +513,7 @@ public class ProcessingHelperTest {
         // 5. Verify status updated to 1 (failed once, retryable)
         mDatabaseHelper.runWithoutTransaction((db) -> {
             try (Cursor c = db.query(MEDIA_PROCESSING_STATUS_TABLE,
-                    new String[]{MEDIA_LABEL_STATUS}, FILE_ID_COLUMN + "=?",
+                    new String[]{MEDIA_EMBEDDING_STATUS}, FILE_ID_COLUMN + "=?",
                     new String[]{String.valueOf(fileId)}, null, null, null)) {
                 assertThat(c.moveToFirst()).isTrue();
                 assertThat(c.getInt(0)).isEqualTo(1); // Retry count incremented to 1
@@ -733,6 +738,36 @@ public class ProcessingHelperTest {
                 while (c.moveToNext()) {
                     assertEquals(expectedStatus, c.getInt(0));
                 }
+            }
+            return null;
+        });
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    public void testProcessMediaEmbeddings_noAppSearchDescription_skipsProcessing()
+            throws Exception {
+        long genModified = 300L;
+        String fileName = "media_label_no_desc_" + System.currentTimeMillis() + ".jpg";
+        long fileId = insertFile(FileColumns.MEDIA_TYPE_IMAGE, fileName,
+                "/storage/emulated/0/DCIM/" + fileName, genModified, null, null);
+        Uri uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY, fileId);
+
+        mProcessingHelper.runProcessMetadataLabels();
+
+        float[] vectorValues = {0.1f, 0.2f, 0.3f};
+        EmbeddingVector testEmbedding = new EmbeddingVector(vectorValues, MODEL_SIG);
+        mMediaLabelResolver.mockGenerateEmbeddingsForMedia(uri, List.of(testEmbedding));
+        mockSafetyAnchors();
+
+        mProcessingHelper.runProcessMediaEmbeddings();
+
+        mDatabaseHelper.runWithoutTransaction((db) -> {
+            try (Cursor c = db.query(MEDIA_PROCESSING_STATUS_TABLE,
+                    new String[]{MEDIA_EMBEDDING_STATUS}, FILE_ID_COLUMN + "=?",
+                    new String[]{String.valueOf(fileId)}, null, null, null)) {
+                assertThat(c.moveToFirst()).isTrue();
+                assertThat(c.getInt(0)).isNotEqualTo(STATUS_COMPLETED);
             }
             return null;
         });
