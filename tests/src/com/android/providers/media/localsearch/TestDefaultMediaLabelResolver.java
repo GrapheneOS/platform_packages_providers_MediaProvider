@@ -21,8 +21,8 @@ import static android.app.ondeviceintelligence.embedding.EmbeddingModel.MODALITY
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.when;
 
 import android.app.ondeviceintelligence.Feature;
 import android.app.ondeviceintelligence.embedding.EmbeddingModel;
@@ -37,9 +37,11 @@ import androidx.annotation.NonNull;
 
 import com.google.common.util.concurrent.MoreExecutors;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 
 public class TestDefaultMediaLabelResolver extends DefaultMediaLabelResolver {
@@ -55,6 +57,9 @@ public class TestDefaultMediaLabelResolver extends DefaultMediaLabelResolver {
     ImageDescriptionModel mTestDescModel = new ImageDescriptionModel(mTestFeature,
             /* modelSignature */ "test_desc_model_sig", /* maxTokenLimit */ 100,
             /* supportedLocales */ new LocaleList(Locale.ENGLISH));
+
+    private final Map<Uri, List<String>> mMockedDescriptions = new ConcurrentHashMap<>();
+    private final Map<Uri, Integer> mMockedFailures = new ConcurrentHashMap<>();
 
     TestDefaultMediaLabelResolver(@NonNull Context context, @NonNull ODIMWrapper mockWrapper) {
         super(context, sDirectExecutor, mockWrapper, new CancellationSignal());
@@ -72,6 +77,22 @@ public class TestDefaultMediaLabelResolver extends DefaultMediaLabelResolver {
         when(mODIMWrapper.fetchImageDescriptionModel()).thenReturn(mTestDescModel);
         when(mODIMWrapper.getImageDescriptionModelStatus(any())).thenReturn(
                 ImageDescriptionModel.MODEL_STATUS_AVAILABLE);
+
+        // Single robust handler for image descriptions and failures
+        doAnswer(invocation -> {
+            List<Uri> requestedUris = invocation.getArgument(0);
+            Map<Uri, Integer> failedUriToErrorCodeMap = invocation.getArgument(1);
+            Map<Uri, List<String>> result = new HashMap<>();
+
+            for (Uri uri : requestedUris) {
+                if (mMockedFailures.containsKey(uri)) {
+                    failedUriToErrorCodeMap.put(uri, mMockedFailures.get(uri));
+                } else if (mMockedDescriptions.containsKey(uri)) {
+                    result.put(uri, mMockedDescriptions.get(uri));
+                }
+            }
+            return result;
+        }).when(mODIMWrapper).generateImageDescriptionForMedia(any(), any(), any());
     }
 
     /**
@@ -105,8 +126,8 @@ public class TestDefaultMediaLabelResolver extends DefaultMediaLabelResolver {
      */
     public void mockGenerateImageDescriptionForMedia(Uri testUri,
             List<String> descriptionResponse) {
-        when(mODIMWrapper.generateImageDescriptionForMedia(any(), any(), any())).thenReturn(
-                Map.of(testUri, descriptionResponse));
+        mMockedDescriptions.put(testUri, descriptionResponse);
+        mMockedFailures.remove(testUri);
     }
 
     /**
@@ -125,10 +146,7 @@ public class TestDefaultMediaLabelResolver extends DefaultMediaLabelResolver {
      * Mocks the image description generation failure for a specific media URI with an error code.
      */
     public void mockGenerateImageDescriptionForMediaFailure(Uri testUri, int errorCode) {
-        doAnswer(invocation -> {
-            Map<Uri, Integer> errorCodes = invocation.getArgument(1);
-            errorCodes.put(testUri, errorCode);
-            return Map.of();
-        }).when(mODIMWrapper).generateImageDescriptionForMedia(any(), any(), any());
+        mMockedFailures.put(testUri, errorCode);
+        mMockedDescriptions.remove(testUri);
     }
 }

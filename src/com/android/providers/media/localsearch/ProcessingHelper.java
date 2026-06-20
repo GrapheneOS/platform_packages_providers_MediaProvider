@@ -52,7 +52,7 @@ import static com.android.providers.media.localsearch.ProcessingConstants.MAX_BA
 import static com.android.providers.media.localsearch.ProcessingConstants.MAX_BATCH_SIZE_FOR_MEDIA_LABEL_PROCESSING;
 import static com.android.providers.media.localsearch.ProcessingConstants.MAX_BATCH_SIZE_FOR_METADATA_PROCESSING;
 import static com.android.providers.media.localsearch.ProcessingConstants.PROCESS_MEDIA_LABELS_TIMEOUT_SECONDS;
-import static com.android.providers.media.localsearch.ProcessingConstants.RETRY_LOCATION_BATCH_MULTIPLIER;
+import static com.android.providers.media.localsearch.ProcessingConstants.RETRY_BATCH_MULTIPLIER;
 import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHORS;
 import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHORS_DATE_TAKEN;
 import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHOR_VOLUME;
@@ -918,6 +918,50 @@ public class ProcessingHelper implements AutoCloseable {
                     return requests;
                 });
 
+        processImageDescriptionsInternal(mediaProcessingRequests, limit, /* isRetry */ false,
+                lastProcessedGenModified);
+    }
+
+    /**
+     * Executes the {@link #retryImageDescriptions()} method within and measures its execution
+     * time using system trace markers.
+     */
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
+    public void runRetryImageDescriptions() {
+        Trace.beginSection("MediaProcessing.runRetryImageDescriptions");
+        try {
+            retryImageDescriptions();
+        } catch (Exception e) {
+            Log.e(TAG, "Image description recovery cancelled", e);
+        } finally {
+            Trace.endSection();
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
+    private void retryImageDescriptions() throws Exception {
+        mCancellationSignal.throwIfCanceled();
+
+        int limit = DefaultMediaLabelResolver.getProcessingLimitForImageDescriptions(mContext)
+                * RETRY_BATCH_MULTIPLIER;
+        String[] requestedMediaTypes = getMediaTypeWithEmbeddingsRequested();
+
+        if (requestedMediaTypes.length == 0) {
+            Log.v(TAG, "No media types require image description recovery");
+            return;
+        }
+
+        final List<MediaProcessingRequest> mediaProcessingRequests =
+                getRequestsToRetryImageDesc(requestedMediaTypes, limit);
+
+        processImageDescriptionsInternal(mediaProcessingRequests, limit, /* isRetry */ true,
+                /* lastProcessedGenModified */ -1L);
+    }
+
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
+    private void processImageDescriptionsInternal(
+            List<MediaProcessingRequest> mediaProcessingRequests, int limit, boolean isRetry,
+            long lastProcessedGenModified) throws Exception {
         if (mediaProcessingRequests.isEmpty()) {
             Log.d(TAG, "No image description processing requests found");
             return;
@@ -993,10 +1037,10 @@ public class ProcessingHelper implements AutoCloseable {
                     mAppSearchDbManager.upsertDocuments(mediaItemsToUpsert, /* updateOnly */ true);
                 } catch (Exception e) {
                     Log.e(TAG, "Failed to update AppSearch with image descriptions", e);
-                    throw new OperationCanceledException(e.getMessage());
+                    throw new RuntimeException("Failed to update AppSearch", e);
                 }
 
-                if (updatedGenModified > lastProcessedGenModified) {
+                if (!isRetry && updatedGenModified > lastProcessedGenModified) {
                     updateRowTrackerInSharedPreferences(LAST_GEN_MODIFIED_WITH_MEDIA_LABEL,
                             updatedGenModified);
                 }
@@ -1009,8 +1053,8 @@ public class ProcessingHelper implements AutoCloseable {
 
         mCancellationSignal.throwIfCanceled();
 
-        handleUnprocessedMediaRequests(MEDIA_LABEL_STATUS, mediaProcessingRequests, processedIds,
-                failedUriToErrorCodeMap);
+        handleUnprocessedMediaRequests(MEDIA_LABEL_STATUS,
+                mediaProcessingRequests, processedIds, failedUriToErrorCodeMap);
     }
 
     /**
@@ -1509,32 +1553,16 @@ public class ProcessingHelper implements AutoCloseable {
         }
     }
 
-    /**
-     * Retrieves the list of {@code MediaProcessingRequest} for files that require processing
-     * based on the specified processing type column.
-     */
     @NonNull
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private List<MediaProcessingRequest> getRequestsForProcessingType(SQLiteDatabase db,
-            long lastGenModified, long maxGenModifiedToProcess, String[] requestedMediaTypes,
-            String processingStatusColumn, @Nullable String extraSelection) {
+                String selection, String[] selectionArgs, String limit) {
         String[] projection = new String[]{FILE_ID_COLUMN, MEDIA_TYPE, GEN_MODIFIED};
-
-        String selectMediaTypes = TextUtils.join(",", requestedMediaTypes);
-        String selection = GEN_MODIFIED + " > ? AND " + GEN_MODIFIED + " <= ? "
-                + " AND " + processingStatusColumn + " < " + RETRY_LIMIT
-                + " AND " + MEDIA_TYPE + " IN (" + selectMediaTypes + ")";
-        if (extraSelection != null) {
-            selection += " AND " + extraSelection;
-        }
-
-        String[] selectionArgs = new String[]{String.valueOf(lastGenModified), String.valueOf(
-                maxGenModifiedToProcess)};
 
         List<MediaProcessingRequest> requests = new ArrayList<>();
         try (Cursor c = db.query(/*distinct*/ true, MEDIA_PROCESSING_STATUS_TABLE,
                 projection, selection, selectionArgs, /*groupBy*/ null, /*having*/ null,
-                /*orderBy*/ GEN_MODIFIED, /*limit*/ null, mCancellationSignal)) {
+                /*orderBy*/ GEN_MODIFIED, limit, mCancellationSignal)) {
             while (c.moveToNext()) {
                 long fileId = c.getLong(c.getColumnIndexOrThrow(FILE_ID_COLUMN));
                 int mediaType = c.getInt(c.getColumnIndexOrThrow(MEDIA_TYPE));
@@ -1547,6 +1575,29 @@ public class ProcessingHelper implements AutoCloseable {
         }
 
         return requests;
+    }
+
+    /**
+     * Retrieves the list of {@code MediaProcessingRequest} for files that require processing
+     * based on the specified processing type column.
+     */
+    @NonNull
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private List<MediaProcessingRequest> getRequestsForProcessingType(SQLiteDatabase db,
+            long lastGenModified, long maxGenModifiedToProcess, String[] requestedMediaTypes,
+            String processingStatusColumn, @Nullable String extraSelection) {
+        String selectMediaTypes = TextUtils.join(",", requestedMediaTypes);
+        String selection = GEN_MODIFIED + " > ? AND " + GEN_MODIFIED + " <= ? "
+                + " AND " + processingStatusColumn + " < " + RETRY_LIMIT
+                + " AND " + MEDIA_TYPE + " IN (" + selectMediaTypes + ")";
+        if (extraSelection != null) {
+            selection += " AND " + extraSelection;
+        }
+
+        String[] selectionArgs = new String[]{String.valueOf(lastGenModified), String.valueOf(
+                maxGenModifiedToProcess)};
+
+        return getRequestsForProcessingType(db, selection, selectionArgs, /* limit */ null);
     }
 
     /**
@@ -1579,6 +1630,31 @@ public class ProcessingHelper implements AutoCloseable {
 
         return getRequestsForProcessingType(db, lastGenModified, maxGenModifiedToProcess,
                 requestedMediaTypes, MEDIA_EMBEDDING_STATUS, extraSelection);
+    }
+
+    @NonNull
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private List<MediaProcessingRequest> getRetryRequestsForProcessingType(SQLiteDatabase db,
+            String[] requestedMediaTypes, String processingStatusColumn,
+            @Nullable String extraSelection, String limit) {
+        String selectMediaTypes = TextUtils.join(",", requestedMediaTypes);
+        String selection = processingStatusColumn + " > 0 AND "
+                + processingStatusColumn + " < " + RETRY_LIMIT
+                + " AND " + MEDIA_TYPE + " IN (" + selectMediaTypes + ")";
+        if (extraSelection != null) {
+            selection += " AND " + extraSelection;
+        }
+
+        return getRequestsForProcessingType(db, selection, /* selectionArgs */ null, limit);
+    }
+
+    @NonNull
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private List<MediaProcessingRequest> getRequestsToRetryImageDesc(
+            String[] requestedMediaTypes, int limit) {
+        return mExternalDatabase.runWithTransaction(
+                (db) -> getRetryRequestsForProcessingType(db, requestedMediaTypes,
+                        MEDIA_LABEL_STATUS, /* extraSelection */ null, String.valueOf(limit)));
     }
 
     @NonNull
@@ -1721,7 +1797,7 @@ public class ProcessingHelper implements AutoCloseable {
         }
 
         // Allow processing up to 2 batches at a time
-        int limit = getProcessingLimitForLocationLabels() * RETRY_LOCATION_BATCH_MULTIPLIER;
+        int limit = getProcessingLimitForLocationLabels() * RETRY_BATCH_MULTIPLIER;
         String[] requestedMediaTypes = getMediaTypesWithLocationRequested();
 
         if (requestedMediaTypes.length == 0) {

@@ -67,8 +67,8 @@ public class ProcessingConstants {
     /** Maximum number of stale documents to delete from AppSearch in one batch. */
     public static final int DELETE_STALE_ROWS_FROM_APPSEARCH_LIMIT = 500;
 
-    /** Multiplier applied to the location batch size when retrying. */
-    public static final int RETRY_LOCATION_BATCH_MULTIPLIER = 2;
+    /** Multiplier applied to the processing batch size when retrying. */
+    public static final int RETRY_BATCH_MULTIPLIER = 2;
 
     private static final String NSFW_ANCHOR = "Explicit nudity and sexually suggestive content.";
     private static final String VIOLENCE_ANCHOR =
