@@ -89,6 +89,8 @@ interface Event {
         val profileSwitchButtonVisible: Boolean,
         val pickerMode: Telemetry.PickerMode,
         val pickerCloseMethod: Telemetry.PickerCloseMethod,
+        val locationButtonInitialState: Telemetry.LocationSharingState,
+        val locationButtonFinalState: Telemetry.LocationSharingState,
     ) : Event
 
     /**
@@ -972,6 +974,40 @@ interface Telemetry {
         DISABLED(
             MediaProviderStatsLog
                 .PHOTOPICKER_SEARCH_BAR_DISPLAYED__SEARCH_BAR_STATE__SEARCH_STATE_DISABLED
+        ),
+    }
+
+    /*
+     Location sharing state of the location button
+    */
+    enum class LocationSharingState(val state: Int) {
+        LOCATION_SHARING_STATE_UNSPECIFIED(
+            MediaProviderStatsLog
+                .PHOTOPICKER_SESSION_INFO_REPORTED__LOCATION_BUTTON_INITIAL_STATE__LOCATION_SHARING_STATE_UNSPECIFIED
+        ),
+        LOCATION_SHARING_STATE_UNINITIALIZED(
+            MediaProviderStatsLog
+                .PHOTOPICKER_SESSION_INFO_REPORTED__LOCATION_BUTTON_INITIAL_STATE__LOCATION_SHARING_STATE_UNINITIALIZED
+        ),
+        LOCATION_SHARING_STATE_LOADING(
+            MediaProviderStatsLog
+                .PHOTOPICKER_SESSION_INFO_REPORTED__LOCATION_BUTTON_INITIAL_STATE__LOCATION_SHARING_STATE_LOADING
+        ),
+        LOCATION_SHARING_STATE_NO_STATE(
+            MediaProviderStatsLog
+                .PHOTOPICKER_SESSION_INFO_REPORTED__LOCATION_BUTTON_INITIAL_STATE__LOCATION_SHARING_STATE_NO_STATE
+        ),
+        LOCATION_SHARING_STATE_CRASH(
+            MediaProviderStatsLog
+                .PHOTOPICKER_SESSION_INFO_REPORTED__LOCATION_BUTTON_INITIAL_STATE__LOCATION_SHARING_STATE_CRASH
+        ),
+        LOCATION_SHARING_STATE_ON(
+            MediaProviderStatsLog
+                .PHOTOPICKER_SESSION_INFO_REPORTED__LOCATION_BUTTON_INITIAL_STATE__LOCATION_SHARING_STATE_ON
+        ),
+        LOCATION_SHARING_STATE_OFF(
+            MediaProviderStatsLog
+                .PHOTOPICKER_SESSION_INFO_REPORTED__LOCATION_BUTTON_INITIAL_STATE__LOCATION_SHARING_STATE_OFF
         ),
     }
 }

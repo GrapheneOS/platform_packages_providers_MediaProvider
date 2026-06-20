@@ -76,6 +76,7 @@ import com.android.photopicker.data.model.Media
 import com.android.photopicker.features.locationmetadata.LocationAwarePickerUriUtils
 import com.android.photopicker.features.locationmetadata.LocationConsentDialogOverlay
 import com.android.photopicker.features.locationmetadata.LocationMetadataFeature
+import com.android.photopicker.features.locationmetadata.LocationMetadataTelemetryMapper
 import com.android.photopicker.features.locationmetadata.LocationMetadataViewModel
 import com.android.photopicker.features.locationmetadata.LocationSharingState
 import com.android.photopicker.features.preparemedia.PrepareMediaFeature
@@ -392,6 +393,27 @@ class MainActivity : Hilt_MainActivity() {
                 Telemetry.PickerCloseMethod.SWIPE_DOWN
             }
 
+        val isLocationMetadataAccessRequested =
+            configurationManager.configuration.value.locationMetadataAccessRequested
+
+        val locationButtonInitialState =
+            if (isLocationMetadataFeatureEnabled && isLocationMetadataAccessRequested) {
+                LocationMetadataTelemetryMapper.map(
+                    state = locationMetadataViewModel.locationSharingInitialState.value
+                )
+            } else {
+                Telemetry.LocationSharingState.LOCATION_SHARING_STATE_UNSPECIFIED
+            }
+
+        val locationButtonFinalState =
+            if (isLocationMetadataFeatureEnabled && isLocationMetadataAccessRequested) {
+                LocationMetadataTelemetryMapper.map(
+                    state = locationMetadataViewModel.locationSharingState.value
+                )
+            } else {
+                Telemetry.LocationSharingState.LOCATION_SHARING_STATE_UNSPECIFIED
+            }
+
         dispatchReportPhotopickerSessionInfoEvent(
             coroutineScope = lifecycleScope,
             lazyEvents = events,
@@ -401,6 +423,8 @@ class MainActivity : Hilt_MainActivity() {
             lazyMediaSelection = selection,
             pickerStatus = pickerStatus,
             pickerCloseMethod = pickerCloseMethod,
+            locationButtonInitialState = locationButtonInitialState,
+            locationButtonFinalState = locationButtonFinalState,
         )
     }
 

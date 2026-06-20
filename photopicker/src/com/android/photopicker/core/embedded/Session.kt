@@ -75,6 +75,7 @@ import com.android.photopicker.extensions.requireSystemService
 import com.android.photopicker.features.locationmetadata.LocationAwarePickerUriUtils
 import com.android.photopicker.features.locationmetadata.LocationConsentDialogOverlay
 import com.android.photopicker.features.locationmetadata.LocationMetadataFeature
+import com.android.photopicker.features.locationmetadata.LocationMetadataTelemetryMapper
 import com.android.photopicker.features.locationmetadata.LocationMetadataViewModel
 import com.android.photopicker.features.locationmetadata.LocationSharingState
 import com.android.photopicker.util.LocalLocalizationHelper
@@ -834,6 +835,32 @@ open class Session(
                 Telemetry.PickerStatus.CONFIRMED
             else Telemetry.PickerStatus.CANCELED
 
+        val isLocationMetadataAccessRequested =
+            _dependencies
+                .configurationManager()
+                .get()
+                .configuration
+                .value
+                .locationMetadataAccessRequested
+
+        val locationButtonInitialState =
+            if (isLocationMetadataFeatureEnabled && isLocationMetadataAccessRequested) {
+                LocationMetadataTelemetryMapper.map(
+                    state = _locationMetadataViewModel.locationSharingInitialState.value
+                )
+            } else {
+                Telemetry.LocationSharingState.LOCATION_SHARING_STATE_UNSPECIFIED
+            }
+
+        val locationButtonFinalState =
+            if (isLocationMetadataFeatureEnabled && isLocationMetadataAccessRequested) {
+                LocationMetadataTelemetryMapper.map(
+                    state = _locationMetadataViewModel.locationSharingState.value
+                )
+            } else {
+                Telemetry.LocationSharingState.LOCATION_SHARING_STATE_UNSPECIFIED
+            }
+
         dispatchReportPhotopickerSessionInfoEvent(
             coroutineScope = _backgroundScope,
             lazyEvents = _dependencies.events(),
@@ -843,6 +870,8 @@ open class Session(
             lazyUserMonitor = _dependencies.userMonitor(),
             lazyMediaSelection = _dependencies.selection(),
             pickerStatus = pickerStatus,
+            locationButtonInitialState = locationButtonInitialState,
+            locationButtonFinalState = locationButtonFinalState,
         )
     }
 
