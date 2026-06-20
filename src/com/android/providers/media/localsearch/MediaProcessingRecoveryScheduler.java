@@ -147,7 +147,10 @@ public class MediaProcessingRecoveryScheduler extends Worker {
                             + "Skip location label processing");
                 }
 
-                // TODO(b/428140364) : Add retry for default media label processing
+                if (Flags.enableMediaLabelProcessing()) {
+                    processingHelper.runRetryImageDescriptions();
+                    processingHelper.runRetryMediaEmbeddings();
+                }
 
                 return Result.success();
             } catch (IllegalStateException e) {

@@ -185,6 +185,7 @@ public class MediaProcessingWorkScheduler extends Worker {
                 }
 
                 if (Flags.enableMediaLabelProcessing()) {
+                    processingHelper.runProcessImageDescriptions();
                     processingHelper.runProcessMediaEmbeddings();
                 }
 
