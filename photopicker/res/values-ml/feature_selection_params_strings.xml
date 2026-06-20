@@ -29,26 +29,15 @@
     <string name="photopicker_selection_max_selection_batch_size_error_mb" msgid="6553564213388278454">"<xliff:g id="APP_NAME">%1$s</xliff:g> എന്നതിന് മൊത്തം ഫയൽ വലുപ്പം <xliff:g id="SIZE">%2$s</xliff:g> MB-യിൽ കുറവായിരിക്കണം"</string>
     <string name="photopicker_selection_max_selection_batch_size_error_gb" msgid="8822825384335455169">"<xliff:g id="APP_NAME">%1$s</xliff:g> എന്നതിന് മൊത്തം ഫയൽ വലുപ്പം <xliff:g id="SIZE">%2$s</xliff:g> GB-യിൽ കുറവായിരിക്കണം"</string>
     <string name="photopicker_selection_param_generic_app_label" msgid="7183699800416571898">"ഈ ആപ്പ്"</string>
-    <!-- no translation found for photopicker_selection_max_media_item_size_error_kb_with_app_icon (4407670674685545124) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_media_item_size_error_mb_with_app_icon (4110551962253029503) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_media_item_size_error_gb_with_app_icon (3480878103972506556) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_video_duration_error_with_app_icon (288730526581966257) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_min_video_duration_error_with_app_icon (6974741817118854035) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_media_item_resolution_error_with_app_icon (654206008515883532) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_min_media_item_resolution_error_with_app_icon (8332592371076558833) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_unsupported_mime_type_error_with_app_icon (1617721430133196713) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_selection_batch_size_error_kb_with_app_icon (1626450193994174593) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_selection_batch_size_error_mb_with_app_icon (8394859192599862766) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_selection_batch_size_error_gb_with_app_icon (8559634322532069609) -->
-    <skip />
+    <string name="photopicker_selection_max_media_item_size_error_kb_with_app_icon" msgid="4407670674685545124">"ഫോട്ടോകളും വീഡിയോകളും <xliff:g id="SIZE">%1$s</xliff:g> KB-യിൽ കുറവായിരിക്കണം"</string>
+    <string name="photopicker_selection_max_media_item_size_error_mb_with_app_icon" msgid="4110551962253029503">"ഫോട്ടോകളും വീഡിയോകളും <xliff:g id="SIZE">%1$s</xliff:g> MB-യിൽ കുറവായിരിക്കണം"</string>
+    <string name="photopicker_selection_max_media_item_size_error_gb_with_app_icon" msgid="3480878103972506556">"ഫോട്ടോകളും വീഡിയോകളും <xliff:g id="SIZE">%1$s</xliff:g> GB-യിൽ കുറവായിരിക്കണം"</string>
+    <string name="photopicker_selection_max_video_duration_error_with_app_icon" msgid="288730526581966257">"വീഡിയോകൾ <xliff:g id="DURATION">%1$s</xliff:g> സെക്കൻഡിൽ കുറവായിരിക്കണം"</string>
+    <string name="photopicker_selection_min_video_duration_error_with_app_icon" msgid="6974741817118854035">"വീഡിയോകൾക്ക് <xliff:g id="DURATION">%1$s</xliff:g> സെക്കൻഡിൽ കൂടുതൽ ദൈർഘ്യമുണ്ടായിരിക്കണം"</string>
+    <string name="photopicker_selection_max_media_item_resolution_error_with_app_icon" msgid="654206008515883532">"ഫോട്ടോകൾക്കും വീഡിയോകൾക്കും കുറഞ്ഞ റെസല്യൂഷനായിരിക്കണം"</string>
+    <string name="photopicker_selection_min_media_item_resolution_error_with_app_icon" msgid="8332592371076558833">"ഫോട്ടോകൾക്കും വീഡിയോകൾക്കും ഉയർന്ന റെസല്യൂഷൻ ഉണ്ടായിരിക്കണം"</string>
+    <string name="photopicker_selection_unsupported_mime_type_error_with_app_icon" msgid="1617721430133196713">"ഫയൽ തരത്തിന് പിന്തുണയില്ല"</string>
+    <string name="photopicker_selection_max_selection_batch_size_error_kb_with_app_icon" msgid="1626450193994174593">"മൊത്തം ഫയൽ വലുപ്പം <xliff:g id="SIZE">%1$s</xliff:g> KB-യിൽ കുറവായിരിക്കണം"</string>
+    <string name="photopicker_selection_max_selection_batch_size_error_mb_with_app_icon" msgid="8394859192599862766">"മൊത്തം ഫയൽ വലുപ്പം <xliff:g id="SIZE">%1$s</xliff:g> MB-യിൽ കുറവായിരിക്കണം"</string>
+    <string name="photopicker_selection_max_selection_batch_size_error_gb_with_app_icon" msgid="8559634322532069609">"മൊത്തം ഫയൽ വലുപ്പം <xliff:g id="SIZE">%1$s</xliff:g> GB-യിൽ കുറവായിരിക്കണം"</string>
 </resources>

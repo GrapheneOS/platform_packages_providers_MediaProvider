@@ -19,20 +19,13 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="photopicker_preloading_dialog_title" msgid="5873072481166085925">"Preparando a mídia selecionada"</string>
     <string name="photopicker_preloading_progress_message" msgid="2040744085284344354">"<xliff:g id="NUMBER_PRELOADED">%1$d</xliff:g> de <xliff:g id="NUMBER_TOTAL">%2$d</xliff:g> itens prontos"</string>
-    <!-- no translation found for photopicker_preloading_error_single_photo_unavailable (5472242286761909388) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_some_photos_unavailable (1862232862681496032) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_single_video_unavailable (3850719602655702872) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_some_videos_unavailable (3154816377436452529) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_some_photos_and_videos_unavailable (1545887244661617128) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_single_photo_and_video_unavailable (8199657883368468579) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_message (5931908946527287887) -->
-    <skip />
+    <string name="photopicker_preloading_error_single_photo_unavailable" msgid="5472242286761909388">"1 foto indisponível"</string>
+    <string name="photopicker_preloading_error_some_photos_unavailable" msgid="1862232862681496032">"Algumas fotos estão indisponíveis"</string>
+    <string name="photopicker_preloading_error_single_video_unavailable" msgid="3850719602655702872">"1 vídeo indisponível"</string>
+    <string name="photopicker_preloading_error_some_videos_unavailable" msgid="3154816377436452529">"Alguns vídeos estão indisponíveis"</string>
+    <string name="photopicker_preloading_error_some_photos_and_videos_unavailable" msgid="1545887244661617128">"Algumas fotos e vídeos estão indisponíveis"</string>
+    <string name="photopicker_preloading_error_single_photo_and_video_unavailable" msgid="8199657883368468579">"Fotos e vídeos indisponíveis"</string>
+    <string name="photopicker_preloading_error_message" msgid="5931908946527287887">"As fotos e os vídeos ficarão disponíveis assim que o problema for resolvido."</string>
     <string name="photopicker_banner_cloud_media_available_title" msgid="3630564281302679941">"As fotos salvas em backup agora estão incluídas"</string>
     <string name="photopicker_banner_backed_up_cloud_media_available_title" msgid="2981612454807480612">"As fotos e os vídeos salvos em backup agora estão incluídos"</string>
     <string name="photopicker_banner_cloud_media_available_message" msgid="6224134038092008505">"Selecione fotos da conta <xliff:g id="USER_ACCOUNT">%2$s</xliff:g> do app <xliff:g id="APP_NAME">%1$s</xliff:g>"</string>

@@ -29,26 +29,15 @@
     <string name="photopicker_selection_max_selection_batch_size_error_mb" msgid="6553564213388278454">"<xliff:g id="APP_NAME">%1$s</xliff:g> zahtijeva da ukupna veličina datoteke bude manja od <xliff:g id="SIZE">%2$s</xliff:g> MB"</string>
     <string name="photopicker_selection_max_selection_batch_size_error_gb" msgid="8822825384335455169">"<xliff:g id="APP_NAME">%1$s</xliff:g> zahtijeva da ukupna veličina datoteke bude manja od <xliff:g id="SIZE">%2$s</xliff:g> GB"</string>
     <string name="photopicker_selection_param_generic_app_label" msgid="7183699800416571898">"Ova aplikacija"</string>
-    <!-- no translation found for photopicker_selection_max_media_item_size_error_kb_with_app_icon (4407670674685545124) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_media_item_size_error_mb_with_app_icon (4110551962253029503) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_media_item_size_error_gb_with_app_icon (3480878103972506556) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_video_duration_error_with_app_icon (288730526581966257) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_min_video_duration_error_with_app_icon (6974741817118854035) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_media_item_resolution_error_with_app_icon (654206008515883532) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_min_media_item_resolution_error_with_app_icon (8332592371076558833) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_unsupported_mime_type_error_with_app_icon (1617721430133196713) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_selection_batch_size_error_kb_with_app_icon (1626450193994174593) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_selection_batch_size_error_mb_with_app_icon (8394859192599862766) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_selection_batch_size_error_gb_with_app_icon (8559634322532069609) -->
-    <skip />
+    <string name="photopicker_selection_max_media_item_size_error_kb_with_app_icon" msgid="4407670674685545124">"Fotografije i videozapisi moraju biti manji od <xliff:g id="SIZE">%1$s</xliff:g> KB"</string>
+    <string name="photopicker_selection_max_media_item_size_error_mb_with_app_icon" msgid="4110551962253029503">"Fotografije i videozapisi moraju biti manji od <xliff:g id="SIZE">%1$s</xliff:g> MB"</string>
+    <string name="photopicker_selection_max_media_item_size_error_gb_with_app_icon" msgid="3480878103972506556">"Fotografije i videozapisi moraju biti manji od <xliff:g id="SIZE">%1$s</xliff:g> GB"</string>
+    <string name="photopicker_selection_max_video_duration_error_with_app_icon" msgid="288730526581966257">"Videozapisi moraju biti kraći od <xliff:g id="DURATION">%1$s</xliff:g> s"</string>
+    <string name="photopicker_selection_min_video_duration_error_with_app_icon" msgid="6974741817118854035">"Videozapisi moraju trajati dulje od <xliff:g id="DURATION">%1$s</xliff:g> s"</string>
+    <string name="photopicker_selection_max_media_item_resolution_error_with_app_icon" msgid="654206008515883532">"Fotografije i videozapisi moraju biti niže razlučivosti"</string>
+    <string name="photopicker_selection_min_media_item_resolution_error_with_app_icon" msgid="8332592371076558833">"Fotografije i videozapisi moraju biti više razlučivosti"</string>
+    <string name="photopicker_selection_unsupported_mime_type_error_with_app_icon" msgid="1617721430133196713">"Vrsta datoteke nije podržana"</string>
+    <string name="photopicker_selection_max_selection_batch_size_error_kb_with_app_icon" msgid="1626450193994174593">"Ukupna veličina datoteke mora biti manja od <xliff:g id="SIZE">%1$s</xliff:g> KB"</string>
+    <string name="photopicker_selection_max_selection_batch_size_error_mb_with_app_icon" msgid="8394859192599862766">"Ukupna veličina datoteke mora biti manja od <xliff:g id="SIZE">%1$s</xliff:g> MB"</string>
+    <string name="photopicker_selection_max_selection_batch_size_error_gb_with_app_icon" msgid="8559634322532069609">"Ukupna veličina datoteke mora biti manja od <xliff:g id="SIZE">%1$s</xliff:g> GB"</string>
 </resources>

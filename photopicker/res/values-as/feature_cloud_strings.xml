@@ -19,20 +19,13 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="photopicker_preloading_dialog_title" msgid="5873072481166085925">"আপুনি বাছনি কৰা মিডিয়া সাজু কৰি থকা হৈছে"</string>
     <string name="photopicker_preloading_progress_message" msgid="2040744085284344354">"<xliff:g id="NUMBER_TOTAL">%2$d</xliff:g> টা বস্তুৰ ভিতৰত <xliff:g id="NUMBER_PRELOADED">%1$d</xliff:g> টা সাজু"</string>
-    <!-- no translation found for photopicker_preloading_error_single_photo_unavailable (5472242286761909388) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_some_photos_unavailable (1862232862681496032) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_single_video_unavailable (3850719602655702872) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_some_videos_unavailable (3154816377436452529) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_some_photos_and_videos_unavailable (1545887244661617128) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_single_photo_and_video_unavailable (8199657883368468579) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_message (5931908946527287887) -->
-    <skip />
+    <string name="photopicker_preloading_error_single_photo_unavailable" msgid="5472242286761909388">"১ খন ফট’ উপলব্ধ নহয়"</string>
+    <string name="photopicker_preloading_error_some_photos_unavailable" msgid="1862232862681496032">"কিছুমান ফট’ উপলব্ধ নহয়"</string>
+    <string name="photopicker_preloading_error_single_video_unavailable" msgid="3850719602655702872">"১ টা ভিডিঅ’ উপলব্ধ নহয়"</string>
+    <string name="photopicker_preloading_error_some_videos_unavailable" msgid="3154816377436452529">"কিছুমান ভিডিঅ’ উপলব্ধ নহয়"</string>
+    <string name="photopicker_preloading_error_some_photos_and_videos_unavailable" msgid="1545887244661617128">"কিছুমান ফট’ আৰু ভিডিঅ’ উপলব্ধ নহয়"</string>
+    <string name="photopicker_preloading_error_single_photo_and_video_unavailable" msgid="8199657883368468579">"ফট’ আৰু ভিডিঅ’ উপলব্ধ নহয়"</string>
+    <string name="photopicker_preloading_error_message" msgid="5931908946527287887">"ফট’ আৰু ভিডিঅ’সমূহ সমস্যাটো সমাধান হোৱাৰ পাছত উপলব্ধ হ’ব।"</string>
     <string name="photopicker_banner_cloud_media_available_title" msgid="3630564281302679941">"এতিয়া বেকআপ লোৱা ফট’ অন্তৰ্ভুক্ত কৰা হৈছে"</string>
     <string name="photopicker_banner_backed_up_cloud_media_available_title" msgid="2981612454807480612">"এতিয়া বেকআপ লোৱা ফট’ আৰু ভিডিঅ’ অন্তৰ্ভুক্ত কৰা হৈছে"</string>
     <string name="photopicker_banner_cloud_media_available_message" msgid="6224134038092008505">"আপুনি <xliff:g id="APP_NAME">%1$s</xliff:g>ৰ একাউণ্টৰ <xliff:g id="USER_ACCOUNT">%2$s</xliff:g>ৰ পৰা ফট’ বাছনি কৰিব পাৰে"</string>
