@@ -48,7 +48,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -64,6 +66,11 @@ import com.android.photopicker.R
 import com.android.photopicker.core.configuration.LocalPhotopickerConfiguration
 import com.android.photopicker.core.configuration.PhotopickerRuntimeEnv
 import com.android.photopicker.core.embedded.LocalEmbeddedState
+import com.android.photopicker.core.events.Event
+import com.android.photopicker.core.events.LocalEvents
+import com.android.photopicker.core.events.Telemetry
+import com.android.photopicker.core.features.FeatureToken
+import kotlinx.coroutines.launch
 
 // --- UI & Animation Constants ---
 private const val SCRIM_ALPHA = 0.32f
@@ -96,6 +103,9 @@ fun LocationConsentDialogOverlay(
     modifier: Modifier = Modifier,
 ) {
     val sharingState by viewModel.locationSharingState.collectAsStateWithLifecycle()
+    val events = LocalEvents.current
+    val configuration = LocalPhotopickerConfiguration.current
+    val scope = rememberCoroutineScope()
 
     /**
      * Determines whether the consent dialog should be displayed.
@@ -113,6 +123,17 @@ fun LocationConsentDialogOverlay(
         enter = fadeIn(animationSpec = tween(durationMillis = ANIM_DURATION_DIALOG_ENTER)),
         exit = fadeOut(animationSpec = tween(durationMillis = ANIM_DURATION_DIALOG_EXIT)),
     ) {
+        LaunchedEffect(Unit) {
+            events.dispatch(
+                Event.LogPhotopickerUIEvent(
+                    FeatureToken.LOCATION_METADATA.token,
+                    configuration.sessionId,
+                    configuration.callingPackageUid ?: -1,
+                    Telemetry.UiEvent.LOCATION_CONSENT_DIALOG_SHOWN,
+                )
+            )
+        }
+
         LocationInfoDialog(
             onProceed = {
                 Log.d(
@@ -120,6 +141,16 @@ fun LocationConsentDialogOverlay(
                     "User chose to include location metadata from consent dialog.",
                 )
                 viewModel.updateLocationButtonStatus(true)
+                scope.launch {
+                    events.dispatch(
+                        Event.LogPhotopickerUIEvent(
+                            FeatureToken.LOCATION_METADATA.token,
+                            configuration.sessionId,
+                            configuration.callingPackageUid ?: -1,
+                            Telemetry.UiEvent.LOCATION_CONSENT_DIALOG_ALLOWED,
+                        )
+                    )
+                }
             },
             onDecline = {
                 Log.d(
@@ -127,6 +158,16 @@ fun LocationConsentDialogOverlay(
                     "User chose not to include location metadata from consent dialog.",
                 )
                 viewModel.updateLocationButtonStatus(false)
+                scope.launch {
+                    events.dispatch(
+                        Event.LogPhotopickerUIEvent(
+                            FeatureToken.LOCATION_METADATA.token,
+                            configuration.sessionId,
+                            configuration.callingPackageUid ?: -1,
+                            Telemetry.UiEvent.LOCATION_CONSENT_DIALOG_DECLINED,
+                        )
+                    )
+                }
             },
         )
     }

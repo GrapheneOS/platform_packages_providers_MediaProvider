@@ -20,6 +20,10 @@ import android.content.ContentResolver
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.UserManager
+import android.platform.test.annotations.EnableFlags
+import android.platform.test.flag.junit.CheckFlagsRule
+import android.platform.test.flag.junit.DeviceFlagsValueProvider
+import android.platform.test.flag.junit.SetFlagsRule
 import android.test.mock.MockContentResolver
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,9 +58,15 @@ import com.android.photopicker.core.configuration.PhotopickerRuntimeEnv
 import com.android.photopicker.core.configuration.TestPhotopickerConfiguration
 import com.android.photopicker.core.embedded.EmbeddedState
 import com.android.photopicker.core.embedded.LocalEmbeddedState
+import com.android.photopicker.core.events.Event
+import com.android.photopicker.core.events.Events
+import com.android.photopicker.core.events.LocalEvents
+import com.android.photopicker.core.events.Telemetry
+import com.android.photopicker.core.features.FeatureToken
 import com.android.photopicker.core.theme.PhotopickerTheme
 import com.android.photopicker.inject.PhotopickerTestModule
 import com.android.photopicker.tests.HiltTestActivity
+import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertWithMessage
 import dagger.Lazy
 import dagger.Module
@@ -70,8 +80,12 @@ import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Rule
@@ -90,11 +104,17 @@ import org.mockito.MockitoAnnotations
 @HiltAndroidTest
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
+@EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_LOCATION_METADATA)
 class LocationConsentDialogOverlayTest {
 
     @get:Rule(order = 0) val hiltRule = HiltAndroidRule(this)
 
     @get:Rule(order = 1) val composeTestRule = createAndroidComposeRule<HiltTestActivity>()
+
+    @get:Rule(order = 2) var setFlagsRule = SetFlagsRule()
+
+    @get:Rule(order = 3)
+    val checkFlagsRule: CheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule()
 
     @Module @InstallIn(SingletonComponent::class) class TestModule : PhotopickerTestModule()
 
@@ -113,10 +133,12 @@ class LocationConsentDialogOverlayTest {
     @Mock lateinit var mockLocationSharingManager: LocationSharingManager
 
     @Inject lateinit var configurationManager: Lazy<ConfigurationManager>
+    @Inject lateinit var events: Lazy<Events>
 
     private lateinit var locationMetadataViewModel: LocationMetadataViewModel
 
     private val TEST_TAG_DIALOG_OVERLAY = "location_consent_dialog_overlay"
+    private val TEST_UID = 1234
     private val APP_NAME = "TestApp"
 
     private val textHeading: String
@@ -169,6 +191,8 @@ class LocationConsentDialogOverlayTest {
                     else PhotopickerRuntimeEnv.ACTIVITY
                 )
                 callingPackageLabel(APP_NAME)
+                sessionId(configurationManager.get().configuration.value.sessionId)
+                callingPackageUid(TEST_UID)
             }
 
         composeTestRule.setContent {
@@ -176,6 +200,7 @@ class LocationConsentDialogOverlayTest {
                 LocalPhotopickerConfiguration provides photopickerConfiguration,
                 LocalEmbeddedState provides
                     if (isEmbedded) EmbeddedState(isExpanded = isExpanded) else null,
+                LocalEvents provides events.get(),
             ) {
                 PhotopickerTheme(isDarkTheme = false, config = photopickerConfiguration) {
                     content()
@@ -231,17 +256,36 @@ class LocationConsentDialogOverlayTest {
     }
 
     @Test
-    fun testDialogVisible_whenStateIsNoState() = runTest {
-        // Given: locationSharingState is NoState
-        locationMetadataViewModel.updateLocationSharingState(LocationSharingState.NoState)
+    fun testDialogVisible_whenStateIsNoState() =
+        testScope.runTest {
+            val eventDispatches = mutableListOf<Event>()
+            backgroundScope.launch { events.get().flow.toList(eventDispatches) }
+            runCurrent()
 
-        setContentWithLocals()
+            // Given: locationSharingState is NoState
+            locationMetadataViewModel.updateLocationSharingState(LocationSharingState.NoState)
 
-        // Then: The dialog is visible and its texts are displayed correctly
-        composeTestRule.onNodeWithTag(TEST_TAG_DIALOG_OVERLAY).assertIsDisplayed()
-        composeTestRule.onNodeWithText(textHeading).assertIsDisplayed()
-        composeTestRule.onNodeWithText(textBody).assertIsDisplayed()
-    }
+            setContentWithLocals()
+
+            // Then: The dialog is visible and its texts are displayed correctly
+            composeTestRule.onNodeWithTag(TEST_TAG_DIALOG_OVERLAY).assertIsDisplayed()
+            composeTestRule.onNodeWithText(textHeading).assertIsDisplayed()
+            composeTestRule.onNodeWithText(textBody).assertIsDisplayed()
+
+            composeTestRule.waitForIdle()
+            advanceTimeBy(100)
+
+            val expectedEvent =
+                Event.LogPhotopickerUIEvent(
+                    dispatcherToken = FeatureToken.LOCATION_METADATA.token,
+                    sessionId = configurationManager.get().configuration.value.sessionId,
+                    packageUid = TEST_UID,
+                    uiEvent = Telemetry.UiEvent.LOCATION_CONSENT_DIALOG_SHOWN,
+                )
+            assertWithMessage("Expected LOCATION_CONSENT_DIALOG_SHOWN event to be dispatched")
+                .that(eventDispatches)
+                .contains(expectedEvent)
+        }
 
     @Test
     fun testDialogVisible_whenStateIsCrash() = runTest {
@@ -257,45 +301,79 @@ class LocationConsentDialogOverlayTest {
     }
 
     @Test
-    fun testClickIncludeLocation_updatesStateToLoadedTrue() = runTest {
-        // Given: Dialog is visible with locationSharingState is NoState
-        locationMetadataViewModel.updateLocationSharingState(LocationSharingState.NoState)
+    fun testClickIncludeLocation_updatesStateToLoadedTrue() =
+        testScope.runTest {
+            val eventDispatches = mutableListOf<Event>()
+            backgroundScope.launch { events.get().flow.toList(eventDispatches) }
+            runCurrent()
 
-        setContentWithLocals()
+            // Given: Dialog is visible with locationSharingState is NoState
+            locationMetadataViewModel.updateLocationSharingState(LocationSharingState.NoState)
 
-        // When: User clicks "Include location"
-        composeTestRule.onNodeWithText(textInclude).performClick()
-        composeTestRule.waitForIdle()
+            setContentWithLocals()
 
-        // Then: Assert the state inside the ViewModel changed to TRUE
-        val currentState = locationMetadataViewModel.locationSharingState.value
+            // When: User clicks "Include location"
+            composeTestRule.onNodeWithText(textInclude).performClick()
+            composeTestRule.waitForIdle()
 
-        assertWithMessage(
-                "Expected location status to update to Loaded(true) after clicking 'Include location'"
-            )
-            .that(currentState)
-            .isEqualTo(LocationSharingState.Loaded(true))
-    }
+            // Then: Assert the state inside the ViewModel changed to TRUE
+            val currentState = locationMetadataViewModel.locationSharingState.value
+
+            assertWithMessage(
+                    "Expected location status to update to Loaded(true) after clicking 'Include location'"
+                )
+                .that(currentState)
+                .isEqualTo(LocationSharingState.Loaded(true))
+
+            advanceTimeBy(100)
+            val expectedEvent =
+                Event.LogPhotopickerUIEvent(
+                    dispatcherToken = FeatureToken.LOCATION_METADATA.token,
+                    sessionId = configurationManager.get().configuration.value.sessionId,
+                    packageUid = TEST_UID,
+                    uiEvent = Telemetry.UiEvent.LOCATION_CONSENT_DIALOG_ALLOWED,
+                )
+            assertWithMessage("Expected LOCATION_CONSENT_DIALOG_ALLOWED event to be dispatched")
+                .that(eventDispatches)
+                .contains(expectedEvent)
+        }
 
     @Test
-    fun testClickDontInclude_updatesStateToLoadedFalse() = runTest {
-        // Given: Dialog is visible with locationSharingState is NoState
-        locationMetadataViewModel.updateLocationSharingState(LocationSharingState.NoState)
+    fun testClickDontInclude_updatesStateToLoadedFalse() =
+        testScope.runTest {
+            val eventDispatches = mutableListOf<Event>()
+            backgroundScope.launch { events.get().flow.toList(eventDispatches) }
+            runCurrent()
 
-        setContentWithLocals()
+            // Given: Dialog is visible with locationSharingState is NoState
+            locationMetadataViewModel.updateLocationSharingState(LocationSharingState.NoState)
 
-        // When: User clicks "Don't include"
-        composeTestRule.onNodeWithText(textDontInclude).performClick()
-        composeTestRule.waitForIdle()
+            setContentWithLocals()
 
-        // Then: Assert the state inside the ViewModel changed to Loaded(false)
-        val currentState = locationMetadataViewModel.locationSharingState.value
-        assertWithMessage(
-                "Expected location status to update to Loaded(false) after clicking 'Don't include'"
-            )
-            .that(currentState)
-            .isEqualTo(LocationSharingState.Loaded(false))
-    }
+            // When: User clicks "Don't include"
+            composeTestRule.onNodeWithText(textDontInclude).performClick()
+            composeTestRule.waitForIdle()
+
+            // Then: Assert the state inside the ViewModel changed to Loaded(false)
+            val currentState = locationMetadataViewModel.locationSharingState.value
+            assertWithMessage(
+                    "Expected location status to update to Loaded(false) after clicking 'Don't include'"
+                )
+                .that(currentState)
+                .isEqualTo(LocationSharingState.Loaded(false))
+
+            advanceTimeBy(100)
+            val expectedEvent =
+                Event.LogPhotopickerUIEvent(
+                    dispatcherToken = FeatureToken.LOCATION_METADATA.token,
+                    sessionId = configurationManager.get().configuration.value.sessionId,
+                    packageUid = TEST_UID,
+                    uiEvent = Telemetry.UiEvent.LOCATION_CONSENT_DIALOG_DECLINED,
+                )
+            assertWithMessage("Expected LOCATION_CONSENT_DIALOG_DECLINED event to be dispatched")
+                .that(eventDispatches)
+                .contains(expectedEvent)
+        }
 
     @Test
     fun testHeadingHidden_inEmbeddedCollapsedMode() = runTest {

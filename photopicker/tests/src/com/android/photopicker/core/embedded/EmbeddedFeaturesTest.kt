@@ -34,6 +34,7 @@ import android.provider.MediaStore
 import android.test.mock.MockContentResolver
 import android.view.SurfaceControlViewHost
 import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo
+import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo.TAB_ALBUMS
 import android.widget.photopicker.EmbeddedPhotoPickerUiCustomizationParams
 import android.widget.photopicker.PhotoPickerSelectionParams
 import android.widget.photopicker.PhotoPickerUiCustomizationParams
@@ -393,6 +394,78 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
             assertWithMessage("Expected swipe to navigate to Categories Album Grid")
                 .that(route)
                 .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
+        }
+
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS, Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2)
+    @Test
+    fun testSwipeRightToPhotosDisabledInEmbeddedWhenCollapsed() =
+        testScope.runTest {
+            val info = EmbeddedPhotoPickerFeatureInfo.Builder().setLaunchTab(TAB_ALBUMS).build()
+
+            configurationManager.get().setEmbeddedPhotopickerFeatureInfo(info)
+
+            composeTestRule.setContent {
+                CompositionLocalProvider(LocalEmbeddedState provides testEmbeddedStateCollapsed) {
+                    callEmbeddedPhotopickerApp(
+                        embeddedLifecycle = embeddedLifecycle.get(),
+                        featureManager = featureManager.get(),
+                        selection = selection.get(),
+                        events = events.get(),
+                    )
+                }
+            }
+            // Wait to load data and for the UI to update.
+            advanceTimeBy(100)
+            composeTestRule.waitForIdle()
+
+            val initialRoute = navController.currentBackStackEntry?.destination?.route
+            assertWithMessage("Expected launch tab to be Categorygrid")
+                .that(initialRoute)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
+
+            composeTestRule.onRoot().performTouchInput { swipeRight() }
+            composeTestRule.waitForIdle()
+
+            val route = navController.currentBackStackEntry?.destination?.route
+            assertWithMessage("Expected swipe to be disabled and stay on categorygrid")
+                .that(route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
+        }
+
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS, Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2)
+    @Test
+    fun testSwipeRightToPhotosWorksInEmbeddedWhenExpanded() =
+        testScope.runTest {
+            val info = EmbeddedPhotoPickerFeatureInfo.Builder().setLaunchTab(TAB_ALBUMS).build()
+
+            configurationManager.get().setEmbeddedPhotopickerFeatureInfo(info)
+
+            composeTestRule.setContent {
+                CompositionLocalProvider(LocalEmbeddedState provides testEmbeddedStateExpanded) {
+                    callEmbeddedPhotopickerApp(
+                        embeddedLifecycle = embeddedLifecycle.get(),
+                        featureManager = featureManager.get(),
+                        selection = selection.get(),
+                        events = events.get(),
+                    )
+                }
+            }
+            // Wait to load data and for the UI to update.
+            advanceTimeBy(100)
+            composeTestRule.waitForIdle()
+
+            val initialRoute = navController.currentBackStackEntry?.destination?.route
+            assertWithMessage("Expected launch tab to be Categorygrid")
+                .that(initialRoute)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
+
+            composeTestRule.onRoot().performTouchInput { swipeRight() }
+            composeTestRule.waitForIdle()
+
+            val route = navController.currentBackStackEntry?.destination?.route
+            assertWithMessage("Expected swipe to navigate to Photogrid")
+                .that(route)
+                .isEqualTo(PhotopickerDestinations.PHOTO_GRID.route)
         }
 
     @Test

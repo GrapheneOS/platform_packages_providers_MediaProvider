@@ -737,6 +737,18 @@ interface Telemetry {
             MediaProviderStatsLog
                 .PHOTOPICKER_UIEVENT_LOGGED__UI_EVENT__PICKER_SEARCH_SUGGESTION_TIMEOUT
         ),
+        LOCATION_CONSENT_DIALOG_SHOWN(
+            MediaProviderStatsLog
+                .PHOTOPICKER_UIEVENT_LOGGED__UI_EVENT__LOCATION_CONSENT_DIALOG_SHOWN
+        ),
+        LOCATION_CONSENT_DIALOG_ALLOWED(
+            MediaProviderStatsLog
+                .PHOTOPICKER_UIEVENT_LOGGED__UI_EVENT__LOCATION_CONSENT_DIALOG_ALLOWED
+        ),
+        LOCATION_CONSENT_DIALOG_DECLINED(
+            MediaProviderStatsLog
+                .PHOTOPICKER_UIEVENT_LOGGED__UI_EVENT__LOCATION_CONSENT_DIALOG_DECLINED
+        ),
     }
 
     /*

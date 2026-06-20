@@ -5773,12 +5773,58 @@ public final class MediaStore {
         }
     }
 
-    private static boolean isNonCloudPickerUri(@NonNull Uri uri) {
+    /**
+     * Returns whether the given URI is NOT a cloud picker URI.
+     */
+    @Hide
+    @VisibleForTesting
+    public static boolean isNonCloudPickerUri(@NonNull Uri uri) {
+        // Clean the URI by stripping any location attributes in picker segment before matching
+        Uri uriToMatch = getUriWithoutPickerSegmentAttributes(uri);
+
         final UriMatcher matcher = new UriMatcher(UriMatcher.NO_MATCH);
         matcher.addURI(AUTHORITY, "picker/#/*/media/*", 1);
         matcher.addURI(AUTHORITY, "picker_get_content/#/*/media/*", 2);
-        return matcher.match(uri) == UriMatcher.NO_MATCH
-                || LOCAL_PICKER_PROVIDER_AUTHORITY.equals(uri.getPathSegments().get(2));
+        return matcher.match(uriToMatch) == UriMatcher.NO_MATCH
+                || LOCAL_PICKER_PROVIDER_AUTHORITY.equals(uriToMatch.getPathSegments().get(2));
+    }
+
+    /**
+     * Helper API to strip any dynamic picker segment attributes (e.g., ".location-true") from the
+     * base picker segment of a URI for routing purposes.
+     *
+     * @param uri The incoming URI to parse.
+     * @return A clean URI stripped of its picker segment attributes,
+     *         or the original URI if no attributes exist.
+     */
+    @NonNull
+    private static Uri getUriWithoutPickerSegmentAttributes(@NonNull Uri uri) {
+        List<String> segments = uri.getPathSegments();
+        if (segments == null || segments.isEmpty()) {
+            return uri;
+        }
+
+        String firstSegment = segments.get(0);
+        // Only allocate a new URI if the segment explicitly has the "picker" segment prefix.
+        if (!firstSegment.startsWith("picker")) {
+            return uri;
+        }
+
+        int attributeIndex = firstSegment.indexOf('.');
+        if (attributeIndex <= 0) {
+            return uri;
+        }
+
+        // If a picker segment attribute block exists (e.g. "picker.location-true"),
+        // strip it out.
+        String baseSegment = firstSegment.substring(0, attributeIndex);
+
+        Uri.Builder builder = uri.buildUpon().path(null);
+        builder.appendPath(baseSegment);
+        for (int i = 1; i < segments.size(); i++) {
+            builder.appendPath(segments.get(i));
+        }
+        return builder.build();
     }
 
     private static void rethrowParcelableExceptionForOpenFile(ParcelableException exception)
