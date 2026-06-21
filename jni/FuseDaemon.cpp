@@ -1098,7 +1098,7 @@ static void pf_getattr(fuse_req_t req,
     MetricLogger logger(FuseOpType::GETATTR);
     struct fuse* fuse = get_fuse(req);
     node* node = fuse->FromInode(ino);
-    if (!node) {
+    if (!node || node->IsDeleted()) {
         fuse_reply_err(req, ENOENT);
         logger.setLogMetric(false);
         return;
@@ -1134,7 +1134,7 @@ static void pf_setattr(fuse_req_t req,
     MetricLogger logger(FuseOpType::SETATTR);
     struct fuse* fuse = get_fuse(req);
     node* node = fuse->FromInode(ino);
-    if (!node) {
+    if (!node || node->IsDeleted()) {
         fuse_reply_err(req, ENOENT);
         logger.setLogMetric(false);
         return;
