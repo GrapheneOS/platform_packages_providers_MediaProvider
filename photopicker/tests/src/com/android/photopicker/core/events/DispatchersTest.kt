@@ -361,6 +361,10 @@ class DispatchersTest {
                 profileSwitchButtonVisible = false,
                 pickerMode = Telemetry.PickerMode.EMBEDDED_PICKER,
                 pickerCloseMethod = pickerCloseMethod,
+                locationButtonInitialState =
+                    Telemetry.LocationSharingState.LOCATION_SHARING_STATE_UNSPECIFIED,
+                locationButtonFinalState =
+                    Telemetry.LocationSharingState.LOCATION_SHARING_STATE_UNSPECIFIED,
             )
 
         // Action
@@ -373,6 +377,53 @@ class DispatchersTest {
             lazyMediaSelection = lazyMediaSelection,
             pickerStatus = pickerStatus,
             pickerCloseMethod = pickerCloseMethod,
+        )
+        advanceTimeBy(delayTimeMillis = 50)
+
+        // Assert
+        assertEventDispatched(expectedEvent)
+    }
+
+    @Test
+    fun testDispatchReportPhotopickerSessionInfoEvent_withLocationSharingState() = runTest {
+        // Setup
+        setup(testScope = this)
+
+        val pickerStatus = Telemetry.PickerStatus.OPENED
+        val pickerCloseMethod = Telemetry.PickerCloseMethod.SWIPE_DOWN
+        val initialLocationState = Telemetry.LocationSharingState.LOCATION_SHARING_STATE_NO_STATE
+        val finalLocationState = Telemetry.LocationSharingState.LOCATION_SHARING_STATE_OFF
+
+        val expectedEvent =
+            Event.ReportPhotopickerSessionInfo(
+                dispatcherToken = FeatureToken.CORE.token,
+                sessionId = sessionId,
+                packageUid = packageUid,
+                pickerSelection = Telemetry.PickerSelection.SINGLE,
+                cloudProviderUid = -1,
+                userProfile = Telemetry.UserProfile.PERSONAL,
+                pickerStatus = pickerStatus,
+                pickedItemsCount = 0,
+                pickedItemsSize = 0,
+                profileSwitchButtonVisible = false,
+                pickerMode = Telemetry.PickerMode.EMBEDDED_PICKER,
+                pickerCloseMethod = pickerCloseMethod,
+                locationButtonInitialState = initialLocationState,
+                locationButtonFinalState = finalLocationState,
+            )
+
+        // Action
+        dispatchReportPhotopickerSessionInfoEvent(
+            coroutineScope = backgroundScope,
+            lazyEvents = lazyEvents,
+            photopickerConfiguration = photopickerConfiguration,
+            lazyDataService = lazyDataService,
+            lazyUserMonitor = lazyUserMonitor,
+            lazyMediaSelection = lazyMediaSelection,
+            pickerStatus = pickerStatus,
+            pickerCloseMethod = pickerCloseMethod,
+            locationButtonInitialState = initialLocationState,
+            locationButtonFinalState = finalLocationState,
         )
         advanceTimeBy(delayTimeMillis = 50)
 

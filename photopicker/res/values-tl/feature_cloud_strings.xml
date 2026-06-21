@@ -19,20 +19,13 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="photopicker_preloading_dialog_title" msgid="5873072481166085925">"Inihahanda ang napili mong media"</string>
     <string name="photopicker_preloading_progress_message" msgid="2040744085284344354">"Handa na ang <xliff:g id="NUMBER_PRELOADED">%1$d</xliff:g> sa <xliff:g id="NUMBER_TOTAL">%2$d</xliff:g>"</string>
-    <!-- no translation found for photopicker_preloading_error_single_photo_unavailable (5472242286761909388) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_some_photos_unavailable (1862232862681496032) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_single_video_unavailable (3850719602655702872) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_some_videos_unavailable (3154816377436452529) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_some_photos_and_videos_unavailable (1545887244661617128) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_single_photo_and_video_unavailable (8199657883368468579) -->
-    <skip />
-    <!-- no translation found for photopicker_preloading_error_message (5931908946527287887) -->
-    <skip />
+    <string name="photopicker_preloading_error_single_photo_unavailable" msgid="5472242286761909388">"Hindi available ang 1 larawan"</string>
+    <string name="photopicker_preloading_error_some_photos_unavailable" msgid="1862232862681496032">"Hindi available ang ilang larawan"</string>
+    <string name="photopicker_preloading_error_single_video_unavailable" msgid="3850719602655702872">"Hindi available ang 1 video"</string>
+    <string name="photopicker_preloading_error_some_videos_unavailable" msgid="3154816377436452529">"Hindi available ang ilang video"</string>
+    <string name="photopicker_preloading_error_some_photos_and_videos_unavailable" msgid="1545887244661617128">"Hindi available ang ilang larawan at video"</string>
+    <string name="photopicker_preloading_error_single_photo_and_video_unavailable" msgid="8199657883368468579">"Hindi available ang larawan at video"</string>
+    <string name="photopicker_preloading_error_message" msgid="5931908946527287887">"Magiging available ang mga larawan at video kapag naayos na ang isyu."</string>
     <string name="photopicker_banner_cloud_media_available_title" msgid="3630564281302679941">"Kasama na ngayon ang mga na-back up na larawan"</string>
     <string name="photopicker_banner_backed_up_cloud_media_available_title" msgid="2981612454807480612">"Kasama na ngayon ang mga na-back up na larawan at video"</string>
     <string name="photopicker_banner_cloud_media_available_message" msgid="6224134038092008505">"Puwede kang pumili ng mga larawan mula sa <xliff:g id="APP_NAME">%1$s</xliff:g> account na <xliff:g id="USER_ACCOUNT">%2$s</xliff:g>"</string>

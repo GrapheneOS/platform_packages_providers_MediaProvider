@@ -29,26 +29,15 @@
     <string name="photopicker_selection_max_selection_batch_size_error_mb" msgid="6553564213388278454">"يتطلّب \"<xliff:g id="APP_NAME">%1$s</xliff:g>\" أن يكون إجمالي حجم الملفات أقل من <xliff:g id="SIZE">%2$s</xliff:g> ميغابايت"</string>
     <string name="photopicker_selection_max_selection_batch_size_error_gb" msgid="8822825384335455169">"يتطلّب \"<xliff:g id="APP_NAME">%1$s</xliff:g>\" أن يكون إجمالي حجم الملف أقل من <xliff:g id="SIZE">%2$s</xliff:g> غيغابايت"</string>
     <string name="photopicker_selection_param_generic_app_label" msgid="7183699800416571898">"هذا التطبيق"</string>
-    <!-- no translation found for photopicker_selection_max_media_item_size_error_kb_with_app_icon (4407670674685545124) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_media_item_size_error_mb_with_app_icon (4110551962253029503) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_media_item_size_error_gb_with_app_icon (3480878103972506556) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_video_duration_error_with_app_icon (288730526581966257) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_min_video_duration_error_with_app_icon (6974741817118854035) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_media_item_resolution_error_with_app_icon (654206008515883532) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_min_media_item_resolution_error_with_app_icon (8332592371076558833) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_unsupported_mime_type_error_with_app_icon (1617721430133196713) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_selection_batch_size_error_kb_with_app_icon (1626450193994174593) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_selection_batch_size_error_mb_with_app_icon (8394859192599862766) -->
-    <skip />
-    <!-- no translation found for photopicker_selection_max_selection_batch_size_error_gb_with_app_icon (8559634322532069609) -->
-    <skip />
+    <string name="photopicker_selection_max_media_item_size_error_kb_with_app_icon" msgid="4407670674685545124">"يجب أن يكون حجم الصور والفيديوهات أقل من <xliff:g id="SIZE">%1$s</xliff:g> كيلوبايت"</string>
+    <string name="photopicker_selection_max_media_item_size_error_mb_with_app_icon" msgid="4110551962253029503">"يجب أن يكون حجم الصور والفيديوهات أقل من <xliff:g id="SIZE">%1$s</xliff:g> ميغابايت"</string>
+    <string name="photopicker_selection_max_media_item_size_error_gb_with_app_icon" msgid="3480878103972506556">"يجب أن يكون حجم الصور والفيديوهات أقل من <xliff:g id="SIZE">%1$s</xliff:g> غيغابايت"</string>
+    <string name="photopicker_selection_max_video_duration_error_with_app_icon" msgid="288730526581966257">"يجب أن تكون مدة الفيديوهات أقل من <xliff:g id="DURATION">%1$s</xliff:g> ثانية"</string>
+    <string name="photopicker_selection_min_video_duration_error_with_app_icon" msgid="6974741817118854035">"يجب أن تكون مدة الفيديوهات أطول من <xliff:g id="DURATION">%1$s</xliff:g> ثانية"</string>
+    <string name="photopicker_selection_max_media_item_resolution_error_with_app_icon" msgid="654206008515883532">"يجب أن تكون الصور والفيديوهات بدقة أقل"</string>
+    <string name="photopicker_selection_min_media_item_resolution_error_with_app_icon" msgid="8332592371076558833">"يجب أن تكون الصور والفيديوهات بدقة أعلى"</string>
+    <string name="photopicker_selection_unsupported_mime_type_error_with_app_icon" msgid="1617721430133196713">"نوع الملف غير متوافق"</string>
+    <string name="photopicker_selection_max_selection_batch_size_error_kb_with_app_icon" msgid="1626450193994174593">"يجب أن يكون إجمالي حجم الملفات أقل من <xliff:g id="SIZE">%1$s</xliff:g> كيلوبايت"</string>
+    <string name="photopicker_selection_max_selection_batch_size_error_mb_with_app_icon" msgid="8394859192599862766">"يجب أن يكون إجمالي حجم الملفات أقل من <xliff:g id="SIZE">%1$s</xliff:g> ميغابايت"</string>
+    <string name="photopicker_selection_max_selection_batch_size_error_gb_with_app_icon" msgid="8559634322532069609">"يجب أن يكون إجمالي حجم الملفات أقل من <xliff:g id="SIZE">%1$s</xliff:g> غيغابايت"</string>
 </resources>
