@@ -148,9 +148,7 @@ public class OemMetadataServiceTest {
     }
 
     @Test
-    @EnableFlags({com.android.providers.media.flags.Flags.FLAG_ENABLE_OEM_METADATA,
-            com.android.providers.media.flags.Flags.FLAG_ENABLE_OEM_METADATA_USING_MIMETYPE,
-            Flags.FLAG_ENABLE_OEM_METADATA_USING_MIMETYPE })
+    @EnableFlags(com.android.providers.media.flags.Flags.FLAG_ENABLE_OEM_METADATA)
     public void testGetOemCustomDataUsingMimeType() throws Exception {
         bindService();
         assertNotNull(mOemMetadataServiceWrapper);
