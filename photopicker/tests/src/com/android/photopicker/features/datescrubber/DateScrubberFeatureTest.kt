@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -523,59 +524,7 @@ class DateScrubberFeatureTest : PhotopickerFeatureBaseTest() {
         testDateScrubberDataService.mediaList = DATA
         val viewModel = DateScrubberViewModel(this.backgroundScope, testDateScrubberDataService)
 
-        val parentHeightState = mutableStateOf(0f)
-        lateinit var gridState: LazyGridState
-
-        composeTestRule.setContent {
-            CompositionLocalProvider(
-                LocalPhotopickerConfiguration provides
-                    TestPhotopickerConfiguration.build {
-                        action("TEST_ACTION")
-                        intent(Intent("TEST_ACTION"))
-                    },
-                LocalNavController provides TestNavHostController(getTestableContext()),
-            ) {
-                gridState = rememberLazyGridState()
-                Box(
-                    modifier = Modifier.fillMaxSize(), // parent fills screen
-                    contentAlignment = Alignment.Center, // center child
-                ) {
-                    Box(
-                        modifier =
-                            Modifier.size(300.dp, 500.dp) // fixed size for better visibility
-                                .onGloballyPositioned { layoutCoordinates ->
-                                    val newHeightPx = layoutCoordinates.size.height.toFloat()
-                                    if (parentHeightState.value != newHeightPx) {
-                                        parentHeightState.value = newHeightPx
-                                    }
-                                }
-                    ) {
-                        DateScrubber(
-                            viewModel = viewModel,
-                            params =
-                                object : LocationParams.WithDateScrubber {
-                                    override val parentHeight = parentHeightState
-                                    override val gridState = gridState
-                                },
-                        )
-                    }
-                }
-            }
-        }
-
-        // Wait for composition/layout to happen and parentHeight to be set
-        composeTestRule.waitUntil(timeoutMillis = 5_000) { parentHeightState.value > 0f }
-
-        composeTestRule.waitForIdle()
-
-        // Calculate offsets based on measured pixels
-        val halfHeightPx = parentHeightState.value / 2f
-        val topOffsetPx = with(composeTestRule.density) { DATE_SCRUBBER_TOP_OFFSET_MAX.toPx() }
-        val bottomOffsetPx =
-            with(composeTestRule.density) { DATE_SCRUBBER_BOTTOM_OFFSET_MAX.toPx() }
-        val maxScrollOffsetTop = (-halfHeightPx + topOffsetPx).coerceAtMost(0f)
-        val maxScrollOffsetBottom = (halfHeightPx - bottomOffsetPx).coerceAtLeast(0f)
-        val totalScrollableRange = maxScrollOffsetBottom - maxScrollOffsetTop
+        val env = setupDateScrubberTest(viewModel)
 
         val cursorImage =
             composeTestRule.onNode(hasContentDescription(DATE_SCRUBBER_CURSOR_DESCRIPTION))
@@ -598,8 +547,8 @@ class DateScrubberFeatureTest : PhotopickerFeatureBaseTest() {
             viewModel.onGridStartedScrolling(
                 firstVisibleItemIndex = DATA_SIZE / 2, // Giving as half of total item To display
                 // the cursor in better middle viewport
-                maxScrollOffsetTop = maxScrollOffsetTop,
-                maxScrollOffsetBottom = maxScrollOffsetBottom,
+                maxScrollOffsetTop = env.maxScrollOffsetTop,
+                maxScrollOffsetBottom = env.maxScrollOffsetBottom,
             )
         }
         composeTestRule.waitForIdle()
@@ -613,7 +562,7 @@ class DateScrubberFeatureTest : PhotopickerFeatureBaseTest() {
         // Perform a drag gesture on the cursor (down → move → up)
         cursorImage.performTouchInput {
             down(center)
-            moveBy(Offset(0f, totalScrollableRange / 4))
+            moveBy(Offset(0f, env.totalScrollableRange / 4))
             up()
         }
 
@@ -639,59 +588,7 @@ class DateScrubberFeatureTest : PhotopickerFeatureBaseTest() {
         testDateScrubberDataService.mediaList = DATA
         val viewModel = DateScrubberViewModel(this.backgroundScope, testDateScrubberDataService)
 
-        val parentHeightState = mutableStateOf(0f)
-        lateinit var gridState: LazyGridState
-
-        composeTestRule.setContent {
-            CompositionLocalProvider(
-                LocalPhotopickerConfiguration provides
-                    TestPhotopickerConfiguration.build {
-                        action("TEST_ACTION")
-                        intent(Intent("TEST_ACTION"))
-                    },
-                LocalNavController provides TestNavHostController(getTestableContext()),
-            ) {
-                gridState = rememberLazyGridState()
-                Box(
-                    modifier = Modifier.fillMaxSize(), // parent fills screen
-                    contentAlignment = Alignment.Center, // center child
-                ) {
-                    Box(
-                        modifier =
-                            Modifier.size(300.dp, 500.dp) // fixed size for better visibility
-                                .onGloballyPositioned { layoutCoordinates ->
-                                    val newHeightPx = layoutCoordinates.size.height.toFloat()
-                                    if (parentHeightState.value != newHeightPx) {
-                                        parentHeightState.value = newHeightPx
-                                    }
-                                }
-                    ) {
-                        DateScrubber(
-                            viewModel = viewModel,
-                            params =
-                                object : LocationParams.WithDateScrubber {
-                                    override val parentHeight = parentHeightState
-                                    override val gridState = gridState
-                                },
-                        )
-                    }
-                }
-            }
-        }
-
-        // Wait for composition/layout to happen and parentHeight to be set
-        composeTestRule.waitUntil(timeoutMillis = 5_000) { parentHeightState.value > 0f }
-
-        composeTestRule.waitForIdle()
-
-        // Calculate offsets based on measured pixels
-        val halfHeightPx = parentHeightState.value / 2f
-        val topOffsetPx = with(composeTestRule.density) { DATE_SCRUBBER_TOP_OFFSET_MAX.toPx() }
-        val bottomOffsetPx =
-            with(composeTestRule.density) { DATE_SCRUBBER_BOTTOM_OFFSET_MAX.toPx() }
-        val maxScrollOffsetTop = (-halfHeightPx + topOffsetPx).coerceAtMost(0f)
-        val maxScrollOffsetBottom = (halfHeightPx - bottomOffsetPx).coerceAtLeast(0f)
-        val totalScrollableRange = maxScrollOffsetBottom - maxScrollOffsetTop
+        val env = setupDateScrubberTest(viewModel)
 
         val cursorImage =
             composeTestRule.onNode(hasContentDescription(DATE_SCRUBBER_CURSOR_DESCRIPTION))
@@ -714,8 +611,8 @@ class DateScrubberFeatureTest : PhotopickerFeatureBaseTest() {
             viewModel.onGridStartedScrolling(
                 firstVisibleItemIndex = DATA_SIZE / 2, // Giving as half of total item To display
                 // the cursor in better middle viewport
-                maxScrollOffsetTop = maxScrollOffsetTop,
-                maxScrollOffsetBottom = maxScrollOffsetBottom,
+                maxScrollOffsetTop = env.maxScrollOffsetTop,
+                maxScrollOffsetBottom = env.maxScrollOffsetBottom,
             )
         }
         composeTestRule.waitForIdle()
@@ -728,7 +625,7 @@ class DateScrubberFeatureTest : PhotopickerFeatureBaseTest() {
         // Perform a drag gesture on the cursor (down → move → up)
         cursorImage.performTouchInput {
             down(center)
-            moveBy(Offset(0f, totalScrollableRange / 4))
+            moveBy(Offset(0f, env.totalScrollableRange / 4))
             up()
         }
 
@@ -754,7 +651,7 @@ class DateScrubberFeatureTest : PhotopickerFeatureBaseTest() {
         // Perform further drag
         cursorImage.performTouchInput {
             down(center)
-            moveBy(Offset(0f, totalScrollableRange / 4))
+            moveBy(Offset(0f, env.totalScrollableRange / 4))
             up()
         }
 
@@ -771,59 +668,7 @@ class DateScrubberFeatureTest : PhotopickerFeatureBaseTest() {
         testDateScrubberDataService.mediaList = DATA
         val viewModel = DateScrubberViewModel(this.backgroundScope, testDateScrubberDataService)
 
-        val parentHeightState = mutableStateOf(0f)
-        lateinit var gridState: LazyGridState
-
-        composeTestRule.setContent {
-            CompositionLocalProvider(
-                LocalPhotopickerConfiguration provides
-                    TestPhotopickerConfiguration.build {
-                        action("TEST_ACTION")
-                        intent(Intent("TEST_ACTION"))
-                    },
-                LocalNavController provides TestNavHostController(getTestableContext()),
-            ) {
-                gridState = rememberLazyGridState()
-                Box(
-                    modifier = Modifier.fillMaxSize(), // parent fills screen
-                    contentAlignment = Alignment.Center, // center child
-                ) {
-                    Box(
-                        modifier =
-                            Modifier.size(300.dp, 500.dp) // fixed size for better visibility
-                                .onGloballyPositioned { layoutCoordinates ->
-                                    val newHeightPx = layoutCoordinates.size.height.toFloat()
-                                    if (parentHeightState.value != newHeightPx) {
-                                        parentHeightState.value = newHeightPx
-                                    }
-                                }
-                    ) {
-                        DateScrubber(
-                            viewModel = viewModel,
-                            params =
-                                object : LocationParams.WithDateScrubber {
-                                    override val parentHeight = parentHeightState
-                                    override val gridState = gridState
-                                },
-                        )
-                    }
-                }
-            }
-        }
-
-        // Wait for composition/layout to happen and parentHeight to be set
-        composeTestRule.waitUntil(timeoutMillis = 5_000) { parentHeightState.value > 0f }
-
-        composeTestRule.waitForIdle()
-
-        // Calculate offsets based on measured pixels
-        val halfHeightPx = parentHeightState.value / 2f
-        val topOffsetPx = with(composeTestRule.density) { DATE_SCRUBBER_TOP_OFFSET_MAX.toPx() }
-        val bottomOffsetPx =
-            with(composeTestRule.density) { DATE_SCRUBBER_BOTTOM_OFFSET_MAX.toPx() }
-        val maxScrollOffsetTop = (-halfHeightPx + topOffsetPx).coerceAtMost(0f)
-        val maxScrollOffsetBottom = (halfHeightPx - bottomOffsetPx).coerceAtLeast(0f)
-        val totalScrollableRange = maxScrollOffsetBottom - maxScrollOffsetTop
+        val env = setupDateScrubberTest(viewModel)
 
         val cursorImage =
             composeTestRule.onNode(hasContentDescription(DATE_SCRUBBER_CURSOR_DESCRIPTION))
@@ -846,8 +691,8 @@ class DateScrubberFeatureTest : PhotopickerFeatureBaseTest() {
             viewModel.onGridStartedScrolling(
                 firstVisibleItemIndex = DATA_SIZE / 2, // Giving as half of total item To display
                 // the cursor in better middle viewport
-                maxScrollOffsetTop = maxScrollOffsetTop,
-                maxScrollOffsetBottom = maxScrollOffsetBottom,
+                maxScrollOffsetTop = env.maxScrollOffsetTop,
+                maxScrollOffsetBottom = env.maxScrollOffsetBottom,
             )
         }
         composeTestRule.waitForIdle()
@@ -869,7 +714,7 @@ class DateScrubberFeatureTest : PhotopickerFeatureBaseTest() {
         // Perform a drag gesture on the cursor (down → move → up)
         cursorImage.performTouchInput {
             down(center)
-            moveBy(Offset(0f, totalScrollableRange / 4))
+            moveBy(Offset(0f, env.totalScrollableRange / 4))
             up()
         }
 
@@ -903,59 +748,7 @@ class DateScrubberFeatureTest : PhotopickerFeatureBaseTest() {
         testDateScrubberDataService.mediaList = DATA
         val viewModel = DateScrubberViewModel(this.backgroundScope, testDateScrubberDataService)
 
-        val parentHeightState = mutableStateOf(0f)
-        lateinit var gridState: LazyGridState
-
-        composeTestRule.setContent {
-            CompositionLocalProvider(
-                LocalPhotopickerConfiguration provides
-                    TestPhotopickerConfiguration.build {
-                        action("TEST_ACTION")
-                        intent(Intent("TEST_ACTION"))
-                    },
-                LocalNavController provides TestNavHostController(getTestableContext()),
-            ) {
-                gridState = rememberLazyGridState()
-                Box(
-                    modifier = Modifier.fillMaxSize(), // parent fills screen
-                    contentAlignment = Alignment.Center, // center child
-                ) {
-                    Box(
-                        modifier =
-                            Modifier.size(300.dp, 500.dp) // fixed size for better visibility
-                                .onGloballyPositioned { layoutCoordinates ->
-                                    val newHeightPx = layoutCoordinates.size.height.toFloat()
-                                    if (parentHeightState.value != newHeightPx) {
-                                        parentHeightState.value = newHeightPx
-                                    }
-                                }
-                    ) {
-                        DateScrubber(
-                            viewModel = viewModel,
-                            params =
-                                object : LocationParams.WithDateScrubber {
-                                    override val parentHeight = parentHeightState
-                                    override val gridState = gridState
-                                },
-                        )
-                    }
-                }
-            }
-        }
-
-        // Wait for composition/layout to happen and parentHeight to be set
-        composeTestRule.waitUntil(timeoutMillis = 5_000) { parentHeightState.value > 0f }
-
-        composeTestRule.waitForIdle()
-
-        // Calculate offsets based on measured pixels
-        val halfHeightPx = parentHeightState.value / 2f
-        val topOffsetPx = with(composeTestRule.density) { DATE_SCRUBBER_TOP_OFFSET_MAX.toPx() }
-        val bottomOffsetPx =
-            with(composeTestRule.density) { DATE_SCRUBBER_BOTTOM_OFFSET_MAX.toPx() }
-        val maxScrollOffsetTop = (-halfHeightPx + topOffsetPx).coerceAtMost(0f)
-        val maxScrollOffsetBottom = (halfHeightPx - bottomOffsetPx).coerceAtLeast(0f)
-        val totalScrollableRange = maxScrollOffsetBottom - maxScrollOffsetTop
+        val env = setupDateScrubberTest(viewModel)
 
         val cursorImage =
             composeTestRule.onNode(hasContentDescription(DATE_SCRUBBER_CURSOR_DESCRIPTION))
@@ -978,8 +771,8 @@ class DateScrubberFeatureTest : PhotopickerFeatureBaseTest() {
             viewModel.onGridStartedScrolling(
                 firstVisibleItemIndex = DATA_SIZE / 2, // Giving as half of total item To display
                 // the cursor in better middle viewport
-                maxScrollOffsetTop = maxScrollOffsetTop,
-                maxScrollOffsetBottom = maxScrollOffsetBottom,
+                maxScrollOffsetTop = env.maxScrollOffsetTop,
+                maxScrollOffsetBottom = env.maxScrollOffsetBottom,
             )
         }
         composeTestRule.waitForIdle()
@@ -1001,7 +794,7 @@ class DateScrubberFeatureTest : PhotopickerFeatureBaseTest() {
         // Perform a drag gesture on the cursor (down → move → up)
         cursorImage.performTouchInput {
             down(center)
-            moveBy(Offset(0f, totalScrollableRange / 4))
+            moveBy(Offset(0f, env.totalScrollableRange / 4))
             // cancel the pointer gesture (this triggers onDragCancel in detectVerticalDragGestures)
             cancel()
         }
@@ -1036,57 +829,15 @@ class DateScrubberFeatureTest : PhotopickerFeatureBaseTest() {
         testDateScrubberDataService.mediaList = DATA
         val viewModel = DateScrubberViewModel(this.backgroundScope, testDateScrubberDataService)
 
-        val parentHeightState = mutableStateOf(0f)
-        lateinit var gridState: LazyGridState
-
-        composeTestRule.setContent {
-            CompositionLocalProvider(
-                LocalPhotopickerConfiguration provides
+        val env =
+            setupDateScrubberTest(
+                viewModel = viewModel,
+                configuration =
                     TestPhotopickerConfiguration.build {
                         runtimeEnv(PhotopickerRuntimeEnv.EMBEDDED)
                     },
-                LocalEmbeddedState provides
-                    EmbeddedState(isExpanded = true), // Embedded + Expanded mode
-            ) {
-                gridState = rememberLazyGridState()
-                Box(
-                    modifier = Modifier.fillMaxSize(), // parent fills screen
-                    contentAlignment = Alignment.Center, // center child
-                ) {
-                    Box(
-                        modifier =
-                            Modifier.size(300.dp, 500.dp) // fixed size for predictable testing
-                                .onGloballyPositioned { layoutCoordinates ->
-                                    val newHeightPx = layoutCoordinates.size.height.toFloat()
-                                    if (parentHeightState.value != newHeightPx) {
-                                        parentHeightState.value = newHeightPx
-                                    }
-                                }
-                    ) {
-                        DateScrubber(
-                            viewModel = viewModel,
-                            params =
-                                object : LocationParams.WithDateScrubber {
-                                    override val parentHeight = parentHeightState
-                                    override val gridState = gridState
-                                },
-                        )
-                    }
-                }
-            }
-        }
-
-        // Wait for layout measurement and parentHeight initialization
-        composeTestRule.waitUntil(timeoutMillis = 5_000) { parentHeightState.value > 0f }
-        composeTestRule.waitForIdle()
-
-        // Calculate the valid vertical drag range in pixels
-        val halfHeightPx = parentHeightState.value / 2f
-        val topOffsetPx = with(composeTestRule.density) { DATE_SCRUBBER_TOP_OFFSET_MAX.toPx() }
-        val bottomOffsetPx =
-            with(composeTestRule.density) { DATE_SCRUBBER_BOTTOM_OFFSET_MAX.toPx() }
-        val maxScrollOffsetTop = (-halfHeightPx + topOffsetPx).coerceAtMost(0f)
-        val maxScrollOffsetBottom = (halfHeightPx - bottomOffsetPx).coerceAtLeast(0f)
+                embeddedState = EmbeddedState(isExpanded = true),
+            )
 
         val cursorImage =
             composeTestRule.onNode(hasContentDescription(DATE_SCRUBBER_CURSOR_DESCRIPTION))
@@ -1100,8 +851,8 @@ class DateScrubberFeatureTest : PhotopickerFeatureBaseTest() {
             viewModel.onGridStartedScrolling(
                 firstVisibleItemIndex = DATA_SIZE / 2, // Giving as half of total item To display
                 // the cursor in better middle viewport
-                maxScrollOffsetTop = maxScrollOffsetTop,
-                maxScrollOffsetBottom = maxScrollOffsetBottom,
+                maxScrollOffsetTop = env.maxScrollOffsetTop,
+                maxScrollOffsetBottom = env.maxScrollOffsetBottom,
             )
         }
         composeTestRule.waitForIdle()
@@ -1110,37 +861,94 @@ class DateScrubberFeatureTest : PhotopickerFeatureBaseTest() {
         cursorImage.assertIsDisplayed()
     }
 
-    @Test
-    fun testDateScrubberIsNotEnabledInEmbeddedCollapseMode() = runTest {
+    private fun runEmbeddedCollapseModeTest(
+        scrollingEnabled: Boolean,
+        assertAfterScroll: (SemanticsNodeInteraction) -> Unit,
+    ) = runTest {
         testDateScrubberDataService.mediaList = DATA
         val viewModel = DateScrubberViewModel(this.backgroundScope, testDateScrubberDataService)
 
+        val env =
+            setupDateScrubberTest(
+                viewModel = viewModel,
+                configuration =
+                    TestPhotopickerConfiguration.build {
+                        runtimeEnv(PhotopickerRuntimeEnv.EMBEDDED)
+                        embeddedCollapsedModeScrollingEnabled(scrollingEnabled)
+                    },
+                embeddedState = EmbeddedState(isExpanded = false),
+            )
+
+        val cursorImage =
+            composeTestRule.onNode(hasContentDescription(DATE_SCRUBBER_CURSOR_DESCRIPTION))
+
+        // In Embedded + Collapsed mode the cursor should not be visible by default
+        cursorImage.assertIsNotDisplayed()
+
+        // Try to make the cursor visible by simulating grid start scroll.
+        composeTestRule.runOnIdle {
+            viewModel.onGridStartedScrolling(
+                firstVisibleItemIndex = DATA_SIZE / 2,
+                maxScrollOffsetTop = env.maxScrollOffsetTop,
+                maxScrollOffsetBottom = env.maxScrollOffsetBottom,
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        assertAfterScroll(cursorImage)
+    }
+
+    @Test
+    fun testDateScrubberIsNotEnabledInEmbeddedCollapsedMode_scrollingDisabled() =
+        runEmbeddedCollapseModeTest(scrollingEnabled = false) { cursorImage ->
+            // Cursor must remain hidden in collapsed embedded mode.
+            cursorImage.assertIsNotDisplayed()
+        }
+
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS, Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2)
+    @Test
+    fun testDateScrubberIsEnabledInEmbeddedCollapsedMode_scrollingEnabled() =
+        runEmbeddedCollapseModeTest(scrollingEnabled = true) { cursorImage ->
+            // Cursor must be visible.
+            cursorImage.assertIsDisplayed()
+        }
+
+    private data class DateScrubberTestEnvironment(
+        val parentHeightState: androidx.compose.runtime.State<Float>,
+        val gridState: LazyGridState,
+        val maxScrollOffsetTop: Float,
+        val maxScrollOffsetBottom: Float,
+        val totalScrollableRange: Float,
+    )
+
+    private fun setupDateScrubberTest(
+        viewModel: DateScrubberViewModel,
+        configuration: com.android.photopicker.core.configuration.PhotopickerConfiguration =
+            TestPhotopickerConfiguration.build {
+                action("TEST_ACTION")
+                intent(Intent("TEST_ACTION"))
+            },
+        embeddedState: EmbeddedState? = null,
+    ): DateScrubberTestEnvironment {
         val parentHeightState = mutableStateOf(0f)
         lateinit var gridState: LazyGridState
 
         composeTestRule.setContent {
-            CompositionLocalProvider(
-                LocalPhotopickerConfiguration provides
-                    TestPhotopickerConfiguration.build {
-                        runtimeEnv(PhotopickerRuntimeEnv.EMBEDDED)
-                    },
-                LocalEmbeddedState provides
-                    EmbeddedState(isExpanded = false), // Embedded + Collapsed mode
-            ) {
+            val navController = TestNavHostController(getTestableContext())
+
+            @androidx.compose.runtime.Composable
+            fun DateScrubberContent() {
                 gridState = rememberLazyGridState()
-                Box(
-                    modifier = Modifier.fillMaxSize(), // parent fills screen
-                    contentAlignment = Alignment.Center, // center child
-                ) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Box(
                         modifier =
-                            Modifier.size(300.dp, 500.dp) // fixed size for predictable testing
-                                .onGloballyPositioned { layoutCoordinates ->
-                                    val newHeightPx = layoutCoordinates.size.height.toFloat()
-                                    if (parentHeightState.value != newHeightPx) {
-                                        parentHeightState.value = newHeightPx
-                                    }
+                            Modifier.size(300.dp, 500.dp).onGloballyPositioned { layoutCoordinates
+                                ->
+                                val newHeightPx = layoutCoordinates.size.height.toFloat()
+                                if (parentHeightState.value != newHeightPx) {
+                                    parentHeightState.value = newHeightPx
                                 }
+                            }
                     ) {
                         DateScrubber(
                             viewModel = viewModel,
@@ -1153,46 +961,44 @@ class DateScrubberFeatureTest : PhotopickerFeatureBaseTest() {
                     }
                 }
             }
+
+            if (embeddedState != null) {
+                CompositionLocalProvider(
+                    LocalPhotopickerConfiguration provides configuration,
+                    LocalNavController provides navController,
+                    LocalEmbeddedState provides embeddedState,
+                ) {
+                    DateScrubberContent()
+                }
+            } else {
+                CompositionLocalProvider(
+                    LocalPhotopickerConfiguration provides configuration,
+                    LocalNavController provides navController,
+                ) {
+                    DateScrubberContent()
+                }
+            }
         }
 
-        // Wait for layout measurement and parentHeight initialization
+        // Wait for composition/layout to happen and parentHeight to be set
         composeTestRule.waitUntil(timeoutMillis = 5_000) { parentHeightState.value > 0f }
         composeTestRule.waitForIdle()
 
-        // Calculate the valid vertical drag range in pixels (kept for parity with other tests)
+        // Calculate offsets based on measured pixels
         val halfHeightPx = parentHeightState.value / 2f
         val topOffsetPx = with(composeTestRule.density) { DATE_SCRUBBER_TOP_OFFSET_MAX.toPx() }
         val bottomOffsetPx =
             with(composeTestRule.density) { DATE_SCRUBBER_BOTTOM_OFFSET_MAX.toPx() }
         val maxScrollOffsetTop = (-halfHeightPx + topOffsetPx).coerceAtMost(0f)
         val maxScrollOffsetBottom = (halfHeightPx - bottomOffsetPx).coerceAtLeast(0f)
+        val totalScrollableRange = maxScrollOffsetBottom - maxScrollOffsetTop
 
-        val cursorImage =
-            composeTestRule.onNode(hasContentDescription(DATE_SCRUBBER_CURSOR_DESCRIPTION))
-
-        // In Embedded + Collapsed mode the cursor should not be visible by default
-        cursorImage.assertIsNotDisplayed()
-
-        // Try to make the cursor visible by simulating grid start scroll.
-        // Even though viewModel.onGridStartedScrolling() may get invoked, the UI must keep the
-        // cursor hidden
-        // because the DateScrubber should be suppressed in Embedded + Collapsed mode
-        // (isEmbeddedAndCollapsed).
-        composeTestRule.runOnIdle {
-            viewModel.onGridStartedScrolling(
-                firstVisibleItemIndex =
-                    DATA_SIZE / 2, // Giving as half of totalItems To display cursor
-                // in better middle viewport
-                maxScrollOffsetTop = maxScrollOffsetTop,
-                maxScrollOffsetBottom = maxScrollOffsetBottom,
-            )
-        }
-        composeTestRule.waitForIdle()
-
-        // Cursor must remain hidden in collapsed embedded mode.
-        // This implies that the composable logic (isEmbeddedAndCollapsed guard) prevents showing
-        // the cursor
-        // even when the ViewModel receives grid-started events.
-        cursorImage.assertIsNotDisplayed()
+        return DateScrubberTestEnvironment(
+            parentHeightState = parentHeightState,
+            gridState = gridState,
+            maxScrollOffsetTop = maxScrollOffsetTop,
+            maxScrollOffsetBottom = maxScrollOffsetBottom,
+            totalScrollableRange = totalScrollableRange,
+        )
     }
 }
