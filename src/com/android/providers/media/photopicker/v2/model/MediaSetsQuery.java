@@ -16,7 +16,7 @@
 
 package com.android.providers.media.photopicker.v2.model;
 
-import static com.android.providers.media.photopicker.v2.model.SearchRequest.getMimeTypesAsString;
+import static com.android.providers.media.photopicker.util.MimeFilterUtils.getMimeTypeFilterString;
 
 import static java.util.Objects.requireNonNull;
 
@@ -112,7 +112,7 @@ public class MediaSetsQuery {
                         String.format(Locale.ROOT, " %s = '%s' ",
                                 PickerSQLConstants.MediaSetsTableColumns.MIME_TYPE_FILTER
                                         .getColumnName(),
-                                getMimeTypesAsString(mimeTypes)));
+                                getMimeTypeFilterString(mimeTypes)));
     }
 
     /**

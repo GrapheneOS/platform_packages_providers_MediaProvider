@@ -28,6 +28,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.android.providers.media.photopicker.util.MimeFilterUtils;
 import com.android.providers.media.photopicker.v2.model.SearchRequest;
 import com.android.providers.media.photopicker.v2.model.SearchSuggestionRequest;
 import com.android.providers.media.photopicker.v2.model.SearchTextRequest;
@@ -261,7 +262,7 @@ public class SearchRequestDatabaseUtil {
                 if (suggestionAuthority == null) {
                     // This is a search text request
                     searchRequest = new SearchTextRequest(
-                            SearchRequest.getMimeTypesAsList(mimeTypes),
+                            MimeFilterUtils.getMimeTypesAsList(mimeTypes),
                             searchText,
                             localSyncResumeKey,
                             localAuthority,
@@ -286,7 +287,7 @@ public class SearchRequestDatabaseUtil {
                     );
 
                     searchRequest = new SearchSuggestionRequest(
-                            SearchRequest.getMimeTypesAsList(mimeTypes),
+                            MimeFilterUtils.getMimeTypesAsList(mimeTypes),
                             searchText,
                             mediaSetID,
                             suggestionAuthority,
@@ -468,7 +469,7 @@ public class SearchRequestDatabaseUtil {
         values.put(
                 PickerSQLConstants.SearchRequestTableColumns.MIME_TYPES.getColumnName(),
                 getValueOrPlaceholder(
-                        SearchRequest.getMimeTypesAsString(searchRequest.getMimeTypes())));
+                        MimeFilterUtils.getMimeTypeFilterString(searchRequest.getMimeTypes())));
 
         // Insert value as it is for non-unique columns.
         values.put(
@@ -559,7 +560,7 @@ public class SearchRequestDatabaseUtil {
         addWhereClause(
                 queryBuilder,
                 PickerSQLConstants.SearchRequestTableColumns.MIME_TYPES.getColumnName(),
-                SearchRequest.getMimeTypesAsString(searchRequest.getMimeTypes()));
+                MimeFilterUtils.getMimeTypeFilterString(searchRequest.getMimeTypes()));
         addWhereClause(
                 queryBuilder,
                 PickerSQLConstants.SearchRequestTableColumns.SEARCH_TEXT.getColumnName(),
