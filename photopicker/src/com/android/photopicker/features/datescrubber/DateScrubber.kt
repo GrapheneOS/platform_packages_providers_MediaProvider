@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.android.photopicker.R
 import com.android.photopicker.core.configuration.LocalPhotopickerConfiguration
-import com.android.photopicker.core.configuration.PhotopickerRuntimeEnv
 import com.android.photopicker.core.embedded.LocalEmbeddedState
 import com.android.photopicker.core.features.LocationParams
 import com.android.photopicker.core.obtainViewModel
@@ -180,10 +179,11 @@ fun DateScrubber(
             mutableStateOf(result)
         }
 
-    val isEmbedded =
-        LocalPhotopickerConfiguration.current.runtimeEnv == PhotopickerRuntimeEnv.EMBEDDED
-    val isExpanded = LocalEmbeddedState.current?.isExpanded ?: false
-    val isEmbeddedAndCollapsed = isEmbedded && !isExpanded
+    val isExpanded = LocalEmbeddedState.current?.isExpanded ?: true
+    val isScrollingEnabledInEmbeddedCollapsed =
+        LocalPhotopickerConfiguration.current.embeddedCollapsedModeScrollingEnabled
+    // In case of embedded collapsed mode show the cursor only if the grid is scrollable.
+    val isDateScrubberEnabled = isExpanded || isScrollingEnabledInEmbeddedCollapsed
 
     var accumulatedDragAmount = 0f
     val coroutineScope = rememberCoroutineScope()
@@ -197,8 +197,7 @@ fun DateScrubber(
      *   short grace period to interact further.
      */
     LaunchedEffect(gridState.isScrollInProgress) {
-        // In embedded and collapsed mode, the cursor should not be visible.
-        if (gridState.isScrollInProgress && !isEmbeddedAndCollapsed) {
+        if (gridState.isScrollInProgress && isDateScrubberEnabled) {
             viewModel.onGridStartedScrolling(
                 gridState.firstVisibleItemIndex,
                 maxScrollOffsetTop,
@@ -234,9 +233,10 @@ fun DateScrubber(
      *   unintentional movements.
      * - On drag, the corresponding date is shown and the grid is scrolled to the calculated target
      *   item index.
-     * - If the scrubber is in embedded and collapsed mode, the cursor is hidden.
+     * - If the scrubber is in embedded and collapsed mode, the cursor is hidden if the grid is not
+     *   scrollable.
      */
-    if (cursorState.isVisible && !isEmbeddedAndCollapsed) {
+    if (cursorState.isVisible && isDateScrubberEnabled) {
         Box(
             modifier =
                 modifier
