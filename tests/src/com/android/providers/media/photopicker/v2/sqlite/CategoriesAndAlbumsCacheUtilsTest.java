@@ -80,7 +80,56 @@ public class CategoriesAndAlbumsCacheUtilsTest {
     public void testQueryWithEmptyAuthoritiesThrowsException() {
         assertThrows(IllegalArgumentException.class, () ->
                 CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
-                        mDatabase, Collections.emptyList(), MIME_TYPE_FILTER_ALL));
+                        mDatabase, Collections.emptyList(), Collections.emptyList(),
+                        MIME_TYPE_FILTER_ALL));
+    }
+
+    @Test
+    public void testQueryWithEmptyCategoriesAuthoritiesReturnsAlbumsOnly() {
+        ContentValues album = createAlbumCV("album_1", "Album 1", 1000L,
+                "cover_1", 5, AUTHORITY_1, MIME_TYPE_FILTER_ALL,
+                /* predefinedSortOrder= */ 2);
+        CategoriesAndAlbumsCacheUtils.cacheAlbums(mDatabase, AUTHORITY_1, MIME_TYPE_FILTER_ALL,
+                Arrays.asList(album));
+
+        // categoriesAuthorities is empty, albumsAuthorities is non-empty
+        try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
+                mDatabase, Collections.emptyList(), Collections.singletonList(AUTHORITY_1),
+                MIME_TYPE_FILTER_ALL)) {
+            assertThat(cursor).isNotNull();
+            assertThat(cursor.getCount()).isEqualTo(1);
+            assertThat(cursor.moveToNext()).isTrue();
+            assertThat(cursor.getString(cursor.getColumnIndex(
+                    PickerSQLConstants.MediaGroupResponseColumns.MEDIA_GROUP.getColumnName())))
+                    .isEqualTo("ALBUM");
+            assertThat(cursor.getString(cursor.getColumnIndex(
+                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID.getColumnName())))
+                    .isEqualTo("album_1");
+        }
+    }
+
+    @Test
+    public void testQueryWithEmptyAlbumsAuthoritiesReturnsCategoriesOnly() {
+        ContentValues category = createCategoryCV("cat_1", "Category 1", "IMAGE",
+                "cover_1", "cover_2", null, null, AUTHORITY_1, MIME_TYPE_FILTER_ALL,
+                /* predefinedSortOrder= */ 1);
+        CategoriesAndAlbumsCacheUtils.cacheCategories(mDatabase, AUTHORITY_1, MIME_TYPE_FILTER_ALL,
+                Arrays.asList(category));
+
+        // categoriesAuthorities is non-empty, albumsAuthorities is empty
+        try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
+                mDatabase, Collections.singletonList(AUTHORITY_1), Collections.emptyList(),
+                MIME_TYPE_FILTER_ALL)) {
+            assertThat(cursor).isNotNull();
+            assertThat(cursor.getCount()).isEqualTo(1);
+            assertThat(cursor.moveToNext()).isTrue();
+            assertThat(cursor.getString(cursor.getColumnIndex(
+                    PickerSQLConstants.MediaGroupResponseColumns.MEDIA_GROUP.getColumnName())))
+                    .isEqualTo("CATEGORY");
+            assertThat(cursor.getString(cursor.getColumnIndex(
+                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID.getColumnName())))
+                    .isEqualTo("cat_1");
+        }
     }
 
     @Test
@@ -98,7 +147,8 @@ public class CategoriesAndAlbumsCacheUtilsTest {
 
         // Query cache
         try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
-                mDatabase, Collections.singletonList(AUTHORITY_1), MIME_TYPE_FILTER_ALL)) {
+                mDatabase, Collections.singletonList(AUTHORITY_1),
+                Collections.singletonList(AUTHORITY_1), MIME_TYPE_FILTER_ALL)) {
             assertThat(cursor).isNotNull();
             assertThat(cursor.getCount()).isEqualTo(2);
 
@@ -152,7 +202,8 @@ public class CategoriesAndAlbumsCacheUtilsTest {
         // Query cache - sort order is: predefined_sort_order ASC, date_taken_ms DESC, group_id ASC
         // Expected order: album1 (newer) then album2 (older)
         try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
-                mDatabase, Collections.singletonList(AUTHORITY_1), MIME_TYPE_FILTER_ALL)) {
+                mDatabase, Collections.singletonList(AUTHORITY_1),
+                Collections.singletonList(AUTHORITY_1), MIME_TYPE_FILTER_ALL)) {
             assertThat(cursor).isNotNull();
             assertThat(cursor.getCount()).isEqualTo(2);
 
@@ -201,7 +252,8 @@ public class CategoriesAndAlbumsCacheUtilsTest {
         // Query cache - expected order: album (predefined_sort_order 1)
         // then category (predefined_sort_order 2)
         try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
-                mDatabase, Collections.singletonList(AUTHORITY_1), MIME_TYPE_FILTER_ALL)) {
+                mDatabase, Collections.singletonList(AUTHORITY_1),
+                Collections.singletonList(AUTHORITY_1), MIME_TYPE_FILTER_ALL)) {
             assertThat(cursor).isNotNull();
             assertThat(cursor.getCount()).isEqualTo(2);
 
@@ -244,7 +296,8 @@ public class CategoriesAndAlbumsCacheUtilsTest {
 
         // Query AUTHORITY_1 + MIME_TYPE_FILTER_ALL -> should only return category2
         try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
-                mDatabase, Collections.singletonList(AUTHORITY_1), MIME_TYPE_FILTER_ALL)) {
+                mDatabase, Collections.singletonList(AUTHORITY_1),
+                Collections.singletonList(AUTHORITY_1), MIME_TYPE_FILTER_ALL)) {
             assertThat(cursor).isNotNull();
             assertThat(cursor.getCount()).isEqualTo(1);
             assertThat(cursor.moveToFirst()).isTrue();
@@ -258,7 +311,8 @@ public class CategoriesAndAlbumsCacheUtilsTest {
 
         // Query AUTHORITY_1 + MIME_TYPE_FILTER_IMAGES -> should only return category1
         try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
-                mDatabase, Collections.singletonList(AUTHORITY_1), MIME_TYPE_FILTER_IMAGES)) {
+                mDatabase, Collections.singletonList(AUTHORITY_1),
+                Collections.singletonList(AUTHORITY_1), MIME_TYPE_FILTER_IMAGES)) {
             assertThat(cursor).isNotNull();
             assertThat(cursor.getCount()).isEqualTo(1);
             assertThat(cursor.moveToFirst()).isTrue();
@@ -272,7 +326,8 @@ public class CategoriesAndAlbumsCacheUtilsTest {
 
         // Query AUTHORITY_2 + MIME_TYPE_FILTER_ALL -> should only return category3
         try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
-                mDatabase, Collections.singletonList(AUTHORITY_2), MIME_TYPE_FILTER_ALL)) {
+                mDatabase, Collections.singletonList(AUTHORITY_2),
+                Collections.singletonList(AUTHORITY_2), MIME_TYPE_FILTER_ALL)) {
             assertThat(cursor).isNotNull();
             assertThat(cursor.getCount()).isEqualTo(1);
             assertThat(cursor.moveToFirst()).isTrue();
@@ -286,7 +341,8 @@ public class CategoriesAndAlbumsCacheUtilsTest {
 
         // Query BOTH authorities + MIME_TYPE_FILTER_ALL -> should return category2 and category3
         try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
-                mDatabase, Arrays.asList(AUTHORITY_1, AUTHORITY_2), MIME_TYPE_FILTER_ALL)) {
+                mDatabase, Arrays.asList(AUTHORITY_1, AUTHORITY_2),
+                Arrays.asList(AUTHORITY_1, AUTHORITY_2), MIME_TYPE_FILTER_ALL)) {
             assertThat(cursor).isNotNull();
             assertThat(cursor.getCount()).isEqualTo(2);
         }
@@ -308,7 +364,8 @@ public class CategoriesAndAlbumsCacheUtilsTest {
 
         // Ensure cached
         try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
-                mDatabase, Collections.singletonList(AUTHORITY_1), MIME_TYPE_FILTER_ALL)) {
+                mDatabase, Collections.singletonList(AUTHORITY_1),
+                Collections.singletonList(AUTHORITY_1), MIME_TYPE_FILTER_ALL)) {
             assertThat(cursor.getCount()).isEqualTo(2);
         }
 
@@ -317,7 +374,8 @@ public class CategoriesAndAlbumsCacheUtilsTest {
 
         // Ensure empty
         try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
-                mDatabase, Collections.singletonList(AUTHORITY_1), MIME_TYPE_FILTER_ALL)) {
+                mDatabase, Collections.singletonList(AUTHORITY_1),
+                Collections.singletonList(AUTHORITY_1), MIME_TYPE_FILTER_ALL)) {
             assertThat(cursor.getCount()).isEqualTo(0);
         }
     }
@@ -341,7 +399,8 @@ public class CategoriesAndAlbumsCacheUtilsTest {
                 MIME_TYPE_FILTER_ALL, Collections.singletonList(categoryV2));
 
         try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
-                mDatabase, Collections.singletonList(AUTHORITY_1), MIME_TYPE_FILTER_ALL)) {
+                mDatabase, Collections.singletonList(AUTHORITY_1),
+                Collections.singletonList(AUTHORITY_1), MIME_TYPE_FILTER_ALL)) {
             assertThat(cursor.getCount()).isEqualTo(1);
             assertThat(cursor.moveToFirst()).isTrue();
             assertThat(cursor.getString(cursor.getColumnIndex(
@@ -351,6 +410,58 @@ public class CategoriesAndAlbumsCacheUtilsTest {
                     PickerSQLConstants.MediaGroupResponseColumns.UNWRAPPED_COVER_URI
                             .getColumnName())))
                     .isEqualTo("content://" + mUserId + "@authority_1/media/cover_2");
+        }
+    }
+
+    @Test
+    public void testQueryDistinctCategoriesAndAlbumsAuthorities() {
+        ContentValues category1 = createCategoryCV("cat_1", "Category 1", "IMAGE",
+                "cover_1", null, null, null, AUTHORITY_1, MIME_TYPE_FILTER_ALL,
+                /* predefinedSortOrder= */ 1);
+        ContentValues category2 = createCategoryCV("cat_2", "Category 2", "IMAGE",
+                "cover_2", null, null, null, AUTHORITY_2, MIME_TYPE_FILTER_ALL,
+                /* predefinedSortOrder= */ 2);
+        ContentValues album1 = createAlbumCV("album_1", "Album 1", 1000L,
+                "cover_a", 10, AUTHORITY_1, MIME_TYPE_FILTER_ALL,
+                /* predefinedSortOrder= */ 3);
+        ContentValues album2 = createAlbumCV("album_2", "Album 2", 1000L,
+                "cover_b", 5, AUTHORITY_2, MIME_TYPE_FILTER_ALL,
+                /* predefinedSortOrder= */ 4);
+
+        CategoriesAndAlbumsCacheUtils.cacheCategories(mDatabase, AUTHORITY_1,
+                MIME_TYPE_FILTER_ALL, Collections.singletonList(category1));
+        CategoriesAndAlbumsCacheUtils.cacheCategories(mDatabase, AUTHORITY_2,
+                MIME_TYPE_FILTER_ALL, Collections.singletonList(category2));
+        CategoriesAndAlbumsCacheUtils.cacheAlbums(mDatabase, AUTHORITY_1,
+                MIME_TYPE_FILTER_ALL, Collections.singletonList(album1));
+        CategoriesAndAlbumsCacheUtils.cacheAlbums(mDatabase, AUTHORITY_2,
+                MIME_TYPE_FILTER_ALL, Collections.singletonList(album2));
+
+        // Query only category from AUTHORITY_1 and albums from AUTHORITY_2
+        try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
+                mDatabase,
+                Collections.singletonList(AUTHORITY_1),
+                Collections.singletonList(AUTHORITY_2),
+                MIME_TYPE_FILTER_ALL)) {
+            assertThat(cursor).isNotNull();
+            // Should contain: cat_1 (AUTHORITY_1) and album_2 (AUTHORITY_2)
+            assertThat(cursor.getCount()).isEqualTo(2);
+
+            assertThat(cursor.moveToNext()).isTrue();
+            assertThat(cursor.getString(cursor.getColumnIndex(
+                    PickerSQLConstants.MediaGroupResponseColumns.MEDIA_GROUP.getColumnName())))
+                    .isEqualTo("CATEGORY");
+            assertThat(cursor.getString(cursor.getColumnIndex(
+                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID.getColumnName())))
+                    .isEqualTo("cat_1");
+
+            assertThat(cursor.moveToNext()).isTrue();
+            assertThat(cursor.getString(cursor.getColumnIndex(
+                    PickerSQLConstants.MediaGroupResponseColumns.MEDIA_GROUP.getColumnName())))
+                    .isEqualTo("ALBUM");
+            assertThat(cursor.getString(cursor.getColumnIndex(
+                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID.getColumnName())))
+                    .isEqualTo("album_2");
         }
     }
 

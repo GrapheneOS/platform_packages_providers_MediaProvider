@@ -38,40 +38,54 @@ import java.util.List;
 public class CategoriesAndAlbumsCacheUtils {
     private static final String TAG = "CategoriesAndAlbumsCacheUtils";
 
+    // Utility class, do not instantiate
+    private CategoriesAndAlbumsCacheUtils() {}
+
+
     /**
-     * Queries the cache for categories and albums from the given list of authorities
+     * Queries the cache for categories and albums from the given lists of authorities
      * matching the specified mime types.
      *
      * @param database The writable or readable database.
-     * @param authorities The list of provider authorities to query.
+     * @param categoriesAuthorities The list of provider authorities to query categories from.
+     * @param albumsAuthorities The list of provider authorities to query albums from.
      * @param mimeTypes The list of MIME type filters applied to the query.
      * @return A cursor containing the merged categories and albums results in the order they should
      *         be displayed on the UI.
+     * @throws IllegalArgumentException If both categoriesAuthorities and albumsAuthorities lists
+     *                                  are empty.
      * @throws SQLiteException If a database error occurs during the query.
      */
     public static Cursor queryCategoriesAndAlbums(
             @NonNull SQLiteDatabase database,
-            @NonNull List<String> authorities,
+            @NonNull List<String> categoriesAuthorities,
+            @NonNull List<String> albumsAuthorities,
             @NonNull List<String> mimeTypes) {
-        if (authorities.isEmpty()) {
-            throw new IllegalArgumentException("Authorities list cannot be empty");
+        if (categoriesAuthorities.isEmpty() && albumsAuthorities.isEmpty()) {
+            throw new IllegalArgumentException("Authorities lists cannot both be empty");
         }
 
         String mimeTypeFilterStr = MimeFilterUtils.getMimeTypeFilterString(mimeTypes);
 
         List<String> bindArgs = new ArrayList<>();
+        StringBuilder unionQueryBuilder = new StringBuilder();
 
-        String categoriesQuery =
-                getCategoriesQuery(database, authorities, mimeTypeFilterStr, bindArgs);
-        String albumsQuery =
-                getAlbumsQuery(database, authorities, mimeTypeFilterStr, bindArgs);
+        if (!categoriesAuthorities.isEmpty()) {
+            unionQueryBuilder.append(
+                    getCategoriesQuery(database, categoriesAuthorities, mimeTypeFilterStr,
+                            bindArgs));
+        }
 
-        String unionQuery = categoriesQuery
-                + " UNION ALL "
-                + albumsQuery;
+        if (!albumsAuthorities.isEmpty()) {
+            if (unionQueryBuilder.length() > 0) {
+                unionQueryBuilder.append(" UNION ALL ");
+            }
+            unionQueryBuilder.append(
+                    getAlbumsQuery(database, albumsAuthorities, mimeTypeFilterStr, bindArgs));
+        }
 
         SelectSQLiteQueryBuilder builder = new SelectSQLiteQueryBuilder(database)
-                .setTables("(" + unionQuery + ")")
+                .setTables("(" + unionQueryBuilder.toString() + ")")
                 .setProjection(PickerSQLConstants.CATEGORIES_AND_ALBUMS_PROJECTION)
                 .setSortOrder(PickerSQLConstants.PREDEFINED_SORT_ORDER_COLUMN
                         + " ASC, "

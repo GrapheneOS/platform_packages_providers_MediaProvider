@@ -145,6 +145,8 @@ public class PickerSyncManager {
     public static final String IMMEDIATE_CLOUD_MEDIA_SETS_SYNC_WORK_NAME;
     public static final String IMMEDIATE_LOCAL_MEDIA_IN_MEDIA_SET_SYNC_WORK_NAME;
     public static final String IMMEDIATE_CLOUD_MEDIA_IN_MEDIA_SET_SYNC_WORK_NAME;
+    public static final String IMMEDIATE_LOCAL_CATEGORIES_AND_ALBUMS_SYNC_WORK_NAME;
+    public static final String IMMEDIATE_CLOUD_CATEGORIES_AND_ALBUMS_SYNC_WORK_NAME;
     public static final String SEARCH_CACHE_RESET_WORK_NAME;
     public static final String PERIODIC_SEARCH_SUGGESTIONS_RESET_WORK_NAME;
     public static final String PERIODIC_ALBUM_RESET_WORK_NAME;
@@ -160,6 +162,8 @@ public class PickerSyncManager {
         final String syncSearchResultsImmediatePrefix = "SYNC_SEARCH_RESULTS_IMMEDIATE_";
         final String syncMediaSetsImmediatePrefix = "SYNC_MEDIA_SETS_IMMEDIATE_";
         final String syncMediaInMediaSetImmediatePrefix = "SYNC_MEDIA_IN_MEDIA_SET_IMMEDIATE";
+        final String syncCategoriesAndAlbumsImmediatePrefix =
+                "SYNC_CATEGORIES_AND_ALBUMS_IMMEDIATE_";
         final String syncAllSuffix = "ALL";
         final String syncLocalSuffix = "LOCAL";
         final String syncCloudSuffix = "CLOUD";
@@ -183,6 +187,10 @@ public class PickerSyncManager {
                 syncMediaInMediaSetImmediatePrefix + syncLocalSuffix;
         IMMEDIATE_CLOUD_MEDIA_IN_MEDIA_SET_SYNC_WORK_NAME =
                 syncMediaInMediaSetImmediatePrefix + syncCloudSuffix;
+        IMMEDIATE_LOCAL_CATEGORIES_AND_ALBUMS_SYNC_WORK_NAME =
+                syncCategoriesAndAlbumsImmediatePrefix + syncLocalSuffix;
+        IMMEDIATE_CLOUD_CATEGORIES_AND_ALBUMS_SYNC_WORK_NAME =
+                syncCategoriesAndAlbumsImmediatePrefix + syncCloudSuffix;
         SEARCH_CACHE_RESET_WORK_NAME = "SEARCH_CACHE_FULL_RESET";
         PERIODIC_SEARCH_SUGGESTIONS_RESET_WORK_NAME = "RESET_SEARCH_SUGGESTIONS";
         ENDLESS_WORK_NAME = "ENDLESS_WORK";
