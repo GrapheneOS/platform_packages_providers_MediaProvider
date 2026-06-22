@@ -26,9 +26,15 @@ import androidx.test.filters.SdkSuppress
 import androidx.test.filters.SmallTest
 import com.android.photopicker.data.PICKER_SEGMENT
 import com.android.photopicker.data.PICKER_TRANSCODED_SEGMENT
+import com.android.photopicker.data.createMediaImage
+import com.android.photopicker.data.model.Media
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Test
 import org.junit.runner.RunWith
+
+private const val TEST_PICKER_ID = 1L
+private val MIME_TYPE_HEIC = Media.MIME_TYPE_HEIC
+private const val MIME_TYPE_JPEG = "image/jpeg"
 
 /** Unit tests for the [Transcoder] */
 @SmallTest
@@ -76,7 +82,7 @@ class TranscoderTest {
         val testMediaFormat = MediaFormat().apply { setLong(MediaFormat.KEY_DURATION, 90_000_000L) }
 
         assertWithMessage("Duration is over transcode limit")
-            .that(testTranscoder.isTranscodeRequired(testMediaFormat, testMediaCapabilities))
+            .that(testTranscoder.isVideoTranscodeRequired(testMediaFormat, testMediaCapabilities))
             .isFalse()
     }
 
@@ -87,7 +93,7 @@ class TranscoderTest {
             MediaFormat().apply { setString(MediaFormat.KEY_MIME, MediaFormat.MIMETYPE_AUDIO_AAC) }
 
         assertWithMessage("Audio do not need to be transcoded")
-            .that(testTranscoder.isTranscodeRequired(testMediaFormat, testMediaCapabilities))
+            .that(testTranscoder.isVideoTranscodeRequired(testMediaFormat, testMediaCapabilities))
             .isFalse()
     }
 
@@ -104,7 +110,7 @@ class TranscoderTest {
             }
 
         assertWithMessage("Not to transcode when App does not specify HEVC as supported")
-            .that(testTranscoder.isTranscodeRequired(testMediaFormat, testMediaCapabilities))
+            .that(testTranscoder.isVideoTranscodeRequired(testMediaFormat, testMediaCapabilities))
             .isFalse()
     }
 
@@ -121,7 +127,7 @@ class TranscoderTest {
             }
 
         assertWithMessage("Do not need to transcode when App support HEVC")
-            .that(testTranscoder.isTranscodeRequired(testMediaFormat, testMediaCapabilities))
+            .that(testTranscoder.isVideoTranscodeRequired(testMediaFormat, testMediaCapabilities))
             .isFalse()
     }
 
@@ -141,7 +147,7 @@ class TranscoderTest {
             }
 
         assertWithMessage("Need to transcode when App cannot handle Dolby Vision")
-            .that(testTranscoder.isTranscodeRequired(testMediaFormat, testMediaCapabilities))
+            .that(testTranscoder.isVideoTranscodeRequired(testMediaFormat, testMediaCapabilities))
             .isTrue()
     }
 
@@ -161,7 +167,7 @@ class TranscoderTest {
             }
 
         assertWithMessage("Do not need to transcode when App can handle Dolby Vision")
-            .that(testTranscoder.isTranscodeRequired(testMediaFormat, testMediaCapabilities))
+            .that(testTranscoder.isVideoTranscodeRequired(testMediaFormat, testMediaCapabilities))
             .isFalse()
     }
 
@@ -181,7 +187,7 @@ class TranscoderTest {
             }
 
         assertWithMessage("Need to transcode when App cannot handle HLG")
-            .that(testTranscoder.isTranscodeRequired(testMediaFormat, testMediaCapabilities))
+            .that(testTranscoder.isVideoTranscodeRequired(testMediaFormat, testMediaCapabilities))
             .isTrue()
     }
 
@@ -201,7 +207,7 @@ class TranscoderTest {
             }
 
         assertWithMessage("Do not need to transcode when App can handle HLG")
-            .that(testTranscoder.isTranscodeRequired(testMediaFormat, testMediaCapabilities))
+            .that(testTranscoder.isVideoTranscodeRequired(testMediaFormat, testMediaCapabilities))
             .isFalse()
     }
 
@@ -221,7 +227,7 @@ class TranscoderTest {
             }
 
         assertWithMessage("Need to transcode when App cannot handle HDR10")
-            .that(testTranscoder.isTranscodeRequired(testMediaFormat, testMediaCapabilities))
+            .that(testTranscoder.isVideoTranscodeRequired(testMediaFormat, testMediaCapabilities))
             .isTrue()
     }
 
@@ -242,7 +248,7 @@ class TranscoderTest {
             }
 
         assertWithMessage("Do not need to transcode when App can handle HDR10")
-            .that(testTranscoder.isTranscodeRequired(testMediaFormat, testMediaCapabilities))
+            .that(testTranscoder.isVideoTranscodeRequired(testMediaFormat, testMediaCapabilities))
             .isFalse()
     }
 
@@ -262,7 +268,7 @@ class TranscoderTest {
             }
 
         assertWithMessage("Need to transcode when App cannot handle HDR10+")
-            .that(testTranscoder.isTranscodeRequired(testMediaFormat, testMediaCapabilities))
+            .that(testTranscoder.isVideoTranscodeRequired(testMediaFormat, testMediaCapabilities))
             .isTrue()
     }
 
@@ -283,7 +289,31 @@ class TranscoderTest {
             }
 
         assertWithMessage("Do not need to transcode when App can handle HDR10+")
-            .that(testTranscoder.isTranscodeRequired(testMediaFormat, testMediaCapabilities))
+            .that(testTranscoder.isVideoTranscodeRequired(testMediaFormat, testMediaCapabilities))
+            .isFalse()
+    }
+
+    @Test
+    fun testIsImageTranscodeRequired_returnTrue_whenHeicAndUserRequested() {
+        val image = createMediaImage(pickerId = TEST_PICKER_ID, mimeType = MIME_TYPE_HEIC)
+        assertWithMessage("Need to transcode when HEIC image and user requested")
+            .that(testTranscoder.isImageTranscodeRequired(image, isUserRequested = true))
+            .isTrue()
+    }
+
+    @Test
+    fun testIsImageTranscodeRequired_returnFalse_whenJpegAndUserRequested() {
+        val image = createMediaImage(pickerId = TEST_PICKER_ID, mimeType = MIME_TYPE_JPEG)
+        assertWithMessage("Do not transcode when JPEG image even if user requested")
+            .that(testTranscoder.isImageTranscodeRequired(image, isUserRequested = true))
+            .isFalse()
+    }
+
+    @Test
+    fun testIsImageTranscodeRequired_returnFalse_whenHeicAndUserNotRequested() {
+        val image = createMediaImage(pickerId = TEST_PICKER_ID, mimeType = MIME_TYPE_HEIC)
+        assertWithMessage("Do not transcode when HEIC image if user did not request")
+            .that(testTranscoder.isImageTranscodeRequired(image, isUserRequested = false))
             .isFalse()
     }
 }

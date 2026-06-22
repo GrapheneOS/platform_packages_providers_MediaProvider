@@ -26,6 +26,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.UserManager
+import android.platform.test.annotations.DisableFlags
+import android.platform.test.annotations.EnableFlags
+import android.platform.test.flag.junit.SetFlagsRule
 import android.provider.MediaStore
 import android.test.mock.MockContentResolver
 import androidx.activity.viewModels
@@ -64,17 +67,20 @@ import com.android.photopicker.core.features.Location
 import com.android.photopicker.core.features.LocationParams
 import com.android.photopicker.core.glide.GlideTestRule
 import com.android.photopicker.core.selection.Selection
+import com.android.photopicker.core.selection.SelectionImpl
 import com.android.photopicker.data.PICKER_SEGMENT
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.data.model.MediaSource
 import com.android.photopicker.features.PhotopickerFeatureBaseTest
 import com.android.photopicker.features.preparemedia.MediaPreparerViewModel.Companion.PICKER_TRANSCODE_RESULT
 import com.android.photopicker.features.preparemedia.TranscoderImpl.Companion.DURATION_LIMIT_MS
+import com.android.photopicker.features.preparemedia.TranscoderImpl.Companion.MAX_TRANSCODING_IMAGE_SIZE_BYTES
 import com.android.photopicker.inject.PhotopickerTestModule
 import com.android.photopicker.tests.HiltTestActivity
 import com.android.photopicker.util.test.MockContentProviderWrapper
 import com.android.photopicker.util.test.nonNullableAny
 import com.android.photopicker.util.test.whenever
+import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertWithMessage
 import dagger.Lazy
 import dagger.Module
@@ -121,6 +127,7 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
     @get:Rule(order = 1)
     val composeTestRule = createAndroidComposeRule(activityClass = HiltTestActivity::class.java)
     @get:Rule(order = 2) val glideRule = GlideTestRule()
+    @get:Rule(order = 3) val setFlagsRule = SetFlagsRule()
 
     /* Setup dependencies for the UninstallModules for the test class. */
     @Module @InstallIn(SingletonComponent::class) class TestModule : PhotopickerTestModule()
@@ -249,6 +256,57 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
                 )
             }
         }
+    val LOCAL_HEIF_DATA =
+        buildList<Media>() {
+            for (i in IMAGE_MEDIA_ID_RANGE) {
+                val uri =
+                    Uri.EMPTY.buildUpon()
+                        .apply {
+                            scheme(ContentResolver.SCHEME_CONTENT)
+                            authority(MockContentProviderWrapper.AUTHORITY)
+                            appendPath(PICKER_SEGMENT)
+                            appendPath("user_id")
+                            appendPath("a")
+                            appendPath("media")
+                            appendPath("$i")
+                        }
+                        .build()
+                add(
+                    Media.Image(
+                        mediaId = "$i",
+                        pickerId = i.toLong(),
+                        authority = "a",
+                        userId = 1,
+                        mediaSource = MediaSource.LOCAL,
+                        mediaUri = uri,
+                        glideLoadableUri = uri,
+                        dateTakenMillisLong = 123456789L,
+                        sizeInBytes = 1000L,
+                        mimeType = Media.MIME_TYPE_HEIF,
+                        standardMimeTypeExtension = 1,
+                        width = 512,
+                        height = 512,
+                    )
+                )
+            }
+        }
+    val LARGE_LOCAL_HEIF_IMAGE =
+        Media.Image(
+            mediaId = "999",
+            pickerId = 999L,
+            authority = "a",
+            userId = 1,
+            mediaSource = MediaSource.LOCAL,
+            mediaUri = Uri.parse("content://media/picker/a/media/999"),
+            glideLoadableUri = Uri.parse("content://media/picker/a/media/999"),
+            dateTakenMillisLong = 123456789L,
+            sizeInBytes = MAX_TRANSCODING_IMAGE_SIZE_BYTES + 1L,
+            mimeType = Media.MIME_TYPE_HEIF,
+            standardMimeTypeExtension = 1,
+            width = 512,
+            height = 512,
+        )
+
     val VIDEO_DATA =
         buildList<Media> {
             for (i in VIDEO_MEDIA_ID_RANGE) {
@@ -533,7 +591,7 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
             val viewModel = composeTestRule.activity.viewModels<MediaPreparerViewModel>().value
             val mockTranscoder = mock(Transcoder::class.java)
             whenever(
-                mockTranscoder.isTranscodeRequired(
+                mockTranscoder.isVideoTranscodeRequired(
                     nonNullableAny(Context::class.java, mockContext),
                     any(),
                     nonNullableAny(Media.Video::class.java, VIDEO),
@@ -569,7 +627,7 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
             val viewModel = composeTestRule.activity.viewModels<MediaPreparerViewModel>().value
             val mockTranscoder = mock(Transcoder::class.java)
             whenever(
-                mockTranscoder.isTranscodeRequired(
+                mockTranscoder.isVideoTranscodeRequired(
                     nonNullableAny(Context::class.java, mockContext),
                     any(),
                     nonNullableAny(Media.Video::class.java, VIDEO),
@@ -592,6 +650,129 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
 
             // Should receive a total of 5 calls. (10 videos and 50% are out of duration limit)
             verify(mockContentProvider, times(5)).call(any(), any(), any(), any())
+        }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testMediaPreparerTranscodeHEIFImage_flagEnabled_transcodesLocalHeifImage() =
+        testScope.runTest {
+            // 1. Initialize media preparer with a deferred result.
+            val prepareDeferred = CompletableDeferred<PrepareMediaResult>()
+            initialMediaPreparer(prepareDeferred)
+
+            // 2. Add local HEIF images to selection and enable transcoding for each item.
+            selection.get().addAll(LOCAL_HEIF_DATA)
+            toggleImageTranscoding(LOCAL_HEIF_DATA)
+
+            // 3. Emit media selection to trigger preparation and advance clock for processing.
+            emitSelectionToPrepareAndWait()
+
+            // 4. Verify that call() was invoked for each HEIF image.
+            verify(mockContentProvider, times(LOCAL_HEIF_DATA.size))
+                .call(any(), any(), any(), any())
+
+            // 5. Assert preparation completed successfully and output URIs point to transcoded
+            // paths.
+            assertPreparationResult(prepareDeferred, expectedSize = LOCAL_HEIF_DATA.size) {
+                index,
+                uri ->
+                val expectedTranscodedUri =
+                    Transcoder.toTranscodedUri(LOCAL_HEIF_DATA[index].mediaUri)
+                assertWithMessage("Output URI should point to transcoded file path")
+                    .that(uri)
+                    .isEqualTo(expectedTranscodedUri)
+            }
+        }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testMediaPreparerTranscodeHEIFImage_transcodeFails_fallsBackToOriginalUri() =
+        testScope.runTest {
+            // 1. Mock ContentProvider call() to return transcoding failure.
+            whenever(mockContentProvider.call(any(), any(), any(), any())) {
+                Bundle().apply { putBoolean(PICKER_TRANSCODE_RESULT, false) }
+            }
+
+            // 2. Initialize media preparer with a deferred result.
+            val prepareDeferred = CompletableDeferred<PrepareMediaResult>()
+            initialMediaPreparer(prepareDeferred)
+
+            // 3. Add local HEIF images to selection and enable transcoding for each item.
+            val testData = LOCAL_HEIF_DATA.take(5)
+            selection.get().addAll(testData)
+            toggleImageTranscoding(testData)
+
+            // 4. Emit media selection to trigger preparation and advance clock for processing.
+            emitSelectionToPrepareAndWait()
+
+            // 5. Verify call() was still invoked for each HEIF image.
+            verify(mockContentProvider, times(testData.size)).call(any(), any(), any(), any())
+
+            // 6. Assert preparation completed and output URIs fall back to original media URIs.
+            assertPreparationResult(prepareDeferred, expectedSize = testData.size) { index, uri ->
+                assertWithMessage("Output URI should fall back to original on failure")
+                    .that(uri)
+                    .isEqualTo(testData[index].mediaUri)
+            }
+        }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testMediaPreparerTranscodeHEIFImage_flagDisabled_doesNotTranscode() =
+        testScope.runTest {
+            // 1. Initialize media preparer with a deferred result when flag is disabled.
+            val prepareDeferred = CompletableDeferred<PrepareMediaResult>()
+            initialMediaPreparer(prepareDeferred)
+
+            // 2. Add local HEIF images to selection and attempt to enable transcoding for each
+            // item.
+            selection.get().addAll(LOCAL_HEIF_DATA)
+            toggleImageTranscoding(LOCAL_HEIF_DATA)
+
+            // 3. Emit media selection to trigger preparation and advance clock for processing.
+            emitSelectionToPrepareAndWait()
+
+            // 4. Verify call() was NOT invoked.
+            verify(mockContentProvider, times(0)).call(any(), any(), any(), any())
+
+            // 5. Assert preparation completed and output URIs remain original media URIs.
+            assertPreparationResult(prepareDeferred, expectedSize = LOCAL_HEIF_DATA.size) {
+                index,
+                uri ->
+                assertWithMessage("Output URI should remain original when flag is disabled")
+                    .that(uri)
+                    .isEqualTo(LOCAL_HEIF_DATA[index].mediaUri)
+            }
+        }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testMediaPreparerTranscodeHEIFImage_sizeExceedsLimit_skipsTranscode() =
+        testScope.runTest {
+            // 1. Initialize media preparer with a deferred result.
+            val prepareDeferred = CompletableDeferred<PrepareMediaResult>()
+            initialMediaPreparer(prepareDeferred)
+
+            // 2. Add oversized local HEIF image to selection and request transcoding.
+            selection.get().add(LARGE_LOCAL_HEIF_IMAGE)
+            toggleImageTranscoding(setOf(LARGE_LOCAL_HEIF_IMAGE))
+
+            // 3. Emit media selection to trigger preparation and advance clock for processing.
+            emitSelectionToPrepareAndWait()
+
+            // 4. Verify call() was NOT invoked due to file size safety limit.
+            verify(mockContentProvider, times(0)).call(any(), any(), any(), any())
+
+            // 5. Assert preparation completed and output URI remains original media URI.
+            assertPreparationResult(prepareDeferred, expectedSize = 1) { _, uri ->
+                assertWithMessage("Output URI should remain original when file is too large")
+                    .that(uri)
+                    .isEqualTo(LARGE_LOCAL_HEIF_IMAGE.mediaUri)
+            }
         }
 
     @Test
@@ -822,5 +1003,55 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
             }
         }
         composeTestRule.waitForIdle()
+    }
+
+    /**
+     * Helper assertion method to await the result of the media preparation operation, verify it
+     * succeeded, check the size of the prepared media list matches expectation, and execute a
+     * custom assertion block on each prepared item's URI.
+     *
+     * @param deferred The deferred result of the preparation.
+     * @param expectedSize The expected count of prepared items.
+     * @param assertUriBlock Callback to perform assertions on each item's URI.
+     */
+    private suspend fun assertPreparationResult(
+        deferred: CompletableDeferred<PrepareMediaResult>,
+        expectedSize: Int,
+        assertUriBlock: (index: Int, uri: Uri) -> Unit,
+    ) {
+        val result = deferred.await()
+        assertWithMessage("Expected preparation operation to succeed")
+            .that(result is PrepareMediaResult.PreparedMedia)
+            .isTrue()
+
+        val preparedMedia = (result as? PrepareMediaResult.PreparedMedia)?.preparedMedia
+        assertWithMessage("Prepared media size mismatch")
+            .that(preparedMedia?.size)
+            .isEqualTo(expectedSize)
+
+        preparedMedia?.forEachIndexed { index, outputMedia ->
+            assertUriBlock(index, outputMedia.mediaUri)
+        }
+    }
+
+    /**
+     * Toggles the image transcoding preference for the provided media items in the current
+     * selection.
+     *
+     * @param items The collection of media items for which to toggle image transcoding.
+     */
+    private suspend fun toggleImageTranscoding(items: Collection<Media>) {
+        items.forEach { (selection.get() as SelectionImpl<Media>).toggleImageTranscoding(it) }
+    }
+
+    /**
+     * Emits the current selection snapshot to the media preparer flow and advances virtual test
+     * time to process background preparation and debouncing delays.
+     */
+    private suspend fun TestScope.emitSelectionToPrepareAndWait() {
+        advanceTimeBy(100)
+        mediaToPrepare.emit(selection.get().snapshot())
+        advanceTimeBy(100)
+        advanceTimeBy(1000)
     }
 }
