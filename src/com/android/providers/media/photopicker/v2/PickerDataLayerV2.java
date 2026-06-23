@@ -2071,6 +2071,65 @@ public class PickerDataLayerV2 {
     }
 
     /**
+     * Handles Photopicker's request to trigger a sync for categories and albums.
+     * @param extras Bundle with all input parameters
+     * @param appContext The application context
+     */
+    public static void triggerCategoriesAndAlbumsSync(
+            @NonNull Bundle extras, @NonNull Context appContext) {
+        requireNonNull(extras);
+        requireNonNull(appContext);
+        WorkManager workManager = getWorkManager(appContext);
+        if (workManager == null) {
+            Log.e(TAG, "WorkManager is null, skipping triggerCategoriesAndAlbumsSync");
+            return;
+        }
+        triggerCategoriesAndAlbumsSync(extras, appContext, workManager);
+    }
+
+    /**
+     * Handles Photopicker's request to trigger a sync for categories and albums.
+     * @param extras Bundle with all input parameters
+     * @param appContext The application context
+     * @param workManager An instance of {@link WorkManager}
+     */
+    public static void triggerCategoriesAndAlbumsSync(
+            @NonNull Bundle extras, @NonNull Context appContext, @NonNull WorkManager workManager) {
+        requireNonNull(workManager);
+
+        if (extras.getString("parent_category_id") != null) {
+            throw new UnsupportedOperationException(
+                    "Photopicker backend does not support categories with parents yet.");
+        }
+
+        final MediaQuery mediaQuery = new MediaQuery(extras);
+        final PickerSyncController syncController = PickerSyncController.getInstanceOrThrow();
+        final String localAuthority = syncController.getLocalProvider();
+        final String cloudAuthority = syncController.getCloudProviderOrDefault(null);
+        final List<String> allowedProviders = new ArrayList<>();
+        if (mediaQuery.getProviders().contains(localAuthority)) {
+            allowedProviders.add(localAuthority);
+        }
+        if (cloudAuthority != null && mediaQuery.getProviders().contains(cloudAuthority)) {
+            allowedProviders.add(cloudAuthority);
+        }
+
+        final PickerSyncManager syncManager = new PickerSyncManager(workManager, appContext);
+        for (String authority : allowedProviders) {
+            final boolean isLocal = authority.equals(localAuthority);
+            syncManager.syncCategoriesAndAlbumsImmediately(
+                    isLocal,
+                    authority,
+                    mediaQuery.getProviders(),
+                    mediaQuery.getMimeTypes() == null
+                            ? null
+                            : mediaQuery.getMimeTypes().toArray(new String[0]),
+                    mediaQuery.getIntentAction(),
+                    mediaQuery.getCallingPackageUid());
+        }
+    }
+
+    /**
      * Handle cloud media queries being disabled. This method is called from the critical path of
      * updating the PickerDBFacade cloud provider. This method should not take a long time to
      * execute and it should ensure that unexpected exceptions/failures don't cause any disruption.

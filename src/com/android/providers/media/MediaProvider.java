@@ -7829,6 +7829,10 @@ public class MediaProvider extends ContentProvider {
                 initMediaSets(extras);
                 return new Bundle();
             }
+            case MediaStore.PICKER_CATEGORIES_AND_ALBUMS_INIT_CALL: {
+                initCategoriesAndAlbums(extras);
+                return new Bundle();
+            }
             case MediaStore.PICKER_GET_SEARCH_PROVIDERS_CALL: {
                 return getPickerSearchProviders();
             }
@@ -8783,6 +8787,16 @@ public class MediaProvider extends ContentProvider {
                     getSecurityExceptionMessage("Picker media sets init"));
         }
         PickerDataLayerV2.triggerMediaSetsSync(extras, getContext());
+    }
+
+    private void initCategoriesAndAlbums(@NonNull Bundle extras) {
+        Objects.requireNonNull(extras);
+        Log.i(TAG, "Extras received for categories and albums init: " + extras);
+        if (!checkPermissionSelf(Binder.getCallingUid()) && !isCallerPhotoPicker()) {
+            throw new SecurityException(
+                    getSecurityExceptionMessage("Picker categories and albums init"));
+        }
+        PickerDataLayerV2.triggerCategoriesAndAlbumsSync(extras, getContext());
     }
 
     @NotNull

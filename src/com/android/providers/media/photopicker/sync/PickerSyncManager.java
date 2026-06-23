@@ -40,6 +40,7 @@ import android.util.Log;
 import androidx.annotation.IntDef;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 import androidx.work.Constraints;
 import androidx.work.Data;
 import androidx.work.ExistingPeriodicWorkPolicy;
@@ -118,15 +119,18 @@ public class PickerSyncManager {
     @Retention(RetentionPolicy.SOURCE)
     public @interface SearchCacheResetType {}
 
-    static final String SYNC_WORKER_INPUT_AUTHORITY = "INPUT_AUTHORITY";
-    static final String SYNC_WORKER_INPUT_SYNC_SOURCE = "INPUT_SYNC_TYPE";
+    @VisibleForTesting
+    public static final String SYNC_WORKER_INPUT_AUTHORITY = "INPUT_AUTHORITY";
+    @VisibleForTesting
+    public static final String SYNC_WORKER_INPUT_SYNC_SOURCE = "INPUT_SYNC_TYPE";
     static final String SYNC_WORKER_INPUT_RESET_TYPE = "INPUT_RESET_TYPE";
     static final String SYNC_WORKER_INPUT_ALBUM_ID = "INPUT_ALBUM_ID";
     static final String SYNC_WORKER_INPUT_SEARCH_REQUEST_ID = "INPUT_SEARCH_REQUEST_ID";
     static final String SYNC_WORKER_INPUT_CATEGORY_ID = "INPUT_CATEGORY_ID";
     static final String SYNC_WORKER_INPUT_MEDIA_SET_ID = "INPUT_MEDIA_SET_ID";
     static final String SYNC_WORKER_INPUT_MEDIA_SET_PICKER_ID = "INPUT_MEDIA_SET_PICKER_ID";
-    static final String SYNC_WORKER_INPUT_ALLOWED_PROVIDERS = "INPUT_ALLOWED_PROVIDERS";
+    @VisibleForTesting
+    public static final String SYNC_WORKER_INPUT_ALLOWED_PROVIDERS = "INPUT_ALLOWED_PROVIDERS";
     static final String SYNC_WORKER_INPUT_INTENT_ACTION = "INPUT_INTENT_ACTION";
     static final String SYNC_WORKER_INPUT_CALLING_UID = "INPUT_CALLING_UID";
     static final String SYNC_WORKER_TAG_IS_PERIODIC = "PERIODIC";
@@ -917,6 +921,12 @@ public class PickerSyncManager {
         requireNonNull(authority);
         requireNonNull(providers);
 
+        final WorkManager workManager = getWorkManager();
+        if (workManager == null) {
+            Log.e(TAG, "WorkManager is null, cannot enqueue categories and albums sync request.");
+            return;
+        }
+
         final int syncSource = isLocal ? SYNC_LOCAL_ONLY : SYNC_CLOUD_ONLY;
         final String workName = isLocal ? IMMEDIATE_LOCAL_CATEGORIES_AND_ALBUMS_SYNC_WORK_NAME
                 : IMMEDIATE_CLOUD_CATEGORIES_AND_ALBUMS_SYNC_WORK_NAME;
@@ -928,7 +938,9 @@ public class PickerSyncManager {
         if (mimeTypes != null) {
             inputMap.put(EXTRA_MIME_TYPES, mimeTypes);
         }
-        inputMap.put(SYNC_WORKER_INPUT_INTENT_ACTION, intentAction);
+        if (intentAction != null) {
+            inputMap.put(SYNC_WORKER_INPUT_INTENT_ACTION, intentAction);
+        }
         inputMap.put(SYNC_WORKER_INPUT_CALLING_UID, callingUid);
         final Data inputData = new Data(inputMap);
 
@@ -941,12 +953,12 @@ public class PickerSyncManager {
         trackNewCategoriesAndAlbumsSyncRequest(syncSource, syncRequest.getId());
 
         try {
-            final Operation enqueueOperation = mWorkManager.enqueueUniqueWork(
+            // Deliberately do not wait for enqueue to finish to return early
+            workManager.enqueueUniqueWork(
                     workName,
                     ExistingWorkPolicy.APPEND_OR_REPLACE,
                     syncRequest
             );
-            enqueueOperation.getResult().get(ENQUEUE_MAX_WAIT_TIME_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
             Log.e(TAG, "Could not enqueue categories and albums sync request. syncSource: "
                     + syncSource, e);

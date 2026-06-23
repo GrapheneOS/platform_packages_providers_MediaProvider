@@ -22,6 +22,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.provider.MediaStore
 import android.util.Log
 import android.widget.photopicker.PhotoPickerSelectionParams
 import androidx.compose.material.icons.Icons
@@ -970,8 +971,9 @@ open class MediaProviderClient {
         config: PhotopickerConfiguration,
     ) {
         val extras = Bundle()
-        val initLocalOnlyMedia: Boolean =
-            providers.all { provider -> (provider.mediaSource == MediaSource.LOCAL) }
+        val initLocalOnlyMedia: Boolean = providers.all { provider ->
+            (provider.mediaSource == MediaSource.LOCAL)
+        }
         extras.putBoolean(EXTRA_LOCAL_ONLY, initLocalOnlyMedia)
         extras.putStringArrayList(EXTRA_MIME_TYPES, config.mimeTypes)
         extras.putString(EXTRA_INTENT_ACTION, config.action)
@@ -1011,6 +1013,41 @@ open class MediaProviderClient {
             )
         } catch (e: Exception) {
             Log.e(TAG, "Could not send refresh media sets call to Media Provider $extras", e)
+        }
+    }
+
+    /**
+     * Send a refresh categories and albums request to MediaProvider. This is a signal for
+     * MediaProvider to trigger a sync for categories and albums.
+     */
+    suspend fun refreshCategoriesAndAlbums(
+        contentResolver: ContentResolver,
+        config: PhotopickerConfiguration,
+        providers: List<Provider>,
+        parentCategory: Group.Category?,
+    ) {
+        val extras =
+            Bundle().apply {
+                putStringArrayList(EXTRA_MIME_TYPES, config.mimeTypes)
+                putStringArrayList(EXTRA_PROVIDERS, providers.mapTo(ArrayList()) { it.authority })
+                putString(EXTRA_INTENT_ACTION, config.action)
+                config.callingPackageUid?.let { putInt(Intent.EXTRA_UID, it) }
+                putString(CategoryAndAlbumQuery.PARENT_CATEGORY_ID.key, parentCategory?.id)
+            }
+
+        try {
+            contentResolver.call(
+                MEDIA_PROVIDER_AUTHORITY,
+                MediaStore.PICKER_CATEGORIES_AND_ALBUMS_INIT_CALL,
+                /* arg */ null,
+                extras,
+            )
+        } catch (e: Exception) {
+            Log.e(
+                TAG,
+                "Could not send refresh categories and albums call to Media Provider $extras",
+                e,
+            )
         }
     }
 
@@ -1429,8 +1466,8 @@ open class MediaProviderClient {
                     )
                 val accountConfigurationIntent: Intent? =
                     if (SdkLevel.isAtLeastT())
-                    // Bundle.getParcelable API in T+
-                    cursor.getExtras().getParcelable(authority, Intent::class.java)
+                        // Bundle.getParcelable API in T+
+                        cursor.getExtras().getParcelable(authority, Intent::class.java)
                     // Fallback API for S or lower
                     else
                         @Suppress("DEPRECATION")
@@ -1668,7 +1705,9 @@ open class MediaProviderClient {
     ): List<SearchSuggestion> {
         val result: MutableList<SearchSuggestion> = mutableListOf<SearchSuggestion>()
         val authorityToSourceMap: Map<String, MediaSource> =
-            availableProviders.associate { provider -> provider.authority to provider.mediaSource }
+            availableProviders.associate { provider ->
+                provider.authority to provider.mediaSource
+            }
 
         if (this.moveToFirst()) {
             do {
@@ -1720,9 +1759,13 @@ open class MediaProviderClient {
     ): List<Group> {
         val result: MutableList<Group> = mutableListOf<Group>()
         val authorityToSourceMap: Map<String, MediaSource> =
-            availableProviders.associate { provider -> provider.authority to provider.mediaSource }
+            availableProviders.associate { provider ->
+                provider.authority to provider.mediaSource
+            }
         val authorityToProviderMap: Map<String, Provider> =
-            availableProviders.associateBy { provider -> provider.authority }
+            availableProviders.associateBy { provider ->
+                provider.authority
+            }
 
         if (this.moveToFirst()) {
             do {
@@ -1844,9 +1887,13 @@ open class MediaProviderClient {
     ): List<Group.MediaSet> {
         val result: MutableList<Group.MediaSet> = mutableListOf<Group.MediaSet>()
         val authorityToSourceMap: Map<String, MediaSource> =
-            availableProviders.associate { provider -> provider.authority to provider.mediaSource }
+            availableProviders.associate { provider ->
+                provider.authority to provider.mediaSource
+            }
         val authorityToProviderMap: Map<String, Provider> =
-            availableProviders.associateBy { provider -> provider.authority }
+            availableProviders.associateBy { provider ->
+                provider.authority
+            }
 
         if (this.moveToFirst()) {
             do {
