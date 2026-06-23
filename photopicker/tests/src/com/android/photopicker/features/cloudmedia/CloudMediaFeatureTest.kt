@@ -951,6 +951,7 @@ class CloudMediaFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN)
+    @DisableFlags(Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP)
     fun testCloudFeatureOwnedBanners_withBannerRedesignEnabled() {
         testScope.runTest {
             val feature = CloudMediaFeature()
@@ -964,6 +965,7 @@ class CloudMediaFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN)
+    @DisableFlags(Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP)
     fun testCloudFeatureBannerPriority_withBannerRedesignEnabled() {
         testScope.runTest {
             val configurationManager =
@@ -990,9 +992,8 @@ class CloudMediaFeatureTest : PhotopickerFeatureBaseTest() {
                 )
             val testDataService = dataService.get() as? TestDataServiceImpl
             checkNotNull(testDataService) { "Expected a TestDataServiceImpl" }
+            testDataService.setAvailableProviders(emptyList())
             testDataService.allowedProviders = listOf(cloudProvider)
-            testDataService.setAvailableProviders(listOf(localProvider))
-            testDataService.setUserSelectedCloudProviderAuthority(cloudProvider.authority)
             val feature = CloudMediaFeature()
             val chooseProviderPriority =
                 feature.getBannerPriority(
@@ -1052,10 +1053,12 @@ class CloudMediaFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN)
+    @DisableFlags(Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP)
     fun testCloudMediaAvailableBanner_withBannerRedesign_Enabled() =
         testScope.runTest {
             val testDataService = dataService.get() as? TestDataServiceImpl
             checkNotNull(testDataService) { "Expected a TestDataServiceImpl" }
+            testDataService.allowedProviders = listOf(cloudProvider)
             testDataService.setAvailableProviders(listOf(localProvider, cloudProvider))
             testDataService.collectionInfo.put(
                 cloudProvider,
@@ -1066,7 +1069,6 @@ class CloudMediaFeatureTest : PhotopickerFeatureBaseTest() {
                     accountConfigurationIntent = Intent(),
                 ),
             )
-            testDataService.setUserSelectedCloudProviderAuthority(cloudProvider.authority)
 
             val resources = getTestableContext().getResources()
             val expectedTitle =
@@ -1096,10 +1098,12 @@ class CloudMediaFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN)
+    @DisableFlags(Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP)
     fun testCloudChooseAccountBanner_withBannerRedesign_Enabled() =
         testScope.runTest {
             val testDataService = dataService.get() as? TestDataServiceImpl
             checkNotNull(testDataService) { "Expected a TestDataServiceImpl" }
+            testDataService.allowedProviders = listOf(cloudProvider)
             testDataService.setAvailableProviders(listOf(localProvider, cloudProvider))
             testDataService.collectionInfo.put(
                 cloudProvider,
@@ -1110,7 +1114,6 @@ class CloudMediaFeatureTest : PhotopickerFeatureBaseTest() {
                     accountConfigurationIntent = Intent(),
                 ),
             )
-            testDataService?.setUserSelectedCloudProviderAuthority(cloudProvider.authority)
 
             val resources = getTestableContext().getResources()
             val expectedTitle =
@@ -1136,13 +1139,13 @@ class CloudMediaFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN)
+    @DisableFlags(Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP)
     fun testCloudChooseProviderBanner_withBannerRedesign_Enabled() =
         testScope.runTest {
             val testDataService = dataService.get() as? TestDataServiceImpl
             checkNotNull(testDataService) { "Expected a TestDataServiceImpl" }
-            testDataService.allowedProviders = listOf(cloudProvider)
             testDataService.setAvailableProviders(emptyList())
-            testDataService.setUserSelectedCloudProviderAuthority(cloudProvider.authority)
+            testDataService.allowedProviders = listOf(cloudProvider)
 
             val resources = getTestableContext().getResources()
             val expectedTitle =
@@ -1165,6 +1168,7 @@ class CloudMediaFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN)
+    @DisableFlags(Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP)
     fun testCloudMediaAvailableBanner_notShownWhenAlreadyDismissed_withBannerRedesignEnabled() =
         testScope.runTest {
             val bannerInteractionStateDao =
@@ -1200,7 +1204,6 @@ class CloudMediaFeatureTest : PhotopickerFeatureBaseTest() {
                     accountConfigurationIntent = Intent(),
                 ),
             )
-            testDataService.setUserSelectedCloudProviderAuthority(cloudProvider.authority)
 
             val resources = getTestableContext().getResources()
             val expectedTitle =
@@ -1228,5 +1231,345 @@ class CloudMediaFeatureTest : PhotopickerFeatureBaseTest() {
 
             composeTestRule.onNode(hasText(expectedTitle)).assertIsNotDisplayed()
             composeTestRule.onNode(hasText(expectedMessage)).assertIsNotDisplayed()
+        }
+
+    @Test
+    @EnableFlags(
+        Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN,
+        Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP,
+    )
+    fun testCloudFeatureBannerPriority_withCmpFollowupFlagEnabled() {
+        testScope.runTest {
+            val configurationManager =
+                ConfigurationManager(
+                    runtimeEnv = PhotopickerRuntimeEnv.ACTIVITY,
+                    scope = this.backgroundScope,
+                    dispatcher = StandardTestDispatcher(this.testScheduler),
+                    TestDeviceConfigProxyImpl(),
+                    generatePickerSessionId(),
+                )
+            val userMonitor =
+                UserMonitor(
+                    mockContext,
+                    provideTestConfigurationFlow(
+                        scope = this.backgroundScope,
+                        defaultConfiguration =
+                            TestPhotopickerConfiguration.build {
+                                intent(Intent(MediaStore.ACTION_PICK_IMAGES))
+                            },
+                    ),
+                    this.backgroundScope,
+                    StandardTestDispatcher(this.testScheduler),
+                    USER_HANDLE_PRIMARY,
+                )
+            val testDataService = dataService.get() as? TestDataServiceImpl
+            checkNotNull(testDataService) { "Expected a TestDataServiceImpl" }
+            testDataService.setAvailableProviders(emptyList())
+            testDataService.allowedProviders = listOf(cloudProvider)
+            testDataService.setUserSelectedCloudProviderAuthority(null)
+            val feature = CloudMediaFeature()
+            val chooseProviderPriority =
+                feature.getBannerPriority(
+                    BannerDefinition.CLOUD_CHOOSE_PROVIDER,
+                    bannerInteractionState = null,
+                    config = configurationManager.configuration.value,
+                    dataService = testDataService,
+                    userMonitor = userMonitor,
+                    bannerLocation = BannerLocation.PHOTO_GRID_BANNER,
+                )
+            assertThat(chooseProviderPriority).isEqualTo(Priority.MEDIUM.priority)
+
+            testDataService.setAvailableProviders(listOf(localProvider, cloudProvider))
+            testDataService.collectionInfo.put(
+                cloudProvider,
+                CollectionInfo(
+                    authority = cloudProvider.authority,
+                    collectionId = null,
+                    accountName = null,
+                    accountConfigurationIntent = Intent(),
+                ),
+            )
+            testDataService.setUserSelectedCloudProviderAuthority(cloudProvider.authority)
+
+            val chooseProviderPriorityDisabled =
+                feature.getBannerPriority(
+                    BannerDefinition.CLOUD_CHOOSE_PROVIDER,
+                    bannerInteractionState = null,
+                    config = configurationManager.configuration.value,
+                    dataService = testDataService,
+                    userMonitor = userMonitor,
+                    bannerLocation = BannerLocation.PHOTO_GRID_BANNER,
+                )
+            assertThat(chooseProviderPriorityDisabled).isEqualTo(Priority.DISABLED.priority)
+
+            val chooseAccountPriority =
+                feature.getBannerPriority(
+                    BannerDefinition.CLOUD_CHOOSE_ACCOUNT,
+                    bannerInteractionState = null,
+                    config = configurationManager.configuration.value,
+                    dataService = testDataService,
+                    userMonitor = userMonitor,
+                    bannerLocation = BannerLocation.PHOTO_GRID_BANNER,
+                )
+            assertThat(chooseAccountPriority).isEqualTo(Priority.MEDIUM.priority)
+
+            testDataService.collectionInfo.put(
+                cloudProvider,
+                CollectionInfo(
+                    authority = cloudProvider.authority,
+                    collectionId = "collection-id",
+                    accountName = "abc@xyz.com",
+                    accountConfigurationIntent = Intent(),
+                ),
+            )
+
+            val chooseProviderPriorityAfterAccountSet =
+                feature.getBannerPriority(
+                    BannerDefinition.CLOUD_CHOOSE_PROVIDER,
+                    bannerInteractionState = null,
+                    config = configurationManager.configuration.value,
+                    dataService = testDataService,
+                    userMonitor = userMonitor,
+                    bannerLocation = BannerLocation.PHOTO_GRID_BANNER,
+                )
+            assertThat(chooseProviderPriorityAfterAccountSet)
+                .isEqualTo(Priority.DISABLED.priority)
+
+            val chooseAccountPriorityAfterAccountSet =
+                feature.getBannerPriority(
+                    BannerDefinition.CLOUD_CHOOSE_ACCOUNT,
+                    bannerInteractionState = null,
+                    config = configurationManager.configuration.value,
+                    dataService = testDataService,
+                    userMonitor = userMonitor,
+                    bannerLocation = BannerLocation.PHOTO_GRID_BANNER,
+                )
+            assertThat(chooseAccountPriorityAfterAccountSet)
+                .isEqualTo(Priority.DISABLED.priority)
+
+            val cloudMediaAvailablePriority =
+                feature.getBannerPriority(
+                    BannerDefinition.CLOUD_MEDIA_AVAILABLE,
+                    bannerInteractionState = null,
+                    config = configurationManager.configuration.value,
+                    dataService = testDataService,
+                    userMonitor = userMonitor,
+                    bannerLocation = BannerLocation.PHOTO_GRID_BANNER,
+                )
+            assertThat(cloudMediaAvailablePriority).isEqualTo(Priority.MEDIUM.priority)
+        }
+    }
+
+    @Test
+    @EnableFlags(
+        Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN,
+        Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP,
+    )
+    fun testCloudMediaAvailableBanner_withCmpFollowupFlagEnabled() =
+        testScope.runTest {
+            val testDataService = dataService.get() as? TestDataServiceImpl
+            checkNotNull(testDataService) { "Expected a TestDataServiceImpl" }
+            testDataService.allowedProviders = listOf(cloudProvider)
+            testDataService.setAvailableProviders(listOf(localProvider, cloudProvider))
+            testDataService.collectionInfo.put(
+                cloudProvider,
+                CollectionInfo(
+                    authority = cloudProvider.authority,
+                    collectionId = "collection-id",
+                    accountName = "abc@xyz.com",
+                    accountConfigurationIntent = Intent(),
+                ),
+            )
+            testDataService.setUserSelectedCloudProviderAuthority(cloudProvider.authority)
+
+            val resources = getTestableContext().getResources()
+            val expectedTitle =
+                resources.getString(
+                    R.string.photopicker_banner_backed_up_cloud_media_available_title
+                )
+            val expectedMessage =
+                resources.getString(
+                    R.string.photopicker_banner_cloud_backed_up_media_available_message,
+                    "abc@xyz.com",
+                    cloudProvider.displayName,
+                )
+
+            composeTestRule.setContent {
+                callPhotopickerMain(
+                    featureManager = featureManager.get(),
+                    selection = selection.get(),
+                    events = events.get(),
+                )
+            }
+            bannerManager.get().refreshBanner(BannerLocation.PHOTO_GRID_BANNER)
+
+            advanceUntilIdle()
+            composeTestRule.onNode(hasText(expectedTitle)).assertIsDisplayed()
+            composeTestRule.onNode(hasText(expectedMessage)).assertIsDisplayed()
+        }
+
+    @Test
+    @EnableFlags(
+        Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN,
+        Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP,
+    )
+    fun testCloudChooseAccountBanner_withCmpFollowupFlagEnabled() =
+        testScope.runTest {
+            val testDataService = dataService.get() as? TestDataServiceImpl
+            checkNotNull(testDataService) { "Expected a TestDataServiceImpl" }
+            testDataService.allowedProviders = listOf(cloudProvider)
+            testDataService.setAvailableProviders(listOf(localProvider, cloudProvider))
+            testDataService.collectionInfo.put(
+                cloudProvider,
+                CollectionInfo(
+                    authority = cloudProvider.authority,
+                    collectionId = null,
+                    accountName = null,
+                    accountConfigurationIntent = Intent(),
+                ),
+            )
+            testDataService.setUserSelectedCloudProviderAuthority(cloudProvider.authority)
+
+            val resources = getTestableContext().getResources()
+            val expectedTitle =
+                resources.getString(R.string.photopicker_banner_cloud_select_account_title)
+            val expectedMessage =
+                resources.getString(
+                    R.string.photopicker_banner_cloud_select_account_message,
+                    cloudProvider.displayName,
+                )
+
+            composeTestRule.setContent {
+                callPhotopickerMain(
+                    featureManager = featureManager.get(),
+                    selection = selection.get(),
+                    events = events.get(),
+                )
+            }
+            bannerManager.get().refreshBanner(BannerLocation.PHOTO_GRID_BANNER)
+            advanceUntilIdle()
+            composeTestRule.onNode(hasText(expectedTitle)).assertIsDisplayed()
+            composeTestRule.onNode(hasText(expectedMessage)).assertIsDisplayed()
+        }
+
+    @Test
+    @EnableFlags(
+        Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN,
+        Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP,
+    )
+    fun testCloudChooseProviderBanner_withCmpFollowupFlagEnabled() =
+        testScope.runTest {
+            val testDataService = dataService.get() as? TestDataServiceImpl
+            checkNotNull(testDataService) { "Expected a TestDataServiceImpl" }
+            testDataService.setAvailableProviders(emptyList())
+            testDataService.allowedProviders = listOf(cloudProvider)
+            testDataService.setUserSelectedCloudProviderAuthority(null)
+
+            val resources = getTestableContext().getResources()
+            val expectedTitle =
+                resources.getString(R.string.photopicker_banner_cloud_choose_media_app_title)
+            val expectedMessage =
+                resources.getString(R.string.photopicker_banner_cloud_choose_media_app_message)
+
+            composeTestRule.setContent {
+                callPhotopickerMain(
+                    featureManager = featureManager.get(),
+                    selection = selection.get(),
+                    events = events.get(),
+                )
+            }
+            bannerManager.get().refreshBanner(BannerLocation.PHOTO_GRID_BANNER)
+            advanceUntilIdle()
+            composeTestRule.onNode(hasText(expectedTitle)).assertIsDisplayed()
+            composeTestRule.onNode(hasText(expectedMessage)).assertIsDisplayed()
+        }
+
+    @Test
+    @EnableFlags(
+        Flags.FLAG_ENABLE_PHOTOPICKER_BANNER_REDESIGN,
+        Flags.FLAG_ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP,
+    )
+    fun testBanners_whenUserSelectedCloudProviderAuthorityIsUnknown_noCloudBannerDisplayed() =
+        testScope.runTest {
+            val testDataService = dataService.get() as? TestDataServiceImpl
+            checkNotNull(testDataService) { "Expected a TestDataServiceImpl" }
+            testDataService.setAvailableProviders(listOf(localProvider, cloudProvider))
+            testDataService.allowedProviders = listOf(cloudProvider)
+            testDataService.setUserSelectedCloudProviderAuthority(
+                DataService.UNKNOWN_PROVIDER_AUTHORITY
+            )
+
+            val resources = getTestableContext().getResources()
+            val chooseProviderTitle =
+                resources.getString(R.string.photopicker_banner_cloud_choose_media_app_title)
+            val chooseAccountTitle =
+                resources.getString(R.string.photopicker_banner_cloud_select_account_title)
+            val cloudAvailableTitle =
+                resources.getString(
+                    R.string.photopicker_banner_backed_up_cloud_media_available_title
+                )
+
+            composeTestRule.setContent {
+                callPhotopickerMain(
+                    featureManager = featureManager.get(),
+                    selection = selection.get(),
+                    events = events.get(),
+                )
+            }
+            bannerManager.get().refreshBanner(BannerLocation.PHOTO_GRID_BANNER)
+            advanceUntilIdle()
+
+            composeTestRule.onNode(hasText(chooseProviderTitle)).assertIsNotDisplayed()
+            composeTestRule.onNode(hasText(chooseAccountTitle)).assertIsNotDisplayed()
+            composeTestRule.onNode(hasText(cloudAvailableTitle)).assertIsNotDisplayed()
+
+            val feature = CloudMediaFeature()
+            val userMonitor =
+                UserMonitor(
+                    mockContext,
+                    provideTestConfigurationFlow(
+                        scope = this.backgroundScope,
+                        defaultConfiguration =
+                            TestPhotopickerConfiguration.build {
+                                intent(Intent(MediaStore.ACTION_PICK_IMAGES))
+                            },
+                    ),
+                    this.backgroundScope,
+                    StandardTestDispatcher(this.testScheduler),
+                    USER_HANDLE_PRIMARY,
+                )
+
+            val chooseProviderPriority =
+                feature.getBannerPriority(
+                    BannerDefinition.CLOUD_CHOOSE_PROVIDER,
+                    bannerInteractionState = null,
+                    config = configurationManager.get().configuration.value,
+                    dataService = testDataService,
+                    userMonitor = userMonitor,
+                    bannerLocation = BannerLocation.PHOTO_GRID_BANNER,
+                )
+            assertThat(chooseProviderPriority).isEqualTo(Priority.DISABLED.priority)
+
+            val chooseAccountPriority =
+                feature.getBannerPriority(
+                    BannerDefinition.CLOUD_CHOOSE_ACCOUNT,
+                    bannerInteractionState = null,
+                    config = configurationManager.get().configuration.value,
+                    dataService = testDataService,
+                    userMonitor = userMonitor,
+                    bannerLocation = BannerLocation.PHOTO_GRID_BANNER,
+                )
+            assertThat(chooseAccountPriority).isEqualTo(Priority.DISABLED.priority)
+
+            val mediaAvailablePriority =
+                feature.getBannerPriority(
+                    BannerDefinition.CLOUD_MEDIA_AVAILABLE,
+                    bannerInteractionState = null,
+                    config = configurationManager.get().configuration.value,
+                    dataService = testDataService,
+                    userMonitor = userMonitor,
+                    bannerLocation = BannerLocation.PHOTO_GRID_BANNER,
+                )
+            assertThat(mediaAvailablePriority).isEqualTo(Priority.DISABLED.priority)
         }
 }

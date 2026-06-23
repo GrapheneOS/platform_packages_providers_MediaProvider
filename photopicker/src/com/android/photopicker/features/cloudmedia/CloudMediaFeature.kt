@@ -54,6 +54,7 @@ import com.android.photopicker.data.model.Icon
 import com.android.photopicker.data.model.MediaSource
 import com.android.photopicker.data.model.Provider
 import com.android.photopicker.features.overflowmenu.OverflowMenuItem
+import com.android.providers.media.flags.Flags
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.launch
 
@@ -132,15 +133,24 @@ class CloudMediaFeature : PhotopickerUiFeature {
         if (bannerInteractionState?.isDismissed == true || !isValidForLocation) {
             return Priority.DISABLED.priority
         }
-        // Attempt to find a [REMOTE] provider in the available list of providers.
+        val allowedProviders = dataService.getAllAllowedProviders()
         val currentCloudProvider: Provider? =
-            dataService.availableProviders.value.firstOrNull {
-                it.mediaSource == MediaSource.REMOTE
+            if (Flags.enableCmpImprovementsBannersResetFollowup()) {
+                val currentCloudProviderAuthority =
+                    dataService.userSelectedCloudProviderAuthority.value
+                currentCloudProviderAuthority?.let { authority ->
+                    allowedProviders.firstOrNull { it.authority == authority }
+                }
+            } else {
+                dataService.availableProviders.value.firstOrNull {
+                    it.mediaSource == MediaSource.REMOTE
+                }
             }
 
-        // If one is found, fetch the collectionInfo for that provider.
-        val collectionInfo: CollectionInfo? =
-            currentCloudProvider?.let { dataService.getCollectionInfo(it) }
+        // If one is found, fetch the collectionInfo for the active cloud provider.
+        val collectionInfo: CollectionInfo? = currentCloudProvider?.let {
+            dataService.getCollectionInfo(it)
+        }
 
         return when (bannerDefinition) {
             BannerDefinition.CLOUD_CHOOSE_PROVIDER -> {
@@ -149,10 +159,13 @@ class CloudMediaFeature : PhotopickerUiFeature {
                     // TODO(b/489945007): To be enabled in Embedded picker.
                     isEmbedded -> Priority.DISABLED.priority
 
-                    // If there is no current provider, but a list of allowed providers exists
-                    currentCloudProvider == null &&
-                        dataService.getAllAllowedProviders().isNotEmpty() ->
-                        bannerDefinition.priority.priority
+                    // If there is no active cloud provider set, but a list of allowed
+                    // providers exists
+                    (if (Flags.enableCmpImprovementsBannersResetFollowup()) {
+                        dataService.userSelectedCloudProviderAuthority.value == null
+                    } else {
+                        currentCloudProvider == null
+                    }) && allowedProviders.isNotEmpty() -> bannerDefinition.priority.priority
 
                     // There's a cloud provider set, so don't show
                     else -> Priority.DISABLED.priority
@@ -216,8 +229,9 @@ class CloudMediaFeature : PhotopickerUiFeature {
             }
 
         // If one is found, fetch the collectionInfo for that provider.
-        val collectionInfo: CollectionInfo? =
-            currentCloudProvider?.let { dataService.getCollectionInfo(it) }
+        val collectionInfo: CollectionInfo? = currentCloudProvider?.let {
+            dataService.getCollectionInfo(it)
+        }
 
         val areOfflineBannersEnabled =
             config.flags.PICKER_OFFLINE_BANNERS_ENABLED && currentCloudProvider != null
@@ -293,11 +307,13 @@ class CloudMediaFeature : PhotopickerUiFeature {
                 it.mediaSource == MediaSource.REMOTE
             }
 
-        val collectionInfo: CollectionInfo? =
-            cloudProvider?.let { dataService.getCollectionInfo(it) }
+        val collectionInfo: CollectionInfo? = cloudProvider?.let {
+            dataService.getCollectionInfo(it)
+        }
 
-        val providerIcon: Icon? =
-            cloudProvider?.let { dataService.providerToIconMap.value.getOrDefault(it, null) }
+        val providerIcon: Icon? = cloudProvider?.let {
+            dataService.providerToIconMap.value.getOrDefault(it, null)
+        }
 
         return when (banner) {
             BannerDefinitions.CLOUD_CHOOSE_PROVIDER -> cloudChooseProviderBanner
@@ -398,16 +414,26 @@ class CloudMediaFeature : PhotopickerUiFeature {
         userMonitor: UserMonitor,
     ): Banner {
 
-        val cloudProvider: Provider? =
-            dataService.availableProviders.value.firstOrNull {
-                it.mediaSource == MediaSource.REMOTE
+        val cloudProvider =
+            if (Flags.enableCmpImprovementsBannersResetFollowup()) {
+                val currentCloudProviderAuthority =
+                    dataService.userSelectedCloudProviderAuthority.value
+                currentCloudProviderAuthority?.let { authority ->
+                    dataService.getAllAllowedProviders().firstOrNull { it.authority == authority }
+                }
+            } else {
+                dataService.availableProviders.value.firstOrNull {
+                    it.mediaSource == MediaSource.REMOTE
+                }
             }
 
-        val collectionInfo: CollectionInfo? =
-            cloudProvider?.let { dataService.getCollectionInfo(it) }
+        val collectionInfo: CollectionInfo? = cloudProvider?.let {
+            dataService.getCollectionInfo(it)
+        }
 
-        val providerIcon: Icon? =
-            cloudProvider?.let { dataService.providerToIconMap.value.getOrDefault(it, null) }
+        val providerIcon: Icon? = cloudProvider?.let {
+            dataService.providerToIconMap.value.getOrDefault(it, null)
+        }
 
         return when (bannerDefinition) {
             BannerDefinition.CLOUD_CHOOSE_PROVIDER -> cloudChooseProviderBanner
