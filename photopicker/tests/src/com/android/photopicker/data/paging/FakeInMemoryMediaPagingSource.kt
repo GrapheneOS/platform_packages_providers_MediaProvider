@@ -87,6 +87,7 @@ private constructor(
                             mediaId = "$i",
                             pickerId = i.toLong(),
                             authority = "a",
+                            userId = 1,
                             mediaSource = MediaSource.LOCAL,
                             mediaUri =
                                 Uri.EMPTY.buildUpon()

@@ -235,6 +235,7 @@ class MediaGridTest {
                                 mediaId = "$i",
                                 pickerId = i.toLong(),
                                 authority = "a",
+                                userId = 1,
                                 mediaSource = MediaSource.LOCAL,
                                 mediaUri =
                                     Uri.EMPTY.buildUpon()
@@ -283,6 +284,7 @@ class MediaGridTest {
                                 mediaId = "pinch_media_$i",
                                 pickerId = (i + 200).toLong(), // Unique pickerId
                                 authority = "pinch_authority",
+                                userId = 1,
                                 mediaSource = MediaSource.LOCAL,
                                 mediaUri =
                                     Uri.EMPTY.buildUpon()
@@ -633,6 +635,7 @@ class MediaGridTest {
                 mediaId = "1",
                 pickerId = 1,
                 authority = "a",
+                userId = 1,
                 mediaSource = MediaSource.LOCAL,
                 mediaUri =
                     Uri.EMPTY.buildUpon()
@@ -668,6 +671,7 @@ class MediaGridTest {
                 mediaId = "2",
                 pickerId = 2,
                 authority = "a",
+                userId = 1,
                 mediaSource = MediaSource.LOCAL,
                 mediaUri =
                     Uri.EMPTY.buildUpon()

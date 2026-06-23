@@ -43,6 +43,7 @@ sealed interface Media : GlideLoadable, Grantable, Parcelable, Selectable {
      */
     val index: Int?
     val authority: String
+    val userId: Int
     val mediaSource: MediaSource
     val mediaUri: Uri
     val glideLoadableUri: Uri
@@ -169,6 +170,7 @@ sealed interface Media : GlideLoadable, Grantable, Parcelable, Selectable {
         out.writeLong(pickerId)
         out.writeString(index?.toString())
         out.writeString(authority)
+        out.writeInt(userId)
         out.writeString(mediaSource.toString())
         out.writeString(mediaUri.toString())
         out.writeString(glideLoadableUri.toString())
@@ -189,6 +191,7 @@ sealed interface Media : GlideLoadable, Grantable, Parcelable, Selectable {
         override val pickerId: Long,
         override val index: Int? = null,
         override val authority: String,
+        override val userId: Int,
         override val mediaSource: MediaSource,
         override val mediaUri: Uri,
         override val glideLoadableUri: Uri,
@@ -209,6 +212,7 @@ sealed interface Media : GlideLoadable, Grantable, Parcelable, Selectable {
             pickerId: Long,
             index: Int? = null,
             authority: String,
+            userId: Int,
             mediaSource: MediaSource,
             mediaUri: Uri,
             glideLoadableUri: Uri,
@@ -225,6 +229,7 @@ sealed interface Media : GlideLoadable, Grantable, Parcelable, Selectable {
             pickerId = pickerId,
             index = index,
             authority = authority,
+            userId = userId,
             mediaSource = mediaSource,
             mediaUri = mediaUri,
             glideLoadableUri = glideLoadableUri,
@@ -262,7 +267,8 @@ sealed interface Media : GlideLoadable, Grantable, Parcelable, Selectable {
             return other is Media &&
                 other.mediaId == mediaId &&
                 other.authority == authority &&
-                other.mediaSource == mediaSource
+                other.mediaSource == mediaSource &&
+                other.userId == userId
         }
 
         /**
@@ -271,7 +277,7 @@ sealed interface Media : GlideLoadable, Grantable, Parcelable, Selectable {
          * used in the equals comparison, to ensure objects that equal each other end up in the same
          * hash bucket.
          */
-        override fun hashCode(): Int = hashCodeOf(mediaId, authority, mediaSource)
+        override fun hashCode(): Int = hashCodeOf(mediaId, authority, mediaSource, userId)
 
         companion object CREATOR : Parcelable.Creator<Image> {
 
@@ -283,6 +289,7 @@ sealed interface Media : GlideLoadable, Grantable, Parcelable, Selectable {
                         /* pickerId=*/ parcel.readLong(),
                         /* index=*/ parcel.readString()?.toIntOrNull(),
                         /* authority=*/ parcel.readString() ?: "",
+                        /* userId= */ parcel.readInt(),
                         /* mediaSource=*/ MediaSource.valueOf(parcel.readString() ?: "LOCAL"),
                         /* mediaUri= */ Uri.parse(parcel.readString() ?: ""),
                         /* loadableUri= */ Uri.parse(parcel.readString() ?: ""),
@@ -311,6 +318,7 @@ sealed interface Media : GlideLoadable, Grantable, Parcelable, Selectable {
         override val pickerId: Long,
         override val index: Int? = null,
         override val authority: String,
+        override val userId: Int,
         override val mediaSource: MediaSource,
         override val mediaUri: Uri,
         override val glideLoadableUri: Uri,
@@ -332,6 +340,7 @@ sealed interface Media : GlideLoadable, Grantable, Parcelable, Selectable {
             pickerId: Long,
             index: Int? = null,
             authority: String,
+            userId: Int,
             mediaSource: MediaSource,
             mediaUri: Uri,
             glideLoadableUri: Uri,
@@ -349,6 +358,7 @@ sealed interface Media : GlideLoadable, Grantable, Parcelable, Selectable {
             pickerId = pickerId,
             index = index,
             authority = authority,
+            userId = userId,
             mediaSource = mediaSource,
             mediaUri = mediaUri,
             glideLoadableUri = glideLoadableUri,
@@ -388,7 +398,8 @@ sealed interface Media : GlideLoadable, Grantable, Parcelable, Selectable {
             return other is Media &&
                 other.mediaId == mediaId &&
                 other.authority == authority &&
-                other.mediaSource == mediaSource
+                other.mediaSource == mediaSource &&
+                other.userId == userId
         }
 
         /**
@@ -397,7 +408,7 @@ sealed interface Media : GlideLoadable, Grantable, Parcelable, Selectable {
          * used in the equals comparison, to ensure objects that equal each other end up in the same
          * hash bucket.
          */
-        override fun hashCode(): Int = hashCodeOf(mediaId, authority, mediaSource)
+        override fun hashCode(): Int = hashCodeOf(mediaId, authority, mediaSource, userId)
 
         companion object CREATOR : Parcelable.Creator<Video> {
 
@@ -410,6 +421,7 @@ sealed interface Media : GlideLoadable, Grantable, Parcelable, Selectable {
                         /* pickerId=*/ parcel.readLong(),
                         /* index=*/ parcel.readString()?.toIntOrNull(),
                         /* authority=*/ parcel.readString() ?: "",
+                        /* userId= */ parcel.readInt(),
                         /* mediaSource=*/ MediaSource.valueOf(parcel.readString() ?: "LOCAL"),
                         /* mediaUri= */ Uri.parse(parcel.readString() ?: ""),
                         /* loadableUri= */ Uri.parse(parcel.readString() ?: ""),

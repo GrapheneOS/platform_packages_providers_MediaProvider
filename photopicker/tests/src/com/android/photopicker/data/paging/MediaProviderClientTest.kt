@@ -104,6 +104,7 @@ class MediaProviderClientTest {
                 contentResolver = testContentResolver,
                 availableProviders = listOf(Provider("provider", MediaSource.LOCAL, 0, "")),
                 config = config,
+                userId = 1,
             )
 
         assertThat(mediaLoadResult is LoadResult.Page).isTrue()
@@ -145,6 +146,7 @@ class MediaProviderClientTest {
                             testContentProvider.media[1].mediaId
                     )
                 ),
+                userId = 1,
             )
 
         assertThat(mediaLoadResult).isNotNull()
@@ -431,6 +433,7 @@ class MediaProviderClientTest {
                         action = MediaStore.ACTION_PICK_IMAGES,
                         sessionId = sessionId,
                     ),
+                userId = 1,
             )
 
         assertThat(mediaLoadResult is LoadResult.Page).isTrue()
@@ -462,6 +465,7 @@ class MediaProviderClientTest {
                         sessionId = sessionId,
                     ),
                 cancellationSignal = null,
+                userId = 1,
             )
 
         assertThat(mediaLoadResult is LoadResult.Page).isTrue()
@@ -647,6 +651,7 @@ class MediaProviderClientTest {
                         sessionId = sessionId,
                     ),
                 cancellationSignal = CancellationSignal(),
+                userId = 1,
             )
 
         assertThat(mediaSetContentsLoadResult is LoadResult.Page).isTrue()

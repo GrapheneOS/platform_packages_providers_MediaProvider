@@ -203,6 +203,7 @@ abstract class PhotopickerFeatureBaseTest {
             mediaId = mediaId,
             pickerId = pickerId,
             authority = "a",
+            userId = 1,
             mediaSource = MediaSource.LOCAL,
             mediaUri = Uri.parse("content://media/picker/a/$mediaId"),
             glideLoadableUri = Uri.parse("content://a/$mediaId"),

@@ -331,6 +331,7 @@ open class MediaProviderClient {
         config: PhotopickerConfiguration,
         shouldEnableItemsBeforeCount: Boolean = false,
         shouldEnableItemsAfterCount: Boolean = false,
+        userId: Int,
     ): LoadResult<MediaPageKey, Media> {
         val input: Bundle =
             @Suppress("DEPRECATION") // bundleOf is deprecated
@@ -361,7 +362,7 @@ open class MediaProviderClient {
                 .use { cursor ->
                     cursor?.let {
                         LoadResult.Page(
-                            data = cursor.getListOfMedia(config.selectionParams),
+                            data = cursor.getListOfMedia(config.selectionParams, userId),
                             prevKey = cursor.getPrevMediaPageKey(),
                             nextKey = cursor.getNextMediaPageKey(),
                             itemsBefore =
@@ -390,6 +391,7 @@ open class MediaProviderClient {
         config: PhotopickerConfiguration,
         cancellationSignal: CancellationSignal?,
         shouldEnableItemsBeforeAndAfterCounts: Boolean = false,
+        userId: Int,
     ): LoadResult<MediaPageKey, Media> {
         val input: Bundle =
             @Suppress("DEPRECATION") // bundleOf is deprecated
@@ -420,7 +422,7 @@ open class MediaProviderClient {
                 .use { cursor ->
                     cursor?.let {
                         LoadResult.Page(
-                            data = cursor.getListOfMedia(config.selectionParams),
+                            data = cursor.getListOfMedia(config.selectionParams, userId),
                             prevKey = cursor.getPrevMediaPageKey(),
                             nextKey = cursor.getNextMediaPageKey(),
                             itemsBefore =
@@ -449,6 +451,7 @@ open class MediaProviderClient {
         currentSelection: List<String> = emptyList(),
         currentDeSelection: List<String> = emptyList(),
         isFirstPage: Boolean = false,
+        userId: Int,
     ): LoadResult<MediaPageKey, Media> {
         val input: Bundle =
             @Suppress("DEPRECATION") // bundleOf is deprecated
@@ -480,7 +483,7 @@ open class MediaProviderClient {
                 .use { cursor ->
                     cursor?.let {
                         LoadResult.Page(
-                            data = cursor.getListOfMedia(config.selectionParams),
+                            data = cursor.getListOfMedia(config.selectionParams, userId),
                             prevKey = cursor.getPrevMediaPageKey(),
                             nextKey = cursor.getNextMediaPageKey(),
                         )
@@ -552,6 +555,7 @@ open class MediaProviderClient {
         availableProviders: List<Provider>,
         config: PhotopickerConfiguration,
         shouldEnableItemsBeforeAndAfterCounts: Boolean = false,
+        userId: Int,
     ): LoadResult<MediaPageKey, Media> {
         val input: Bundle =
             @Suppress("DEPRECATION") // bundleOf is deprecated
@@ -583,7 +587,7 @@ open class MediaProviderClient {
                 .use { cursor ->
                     cursor?.let {
                         LoadResult.Page(
-                            data = cursor.getListOfMedia(config.selectionParams),
+                            data = cursor.getListOfMedia(config.selectionParams, userId),
                             prevKey = cursor.getPrevMediaPageKey(),
                             nextKey = cursor.getNextMediaPageKey(),
                             itemsBefore =
@@ -678,6 +682,7 @@ open class MediaProviderClient {
         availableProviders: List<Provider>,
         config: PhotopickerConfiguration,
         uris: List<Uri>,
+        userId: Int,
     ): List<Media> {
         val input: Bundle =
             @Suppress("DEPRECATION") // bundleOf is deprecated
@@ -704,7 +709,7 @@ open class MediaProviderClient {
                     input,
                     /* cancellationSignal */ null, // TODO(b/405340486)
                 )
-                ?.getListOfMedia(config.selectionParams) ?: ArrayList()
+                ?.getListOfMedia(config.selectionParams, userId) ?: ArrayList()
         } catch (e: Exception) {
             throw RuntimeException("Could not fetch media", e)
         }
@@ -884,6 +889,7 @@ open class MediaProviderClient {
         config: PhotopickerConfiguration,
         cancellationSignal: CancellationSignal?,
         shouldEnableItemsBeforeAndAfterCounts: Boolean = false,
+        userId: Int,
     ): LoadResult<MediaPageKey, Media> {
         val input: Bundle =
             @Suppress("DEPRECATION") // bundleOf is deprecated
@@ -907,7 +913,7 @@ open class MediaProviderClient {
                 .use { cursor ->
                     cursor?.let {
                         LoadResult.Page(
-                            data = cursor.getListOfMedia(config.selectionParams),
+                            data = cursor.getListOfMedia(config.selectionParams, userId),
                             prevKey = cursor.getPrevMediaPageKey(),
                             nextKey = cursor.getNextMediaPageKey(),
                             itemsBefore =
@@ -1459,7 +1465,8 @@ open class MediaProviderClient {
      * [Media] can be of type [Media.Image] or [Media.Video].
      */
     private fun Cursor.getListOfMedia(
-        selectionParams: PhotoPickerSelectionParams? = null
+        selectionParams: PhotoPickerSelectionParams? = null,
+        userId: Int,
     ): List<Media> {
         val result: MutableList<Media> = mutableListOf<Media>()
         val itemsBeforeCount: Int? = getItemsBeforeCount()
@@ -1497,6 +1504,7 @@ open class MediaProviderClient {
                             pickerId = pickerId,
                             index = index,
                             authority = authority,
+                            userId = userId,
                             mediaSource = mediaSource,
                             mediaUri = mediaUri,
                             glideLoadableUri = loadableUri,
@@ -1518,6 +1526,7 @@ open class MediaProviderClient {
                             pickerId = pickerId,
                             index = index,
                             authority = authority,
+                            userId = userId,
                             mediaSource = mediaSource,
                             mediaUri = mediaUri,
                             glideLoadableUri = loadableUri,

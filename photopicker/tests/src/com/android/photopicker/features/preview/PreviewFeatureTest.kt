@@ -214,6 +214,7 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
             mediaId = "image_id",
             pickerId = 123456789L,
             authority = MockContentProviderWrapper.AUTHORITY,
+            userId = 1,
             mediaSource = MediaSource.LOCAL,
             mediaUri =
                 Uri.EMPTY.buildUpon()
@@ -246,6 +247,7 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
             mediaId = "video_id",
             pickerId = 987654321L,
             authority = MockContentProviderWrapper.AUTHORITY,
+            userId = 1,
             mediaSource = MediaSource.LOCAL,
             mediaUri =
                 Uri.EMPTY.buildUpon()

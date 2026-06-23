@@ -83,7 +83,7 @@ sealed class MediaGridItem {
          */
         fun keyFactory(item: MediaGridItem?, index: Int): String {
             return when (item) {
-                is MediaItem -> "${item.media.pickerId}"
+                is MediaItem -> "${item.media.userId}:${item.media.pickerId}"
                 is SeparatorItem -> "${item.label}_$index"
                 is AlbumItem -> "${item.album.pickerId}" // check if this should be id or pickerId
                 is CategoryItem -> "${item.category.pickerId}"

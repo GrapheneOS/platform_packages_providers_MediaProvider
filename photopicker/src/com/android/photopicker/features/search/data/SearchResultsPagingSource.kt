@@ -49,6 +49,7 @@ class SearchResultsPagingSource(
     private val events: Events,
     private val nextPageSize:
         Int, // The number of items per page after the first page or after first initial load
+    private val userId: Int,
 ) : PagingSource<MediaPageKey, Media>() {
     companion object {
         val TAG: String = "PickerSearchPagingSource"
@@ -77,6 +78,7 @@ class SearchResultsPagingSource(
                             availableProviders,
                             configuration,
                             cancellationSignal,
+                            userId = userId,
                         )
 
                     if (searchResults is LoadResult.Page) {
