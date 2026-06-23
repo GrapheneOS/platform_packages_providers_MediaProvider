@@ -101,6 +101,7 @@ class AlbumMediaPagingSourceTest {
                 testPhotopickerConfiguration,
                 events,
                 pageSize,
+                userId = 0,
             )
 
         val pageKey = MediaPageKey()
@@ -124,6 +125,7 @@ class AlbumMediaPagingSourceTest {
                 contentResolver,
                 availableProviders,
                 testPhotopickerConfiguration,
+                userId = 0,
             )
     }
 }

@@ -45,6 +45,7 @@ class MediaSetContentsPagingSource(
     private val nextPageSize:
         Int, // The number of items per page after the first page or after first initial load
     private val cancellationSignal: CancellationSignal?,
+    private val userId: Int,
 ) : PagingSource<MediaPageKey, Media>() {
     companion object {
         val TAG: String = "PickerMediaSetContentPagingSource"
@@ -65,6 +66,7 @@ class MediaSetContentsPagingSource(
                         parentMediaSet,
                         configuration,
                         cancellationSignal,
+                        userId = userId,
                     )
                 } catch (e: Exception) {
                     Log.e(TAG, "Could not fetch page from Media provider", e)

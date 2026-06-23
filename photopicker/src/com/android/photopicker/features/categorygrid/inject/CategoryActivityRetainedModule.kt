@@ -20,6 +20,7 @@ import android.util.Log
 import com.android.photopicker.core.Background
 import com.android.photopicker.core.configuration.ConfigurationManager
 import com.android.photopicker.core.events.Events
+import com.android.photopicker.core.user.UserMonitor
 import com.android.photopicker.data.DataService
 import com.android.photopicker.data.MediaProviderClient
 import com.android.photopicker.data.NotificationService
@@ -60,6 +61,7 @@ class CategoryActivityRetainedModule {
     @ActivityRetainedScoped
     fun provideCategoryDataService(
         dataService: DataService,
+        userMonitor: UserMonitor,
         configurationManager: ConfigurationManager,
         @Background scope: CoroutineScope,
         @Background dispatcher: CoroutineDispatcher,
@@ -79,6 +81,7 @@ class CategoryActivityRetainedModule {
             categoryDataService =
                 CategoryDataServiceImpl(
                     dataService,
+                    userMonitor.userStatus,
                     configurationManager.configuration,
                     scope,
                     dispatcher,

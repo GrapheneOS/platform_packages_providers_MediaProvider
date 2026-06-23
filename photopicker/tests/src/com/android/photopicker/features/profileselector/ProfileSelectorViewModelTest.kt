@@ -113,6 +113,7 @@ class ProfileSelectorViewModelTest {
             mediaId = "id",
             pickerId = 1000L,
             authority = "a",
+            userId = 1,
             mediaSource = MediaSource.LOCAL,
             mediaUri =
                 Uri.EMPTY.buildUpon()

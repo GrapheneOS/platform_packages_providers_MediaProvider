@@ -271,6 +271,7 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
             mediaId = id,
             pickerId = id.toLongOrNull() ?: 1L,
             authority = "com.android.providers.media.photopicker",
+            userId = 1,
             mediaSource = MediaSource.LOCAL,
             mediaUri = Uri.parse(uriString),
             glideLoadableUri = Uri.parse(uriString),

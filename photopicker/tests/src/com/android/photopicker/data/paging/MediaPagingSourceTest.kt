@@ -134,6 +134,7 @@ class MediaPagingSourceTest {
                 isDateScrubberEnabled,
                 events,
                 pageSize,
+                userId = 0,
             )
 
         val pageKey: MediaPageKey = MediaPageKey()
@@ -157,6 +158,7 @@ class MediaPagingSourceTest {
                 testPhotopickerConfiguration,
                 shouldEnableItemsBeforeCount = true,
                 shouldEnableItemsAfterCount = isDateScrubberEnabled,
+                userId = 0,
             )
     }
 
@@ -206,6 +208,7 @@ class MediaPagingSourceTest {
                 pageSize,
                 mediaPageKeyCacheInterval = mediaPageKeyCacheInterval,
                 mediaPageKeyCache = mockMediaPageKeyCache,
+                userId = 0,
             )
 
         val anchorPosition = 175
@@ -267,6 +270,7 @@ class MediaPagingSourceTest {
                 pageSize,
                 mediaPageKeyCacheInterval = mediaPageKeyCacheInterval,
                 mediaPageKeyCache = mockMediaPageKeyCache,
+                userId = 0,
             )
 
         val anchorPosition = 175
@@ -320,6 +324,7 @@ class MediaPagingSourceTest {
                 events,
                 pageSize,
                 mediaPageKeyCacheInterval = mediaPageKeyCacheInterval,
+                userId = 0,
             )
 
         val pagingState = createFakePagingState(anchorPosition = 175, pageSize = pageSize)
@@ -372,6 +377,7 @@ class MediaPagingSourceTest {
                 pageSize,
                 mediaPageKeyCacheInterval = mediaPageKeyCacheInterval,
                 mediaPageKeyCache = mockMediaPageKeyCache,
+                userId = 0,
             )
 
         val anchorPosition = 555

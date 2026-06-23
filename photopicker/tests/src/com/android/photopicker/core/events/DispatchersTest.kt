@@ -122,6 +122,7 @@ class DispatchersTest {
             pickerId = 0L,
             index = 9999,
             authority = "",
+            userId = 1,
             mediaSource = MediaSource.LOCAL,
             mediaUri = Uri.EMPTY,
             glideLoadableUri = Uri.EMPTY,
