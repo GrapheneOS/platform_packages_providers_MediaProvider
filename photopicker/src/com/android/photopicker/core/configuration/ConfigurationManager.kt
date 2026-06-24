@@ -483,7 +483,6 @@ class ConfigurationManager(
             PICKER_LOCATION_METADATA_ENABLED = Flags.enablePhotopickerLocationMetadata(),
             PICKER_THUMBNAIL_PRELOAD_ENABLED = Flags.enablePhotopickerThumbnailPreload(),
             MODERN_CLOUD_SETTINGS_ENABLED = Flags.enableModernPhotopickerCloudSettingsPage(),
-            PICKER_DELETE_HISTORY_SUGGESTION = Flags.enablePhotopickerDeleteHistorySuggestion(),
             PICKER_OFFLINE_BANNERS_ENABLED = Flags.enablePhotopickerOfflineBanners(),
             PICKER_BANNER_REDESIGN_ENABLED = Flags.enablePhotopickerBannerRedesign(),
             CMP_IMPROVEMENTS_ENABLED = Flags.enableCmpImprovements(),

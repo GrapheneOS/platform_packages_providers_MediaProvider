@@ -1223,7 +1223,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_DELETE_HISTORY_SUGGESTION)
     fun testHistorySuggestion_whenLongClicked_opensTooltip() =
         testScope.runTest {
             val resources = getTestableContext().getResources()
@@ -1267,7 +1266,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_DELETE_HISTORY_SUGGESTION)
     fun testNonHistorySuggestion_whenLongClicked_notOpensTooltip() =
         testScope.runTest {
             val resources = getTestableContext().getResources()
@@ -1294,39 +1292,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
                     hasText(
                         resources.getString(R.string.photopicker_history_suggestion_delete_text)
                     )
-                )
-                .assertIsNotDisplayed()
-        }
-
-    @Test
-    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_DELETE_HISTORY_SUGGESTION)
-    fun testHistorySuggestion_whenLongClicked_flagOff_NoTooltip() =
-        testScope.runTest {
-            val resources = getTestableContext().getResources()
-            composeTestRule.setContent {
-                callPhotopickerMain(
-                    featureManager = featureManager,
-                    selection = selection,
-                    events = events,
-                )
-            }
-
-            // Perform click action on the Search bar
-            composeTestRule
-                .onNode(hasText(resources.getString(R.string.photopicker_search_placeholder_text)))
-                .assertIsDisplayed()
-                .performClick()
-            composeTestRule.waitForIdle()
-
-            composeTestRule.onNode(hasText("paris")).performTouchInput { longClick() }
-            composeTestRule.waitForIdle()
-
-            composeTestRule
-                .onNode(
-                    hasContentDescription(
-                        resources.getString(R.string.photopicker_history_suggestion_delete_text)
-                    ),
-                    useUnmergedTree = true,
                 )
                 .assertIsNotDisplayed()
         }
