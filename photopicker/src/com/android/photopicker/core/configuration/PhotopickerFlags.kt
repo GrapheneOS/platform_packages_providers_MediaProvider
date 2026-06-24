@@ -71,6 +71,12 @@ data class PhotopickerFlags(
     val ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP: Boolean =
         Flags.enableCmpImprovementsBannersResetFollowup(),
     val ENABLE_SELECTION_PARAMS_FOLLOW_UPS: Boolean = Flags.enableSelectionParamsFollowUps(),
+    /**
+     * Tracks [Flags.enablePhotopickerHeifImageTranscoding] which enables the Photopicker Media
+     * Preparation framework for HEIF image transcoding.
+     */
+    val ENABLE_PICKER_HEIF_IMAGE_TRANSCODING: Boolean =
+        Flags.enablePhotopickerHeifImageTranscoding(),
 ) {
     /**
      * Implement a custom equals method to correctly check the equality of the Array member
@@ -107,6 +113,8 @@ data class PhotopickerFlags(
             return false
         if (ENABLE_SELECTION_PARAMS_FOLLOW_UPS != other.ENABLE_SELECTION_PARAMS_FOLLOW_UPS)
             return false
+        if (ENABLE_PICKER_HEIF_IMAGE_TRANSCODING != other.ENABLE_PICKER_HEIF_IMAGE_TRANSCODING)
+            return false
         return true
     }
 
@@ -138,5 +146,6 @@ data class PhotopickerFlags(
             EMBEDDED_PICKER_V2_ENABLED,
             ENABLE_CMP_IMPROVEMENTS_BANNERS_RESET_FOLLOWUP,
             ENABLE_SELECTION_PARAMS_FOLLOW_UPS,
+            ENABLE_PICKER_HEIF_IMAGE_TRANSCODING,
         )
 }
