@@ -36,7 +36,7 @@
     <string name="photopicker_selection_min_video_duration_error_with_app_icon" msgid="6974741817118854035">"ଭିଡିଓଗୁଡ଼ିକ <xliff:g id="DURATION">%1$s</xliff:g> ସେକେଣ୍ଡରୁ ଅଧିକ ଅବଧିର ହେବା ଆବଶ୍ୟକ"</string>
     <string name="photopicker_selection_max_media_item_resolution_error_with_app_icon" msgid="654206008515883532">"ଫଟୋ ଏବଂ ଭିଡିଓଗୁଡ଼ିକର ରିଜୋଲ୍ୟୁସନ କମ ହେବା ଆବଶ୍ୟକ"</string>
     <string name="photopicker_selection_min_media_item_resolution_error_with_app_icon" msgid="8332592371076558833">"ଫଟୋ ଏବଂ ଭିଡିଓଗୁଡ଼ିକର ରିଜୋଲ୍ୟୁସନ ଅଧିକ ହେବା ଆବଶ୍ୟକ"</string>
-    <string name="photopicker_selection_unsupported_mime_type_error_with_app_icon" msgid="1617721430133196713">"ଫାଇଲ ପ୍ରକାର ସପୋର୍ଟ କରୁନାହିଁ"</string>
+    <string name="photopicker_selection_unsupported_mime_type_error_with_app_icon" msgid="1617721430133196713">"ଫାଇଲର ପ୍ରକାର ସପୋର୍ଟ କରୁନାହିଁ"</string>
     <string name="photopicker_selection_max_selection_batch_size_error_kb_with_app_icon" msgid="1626450193994174593">"ମୋଟ ଫାଇଲ ସାଇଜ <xliff:g id="SIZE">%1$s</xliff:g> KBରୁ କମ ହେବା ଆବଶ୍ୟକ"</string>
     <string name="photopicker_selection_max_selection_batch_size_error_mb_with_app_icon" msgid="8394859192599862766">"ମୋଟ ଫାଇଲ ସାଇଜ <xliff:g id="SIZE">%1$s</xliff:g> MBରୁ କମ ହେବା ଆବଶ୍ୟକ"</string>
     <string name="photopicker_selection_max_selection_batch_size_error_gb_with_app_icon" msgid="8559634322532069609">"ମୋଟ ଫାଇଲ ସାଇଜ <xliff:g id="SIZE">%1$s</xliff:g> GBରୁ କମ ହେବା ଆବଶ୍ୟକ"</string>

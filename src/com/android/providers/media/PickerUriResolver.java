@@ -988,12 +988,7 @@ public class PickerUriResolver {
         newOpts.putBoolean(CloudMediaProviderContract.EXTRA_MEDIASTORE_THUMB, true);
 
         final Uri unwrappedUri = unwrapProviderUri(uri, false);
-        final long  callingIdentity = Binder.clearCallingIdentity();
-        try {
-            return resolver.openTypedAssetFile(unwrappedUri, mimeTypeFilter, newOpts, signal);
-        } finally {
-            Binder.restoreCallingIdentity(callingIdentity);
-        }
+        return resolver.openTypedAssetFile(unwrappedUri, mimeTypeFilter, newOpts, signal);
     }
 
     @VisibleForTesting

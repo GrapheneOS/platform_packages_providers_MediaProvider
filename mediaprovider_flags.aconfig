@@ -450,14 +450,6 @@ flag {
 }
 
 flag {
-    name: "enable_photopicker_delete_history_suggestion"
-    is_exported: false
-    namespace: "mediaprovider"
-    description: "This flag enables option to delete photopicker search history suggestions"
-    bug: "412985514"
-}
-
-flag {
     name: "enable_photopicker_offline_banners"
     is_exported: false
     namespace: "mediaprovider"

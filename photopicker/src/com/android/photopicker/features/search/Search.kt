@@ -1043,13 +1043,9 @@ private fun SuggestionCard(
     isZeroSearchState: Boolean = false,
     onDeleteSuggestion: (SearchSuggestion) -> Unit,
 ) {
-    val config = LocalPhotopickerConfiguration.current
     val cardShape =
         getCardShape(index, size, suggestion.type, faceTypeCount, otherTypeCount, isZeroSearchState)
-    if (
-        config.flags.PICKER_DELETE_HISTORY_SUGGESTION &&
-            suggestion.type == SearchSuggestionType.HISTORY
-    ) {
+    if (suggestion.type == SearchSuggestionType.HISTORY) {
         DeletableSuggestionCard(
             suggestion = suggestion,
             shape = cardShape,
@@ -1078,11 +1074,6 @@ fun DeletableSuggestionCard(
     onSuggestionClick: (SearchSuggestion) -> Unit,
     onDeleteSuggestion: (SearchSuggestion) -> Unit,
 ) {
-
-    val config = LocalPhotopickerConfiguration.current
-    if (!config.flags.PICKER_DELETE_HISTORY_SUGGESTION) {
-        return
-    }
     val tooltipState = rememberTooltipState(isPersistent = true)
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current

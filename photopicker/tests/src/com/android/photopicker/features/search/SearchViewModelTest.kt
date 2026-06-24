@@ -636,7 +636,6 @@ class SearchViewModelTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_DELETE_HISTORY_SUGGESTION)
     fun removeSearchHistory_flagEnabled_clearsCacheAndRefetches() = runTest {
         provideSelectionEvents(this.backgroundScope)
         val configurationManager =
@@ -696,69 +695,6 @@ class SearchViewModelTest {
         assertWithMessage("Unexpected: cache suggestions list size is not correct after delete")
             .that(cachedSuggestions2?.size)
             .isEqualTo(3)
-    }
-
-    @Test
-    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_DELETE_HISTORY_SUGGESTION)
-    fun removeSearchHistory_flagDisabled_doesNotDelete() = runTest {
-        provideSelectionEvents(this.backgroundScope)
-        val configurationManager =
-            ConfigurationManager(
-                runtimeEnv = PhotopickerRuntimeEnv.ACTIVITY,
-                scope = this.backgroundScope,
-                dispatcher = StandardTestDispatcher(this.testScheduler),
-                deviceConfigProxy,
-                generatePickerSessionId(),
-            )
-        val testSearchDataService = TestSearchDataServiceImpl()
-        val viewModel =
-            SearchViewModel(
-                this.backgroundScope,
-                StandardTestDispatcher(this.testScheduler),
-                testSearchDataService,
-                TestDataServiceImpl(),
-                selection,
-                events,
-                configurationManager,
-                getBannerManager(this.backgroundScope, this.testScheduler, configurationManager),
-            )
-
-        assertWithMessage("Cache is empty before fetching suggestions")
-            .that(viewModel.getCachedSuggestions().getSuggestions(""))
-            .isNull()
-
-        viewModel.fetchSuggestions("")
-        advanceTimeBy(1000)
-        // Populate the cache first
-        assertWithMessage("Unexpected: total suggestions list size not correct")
-            .that(viewModel.searchSuggestions.value.totalSuggestions)
-            .isEqualTo(4)
-        val cachedSuggestions = viewModel.getCachedSuggestions().getSuggestions("")
-        assertWithMessage("Cache should not be empty before removal")
-            .that(cachedSuggestions)
-            .isNotNull()
-        assertWithMessage("Unexpected: cache suggestions list size is not correct before delete")
-            .that(cachedSuggestions?.size)
-            .isEqualTo(4)
-
-        val suggestionToRemove =
-            SearchSuggestion(null, "authority", "paris", SearchSuggestionType.HISTORY, null)
-        viewModel.removeSearchHistory(suggestionToRemove)
-        // Verify cache is cleared and refetched
-        advanceTimeBy(300)
-        advanceTimeBy(300)
-        advanceTimeBy(300)
-
-        assertWithMessage("Unexpected: total suggestions list size not correct")
-            .that(viewModel.searchSuggestions.value.totalSuggestions)
-            .isEqualTo(4)
-        val cachedSuggestions2 = viewModel.getCachedSuggestions().getSuggestions("")
-        assertWithMessage("Cache should not be empty after delete")
-            .that(cachedSuggestions2)
-            .isNotNull()
-        assertWithMessage("Unexpected: cache suggestions list size is not correct")
-            .that(cachedSuggestions2?.size)
-            .isEqualTo(4)
     }
 
     private fun provideSelectionEvents(scope: CoroutineScope) {
