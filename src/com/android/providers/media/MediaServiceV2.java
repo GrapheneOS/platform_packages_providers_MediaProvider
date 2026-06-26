@@ -100,6 +100,10 @@ public class MediaServiceV2 extends Worker {
         }
 
         WorkManager workManager = WorkManagerInitializer.getWorkManager(context);
+        if (workManager == null) {
+            Log.e(TAG, "WorkManager is null, user might be locked. Cannot enqueue work.");
+            return Optional.empty();
+        }
 
         // All scan volume work and media mounted (which internally calls scan volume) work are
         // enqueued on one thread and all other broadcasts are enqueued on other thread.
@@ -352,6 +356,10 @@ public class MediaServiceV2 extends Worker {
      */
     public static void performCleanUp(Context context) {
         WorkManager workManager = WorkManagerInitializer.getWorkManager(context);
+        if (workManager == null) {
+            Log.e(TAG, "WorkManager is null, work pruning skipped.");
+            return;
+        }
         workManager.pruneWork();
         Log.v(TAG, "WorkManager database pruned. Old and finished work removed.");
     }
