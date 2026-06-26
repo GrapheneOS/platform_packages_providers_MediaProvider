@@ -52,6 +52,7 @@ import androidx.work.Worker;
 
 import com.android.modules.utils.BackgroundThread;
 import com.android.providers.media.ConfigStore;
+import com.android.providers.media.WorkManagerInitializer;
 import com.android.providers.media.flags.Flags;
 import com.android.providers.media.photopicker.data.PickerSyncRequestExtras;
 import com.android.providers.media.photopicker.v2.model.MediaInMediaSetSyncRequestParams;
@@ -189,12 +190,20 @@ public class PickerSyncManager {
         EXTRA_MIME_TYPES = "mime_types";
     }
 
-    private final WorkManager mWorkManager;
+    @Nullable private final WorkManager mWorkManager;
     private final Context mContext;
 
-    public PickerSyncManager(@NonNull WorkManager workManager, @NonNull Context context) {
-        mWorkManager = requireNonNull(workManager);
+    public PickerSyncManager(@Nullable WorkManager workManager, @NonNull Context context) {
+        mWorkManager = workManager;
         mContext = requireNonNull(context);
+    }
+
+    @Nullable
+    private WorkManager getWorkManager() {
+        if (mWorkManager != null) {
+            return mWorkManager;
+        }
+        return WorkManagerInitializer.getWorkManager(mContext);
     }
 
     /**
@@ -242,9 +251,14 @@ public class PickerSyncManager {
      * the cloud photopicker experiment is currently enabled.
      */
     private void setUpPeriodicWork(@NonNull ConfigStore configStore) {
+        requireNonNull(configStore);
+        WorkManager workManager = getWorkManager();
+        if (workManager == null) {
+            Log.e(TAG, "WorkManager is null, "
+                    + "cannot proceed with scheduling or cancelling periodic work.");
+            return;
+        }
         try {
-            requireNonNull(configStore);
-
             if (configStore.isCloudMediaInPhotoPickerEnabled()) {
                 PickerSyncNotificationHelper.createNotificationChannel(mContext);
 
@@ -252,14 +266,14 @@ public class PickerSyncManager {
                 schedulePeriodicAlbumReset();
             } else {
                 // Disable any scheduled ongoing work if the feature is disabled.
-                mWorkManager.cancelUniqueWork(PERIODIC_SYNC_WORK_NAME);
-                mWorkManager.cancelUniqueWork(PERIODIC_ALBUM_RESET_WORK_NAME);
+                workManager.cancelUniqueWork(PERIODIC_SYNC_WORK_NAME);
+                workManager.cancelUniqueWork(PERIODIC_ALBUM_RESET_WORK_NAME);
             }
 
             if (Flags.enablePhotopickerSearch()) {
                 schedulePeriodicSearchSuggestionsReset();
             } else {
-                mWorkManager.cancelUniqueWork(PERIODIC_SEARCH_SUGGESTIONS_RESET_WORK_NAME);
+                workManager.cancelUniqueWork(PERIODIC_SEARCH_SUGGESTIONS_RESET_WORK_NAME);
             }
         } catch (RuntimeException e) {
             Log.e(TAG, "Could not schedule periodic work", e);
@@ -276,13 +290,18 @@ public class PickerSyncManager {
      * <p>{@see b/314863434 for additional context.}
      */
     private void setUpEndlessWork() {
+        WorkManager workManager = getWorkManager();
+        if (workManager == null) {
+            Log.e(TAG, "WorkManager is null, skipping setUpEndlessWork");
+            return;
+        }
 
         OneTimeWorkRequest request =
                 new OneTimeWorkRequest.Builder(EndlessWorker.class)
                         .setInitialDelay(365, TimeUnit.DAYS)
                         .build();
 
-        mWorkManager.enqueueUniqueWork(
+        workManager.enqueueUniqueWork(
                 ENDLESS_WORK_NAME, ExistingWorkPolicy.KEEP, request);
         Log.d(TAG, "EndlessWorker has been enqueued");
     }
@@ -297,7 +316,12 @@ public class PickerSyncManager {
         try {
             // Note that the first execution of periodic work happens immediately or as soon as the
             // given Constraints are met.
-            final Operation enqueueOperation = mWorkManager
+            WorkManager workManager = getWorkManager();
+            if (workManager == null) {
+                Log.e(TAG, "WorkManager is null, cannot enqueue periodic syncs");
+                return;
+            }
+            final Operation enqueueOperation = workManager
                     .enqueueUniquePeriodicWork(
                             PERIODIC_SYNC_WORK_NAME,
                             ExistingPeriodicWorkPolicy.KEEP,
@@ -328,8 +352,13 @@ public class PickerSyncManager {
         try {
             // Note that the first execution of periodic work happens immediately or as soon
             // as the given Constraints are met.
+            WorkManager workManager = getWorkManager();
+            if (workManager == null) {
+                Log.e(TAG, "WorkManager is null, cannot enqueue periodic album reset");
+                return;
+            }
             Operation enqueueOperation =
-                    mWorkManager.enqueueUniquePeriodicWork(
+                    workManager.enqueueUniquePeriodicWork(
                             PERIODIC_ALBUM_RESET_WORK_NAME,
                             ExistingPeriodicWorkPolicy.KEEP,
                             periodicAlbumResetRequest);
@@ -349,6 +378,11 @@ public class PickerSyncManager {
      * @param localOnly - whether the proactive sync should only sync with the local provider.
      */
     public void syncMediaProactively(Boolean localOnly) {
+        WorkManager workManager = getWorkManager();
+        if (workManager == null) {
+            Log.e(TAG, "WorkManager is null, cannot enqueue proactive sync");
+            return;
+        }
 
         final int syncSource = localOnly ? SYNC_LOCAL_ONLY : SYNC_LOCAL_AND_CLOUD;
         final String workName =
@@ -359,7 +393,7 @@ public class PickerSyncManager {
 
         // Don't wait for the sync operation to enqueue so that Picker sync enqueue
         // requests in order to avoid adding latency to critical MP code paths.
-        mWorkManager.enqueueUniqueWork(workName, ExistingWorkPolicy.KEEP, syncRequest);
+        workManager.enqueueUniqueWork(workName, ExistingWorkPolicy.KEEP, syncRequest);
     }
 
     /**
@@ -413,7 +447,14 @@ public class PickerSyncManager {
 
         // Enqueue grants sync request
         try {
-            final Operation enqueueOperation = mWorkManager
+            WorkManager workManager = getWorkManager();
+            if (workManager == null) {
+                Log.e(TAG, "WorkManager is null, cannot enqueue picker grants sync request");
+                markSyncAsComplete(PickerSyncManager.SYNC_MEDIA_GRANTS,
+                        syncRequestForGrants.getId());
+                return;
+            }
+            final Operation enqueueOperation = workManager
                     .enqueueUniqueWork(workName, ExistingWorkPolicy.APPEND_OR_REPLACE,
                             syncRequestForGrants);
 
@@ -440,7 +481,13 @@ public class PickerSyncManager {
 
         // Enqueue local or cloud sync request
         try {
-            final Operation enqueueOperation = mWorkManager
+            WorkManager workManager = getWorkManager();
+            if (workManager == null) {
+                Log.e(TAG, "WorkManager is null, cannot enqueue expedited picker sync request");
+                markSyncAsComplete(syncSource, syncRequest.getId());
+                return;
+            }
+            final Operation enqueueOperation = workManager
                     .enqueueUniqueWork(workName, ExistingWorkPolicy.APPEND_OR_REPLACE, syncRequest);
 
             // Check that the request has been successfully enqueued.
@@ -492,8 +539,15 @@ public class PickerSyncManager {
 
         // Enqueue local or cloud sync requests
         try {
+            WorkManager workManager = getWorkManager();
+            if (workManager == null) {
+                Log.e(TAG, "WorkManager is null, cannot enqueue expedited picker sync request");
+                markAlbumMediaSyncAsComplete(syncSource, resetRequest.getId());
+                markAlbumMediaSyncAsComplete(syncSource, syncRequest.getId());
+                return;
+            }
             final Operation enqueueOperation =
-                    mWorkManager
+                    workManager
                             .beginUniqueWork(
                                     IMMEDIATE_ALBUM_SYNC_WORK_NAME,
                                     ExistingWorkPolicy.APPEND_OR_REPLACE,
@@ -562,7 +616,14 @@ public class PickerSyncManager {
 
             // Enqueue local or cloud sync request
             try {
-                final Operation enqueueOperation = mWorkManager.enqueueUniqueWork(
+                WorkManager workManager = getWorkManager();
+                if (workManager == null) {
+                    Log.e(TAG, "WorkManager is null, "
+                            + "cannot enqueue expedited search results sync request");
+                    markSearchResultsSyncAsComplete(syncSource, syncRequest.getId());
+                    return;
+                }
+                final Operation enqueueOperation = workManager.enqueueUniqueWork(
                         workName,
                         ExistingWorkPolicy.REPLACE,
                         syncRequest);
@@ -584,6 +645,12 @@ public class PickerSyncManager {
      * @param cloudAuthority Cloud authority might be null if there was an error in getting it.
      */
     public void resetCloudSearchCache(@Nullable String cloudAuthority) {
+        WorkManager workManager = getWorkManager();
+        if (workManager == null) {
+            Log.e(TAG, "WorkManager is null, cannot enqueue search results cloud reset request");
+            return;
+        }
+
         final Map<String, Object> inputMap = new HashMap<>();
         inputMap.put(SYNC_WORKER_INPUT_SYNC_SOURCE, SYNC_CLOUD_ONLY);
         inputMap.put(SYNC_WORKER_INPUT_RESET_TYPE, SEARCH_PARTIAL_CACHE_RESET);
@@ -602,7 +669,7 @@ public class PickerSyncManager {
             // Enqueue cloud search reset request with the ExistingWorkPolicy as REPLACE so
             // that any currently running synced will be cancelled. Don't wait to check the
             // results of the enqueue operation because this runs the critical path.
-            mWorkManager.enqueueUniqueWork(
+            workManager.enqueueUniqueWork(
                     IMMEDIATE_CLOUD_SEARCH_SYNC_WORK_NAME,
                     ExistingWorkPolicy.REPLACE,
                     syncRequest);
@@ -615,6 +682,13 @@ public class PickerSyncManager {
      * Schedules work to reset all search results cache after some delay from the search database.
      */
     public void delayedResetSearchCache() {
+        WorkManager workManager = getWorkManager();
+        if (workManager == null) {
+            Log.e(TAG, "WorkManager is null, "
+                    + "cannot enqueue search results full cache reset request");
+            return;
+        }
+
         final Data inputData =
                 new Data(Map.of(
                         SYNC_WORKER_INPUT_RESET_TYPE, SEARCH_RESULTS_FULL_CACHE_RESET,
@@ -626,7 +700,7 @@ public class PickerSyncManager {
         // prevent search requests from clearing when the user is using PhotoPicker search feature.
         try {
             Log.d(TAG, "Scheduling delayed search results full cache reset request.");
-            mWorkManager.enqueueUniqueWork(
+            workManager.enqueueUniqueWork(
                     SEARCH_CACHE_RESET_WORK_NAME,
                     ExistingWorkPolicy.KEEP,
                     syncRequest);
@@ -648,8 +722,14 @@ public class PickerSyncManager {
                 getPeriodicSearchSuggestionsResetRequest(inputData);
 
         try {
+            WorkManager workManager = getWorkManager();
+            if (workManager == null) {
+                Log.e(TAG, "WorkManager is null, "
+                        + "cannot enqueue periodic search suggestions request");
+                return;
+            }
             Operation enqueueOperation =
-                    mWorkManager.enqueueUniquePeriodicWork(
+                    workManager.enqueueUniquePeriodicWork(
                             PERIODIC_SEARCH_SUGGESTIONS_RESET_WORK_NAME,
                             ExistingPeriodicWorkPolicy.KEEP,
                             syncRequest);
@@ -716,7 +796,14 @@ public class PickerSyncManager {
                 : IMMEDIATE_CLOUD_MEDIA_SETS_SYNC_WORK_NAME;
         // Enqueue local or cloud sync request
         try {
-            final Operation enqueueOperation = mWorkManager
+            WorkManager workManager = getWorkManager();
+            if (workManager == null) {
+                Log.e(TAG, "WorkManager is null, cannot enqueue expedited media sets sync request");
+                markMediaSetsSyncAsComplete(syncSource, resetRequest.getId());
+                markMediaSetsSyncAsComplete(syncSource, syncRequest.getId());
+                return;
+            }
+            final Operation enqueueOperation = workManager
                     .beginUniqueWork(
                             workName,
                             ExistingWorkPolicy.APPEND_OR_REPLACE,
@@ -784,7 +871,14 @@ public class PickerSyncManager {
 
             // Enqueue local or cloud sync request
             try {
-                final Operation enqueueOperation = mWorkManager.enqueueUniqueWork(
+                WorkManager workManager = getWorkManager();
+                if (workManager == null) {
+                    Log.e(TAG, "WorkManager is null, "
+                            + "cannot enqueue expedited media in media set sync request");
+                    markMediaInMediaSetSyncAsComplete(syncSource, syncRequest.getId());
+                    return;
+                }
+                final Operation enqueueOperation = workManager.enqueueUniqueWork(
                         workName,
                         ExistingWorkPolicy.REPLACE,
                         syncRequest
@@ -802,7 +896,12 @@ public class PickerSyncManager {
     private boolean isWorkPendingForTag(@NonNull String tag)
             throws InterruptedException, ExecutionException,
             CancellationException, TimeoutException {
-        ListenableFuture<List<WorkInfo>> future = mWorkManager.getWorkInfosByTag(tag);
+        WorkManager workManager = getWorkManager();
+        if (workManager == null) {
+            Log.e(TAG, "WorkManager is null, assuming no work is pending for tag: " + tag);
+            return false;
+        }
+        ListenableFuture<List<WorkInfo>> future = workManager.getWorkInfosByTag(tag);
         List<WorkInfo> workInfos = future.get(10, TimeUnit.SECONDS);
         for (WorkInfo workInfo : workInfos) {
             if (!workInfo.getState().isFinished()) {

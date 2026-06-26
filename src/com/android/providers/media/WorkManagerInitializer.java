@@ -17,6 +17,7 @@
 package com.android.providers.media;
 
 import android.content.Context;
+import android.os.UserManager;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -41,19 +42,39 @@ public class WorkManagerInitializer {
     private static final long KEEP_ALIVE_TIME_SECONDS = 60;
     @Nullable
     private static volatile Executor sWorkManagerExecutor;
+    @Nullable
+    private static volatile WorkManager sWorkManager;
 
     /**
      * Initialize the {@link WorkManager} if it is not initialized already.
      *
-     * @return a {@link WorkManager} object that can be used to run work requests.
+     * @return a {@link WorkManager} object that can be used to run work requests, or {@code null}
+     * if the user is locked.
      */
-    @NonNull
-    public static WorkManager getWorkManager(Context mContext) {
-        if (!WorkManager.isInitialized()) {
-            Log.i(TAG, "Work manager not initialised. Attempting to initialise.");
-            WorkManager.initialize(mContext, getWorkManagerConfiguration());
+    @Nullable
+    public static WorkManager getWorkManager(Context context) {
+        if (sWorkManager != null) {
+            return sWorkManager;
         }
-        return WorkManager.getInstance(mContext);
+
+        UserManager userManager = context.getSystemService(UserManager.class);
+        if (userManager == null || !userManager.isUserUnlocked()) {
+            Log.e(TAG, "User is locked. Cannot retrieve WorkManager.");
+            return null;
+        }
+
+        synchronized (WorkManagerInitializer.class) {
+            // Re-check after acquiring lock to prevent double initialization if another
+            // thread initialized it while we were waiting for the lock.
+            if (sWorkManager == null) {
+                if (!WorkManager.isInitialized()) {
+                    Log.i(TAG, "Work manager not initialised. Attempting to initialise.");
+                    WorkManager.initialize(context, getWorkManagerConfiguration());
+                }
+                sWorkManager = WorkManager.getInstance(context);
+            }
+        }
+        return sWorkManager;
     }
 
     @NonNull

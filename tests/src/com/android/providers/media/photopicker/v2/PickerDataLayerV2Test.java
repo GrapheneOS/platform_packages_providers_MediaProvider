@@ -102,6 +102,7 @@ import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.Process;
 import android.os.UserHandle;
+import android.os.UserManager;
 import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
 import android.platform.test.annotations.RequiresFlagsEnabled;
@@ -193,6 +194,8 @@ public class PickerDataLayerV2Test {
     @Mock
     private Context mMockContext;
     @Mock
+    private UserManager mMockUserManager;
+    @Mock
     private PackageManager mMockPackageManager;
     @Mock
     private SearchState mSearchState;
@@ -274,6 +277,9 @@ public class PickerDataLayerV2Test {
         doReturn(resources).when(mMockContext).getResources();
 
         doReturn(Process.myUserHandle()).when(mMockContext).getUser();
+        doReturn(Context.USER_SERVICE).when(mMockContext).getSystemServiceName(UserManager.class);
+        doReturn(mMockUserManager).when(mMockContext).getSystemService(Context.USER_SERVICE);
+        doReturn(true).when(mMockUserManager).isUserUnlocked();
 
         mTestConfigStore = new TestConfigStore();
 
