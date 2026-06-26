@@ -46,6 +46,7 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.work.WorkManager;
 
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.logging.InstanceId;
@@ -173,10 +174,15 @@ public class PickerDataLayer {
                     syncAllMedia(isLocalOnly);
                 } else {
                     // Wait for local sync to finish indefinitely
-                    SyncCompletionWaiter.waitForSync(
-                            getWorkManager(mContext),
-                            SyncTrackerRegistry.getLocalSyncTracker(),
-                            IMMEDIATE_LOCAL_SYNC_WORK_NAME);
+                    WorkManager workManager = getWorkManager(mContext);
+                    if (workManager != null) {
+                        SyncCompletionWaiter.waitForSync(
+                                workManager,
+                                SyncTrackerRegistry.getLocalSyncTracker(),
+                                IMMEDIATE_LOCAL_SYNC_WORK_NAME);
+                    } else {
+                        Log.e(TAG, "WorkManager is null, skipping waitForSync");
+                    }
                     Log.i(TAG, "Grants sync and Local sync is complete");
 
                     // Wait for on cloud sync with timeout
@@ -207,10 +213,17 @@ public class PickerDataLayer {
                 if (shouldSyncBeforePickerQuery()) {
                     mSyncController.syncAlbumMedia(albumId, isLocal(albumAuthority));
                 } else {
-                    SyncCompletionWaiter.waitForSync(
-                            getWorkManager(mContext),
-                            SyncTrackerRegistry.getAlbumFullSyncTracker(isLocal(albumAuthority)),
-                            IMMEDIATE_ALBUM_SYNC_WORK_NAME);
+                    WorkManager workManager = getWorkManager(mContext);
+                    if (workManager != null) {
+                        SyncCompletionWaiter.waitForSync(
+                                workManager,
+                                SyncTrackerRegistry.getAlbumFullSyncTracker(
+                                        isLocal(albumAuthority)
+                                ),
+                                IMMEDIATE_ALBUM_SYNC_WORK_NAME);
+                    } else {
+                        Log.e(TAG, "WorkManager is null, skipping waitForSync");
+                    }
                     Log.i(TAG, "Album sync is complete");
                 }
 
