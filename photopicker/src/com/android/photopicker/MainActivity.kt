@@ -73,6 +73,7 @@ import com.android.photopicker.core.theme.PhotopickerTheme
 import com.android.photopicker.core.user.UserMonitor
 import com.android.photopicker.data.DataService
 import com.android.photopicker.data.model.Media
+import com.android.photopicker.extensions.canHandleGetContentIntentMimeTypes
 import com.android.photopicker.features.locationmetadata.LocationAwarePickerUriUtils
 import com.android.photopicker.features.locationmetadata.LocationConsentDialogOverlay
 import com.android.photopicker.features.locationmetadata.LocationMetadataFeature
@@ -131,7 +132,7 @@ class MainActivity : Hilt_MainActivity() {
      * Keeps track of the result set for the calling activity that launched the photopicker for
      * logging purposes
      */
-    private var activityResultSet = RESULT_CANCELED
+    private var activityResultSet = 0
 
     /**
      * Keeps track of whether or not the picker was closed by using the standard android back
@@ -187,6 +188,16 @@ class MainActivity : Hilt_MainActivity() {
     @OptIn(ExperimentalFoundationApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // [ACTION_GET_CONTENT]: Check to see if Photopicker should handle this session, or if the
+        // user should instead be referred to [com.android.documentsui]. This is necessary because
+        // Photopicker has a higher priority for "image/*" and "video/*" mimetypes that DocumentsUi.
+        // An unfortunate side effect is that a mimetype of "*/*" also matches Photopicker's
+        // intent-filter, and in that case, the user is not in a pure media selection mode, so refer
+        // the user to DocumentsUi to handle all file types.
+        if (shouldRerouteGetContentRequest()) {
+            referToDocumentsUi(userRequested = false)
+        }
 
         // TODO b/467618852 Check if the fleeting scrim can be fixed in a better way
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.Transparent.toArgb()))
@@ -348,7 +359,7 @@ class MainActivity : Hilt_MainActivity() {
             events.get().flow.flowWithLifecycle(lifecycle, Lifecycle.State.STARTED).collect { event
                 ->
                 when (event) {
-                    is Event.BrowseToDocumentsUi -> referToDocumentsUi()
+                    is Event.BrowseToDocumentsUi -> referToDocumentsUi(userRequested = true)
                     is Event.MediaSelectionConfirmed -> launch { onMediaSelectionConfirmed() }
                     else -> {}
                 }
@@ -378,8 +389,8 @@ class MainActivity : Hilt_MainActivity() {
     private fun reportSessionInfo(wasReferred: Boolean = false) {
         val pickerStatus =
             when {
-                wasReferred -> Telemetry.PickerStatus.OPENED
                 activityResultSet == RESULT_CANCELED -> Telemetry.PickerStatus.CANCELED
+                wasReferred -> Telemetry.PickerStatus.OPENED
                 else -> Telemetry.PickerStatus.CONFIRMED
             }
 
@@ -710,7 +721,7 @@ class MainActivity : Hilt_MainActivity() {
      * Note: Complete any pending logging or work before calling this method as this will end the
      * process immediately.
      */
-    private fun referToDocumentsUi() {
+    private fun referToDocumentsUi(userRequested: Boolean) {
         // The incoming intent is not changed in any way when redirecting to DocumentsUi.
         // The calling app launched [ACTION_GET_CONTENT] probably without knowing it would first
         // come to Photopicker, so if Photopicker isn't going to handle the intent, just pass it
@@ -719,15 +730,52 @@ class MainActivity : Hilt_MainActivity() {
         intent?.apply {
             addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT)
             addFlags(Intent.FLAG_ACTIVITY_PREVIOUS_IS_TOP)
-            setComponent(getDocumentsUiComponentName())
+            setComponent(getDocumentssUiComponentName())
         }
         startActivityAsUser(intent, processOwnerUserHandle)
 
-        reportSessionInfo(wasReferred = true)
+        // Only report session metrics if the referral was user initiated, for automatic referrals
+        // in the event where the mimetype doesn't match, don't log any metrics as this isn't a real
+        // photopicker session.
+        if (userRequested) {
+            reportSessionInfo(wasReferred = true)
+        }
 
         // Rather than calling this activity's finish method, just call the super class finish to
         // wrap up the activity.
         super.finish()
+    }
+
+    /**
+     * Determines if this session should end and the user should be redirected to
+     * [com.android.documentsUi]. The evaluates the incoming [Intent] to see if Photopicker is
+     * running in [ACTION_GET_CONTENT], and if the mimetypes requested can be correctly handled by
+     * Photopicker. If the activity is not running in [ACTION_GET_CONTENT] this will always return
+     * false.
+     *
+     * A notable exception would be if Photopicker was started by DocumentsUi rather than the
+     * original app, in which case this method will return [false].
+     *
+     * @return true if the activity is running [ACTION_GET_CONTENT] and Photopicker shouldn't handle
+     *   the session.
+     */
+    private fun shouldRerouteGetContentRequest(): Boolean {
+        val intent = getIntent()
+
+        return when {
+            Intent.ACTION_GET_CONTENT != intent.getAction() -> false
+
+            // GET_CONTENT for all (media and non-media) files opens DocumentsUi, but it still shows
+            // "Photo Picker app option. When the user clicks on "Photo Picker", the same intent
+            // which includes filters to show non-media files as well is forwarded to PhotoPicker.
+            // Make sure Photo Picker is opened when the intent is explicitly forwarded by
+            // documentsUi
+            isIntentReferredByDocumentsUi(getReferrer()) -> false
+
+            // Ensure Photopicker can handle the specified MIME types.
+            intent.canHandleGetContentIntentMimeTypes() -> false
+            else -> true
+        }
     }
 
     /**
@@ -738,7 +786,7 @@ class MainActivity : Hilt_MainActivity() {
      *
      * @return the [ComponentName] for DocumentsUi's picker activity.
      */
-    private fun getDocumentsUiComponentName(): ComponentName? {
+    private fun getDocumentssUiComponentName(): ComponentName? {
 
         val intent =
             Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -748,5 +796,14 @@ class MainActivity : Hilt_MainActivity() {
 
         val componentName = intent.resolveActivity(getPackageManager())
         return componentName
+    }
+
+    /**
+     * Determines if the referrer uri came from [com.android.documentsui]
+     *
+     * @return true if the referrer [Uri] is from DocumentsUi.
+     */
+    private fun isIntentReferredByDocumentsUi(referrer: Uri?): Boolean {
+        return referrer?.getHost() == getDocumentssUiComponentName()?.getPackageName()
     }
 }
