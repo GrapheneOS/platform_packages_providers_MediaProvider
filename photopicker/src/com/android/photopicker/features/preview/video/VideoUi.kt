@@ -752,7 +752,11 @@ private fun produceAspectRatio(
                 size?.let {
                     // AspectRatio = Width divided by height as a float
                     Log.d(PreviewFeature.TAG, "Media Size change received: ${size.x} x ${size.y}")
-                    value = size.x.toFloat() / size.y.toFloat()
+                    // Ignore intermediate (0, 0) events emitted by ExoPlayer when resetting or
+                    // preparing player sessions during page transitions.
+                    if (size.x > 0 && size.y > 0) {
+                        value = size.x.toFloat() / size.y.toFloat()
+                    }
                 }
             }
     }
