@@ -1183,6 +1183,63 @@ public class ProcessingHelper implements AutoCloseable {
             return;
         }
 
+        processMediaEmbeddingsInternal(mediaProcessingRequests, limit, /* isRetry */ false,
+                lastProcessedGenModifiedForEmbeddings);
+    }
+
+    /**
+     * Executes the {@link #retryMediaEmbeddings()} method within and measures its execution
+     * time using system trace markers.
+     */
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
+    public void runRetryMediaEmbeddings() {
+        Trace.beginSection("MediaProcessing.runRetryMediaEmbeddings");
+        try {
+            maybeInitializeSafetyAnchors();
+            if (!sSafetyAnchorsInitialised) {
+                Log.d(TAG, "Safety anchors are not initialised. Skip processing media embeddings");
+                return;
+            }
+
+            retryMediaEmbeddings();
+        } catch (Exception e) {
+            Log.e(TAG, "Media embedding recovery cancelled", e);
+        } finally {
+            Trace.endSection();
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
+    private void retryMediaEmbeddings() throws Exception {
+        mCancellationSignal.throwIfCanceled();
+
+        int limit = getProcessingLimitForMediaLabels() * RETRY_BATCH_MULTIPLIER;
+        String[] requestedMediaTypes = getMediaTypeWithEmbeddingsRequested();
+
+        if (requestedMediaTypes.length == 0) {
+            Log.v(TAG, "No media types require media label processing for embeddings retry");
+            return;
+        }
+
+        final List<MediaProcessingRequest> mediaProcessingRequests =
+                getRequestsToRetryEmbeddings(requestedMediaTypes, limit);
+
+        mCancellationSignal.throwIfCanceled();
+
+        if (mediaProcessingRequests.isEmpty()) {
+            Log.d(TAG, "No media embeddings retry processing requests found");
+            return;
+        }
+
+        processMediaEmbeddingsInternal(mediaProcessingRequests, limit, /* isRetry */ true,
+                /* lastProcessedGenModified */ -1L);
+    }
+
+
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
+    private void processMediaEmbeddingsInternal(
+            List<MediaProcessingRequest> mediaProcessingRequests, int limit, boolean isRetry,
+            long lastProcessedGenModified) throws OperationCanceledException {
         Set<Long> processedIds = new HashSet<>();
         Map<Uri, Integer> failedUriToErrorCodeMap = new ConcurrentHashMap<>();
 
@@ -1196,7 +1253,7 @@ public class ProcessingHelper implements AutoCloseable {
             mCancellationSignal.throwIfCanceled();
 
             mExternalDatabase.runWithTransaction((db) -> {
-                long updatedGenModified = lastProcessedGenModifiedForEmbeddings;
+                long updatedGenModified = lastProcessedGenModified;
 
                 Map<Long, Long> fileIdToGenModifiedMap =
                         fetchCurrentGenModifiedForBatch(db, mediaProcessingRequests);
@@ -1265,7 +1322,7 @@ public class ProcessingHelper implements AutoCloseable {
                     throw new RuntimeException("Failed to update AppSearch", e);
                 }
 
-                if (updatedGenModified > lastProcessedGenModifiedForEmbeddings) {
+                if (!isRetry && updatedGenModified > lastProcessedGenModified) {
                     updateRowTrackerInSharedPreferences(LAST_GEN_MODIFIED_WITH_EMBEDDINGS,
                             updatedGenModified);
                 }
@@ -1577,6 +1634,8 @@ public class ProcessingHelper implements AutoCloseable {
         return requests;
     }
 
+
+
     /**
      * Retrieves the list of {@code MediaProcessingRequest} for files that require processing
      * based on the specified processing type column.
@@ -1655,6 +1714,24 @@ public class ProcessingHelper implements AutoCloseable {
         return mExternalDatabase.runWithTransaction(
                 (db) -> getRetryRequestsForProcessingType(db, requestedMediaTypes,
                         MEDIA_LABEL_STATUS, /* extraSelection */ null, String.valueOf(limit)));
+    }
+
+    @NonNull
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private List<MediaProcessingRequest> getRequestsToRetryEmbeddings(
+            String[] requestedMediaTypes, int limit) {
+        return mExternalDatabase.runWithTransaction(
+                (db) -> {
+                    String extraSelection = null;
+                    if (mMediaProcessingServicePackage.isEmpty()) {
+                        // Pick media files for which image description is generated before
+                        // embedding generation when using default media label resolver.
+                        extraSelection = MEDIA_LABEL_STATUS + "=" + STATUS_COMPLETED;
+                    }
+
+                    return getRetryRequestsForProcessingType(db, requestedMediaTypes,
+                            MEDIA_EMBEDDING_STATUS, extraSelection, String.valueOf(limit));
+                });
     }
 
     @NonNull

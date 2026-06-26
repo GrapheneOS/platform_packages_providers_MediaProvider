@@ -60,6 +60,8 @@ public class TestDefaultMediaLabelResolver extends DefaultMediaLabelResolver {
 
     private final Map<Uri, List<String>> mMockedDescriptions = new ConcurrentHashMap<>();
     private final Map<Uri, Integer> mMockedFailures = new ConcurrentHashMap<>();
+    private final Map<Uri, List<EmbeddingVector>> mMockedEmbeddings = new ConcurrentHashMap<>();
+    private final Map<Uri, Integer> mMockedEmbeddingFailures = new ConcurrentHashMap<>();
 
     TestDefaultMediaLabelResolver(@NonNull Context context, @NonNull ODIMWrapper mockWrapper) {
         super(context, sDirectExecutor, mockWrapper, new CancellationSignal());
@@ -93,6 +95,22 @@ public class TestDefaultMediaLabelResolver extends DefaultMediaLabelResolver {
             }
             return result;
         }).when(mODIMWrapper).generateImageDescriptionForMedia(any(), any(), any());
+
+        // Single robust handler for embeddings and failures
+        doAnswer(invocation -> {
+            Map<Uri, List<String>> uriToDescriptionMap = invocation.getArgument(0);
+            Map<Uri, Integer> failedUriToErrorCodeMap = invocation.getArgument(1);
+            Map<Uri, List<EmbeddingVector>> result = new HashMap<>();
+
+            for (Uri uri : uriToDescriptionMap.keySet()) {
+                if (mMockedEmbeddingFailures.containsKey(uri)) {
+                    failedUriToErrorCodeMap.put(uri, mMockedEmbeddingFailures.get(uri));
+                } else if (mMockedEmbeddings.containsKey(uri)) {
+                    result.put(uri, mMockedEmbeddings.get(uri));
+                }
+            }
+            return result;
+        }).when(mODIMWrapper).generateEmbeddingsForMedia(any(), any(), any());
     }
 
     /**
@@ -103,19 +121,16 @@ public class TestDefaultMediaLabelResolver extends DefaultMediaLabelResolver {
      */
     public void mockGenerateEmbeddingsForMedia(Uri testUri,
             List<EmbeddingVector> testEmbeddingResponse) {
-        when(mODIMWrapper.generateEmbeddingsForMedia(any(), any(), any())).thenReturn(
-                Map.of(testUri, testEmbeddingResponse));
+        mMockedEmbeddings.put(testUri, testEmbeddingResponse);
+        mMockedEmbeddingFailures.remove(testUri);
     }
 
     /**
      * Mocks the embedding generation failure for a specific media URI with an error code.
      */
     public void mockGenerateEmbeddingsForMediaFailure(Uri testUri, int errorCode) {
-        doAnswer(invocation -> {
-            Map<Uri, Integer> errorCodes = invocation.getArgument(1);
-            errorCodes.put(testUri, errorCode);
-            return Map.of();
-        }).when(mODIMWrapper).generateEmbeddingsForMedia(any(), any(), any());
+        mMockedEmbeddingFailures.put(testUri, errorCode);
+        mMockedEmbeddings.remove(testUri);
     }
 
     /**
