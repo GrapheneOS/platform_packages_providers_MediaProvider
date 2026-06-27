@@ -2064,8 +2064,6 @@ static void do_readdir_common(fuse_req_t req,
     size_t len = std::min<size_t>(size, READDIR_BUF);
     char buf[READDIR_BUF];
     size_t used = 0;
-    std::shared_ptr<DirectoryEntry> de;
-
     struct fuse_entry_param e;
     size_t entry_size = 0;
 
@@ -2107,20 +2105,20 @@ static void do_readdir_common(fuse_req_t req,
     // Check for errors. Any error/exception occurred while obtaining directory
     // entries will be indicated by marking first directory entry name as empty
     // string. In the erroneous case corresponding d_type will hold error number.
-    if (num_directory_entries && h->de[0]->d_name.empty()) {
-        fuse_reply_err(req, h->de[0]->d_type);
+    if (num_directory_entries && h->de[0].d_name.empty()) {
+        fuse_reply_err(req, h->de[0].d_type);
         return;
     }
 
     while (h->next_off < num_directory_entries) {
-        de = h->de[h->next_off];
+        const DirectoryEntry& de = h->de[h->next_off];
         entry_size = 0;
         h->next_off++;
         if (plus) {
             int error_code = 0;
             // Skip validating user and app access as they are already performed on parent node
-            if (do_lookup(req, ino, de->d_name.c_str(), &e, &error_code, FuseOp::readdir, false)) {
-                entry_size = fuse_add_direntry_plus(req, buf + used, len - used, de->d_name.c_str(),
+            if (do_lookup(req, ino, de.d_name.c_str(), &e, &error_code, FuseOp::readdir, false)) {
+                entry_size = fuse_add_direntry_plus(req, buf + used, len - used, de.d_name.c_str(),
                                                     &e, h->next_off);
             } else {
                 // Ignore lookup errors on
@@ -2137,10 +2135,10 @@ static void do_readdir_common(fuse_req_t req,
         } else {
             // This should never happen because we have readdir_plus enabled without adaptive
             // readdir_plus, FUSE_CAP_READDIRPLUS_AUTO
-            LOG(WARNING) << "Handling plain readdir for " << de->d_name << ". Invalid d_ino";
+            LOG(WARNING) << "Handling plain readdir for " << de.d_name << ". Invalid d_ino";
             e.attr.st_ino = FUSE_UNKNOWN_INO;
-            e.attr.st_mode = de->d_type << 12;
-            entry_size = fuse_add_direntry(req, buf + used, len - used, de->d_name.c_str(), &e.attr,
+            e.attr.st_mode = de.d_type << 12;
+            entry_size = fuse_add_direntry(req, buf + used, len - used, de.d_name.c_str(), &e.attr,
                                            h->next_off);
         }
         // If buffer in fuse_add_direntry[_plus] is not large enough then
