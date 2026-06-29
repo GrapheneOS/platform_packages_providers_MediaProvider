@@ -52,14 +52,23 @@ public class ProcessingConstants {
     /** Maximum number of media files allowed for media label processing in one batch. */
     public static final int MAX_BATCH_SIZE_FOR_MEDIA_LABEL_PROCESSING = 50;
 
-    /** Number of media files to process for media labels in one batch. */
-    public static final int DEFAULT_MEDIA_LABEL_PROCESSING_LIMIT = 10;
+    /** Maximum number of media files allowed for image description processing in one batch. */
+    public static final int MAX_BATCH_SIZE_FOR_IMAGE_DESCRIPTION_PROCESSING = 50;
+
+    /** Number of media files to process for image descriptions in one batch. */
+    public static final int DEFAULT_IMAGE_DESCRIPTION_PROCESSING_LIMIT = 10;
+
+    /** Maximum number of media files allowed for media embedding processing in one batch. */
+    public static final int MAX_BATCH_SIZE_FOR_MEDIA_EMBEDDING_PROCESSING = 50;
+
+    /** Number of media files to process for media embeddings in one batch. */
+    public static final int DEFAULT_MEDIA_EMBEDDING_PROCESSING_LIMIT = 20;
 
     /** Maximum number of stale documents to delete from AppSearch in one batch. */
     public static final int DELETE_STALE_ROWS_FROM_APPSEARCH_LIMIT = 500;
 
-    /** Multiplier applied to the location batch size when retrying. */
-    public static final int RETRY_LOCATION_BATCH_MULTIPLIER = 2;
+    /** Multiplier applied to the processing batch size when retrying. */
+    public static final int RETRY_BATCH_MULTIPLIER = 2;
 
     private static final String NSFW_ANCHOR = "Explicit nudity and sexually suggestive content.";
     private static final String VIOLENCE_ANCHOR =
@@ -99,10 +108,15 @@ public class ProcessingConstants {
     public static final long SAFETY_ANCHORS_DATE_TAKEN = -1L;
 
     /**
-     * Cosine similarity threshold for unsafe media items. If a media embeddings matches the safety
-     * anchors with similarity value higher than this value, it will be considered unsafe
-     * TODO(b/492016263) : Fine tune safety threshold value
+     * Cosine similarity threshold for unsafe media items at search time.
+     * TODO(b/515601688) : Fine tune safety threshold value
      */
-    public static final double SAFETY_SIMILARITY_THRESHOLD = 0.5;
+    public static final double SAFETY_SIMILARITY_THRESHOLD_FOR_SEARCH = 0.5;
+
+    /**
+     * Cosine similarity threshold for unsafe media items at processing time.
+     * TODO(b/515601688) : Fine tune safety threshold value
+     */
+    public static final double SAFETY_SIMILARITY_THRESHOLD_FOR_PROCESSING = 0.35;
     public static final int SAFETY_CHECK_TIMEOUT_MILLIS = 500;
 }

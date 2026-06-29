@@ -25,7 +25,10 @@ import static android.provider.mediaprocessingservice.MediaProcessingService.Pro
 import static android.provider.mediaprocessingservice.MediaProcessingService.ProcessingType.DEFAULT_MEDIA_LABELS_PROCESSING;
 import static android.provider.mediaprocessingservice.MediaProcessingService.ProcessingType.DEFAULT_METADATA_PROCESSING;
 
-import static com.android.providers.media.localsearch.ProcessingConstants.DEFAULT_MEDIA_LABEL_PROCESSING_LIMIT;
+import static com.android.providers.media.localsearch.ProcessingConstants.DEFAULT_IMAGE_DESCRIPTION_PROCESSING_LIMIT;
+import static com.android.providers.media.localsearch.ProcessingConstants.DEFAULT_MEDIA_EMBEDDING_PROCESSING_LIMIT;
+import static com.android.providers.media.localsearch.ProcessingConstants.MAX_BATCH_SIZE_FOR_IMAGE_DESCRIPTION_PROCESSING;
+import static com.android.providers.media.localsearch.ProcessingConstants.MAX_BATCH_SIZE_FOR_MEDIA_EMBEDDING_PROCESSING;
 
 import android.content.Context;
 import android.content.res.Resources;
@@ -111,16 +114,48 @@ public class DefaultMediaLabelResolver {
     }
 
     /**
-     * Returns processing limit for default media label processing
+     * Returns processing limit for default image description processing
      */
-    public static int getProcessingLimit(Context context) {
+    public static int getProcessingLimitForImageDescriptions(Context context) {
         try {
-            return context.getResources().getInteger(
-                    R.integer.config_default_media_processing_batch_size);
+            int limitConfig = context.getResources().getInteger(
+                    R.integer.config_default_image_description_processing_batch_size);
+
+            if (limitConfig > MAX_BATCH_SIZE_FOR_IMAGE_DESCRIPTION_PROCESSING) {
+                Log.w(TAG, "Batch size for image description processing is too large. "
+                        + "Expected: <=" + MAX_BATCH_SIZE_FOR_IMAGE_DESCRIPTION_PROCESSING
+                        + " but found: " + limitConfig + ".");
+                return MAX_BATCH_SIZE_FOR_IMAGE_DESCRIPTION_PROCESSING;
+            }
+
+            return limitConfig;
         } catch (Resources.NotFoundException e) {
-            Log.e(TAG, "Default config for media label processing batch size not found. Using"
-                    + " default value " + DEFAULT_MEDIA_LABEL_PROCESSING_LIMIT, e);
-            return DEFAULT_MEDIA_LABEL_PROCESSING_LIMIT;
+            Log.e(TAG, "Default config for image description processing batch size not found. Using"
+                    + " default value " + DEFAULT_IMAGE_DESCRIPTION_PROCESSING_LIMIT, e);
+            return DEFAULT_IMAGE_DESCRIPTION_PROCESSING_LIMIT;
+        }
+    }
+
+    /**
+     * Returns processing limit for default media embedding processing
+     */
+    public static int getProcessingLimitForMediaEmbeddings(Context context) {
+        try {
+            int limitConfig = context.getResources().getInteger(
+                    R.integer.config_default_media_embedding_processing_batch_size);
+
+            if (limitConfig > MAX_BATCH_SIZE_FOR_MEDIA_EMBEDDING_PROCESSING) {
+                Log.w(TAG, "Batch size for media embedding processing is too large. "
+                        + "Expected: <=" + MAX_BATCH_SIZE_FOR_MEDIA_EMBEDDING_PROCESSING
+                        + " but found: " + limitConfig + ".");
+                return MAX_BATCH_SIZE_FOR_MEDIA_EMBEDDING_PROCESSING;
+            }
+
+            return limitConfig;
+        } catch (Resources.NotFoundException e) {
+            Log.e(TAG, "Default config for media embedding processing batch size not found. Using"
+                    + " default value " + DEFAULT_MEDIA_EMBEDDING_PROCESSING_LIMIT, e);
+            return DEFAULT_MEDIA_EMBEDDING_PROCESSING_LIMIT;
         }
     }
 
@@ -140,48 +175,92 @@ public class DefaultMediaLabelResolver {
     public List<MediaProcessingResponse> generateEmbeddingsForMedia(
             @NonNull List<MediaProcessingRequest> requests,
             @NonNull Map<Uri, Integer> failedUriToErrorCodeMap) {
+        try {
+            Map<Uri, List<String>> uriToDescriptionMap =
+                    generateImageDescriptionsForMedia(requests, failedUriToErrorCodeMap);
+
+            return generateEmbeddingsForMedia(uriToDescriptionMap, requests,
+                    failedUriToErrorCodeMap);
+        } catch (IllegalStateException e) {
+            Log.e(TAG, "Unable to generate embeddings for media files. " + e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
+    /**
+     * Generates image descriptions for the provided media requests.
+     *
+     * @param requests                the list of media items to generate descriptions for.
+     * @param failedUriToErrorCodeMap a map populated with error codes for URIs that fail.
+     * @return a map of media URIs to their generated list of text descriptions.
+     * @throws UnsupportedOperationException if the device's SDK version is below
+     *                                       {@link Build.VERSION_CODES#CINNAMON_BUN}
+     */
+    @NonNull
+    public Map<Uri, List<String>> generateImageDescriptionsForMedia(
+            @NonNull List<MediaProcessingRequest> requests,
+            @NonNull Map<Uri, Integer> failedUriToErrorCodeMap) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
             throw new UnsupportedOperationException("SDK version not supported");
         }
 
         if (requests == null || requests.isEmpty()) {
-            Log.d(TAG, "No requests to process.");
+            Log.d(TAG, "No requests to process for image descriptions.");
+            return new HashMap<>();
+        }
+
+        List<Uri> requestedUris = new ArrayList<>();
+        for (MediaProcessingRequest request : requests) {
+            requestedUris.add(request.getUri());
+        }
+
+        return mODIManager.generateImageDescriptionForMedia(requestedUris,
+                failedUriToErrorCodeMap, mCancellationSignal);
+    }
+
+    /**
+     * Generates embeddings for the provided media descriptions.
+     *
+     * @param uriToDescriptionMap a map of media URIs to their corresponding text descriptions.
+     * @param requests the original list of media requests (used to get generation numbers).
+     * @param failedUriToErrorCodeMap a map populated with error codes for URIs that fail.
+     * @return a list of {@link MediaProcessingResponse} objects containing the results.
+     * @throws UnsupportedOperationException if the device's SDK version is below
+     *                                       {@link Build.VERSION_CODES#CINNAMON_BUN}
+     */
+    @NonNull
+    public List<MediaProcessingResponse> generateEmbeddingsForMedia(
+            @NonNull Map<Uri, List<String>> uriToDescriptionMap,
+            @NonNull List<MediaProcessingRequest> requests,
+            @NonNull Map<Uri, Integer> failedUriToErrorCodeMap) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) {
+            throw new UnsupportedOperationException("SDK version not supported");
+        }
+
+        if (uriToDescriptionMap == null || uriToDescriptionMap.isEmpty()) {
+            Log.d(TAG, "No descriptions to generate embeddings for.");
             return new ArrayList<>();
         }
 
-        try {
-            List<Uri> requestedUris = new ArrayList<>();
-            HashMap<Uri, Long> uriToGenModifiedMap = new HashMap<>();
-
-            for (MediaProcessingRequest request : requests) {
-                Uri uri = request.getUri();
-                requestedUris.add(uri);
-                uriToGenModifiedMap.put(uri, request.getProcessingGenerationNumber());
-            }
-
-            Map<Uri, List<String>> uriToDescriptionMap =
-                    mODIManager.generateImageDescriptionForMedia(requestedUris,
-                            failedUriToErrorCodeMap, mCancellationSignal);
-
-            Map<Uri, List<EmbeddingVector>> uriToEmbeddingVectorMap =
-                    mODIManager.generateEmbeddingsForMedia(uriToDescriptionMap,
-                            failedUriToErrorCodeMap, mCancellationSignal);
-
-            List<MediaProcessingResponse> responses = new ArrayList<>();
-
-            for (Map.Entry<Uri, List<EmbeddingVector>> entry : uriToEmbeddingVectorMap.entrySet()) {
-                Uri uri = entry.getKey();
-                MediaProcessingResponse response = new MediaProcessingResponse.Builder(uri,
-                        uriToGenModifiedMap.get(uri)).setEmbeddingVectorList(
-                        entry.getValue()).build();
-                responses.add(response);
-            }
-
-            return responses;
-        } catch (IllegalStateException e) {
-            Log.e(TAG, "Unable to generate embeddings for media files. " + e.getMessage());
-            return new ArrayList<>();
+        HashMap<Uri, Long> uriToGenModifiedMap = new HashMap<>();
+        for (MediaProcessingRequest request : requests) {
+            uriToGenModifiedMap.put(request.getUri(), request.getProcessingGenerationNumber());
         }
+
+        Map<Uri, List<EmbeddingVector>> uriToEmbeddingVectorMap =
+                mODIManager.generateEmbeddingsForMedia(uriToDescriptionMap,
+                        failedUriToErrorCodeMap, mCancellationSignal);
+
+        List<MediaProcessingResponse> responses = new ArrayList<>();
+        for (Map.Entry<Uri, List<EmbeddingVector>> entry : uriToEmbeddingVectorMap.entrySet()) {
+            Uri uri = entry.getKey();
+            MediaProcessingResponse response = new MediaProcessingResponse.Builder(uri,
+                    uriToGenModifiedMap.get(uri)).setEmbeddingVectorList(
+                    entry.getValue()).build();
+            responses.add(response);
+        }
+
+        return responses;
     }
 
     /**

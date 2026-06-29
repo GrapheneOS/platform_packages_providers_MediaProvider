@@ -247,6 +247,11 @@ class node {
         deleted_ = true;
     }
 
+    bool IsDeleted() const {
+        std::lock_guard<std::recursive_mutex> guard(*lock_);
+        return deleted_;
+    }
+
     void RenameChild(const std::string& old_name, const std::string& new_name, node* new_parent) {
         ForChild(old_name, [=](node* child) {
             child->Rename(new_name, new_parent);

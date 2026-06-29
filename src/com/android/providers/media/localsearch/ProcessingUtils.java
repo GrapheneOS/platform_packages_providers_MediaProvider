@@ -23,6 +23,8 @@ import static com.android.providers.media.localsearch.MediaProcessingStatus.STAT
 import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_UNSAFE_MEDIA;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_METADATA_LABEL;
 import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_CHECK_TIMEOUT_MILLIS;
+import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_SIMILARITY_THRESHOLD_FOR_PROCESSING;
+import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_SIMILARITY_THRESHOLD_FOR_SEARCH;
 
 import android.app.ActivityManager;
 import android.app.ondeviceintelligence.OnDeviceIntelligenceException;
@@ -61,15 +63,43 @@ public final class ProcessingUtils {
 
     /**
      * Checks if the embedding vector list represents a safety risk against the standard safety
-     * anchors.
+     * anchors at search time.
      *
      * @param appSearchDbManager  the database manager instance
      * @param appSearchEmbeddings the list of embedding vectors to check
      * @return true if the embeddings do not match the safety anchors, false otherwise
      */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    public static boolean isEmbeddingSafe(@NonNull AppSearchDbManager appSearchDbManager,
-            List<androidx.appsearch.app.EmbeddingVector> appSearchEmbeddings) throws Exception {
+    public static boolean isEmbeddingSafeForSearch(
+            @NonNull AppSearchDbManager appSearchDbManager,
+            @NonNull List<androidx.appsearch.app.EmbeddingVector> appSearchEmbeddings)
+            throws Exception {
+        return checkEmbeddingSafety(appSearchDbManager, appSearchEmbeddings,
+                SAFETY_SIMILARITY_THRESHOLD_FOR_SEARCH);
+    }
+
+    /**
+     * Checks if the embedding vector list represents a safety risk against the standard safety
+     * anchors at processing/indexing time.
+     *
+     * @param appSearchDbManager  the database manager instance
+     * @param appSearchEmbeddings the list of embedding vectors to check
+     * @return true if the embeddings do not match the safety anchors, false otherwise
+     */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    public static boolean isEmbeddingSafeForProcessing(
+            @NonNull AppSearchDbManager appSearchDbManager,
+            @NonNull List<androidx.appsearch.app.EmbeddingVector> appSearchEmbeddings)
+            throws Exception {
+        return checkEmbeddingSafety(appSearchDbManager, appSearchEmbeddings,
+                SAFETY_SIMILARITY_THRESHOLD_FOR_PROCESSING);
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private static boolean checkEmbeddingSafety(
+            @NonNull AppSearchDbManager appSearchDbManager,
+            @NonNull List<androidx.appsearch.app.EmbeddingVector> appSearchEmbeddings,
+            double threshold) throws Exception {
         if (appSearchDbManager == null) {
             throw new IllegalArgumentException("AppSearchDbManager should be a non-null instance.");
         }
@@ -90,7 +120,8 @@ public final class ProcessingUtils {
         StringBuilder queryBuilder = new StringBuilder();
         queryBuilder.append(MediaItem.PROPERTY_FILE_ID)
                 .append(" <= -1 AND semanticSearch(getEmbeddingParameter(0), ")
-                .append(ProcessingConstants.SAFETY_SIMILARITY_THRESHOLD).append(", 1.0)");
+                .append(threshold)
+                .append(", 1.0)");
 
         try (SearchResults searchResults = appSearchDbManager.searchDocuments(
                 queryBuilder.toString(), builder.build())) {

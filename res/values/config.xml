@@ -58,7 +58,17 @@
          the system will use the maximum allowed value instead.
     The maximums are defined in com.android.providers.media.localsearch.ProcessingHelper,
          e.g., MAX_BATCH_SIZE_FOR_METADATA_PROCESSING. -->
-    <integer name="config_default_media_processing_batch_size">10</integer>
     <integer name="config_default_location_processing_batch_size">50</integer>
     <integer name="config_default_metadata_processing_batch_size">100</integer>
+    <!-- Configuration to set the batch size for label generation when using OEM defined
+     MediaProcessingService. -->
+    <integer name="config_default_media_processing_batch_size">10</integer>
+
+    <!-- Configuration to set the batch size for image description generation when using
+    DefaultMediaLabelResolver. -->
+    <integer name="config_default_image_description_processing_batch_size">10</integer>
+
+    <!-- Configuration to set the batch size for media embedding generation when using
+    DefaultMediaLabelResolver. -->
+    <integer name="config_default_media_embedding_processing_batch_size">20</integer>
 </resources>
