@@ -549,15 +549,86 @@ public class FileUtils {
 
     /** {@hide} */
     private static void trimFilename(StringBuilder res, int maxBytes) {
-        byte[] raw = res.toString().getBytes(StandardCharsets.UTF_8);
-        if (raw.length > maxBytes) {
-            maxBytes -= 3;
-            while (raw.length > maxBytes) {
-                res.deleteCharAt(res.length() / 2);
-                raw = res.toString().getBytes(StandardCharsets.UTF_8);
-            }
-            res.insert(res.length() / 2, "...");
+        int initialByteLen = utf8ByteLength(res, 0, res.length());
+        if (initialByteLen <= maxBytes) {
+            return;
         }
+
+        maxBytes -= 3;
+        if (maxBytes < 0) {
+            res.setLength(0);
+            res.append("...");
+            return;
+        }
+
+        String s = res.toString();
+        int n = s.length();
+
+        int low = 0;
+        int high = n;
+        int bestKeep = 0;
+
+        while (low <= high) {
+            int mid = (low + high) >>> 1;
+            int prefixLen = (mid + 1) / 2;
+            int suffixLen = mid - prefixLen;
+
+            int byteLen = utf8ByteLength(s, 0, prefixLen)
+                    + utf8ByteLength(s, n - suffixLen, n);
+
+            if (byteLen <= maxBytes) {
+                bestKeep = mid;
+                low = mid + 1;
+            } else {
+                high = mid - 1;
+            }
+        }
+
+        int prefixLenKeep = (bestKeep + 1) / 2;
+        int suffixLenKeep = bestKeep - prefixLenKeep;
+
+        // Fix: Adjust prefix boundary if it splits a surrogate pair
+        if (prefixLenKeep > 0 && prefixLenKeep < n
+                && Character.isHighSurrogate(s.charAt(prefixLenKeep - 1))
+                && Character.isLowSurrogate(s.charAt(prefixLenKeep))) {
+            prefixLenKeep--;
+        }
+
+        // Fix: Adjust suffix boundary if it splits a surrogate pair
+        int suffixStart = n - suffixLenKeep;
+        if (suffixStart > 0 && suffixStart < n
+                && Character.isHighSurrogate(s.charAt(suffixStart - 1))
+                && Character.isLowSurrogate(s.charAt(suffixStart))) {
+            suffixLenKeep--;
+        }
+
+        // Fix: Construct final string without creating intermediate substrings
+        res.setLength(0);
+        res.append(s, 0, prefixLenKeep);
+        res.append("...");
+        res.append(s, n - suffixLenKeep, n);
+    }
+
+    private static int utf8ByteLength(CharSequence sequence, int start, int end) {
+        int count = 0;
+        for (int i = start; i < end; i++) {
+            char c = sequence.charAt(i);
+            if (c < 0x80) {
+                count++;
+            } else if (c < 0x800) {
+                count += 2;
+            } else if (Character.isHighSurrogate(c)) {
+                if (i + 1 < end && Character.isLowSurrogate(sequence.charAt(i + 1))) {
+                    count += 4;
+                    i++;
+                } else {
+                    count += 3;
+                }
+            } else {
+                count += 3;
+            }
+        }
+        return count;
     }
 
     /** {@hide} */
