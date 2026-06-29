@@ -176,7 +176,7 @@ public class MediaProcessingStatus {
         return updateRowInStatusTable(db, mediaId, MEDIA_EMBEDDING_STATUS, isSuccess);
     }
 
-    private static boolean updateRowInStatusTable(SQLiteDatabase db, long mediaId,
+    static boolean updateRowInStatusTable(SQLiteDatabase db, long mediaId,
             String statusColumn, boolean isSuccess) {
         int status = isSuccess ? STATUS_COMPLETED : incrementRetryCount(db, mediaId,
                 statusColumn);

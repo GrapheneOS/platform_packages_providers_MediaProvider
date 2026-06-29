@@ -150,6 +150,7 @@ import static com.android.providers.media.localsearch.MediaProcessingStatus.FILE
 import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_PROCESSING_STATUS_TABLE;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_LOCATION_LABEL;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_MEDIA_LABEL;
+import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_EMBEDDINGS;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_METADATA_LABEL;
 import static com.android.providers.media.localsearch.ProcessingUtils.isDefaultSearchMediaServiceSupported;
 import static com.android.providers.media.localsearch.ProcessingUtils.isMediaProcessingRequired;
@@ -9154,6 +9155,7 @@ public class MediaProvider extends ContentProvider {
                 .putLong(LAST_GEN_MODIFIED_WITH_METADATA_LABEL, 0L)
                 .putLong(LAST_GEN_MODIFIED_WITH_LOCATION_LABEL, 0L)
                 .putLong(LAST_GEN_MODIFIED_WITH_MEDIA_LABEL, 0L)
+                .putLong(LAST_GEN_MODIFIED_WITH_EMBEDDINGS, 0L)
                 .apply();
 
         return Bundle.EMPTY;

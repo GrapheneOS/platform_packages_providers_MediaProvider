@@ -46,6 +46,7 @@ import com.android.modules.utils.build.SdkLevel;
 import com.android.providers.media.flags.Flags;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -280,6 +281,19 @@ public final class AppSearchDbManager {
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     public List<GenericDocument> getDocumentsByFileIds(@NonNull List<Long> fileIds)
             throws Exception {
+        return getDocumentsByFileIds(fileIds, Collections.emptyList());
+    }
+
+    /**
+     * Retrieves documents by their file ids with a specific property projection.
+     *
+     * @param fileIds the list of file ids to retrieve.
+     * @param projectedProperties the list of property names to include in the projection.
+     * @return A list of matching GenericDocuments containing projected properties.
+     */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    public List<GenericDocument> getDocumentsByFileIds(@NonNull List<Long> fileIds,
+            @NonNull List<String> projectedProperties) throws Exception {
         if (fileIds.size() > MAX_BULK_OPERATIONS_SIZE) {
             throw new IllegalArgumentException("File ids list size exceeds the limit of "
                     + MAX_BULK_OPERATIONS_SIZE);
@@ -299,12 +313,17 @@ public final class AppSearchDbManager {
                     .map(fileId -> MediaItem.PROPERTY_FILE_ID + " == " + fileId)
                     .collect(Collectors.joining(" OR "));
 
-            SearchSpec searchSpec = new SearchSpec.Builder()
+            SearchSpec.Builder searchSpecBuilder = new SearchSpec.Builder()
                     .addFilterNamespaces(NAMESPACE)
                     .setNumericSearchEnabled(true)
                     .setListFilterQueryLanguageEnabled(true)
-                    .addFilterSchemas(MediaItem.SCHEMA_TYPE)
-                    .build();
+                    .addFilterSchemas(MediaItem.SCHEMA_TYPE);
+
+            if (projectedProperties != null && !projectedProperties.isEmpty()) {
+                searchSpecBuilder.addProjection(MediaItem.SCHEMA_TYPE, projectedProperties);
+            }
+
+            SearchSpec searchSpec = searchSpecBuilder.build();
 
             try (SearchResults searchResults = searchDocuments(query, searchSpec)) {
                 List<SearchResult> page = searchResults.getNextPageAsync().get();
