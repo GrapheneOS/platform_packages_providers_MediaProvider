@@ -361,14 +361,41 @@ public class FileUtilsTest {
     @Test
     public void testTrimFilename() throws Exception {
         assertEquals("short.txt", FileUtils.trimFilename("short.txt", 16));
-        assertEquals("extrem...eme.txt", FileUtils.trimFilename("extremelylongfilename.txt", 16));
+        assertEquals("extreme...me.txt", FileUtils.trimFilename("extremelylongfilename.txt", 16));
 
         final String unicode = "a\u03C0\u03C0\u03C0\u03C0z";
         assertEquals("a\u03C0\u03C0\u03C0\u03C0z", FileUtils.trimFilename(unicode, 10));
         assertEquals("a\u03C0...\u03C0z", FileUtils.trimFilename(unicode, 9));
-        assertEquals("a...\u03C0z", FileUtils.trimFilename(unicode, 8));
-        assertEquals("a...\u03C0z", FileUtils.trimFilename(unicode, 7));
+        assertEquals("a\u03C0...z", FileUtils.trimFilename(unicode, 8));
+        assertEquals("a\u03C0...z", FileUtils.trimFilename(unicode, 7));
         assertEquals("a...z", FileUtils.trimFilename(unicode, 6));
+    }
+
+    @Test
+    public void testTrimFilename_extremeSmallMaxBytes() throws Exception {
+        // When maxBytes is 2 or less, subtracting 3 for the "..." makes it negative,
+        // which should result in exactly "..." being returned.
+        assertEquals("...", FileUtils.trimFilename("abcdefgh", 2));
+        assertEquals("...", FileUtils.trimFilename("abcdefgh", 1));
+        assertEquals("...", FileUtils.trimFilename("abcdefgh", 0));
+        assertEquals("...", FileUtils.trimFilename("abcdefgh", -1));
+        assertEquals("...", FileUtils.trimFilename("", -1));
+        assertEquals("", FileUtils.trimFilename("", 0));
+    }
+
+    @Test
+    public void testTrimFilename_surrogatePairs() throws Exception {
+        // "a😀😀b" consists of 'a' (1 byte), two emojis (4 bytes each),
+        // and 'b' (1 byte) = 10 bytes total.
+        final String emoji = "a\uD83D\uDE00\uD83D\uDE00b";
+        assertEquals("a\uD83D\uDE00\uD83D\uDE00b", FileUtils.trimFilename(emoji, 10));
+        // maxBytes = 9 -> target 6 bytes. Drops the partial emoji completely to
+        // preserve string integrity.
+        assertEquals("a...b", FileUtils.trimFilename(emoji, 9));
+        assertEquals("a...b", FileUtils.trimFilename(emoji, 8));
+        // maxBytes = 7 -> target 4 bytes. Keeps "a" (1 byte) and "b" (1 byte) = 2 bytes.
+        assertEquals("a...b", FileUtils.trimFilename(emoji, 7));
+        assertEquals("...c", FileUtils.trimFilename("\uD83D\uDE00accc", 7));
     }
 
     @Test
