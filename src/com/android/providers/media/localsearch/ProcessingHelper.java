@@ -1289,8 +1289,8 @@ public class ProcessingHelper implements AutoCloseable {
                     }
 
                     try {
-                        if (!ProcessingUtils.isEmbeddingSafe(mAppSearchDbManager,
-                                appSearchEmbeddings)) {
+                        if (!ProcessingUtils.isEmbeddingSafeForProcessing(
+                                mAppSearchDbManager, appSearchEmbeddings)) {
                             fileIdsToDelete.add(fileId);
                             updatedGenModified = Math.max(updatedGenModified,
                                     response.getProcessingGenerationNumber());
