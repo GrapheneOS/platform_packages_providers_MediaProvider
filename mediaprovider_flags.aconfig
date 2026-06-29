@@ -394,6 +394,14 @@ flag {
 }
 
 flag {
+    name: "photopicker_image_editing"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag controls the image editing feature in photopicker"
+    bug: "529238328"
+}
+
+flag {
     name: "enable_media_documents_provider_allfiles_root"
     is_exported: false
     namespace: "mediaprovider"
