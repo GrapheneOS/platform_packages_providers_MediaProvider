@@ -872,7 +872,9 @@ public class ProcessingHelper implements AutoCloseable {
     public void runProcessImageDescriptions() {
         Trace.beginSection("MediaProcessing.processImageDescriptions");
         try {
-            processImageDescriptions();
+            if (mMediaProcessingServicePackage.isEmpty()) {
+                processImageDescriptions();
+            }
         } catch (Exception e) {
             Log.e(TAG, "Image description processing cancelled", e);
         } finally {
@@ -930,7 +932,9 @@ public class ProcessingHelper implements AutoCloseable {
     public void runRetryImageDescriptions() {
         Trace.beginSection("MediaProcessing.runRetryImageDescriptions");
         try {
-            retryImageDescriptions();
+            if (mMediaProcessingServicePackage.isEmpty()) {
+                retryImageDescriptions();
+            }
         } catch (Exception e) {
             Log.e(TAG, "Image description recovery cancelled", e);
         } finally {
