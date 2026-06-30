@@ -33,7 +33,7 @@
     <string name="photopicker_selection_max_media_item_size_error_mb_with_app_icon" msgid="4110551962253029503">"Fotoğraf ve videoların boyutu <xliff:g id="SIZE">%1$s</xliff:g> MB\'tan küçük olmalıdır"</string>
     <string name="photopicker_selection_max_media_item_size_error_gb_with_app_icon" msgid="3480878103972506556">"Fotoğraf ve videoların boyutu <xliff:g id="SIZE">%1$s</xliff:g> GB\'tan küçük olmalıdır"</string>
     <string name="photopicker_selection_max_video_duration_error_with_app_icon" msgid="288730526581966257">"Videolar <xliff:g id="DURATION">%1$s</xliff:g> saniyeden kısa olmalıdır"</string>
-    <string name="photopicker_selection_min_video_duration_error_with_app_icon" msgid="6974741817118854035">"Videoların <xliff:g id="DURATION">%1$s</xliff:g> saniyeden uzun olmalıdır"</string>
+    <string name="photopicker_selection_min_video_duration_error_with_app_icon" msgid="6974741817118854035">"Videolar <xliff:g id="DURATION">%1$s</xliff:g> saniyeden uzun olmalıdır"</string>
     <string name="photopicker_selection_max_media_item_resolution_error_with_app_icon" msgid="654206008515883532">"Fotoğraf ve videoların çözünürlüğü daha düşük olmalıdır"</string>
     <string name="photopicker_selection_min_media_item_resolution_error_with_app_icon" msgid="8332592371076558833">"Fotoğraf ve videoların çözünürlüğü daha yüksek olmalıdır"</string>
     <string name="photopicker_selection_unsupported_mime_type_error_with_app_icon" msgid="1617721430133196713">"Dosya türü desteklenmiyor"</string>
