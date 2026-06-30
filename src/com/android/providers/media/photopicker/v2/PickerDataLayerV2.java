@@ -1154,45 +1154,52 @@ public class PickerDataLayerV2 {
         boolean isUserSelectAction = MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP.equals(
                 intentAction);
         if (localAuthority != null) {
-            if (waitForLocalSyncCompletion || isUserSelectAction) {
-                // Wait for full local sync to finish
-                SyncCompletionWaiter.waitForSync(
-                        getWorkManager(appContext),
-                        SyncTrackerRegistry.getLocalSyncTracker(),
-                        IMMEDIATE_LOCAL_SYNC_WORK_NAME
-                );
-                if (isUserSelectAction) {
+            WorkManager workManager = getWorkManager(appContext);
+            if (workManager != null) {
+                if (waitForLocalSyncCompletion || isUserSelectAction) {
+                    // Wait for full local sync to finish
                     SyncCompletionWaiter.waitForSync(
-                            getWorkManager(appContext),
-                            SyncTrackerRegistry.getGrantsSyncTracker(),
-                            IMMEDIATE_GRANTS_SYNC_WORK_NAME
-                    );
-                }
-                Log.d(TAG, "Finished waiting for complete local sync.");
-            } else {
-                // At the very least, wait for the first page to sync no matter how long it takes.
-                SyncCompletionWaiter.waitForSync(
-                        getWorkManager(appContext),
-                        SyncTrackerRegistry.getLocalFirstPageSyncTracker(),
-                        IMMEDIATE_LOCAL_SYNC_WORK_NAME
-                );
-
-                // To avoid burst notification to the UI in case local syncs are fast, if the sync
-                // is still pending, wait for some time for the local sync to finish with timeout.
-                final long firstPageSyncTimeElapsed = System.currentTimeMillis() - startWaitTime;
-                if (firstPageSyncTimeElapsed < TOTAL_MEDIA_SYNC_TIMEOUT_MILLIS) {
-                    SyncCompletionWaiter.waitForSyncWithTimeout(
+                            workManager,
                             SyncTrackerRegistry.getLocalSyncTracker(),
-                            (int) (TOTAL_MEDIA_SYNC_TIMEOUT_MILLIS - firstPageSyncTimeElapsed)
+                            IMMEDIATE_LOCAL_SYNC_WORK_NAME
                     );
-                    Log.d(TAG, "Finished waiting for local sync.  "
-                            + "Total time spent waiting for local sync is "
-                            + (System.currentTimeMillis() - startWaitTime));
+                    if (isUserSelectAction) {
+                        SyncCompletionWaiter.waitForSync(
+                                workManager,
+                                SyncTrackerRegistry.getGrantsSyncTracker(),
+                                IMMEDIATE_GRANTS_SYNC_WORK_NAME
+                        );
+                    }
+                    Log.d(TAG, "Finished waiting for complete local sync.");
                 } else {
-                    Log.d(TAG, "Finished waiting for first page of local sync. Spent"
-                            + " no additional time waiting for local sync. Time elapsed: "
-                            + firstPageSyncTimeElapsed);
+                    // At the very least, wait for the first page to sync no matter how long it
+                    // takes.
+                    SyncCompletionWaiter.waitForSync(
+                            workManager,
+                            SyncTrackerRegistry.getLocalFirstPageSyncTracker(),
+                            IMMEDIATE_LOCAL_SYNC_WORK_NAME
+                    );
+                    // To avoid burst notification to the UI in case local syncs are fast, if the
+                    // sync is still pending, wait for some time for the local sync to finish with
+                    // timeout.
+                    final long firstPageSyncTimeElapsed =
+                            System.currentTimeMillis() - startWaitTime;
+                    if (firstPageSyncTimeElapsed < TOTAL_MEDIA_SYNC_TIMEOUT_MILLIS) {
+                        SyncCompletionWaiter.waitForSyncWithTimeout(
+                                SyncTrackerRegistry.getLocalSyncTracker(),
+                                (int) (TOTAL_MEDIA_SYNC_TIMEOUT_MILLIS - firstPageSyncTimeElapsed)
+                        );
+                        Log.d(TAG, "Finished waiting for local sync.  "
+                                + "Total time spent waiting for local sync is "
+                                + (System.currentTimeMillis() - startWaitTime));
+                    } else {
+                        Log.d(TAG, "Finished waiting for first page of local sync. Spent"
+                                + " no additional time waiting for local sync. Time elapsed: "
+                                + firstPageSyncTimeElapsed);
+                    }
                 }
+            } else {
+                Log.e(TAG, "WorkManager is null, skipping waitForSync");
             }
         }
 
@@ -1214,8 +1221,13 @@ public class PickerDataLayerV2 {
 
     private static void waitForOngoingGrantsSync(
             @NonNull Context appContext) {
+        WorkManager workManager = getWorkManager(appContext);
+        if (workManager == null) {
+            Log.e(TAG, "WorkManager is null, skipping waitForOngoingGrantsSync");
+            return;
+        }
         SyncCompletionWaiter.waitForSync(
-                getWorkManager(appContext),
+                workManager,
                 SyncTrackerRegistry.getGrantsSyncTracker(),
                 IMMEDIATE_GRANTS_SYNC_WORK_NAME
         );
@@ -1804,7 +1816,7 @@ public class PickerDataLayerV2 {
     public static Bundle handleNewSearchRequest(@NonNull Context appContext,
                                                 @NonNull Bundle extras,
                                                 @NonNull Executor executor,
-                                                @NonNull WorkManager workManager) {
+                                                @Nullable WorkManager workManager) {
         requireNonNull(extras);
         Log.d(TAG, "Received a new search request: " + extras);
 
@@ -1848,7 +1860,7 @@ public class PickerDataLayerV2 {
     @NonNull
     public static Bundle ensureSearchResultsSynced(@NonNull Context appContext,
                                                 @NonNull Bundle extras,
-                                                @NonNull WorkManager workManager) {
+                                                @Nullable WorkManager workManager) {
         requireNonNull(extras);
         Log.d(TAG, "Received a previously known search request again: " + extras);
 
@@ -1875,7 +1887,12 @@ public class PickerDataLayerV2 {
             @NonNull Bundle extras, @NonNull Context appContext) {
         requireNonNull(extras);
         requireNonNull(appContext);
-        triggerMediaSyncForMediaSet(extras, appContext, getWorkManager(appContext));
+        WorkManager workManager = getWorkManager(appContext);
+        if (workManager == null) {
+            Log.e(TAG, "WorkManager is null, skipping triggerMediaSyncForMediaSet");
+            return;
+        }
+        triggerMediaSyncForMediaSet(extras, appContext, workManager);
     }
 
     /**
@@ -1942,7 +1959,12 @@ public class PickerDataLayerV2 {
             @NonNull Bundle extras, @NonNull Context appContext) {
         requireNonNull(extras);
         requireNonNull(appContext);
-        triggerMediaSetsSync(extras, appContext, getWorkManager(appContext));
+        WorkManager workManager = getWorkManager(appContext);
+        if (workManager == null) {
+            Log.e(TAG, "WorkManager is null, skipping triggerMediaSetsSync");
+            return;
+        }
+        triggerMediaSetsSync(extras, appContext, workManager);
     }
 
     /**
@@ -1976,8 +1998,13 @@ public class PickerDataLayerV2 {
                 Log.d(TAG, "Cloud media reset detected. "
                         + "Clear search results cache that has synced with a cloud media provider");
 
+                WorkManager workManager = getWorkManager(context);
+                if (workManager == null) {
+                    Log.e(TAG, "WorkManager is null, cannot reset cloud search cache");
+                    return;
+                }
                 final PickerSyncManager syncManager =
-                        new PickerSyncManager(getWorkManager(context), context);
+                        new PickerSyncManager(workManager, context);
                 final String cloudAuthority = PickerSyncController.getInstanceOrThrow()
                         .getCloudProviderOrDefault(null);
                 syncManager.resetCloudSearchCache(cloudAuthority);
@@ -2103,7 +2130,7 @@ public class PickerDataLayerV2 {
      */
     private static void scheduleMediaSetsSync(
             @NonNull Context appContext, @NonNull MediaSetsSyncRequestParams requestParams,
-            @NonNull Set<String> providers, @NonNull WorkManager workManager) {
+            @NonNull Set<String> providers, @Nullable WorkManager workManager) {
 
         final PickerSyncManager syncManager = new PickerSyncManager(workManager, appContext);
         final PickerSyncController syncController = PickerSyncController.getInstanceOrThrow();
@@ -2137,7 +2164,7 @@ public class PickerDataLayerV2 {
             @NonNull SearchRequest searchRequest,
             int searchRequestId,
             @NonNull Set<String> providers,
-            WorkManager workManager) {
+            @Nullable WorkManager workManager) {
         final PickerSyncManager syncManager = new PickerSyncManager(workManager, appContext);
 
         final boolean localSyncWasScheduled = scheduleSearchSyncWithLocalProvider(
