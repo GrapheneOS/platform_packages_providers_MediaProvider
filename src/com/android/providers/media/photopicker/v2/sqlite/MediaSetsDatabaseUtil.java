@@ -126,6 +126,7 @@ public class MediaSetsDatabaseUtil {
      * @param mediaSetPickerId Unique pickerDB id
      * @return mediaSetId and mimeTypes for the given mediaSetPickerId wrapped in a Pair object
      */
+    @NonNull
     public static Pair<String, String[]> getMediaSetIdAndMimeType(
             @NonNull SQLiteDatabase database,
             @NonNull Long mediaSetPickerId) {
@@ -172,6 +173,7 @@ public class MediaSetsDatabaseUtil {
      * @return Cursor containing metadata of the media sets under the given category limited by the
      * page size sent in the query.
      */
+    @NonNull
     public static Cursor getMediaSetsForCategory(
             @NonNull SQLiteDatabase database, @NonNull MediaSetsQuery mediaSetsQuery) {
         requireNonNull(database);
@@ -193,18 +195,26 @@ public class MediaSetsDatabaseUtil {
             Bundle extras = new Bundle();
 
             // Get the paging data for the next page
-            Cursor nextPageKeyCursor = database.rawQuery(
-                    getMediaSetsNextPageKeyQuery(mediaSetsQuery, database),
-                    /*selectionArgs*/ null
-            );
-            addNextPageKey(extras, nextPageKeyCursor);
+            final String nextPageKeyQuery = getMediaSetsNextPageKeyQuery(mediaSetsQuery, database);
+            if (nextPageKeyQuery != null) {
+                try (Cursor nextPageKeyCursor = database.rawQuery(
+                        nextPageKeyQuery,
+                        /*selectionArgs*/ null
+                )) {
+                    addNextPageKey(extras, nextPageKeyCursor);
+                }
+            }
 
             // Get the paging data for the prev page
-            Cursor prevPageKeyCursor = database.rawQuery(
-                    getMediaSetsPrevPageKeyQuery(mediaSetsQuery, database),
-                    /*selectionArgs*/ null
-            );
-            addPrevPageKey(extras, prevPageKeyCursor);
+            final String prevPageQuery = getMediaSetsPrevPageKeyQuery(mediaSetsQuery, database);
+            if (prevPageQuery != null) {
+                try (Cursor prevPageKeyCursor = database.rawQuery(
+                        prevPageQuery,
+                        /*selectionArgs*/ null
+                )) {
+                    addPrevPageKey(extras, prevPageKeyCursor);
+                }
+            }
 
             if (database.inTransaction()) {
                 database.setTransactionSuccessful();
@@ -223,6 +233,7 @@ public class MediaSetsDatabaseUtil {
     /**
      * Returns the query to fetch media sets metadata for the currently requested page
      */
+    @NonNull
     private static String getMediaSetsPageQuery(
             @NonNull MediaSetsQuery query, @NonNull SQLiteDatabase database) {
 
@@ -275,8 +286,12 @@ public class MediaSetsDatabaseUtil {
     /**
      * Returns the query to fetch paging params for the next page of media sets
      */
+    @Nullable
     static String getMediaSetsNextPageKeyQuery(
-            MediaSetsQuery query, SQLiteDatabase database) {
+            @NonNull MediaSetsQuery query, @NonNull SQLiteDatabase database) {
+        if (query.getPageSize() == Integer.MAX_VALUE) {
+            return null;
+        }
         SelectSQLiteQueryBuilder queryBuilder = new SelectSQLiteQueryBuilder(database)
                 .setTables(PickerSQLConstants.Table.MEDIA_SETS.name())
                 .setProjection(List.of(
@@ -301,7 +316,8 @@ public class MediaSetsDatabaseUtil {
         return queryBuilder.buildQuery();
     }
 
-    private static void addNextPageKey(Bundle extraArgs, Cursor nextPageKeyCursor) {
+    private static void addNextPageKey(
+            @NonNull Bundle extraArgs, @NonNull Cursor nextPageKeyCursor) {
         if (nextPageKeyCursor.moveToFirst()) {
             final int pickerIdColumnIndex = nextPageKeyCursor.getColumnIndex(
                     PickerSQLConstants.MediaSetsTableColumns.PICKER_ID.getColumnName()
@@ -318,8 +334,12 @@ public class MediaSetsDatabaseUtil {
     /**
      * Returns the query to fetch paging params for the previous page of media sets
      */
+    @Nullable
     private static String getMediaSetsPrevPageKeyQuery(
-            MediaSetsQuery query, SQLiteDatabase database) {
+            @NonNull MediaSetsQuery query, @NonNull SQLiteDatabase database) {
+        if (query.getPageSize() == Integer.MAX_VALUE) {
+            return null;
+        }
         SelectSQLiteQueryBuilder queryBuilder = new SelectSQLiteQueryBuilder(database)
                 .setTables(PickerSQLConstants.Table.MEDIA_SETS.name())
                 .setProjection(List.of(
@@ -343,7 +363,8 @@ public class MediaSetsDatabaseUtil {
         return queryBuilder.buildQuery();
     }
 
-    private static void addPrevPageKey(Bundle extraArgs, Cursor prevPageKeyCursor) {
+    private static void addPrevPageKey(
+            @NonNull Bundle extraArgs, @NonNull Cursor prevPageKeyCursor) {
         if (prevPageKeyCursor.moveToLast()) {
             final int pickerIdColumnIndex = prevPageKeyCursor.getColumnIndex(
                     PickerSQLConstants.MediaSetsTableColumns.PICKER_ID.getColumnName()
@@ -365,6 +386,7 @@ public class MediaSetsDatabaseUtil {
      *                      key needs to be updated
      * @return The cursor which contains the media resume key for the media in that media set
      */
+    @NonNull
     public static String getMediaResumeKey(
             @NonNull SQLiteDatabase database, @NonNull Long mediaPickerId) {
         requireNonNull(database);
@@ -462,6 +484,7 @@ public class MediaSetsDatabaseUtil {
      * Fetches the generated database ids, also called media_set_picker_id for the given
      * categoryId
      */
+    @NonNull
     public static List<String> getMediaSetPickerIdsForGivenCategoryId(
             @NonNull SQLiteDatabase database,
             @NonNull String categoryId,
@@ -504,8 +527,10 @@ public class MediaSetsDatabaseUtil {
         return mediaSetPickerIds;
     }
 
+    @NonNull
     private static List<ContentValues> getMediaSetContentValues(
-            Cursor mediaSetCursor, String categoryId, String authority, String mimeTypes) {
+            @NonNull Cursor mediaSetCursor, @NonNull String categoryId,
+            @NonNull String authority, @Nullable String mimeTypes) {
 
         List<ContentValues> contentValuesList = new ArrayList<>();
 

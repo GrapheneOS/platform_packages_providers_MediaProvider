@@ -145,6 +145,7 @@ import com.android.providers.media.photopicker.util.PickerDbTestUtils;
 import com.android.providers.media.photopicker.util.exceptions.RequestObsoleteException;
 import com.android.providers.media.photopicker.v2.model.MediaGroup;
 import com.android.providers.media.photopicker.v2.model.MediaInMediaSetSyncRequestParams;
+import com.android.providers.media.photopicker.v2.model.MediaQuery;
 import com.android.providers.media.photopicker.v2.model.MediaSetsSyncRequestParams;
 import com.android.providers.media.photopicker.v2.model.MediaSource;
 import com.android.providers.media.photopicker.v2.model.SearchSuggestion;
@@ -152,6 +153,7 @@ import com.android.providers.media.photopicker.v2.model.SearchSuggestionRequest;
 import com.android.providers.media.photopicker.v2.model.SearchTextRequest;
 import com.android.providers.media.photopicker.v2.sqlite.MediaInMediaSetsDatabaseUtil;
 import com.android.providers.media.photopicker.v2.sqlite.MediaSetsDatabaseUtil;
+import com.android.providers.media.photopicker.v2.sqlite.PickerMediaDatabaseUtil;
 import com.android.providers.media.photopicker.v2.sqlite.PickerSQLConstants;
 import com.android.providers.media.photopicker.v2.sqlite.SearchResultsDatabaseUtil;
 import com.android.providers.media.photopicker.v2.sqlite.SearchSuggestionsDatabaseUtils;
@@ -172,7 +174,6 @@ import org.junit.rules.TestRule;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 
-import java.io.File;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -3861,6 +3862,64 @@ public class PickerDataLayerV2Test {
                     .that(cr.getExtras().getInt(PickerSQLConstants.MediaResponseExtras
                             .ITEMS_AFTER_COUNT.getKey(), Integer.MIN_VALUE))
                     .isEqualTo(0);
+        }
+    }
+
+    /**
+     * Verifies that when the next page key query returns null (e.g., when page size is unlimited),
+     * the calling method queryMedia runs successfully without throwing an exception.
+     */
+    @Test
+    public void testPaginationUnlimitedPageSize() {
+        Cursor cursor1 = getLocalMediaCursor(LOCAL_ID, DATE_TAKEN_MS);
+        Cursor cursor2 = getLocalMediaCursor(LOCAL_ID_1, DATE_TAKEN_MS + 1);
+
+        assertAddMediaOperation(mFacade, LOCAL_PROVIDER, cursor1, 1);
+        assertAddMediaOperation(mFacade, LOCAL_PROVIDER, cursor2, 1);
+
+        doReturn(false).when(mMockSyncController).shouldQueryCloudMedia(any());
+        doReturn(false).when(mMockSyncController).shouldQueryCloudMedia(any(), any());
+
+        Bundle extras = new Bundle();
+        extras.putInt("current_page_size", Integer.MAX_VALUE);
+        extras.putInt("next_page_size", Integer.MAX_VALUE);
+        extras.putStringArrayList("providers",
+                new ArrayList<>(Arrays.asList(LOCAL_PROVIDER, CLOUD_PROVIDER)));
+        extras.putString("intent_action", MediaStore.ACTION_PICK_IMAGES);
+        MediaQuery query = new MediaQuery(extras);
+
+        try (Cursor cr = PickerMediaDatabaseUtil.queryMedia(
+                mMockContext, mMockSyncController, query, LOCAL_PROVIDER, CLOUD_PROVIDER)) {
+            assertWithMessage(
+                    "Unexpected number of rows in media query result")
+                    .that(cr.getCount()).isEqualTo(2);
+
+            cr.moveToFirst();
+            assertMediaCursor(cr, LOCAL_ID_1, LOCAL_PROVIDER, DATE_TAKEN_MS + 1,
+                    MP4_VIDEO_MIME_TYPE);
+
+            cr.moveToNext();
+            assertMediaCursor(cr, LOCAL_ID, LOCAL_PROVIDER, DATE_TAKEN_MS, MP4_VIDEO_MIME_TYPE);
+
+            assertWithMessage("Unexpected value of next date taken in the media cursor.")
+                    .that(cr.getExtras().getLong(PickerSQLConstants.MediaResponseExtras
+                            .NEXT_PAGE_DATE_TAKEN.getKey(), Long.MIN_VALUE))
+                    .isEqualTo(Long.MIN_VALUE);
+
+            assertWithMessage("Unexpected value of next picker id in the media cursor.")
+                    .that(cr.getExtras().getLong(PickerSQLConstants.MediaResponseExtras
+                            .NEXT_PAGE_ID.getKey(), Long.MIN_VALUE))
+                    .isEqualTo(Long.MIN_VALUE);
+
+            assertWithMessage("Unexpected value of prev date taken in the media cursor.")
+                    .that(cr.getExtras().getLong(PickerSQLConstants.MediaResponseExtras
+                            .PREV_PAGE_DATE_TAKEN.getKey(), Long.MIN_VALUE))
+                    .isEqualTo(Long.MIN_VALUE);
+
+            assertWithMessage("Unexpected value of prev picker id in the media cursor.")
+                    .that(cr.getExtras().getLong(PickerSQLConstants.MediaResponseExtras
+                            .PREV_PAGE_ID.getKey(), Long.MIN_VALUE))
+                    .isEqualTo(Long.MIN_VALUE);
         }
     }
 

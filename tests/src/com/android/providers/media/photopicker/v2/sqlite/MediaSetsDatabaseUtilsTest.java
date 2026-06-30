@@ -250,6 +250,49 @@ public class MediaSetsDatabaseUtilsTest {
     }
 
     @Test
+    public void testGetMediaSetsForCategoryPaginationUnlimitedPageSize() {
+        // Insert more media sets
+        int totalMediaSetsCount = 3;
+        List<String> mimeTypes = new ArrayList<>();
+        mimeTypes.add(mMimeType);
+
+        for (int setCount = 0; setCount < totalMediaSetsCount; setCount++) {
+            Cursor c = getCursorForMediaSetInsertionTest(
+                    mMediaSetId + setCount,
+                    mDisplayName + setCount,
+                    mCoverId + setCount
+            );
+            long insertResult = MediaSetsDatabaseUtil.cacheMediaSets(
+                    mDatabase, c, mCategoryId, mAuthority, mimeTypes);
+            // Assert successful insertion
+            assertWithMessage("MediaSet metadata insertion failed for set " + setCount)
+                    .that(insertResult)
+                    .isAtLeast(/* expected min row id */ 0);
+        }
+
+        Bundle extras = new Bundle();
+        extras.putString(MediaSetsQuery.KEY_PARENT_CATEGORY_AUTHORITY, mAuthority);
+        extras.putString(MediaSetsQuery.KEY_PARENT_CATEGORY_ID, mCategoryId);
+        extras.putStringArrayList(MediaSetsQuery.KEY_MIME_TYPES, new ArrayList<String>(mimeTypes));
+        extras.putInt(MediaSetsQuery.KEY_PAGE_SIZE, Integer.MAX_VALUE);
+        extras.putLong(MediaSetsQuery.KEY_PICKER_ID, Long.MIN_VALUE);
+        MediaSetsQuery query = new MediaSetsQuery(extras);
+
+        Cursor cursor = MediaSetsDatabaseUtil.getMediaSetsForCategory(mDatabase, query);
+        assertNotNull(cursor);
+        assertEquals(totalMediaSetsCount, cursor.getCount());
+        assertCursorItems(cursor, 0, totalMediaSetsCount);
+
+        Bundle cursorExtras = cursor.getExtras();
+        long nextPageKey = cursorExtras.getLong(
+                PickerSQLConstants.MediaResponseExtras.NEXT_PAGE_ID.getKey(), -1);
+        long prevPageKey = cursorExtras.getLong(
+                PickerSQLConstants.MediaResponseExtras.PREV_PAGE_ID.getKey(), -1);
+        assertEquals("No next page key for unlimited page size", -1L, nextPageKey);
+        assertEquals("No prev page key for first page query", -1L, prevPageKey);
+    }
+
+    @Test
     public void testGetMediaSetsForCategory_VerifyNextPageKeyWithGreaterOrEqualWhereClause() {
         final int totalMediaSetsCount = 3;
         final int pageSize = 1;

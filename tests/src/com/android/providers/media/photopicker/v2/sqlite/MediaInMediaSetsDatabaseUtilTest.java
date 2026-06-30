@@ -404,6 +404,52 @@ public class MediaInMediaSetsDatabaseUtilTest {
     }
 
     @Test
+    public void testQueryMediaInMediaSetsPaginationUnlimitedPageSize()
+            throws RequestObsoleteException {
+        final Cursor cursor1 = getCloudMediaCursor(CLOUD_ID_1, null, 0);
+        assertAddMediaOperation(mFacade, CLOUD_PROVIDER, cursor1, 1);
+        final Cursor cursor2 = getCloudMediaCursor(CLOUD_ID_2, LOCAL_ID_2, 0);
+        assertAddMediaOperation(mFacade, CLOUD_PROVIDER, cursor2, 1);
+        final Cursor cursor3 = getCloudMediaCursor(CLOUD_ID_3, LOCAL_ID_3, 0);
+        assertAddMediaOperation(mFacade, CLOUD_PROVIDER, cursor3, 1);
+
+        Long mediaSetPickerId = 1L;
+
+        final long cloudRowsInsertedCount = MediaInMediaSetsDatabaseUtil.cacheMediaOfMediaSet(
+                mDatabase, List.of(
+                        getContentValues(null, CLOUD_ID_3, mediaSetPickerId),
+                        getContentValues(LOCAL_ID_2, CLOUD_ID_2, mediaSetPickerId),
+                        getContentValues(LOCAL_ID_1, CLOUD_ID_1, mediaSetPickerId)
+                ), CLOUD_PROVIDER);
+
+        assertWithMessage("Unexpected number of rows inserted in the search results table")
+                .that(cloudRowsInsertedCount)
+                .isEqualTo(3);
+
+        Bundle extras = new Bundle();
+        extras.putInt("current_page_size", Integer.MAX_VALUE);
+        extras.putInt("next_page_size", Integer.MAX_VALUE);
+        extras.putStringArrayList("providers",
+                new ArrayList<>(Arrays.asList(LOCAL_PROVIDER, CLOUD_PROVIDER)));
+        extras.putString("intent_action", MediaStore.ACTION_PICK_IMAGES);
+        MediaInMediaSetsQuery mediaInMediaSetQuery = new MediaInMediaSetsQuery(
+                mMockContext, extras, mediaSetPickerId);
+
+        Cursor mediaCursor = MediaInMediaSetsDatabaseUtil.queryMediaInMediaSet(
+                mMockSyncController, mediaInMediaSetQuery, LOCAL_PROVIDER, CLOUD_PROVIDER);
+        assertNotNull(mediaCursor);
+        assertEquals(3, mediaCursor.getCount());
+
+        Bundle cursorExtras = mediaCursor.getExtras();
+        long nextPageKey = cursorExtras.getLong(
+                PickerSQLConstants.MediaResponseExtras.NEXT_PAGE_ID.getKey(), -1);
+        long prevPageKey = cursorExtras.getLong(
+                PickerSQLConstants.MediaResponseExtras.PREV_PAGE_ID.getKey(), -1);
+        assertEquals("No next page key for unlimited page size", -1L, nextPageKey);
+        assertEquals("No prev page key for first page query", -1L, prevPageKey);
+    }
+
+    @Test
     public void testQueryMediaInMediaSetsMimeTypeFilter() throws RequestObsoleteException {
         final Cursor cursor1 = getMediaCursor(CLOUD_ID_1, DATE_TAKEN_MS, GENERATION_MODIFIED,
                 /* mediaStoreUri */ null, /* sizeBytes */ 1, MP4_VIDEO_MIME_TYPE,
