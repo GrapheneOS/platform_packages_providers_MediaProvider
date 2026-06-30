@@ -31,6 +31,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.work.Constraints;
 import androidx.work.ExistingPeriodicWorkPolicy;
 import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
@@ -85,10 +86,15 @@ public class DeviceStorageStateMetricsCollector extends Worker {
      * Schedule a periodic job to collect and log storage state metrics for a device.
      */
     public static void schedulePeriodicWork(@NonNull Context context, MediaProvider mediaProvider) {
-        // Schedule job to run once every week
-        WorkManagerInitializer.getWorkManager(context).enqueueUniquePeriodicWork(PERIODIC_WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP, createPeriodicWorkRequest());
         sMediaProvider = mediaProvider;
+        // Schedule job to run once every week
+        WorkManager workManager = WorkManagerInitializer.getWorkManager(context);
+        if (workManager == null) {
+            Log.e(TAG, "WorkManager is null, cannot schedule periodic work.");
+            return;
+        }
+        workManager.enqueueUniquePeriodicWork(PERIODIC_WORK_NAME,
+                ExistingPeriodicWorkPolicy.KEEP, createPeriodicWorkRequest());
     }
 
     private String getSelectionString(int mediaType) {
