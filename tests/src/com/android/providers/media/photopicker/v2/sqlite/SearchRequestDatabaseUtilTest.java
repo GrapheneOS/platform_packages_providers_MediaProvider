@@ -569,4 +569,44 @@ public class SearchRequestDatabaseUtilTest {
                 .that(SearchRequestDatabaseUtil.getSearchRequestID(mDatabase, searchRequest2))
                 .isEqualTo(-1);
     }
+
+    @Test
+    public void testGetSearchTextRequestDetailsWithNullAndEmptyMimeTypes() {
+        // Insert Request 1 (null mimeTypes) and Request 2 (empty mimeTypes)
+        final String searchText1 = "mountains";
+        SearchTextRequest searchRequest1 = new SearchTextRequest(
+                /* mimeTypes */ null,
+                searchText1
+        );
+        final long insertResult1 =
+                SearchRequestDatabaseUtil.saveSearchRequest(mDatabase, searchRequest1);
+        assertWithMessage("Insert search request failed").that(insertResult1).isAtLeast(0);
+
+        final String searchText2 = "volcano";
+        SearchTextRequest searchRequest2 = new SearchTextRequest(
+                /* mimeTypes */ List.of(),
+                searchText2
+        );
+        final long insertResult2 =
+                SearchRequestDatabaseUtil.saveSearchRequest(mDatabase, searchRequest2);
+        assertWithMessage("Insert search request failed").that(insertResult2).isAtLeast(0);
+
+        // Query Request 1
+        final int searchRequestID1 =
+                SearchRequestDatabaseUtil.getSearchRequestID(mDatabase, searchRequest1);
+        final SearchRequest resultSearchRequest1 =
+                SearchRequestDatabaseUtil.getSearchRequestDetails(mDatabase, searchRequestID1);
+        assertWithMessage("Fetched search request is null").that(resultSearchRequest1).isNotNull();
+        assertWithMessage("Mime types should be null")
+                .that(resultSearchRequest1.getMimeTypes()).isNull();
+
+        // Query Request 2
+        final int searchRequestID2 =
+                SearchRequestDatabaseUtil.getSearchRequestID(mDatabase, searchRequest2);
+        final SearchRequest resultSearchRequest2 =
+                SearchRequestDatabaseUtil.getSearchRequestDetails(mDatabase, searchRequestID2);
+        assertWithMessage("Fetched search request is null").that(resultSearchRequest2).isNotNull();
+        assertWithMessage("Mime types should be null")
+                .that(resultSearchRequest2.getMimeTypes()).isNull();
+    }
 }
