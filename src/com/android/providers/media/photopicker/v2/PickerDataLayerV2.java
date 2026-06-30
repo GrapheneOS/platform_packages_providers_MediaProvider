@@ -1329,7 +1329,7 @@ public class PickerDataLayerV2 {
         if (localAuthority != null) {
             Log.d(TAG, "Waiting for media sets sync for local authority " + localAuthority);
             final boolean success = SyncCompletionWaiter.waitForSyncWithTimeout(
-                    SyncTrackerRegistry.getLocalMediaSetsSyncTracker(), /*timeoutInMillis*/ 500);
+                    SyncTrackerRegistry.getLocalMediaSetsSyncTracker(), /*timeoutInMillis*/ 2000);
             Log.d(TAG, "Done waiting for media sets sync. Was it a success? " + success);
         }
         if (cloudAuthority != null) {
