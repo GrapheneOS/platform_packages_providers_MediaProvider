@@ -160,9 +160,8 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
         val resources = getTestableContext().resources
         locationIncludedText = resources.getString(R.string.photopicker_location_included)
         locationNotIncludedText = resources.getString(R.string.photopicker_location_not_included)
-        locationEnabledDesc = resources.getString(R.string.photopicker_location_enabled_description)
-        locationDisabledDesc =
-            resources.getString(R.string.photopicker_location_disabled_description)
+        locationEnabledDesc = locationIncludedText
+        locationDisabledDesc = locationNotIncludedText
         testLocationSharingManager = TestLocationSharingManagerImpl()
     }
 
