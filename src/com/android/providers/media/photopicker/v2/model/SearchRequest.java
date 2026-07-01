@@ -19,10 +19,8 @@ package com.android.providers.media.photopicker.v2.model;
 import android.os.Bundle;
 
 import androidx.annotation.Nullable;
-import androidx.annotation.VisibleForTesting;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -32,8 +30,6 @@ import java.util.Locale;
  * results data. This class and it's sub-classes contains properties of a search request.
  */
 public abstract class SearchRequest {
-    @VisibleForTesting
-    public static final String DELIMITER = ";";
     // A list of mime type filters all in lowercase, sorted by natural order.
     @Nullable
     protected final List<String> mMimeTypes;
@@ -102,34 +98,6 @@ public abstract class SearchRequest {
         mCloudAuthority = cloudAuthority;
     }
 
-    /**
-     * Returns the list of mime type filters as String. The mimetypes are all in lower case and
-     * sorted by natural sort order. They're separated by a chosen delimiter
-     * {@link SearchRequest#DELIMITER}. List of mime types is saved in the database as a string.
-     * If the input is null, returns null.
-     */
-    @Nullable
-    public static String getMimeTypesAsString(@Nullable List<String> mimeTypes) {
-        if (mimeTypes == null) {
-            return null;
-        } else {
-            return String.join(DELIMITER, mimeTypes).toLowerCase(Locale.ROOT);
-        }
-    }
-
-    /**
-     * Converts a string of mime types to list. The mimetypes in the given string are expected to be
-     * separated by the chosen delimiter {@link SearchRequest#DELIMITER}.
-     * If the input is null, returns null.
-     */
-    @Nullable
-    public static List<String> getMimeTypesAsList(@Nullable String rawMimeTypes) {
-        if (rawMimeTypes == null || rawMimeTypes.trim().isEmpty()) {
-            return null;
-        }
-        return Arrays.asList(rawMimeTypes.split(DELIMITER));
-    }
-
     @Nullable
     public List<String> getMimeTypes() {
         return mMimeTypes;
@@ -152,10 +120,6 @@ public abstract class SearchRequest {
         return mLocalAuthority;
     }
 
-    public void setLocalAuthority(String mCloudAuthority) {
-        this.mCloudAuthority = mCloudAuthority;
-    }
-
     @Nullable
     public String getCloudSyncResumeKey() {
         return mCloudSyncResumeKey;
@@ -170,10 +134,6 @@ public abstract class SearchRequest {
 
     public String getCloudAuthority() {
         return mCloudAuthority;
-    }
-
-    public void setCloudAuthority(String mCloudAuthority) {
-        this.mCloudAuthority = mCloudAuthority;
     }
 }
 

@@ -34,10 +34,10 @@ import androidx.annotation.Nullable;
 
 import com.android.modules.utils.build.SdkLevel;
 import com.android.providers.media.flags.Flags;
+import com.android.providers.media.photopicker.util.MimeFilterUtils;
 import com.android.providers.media.photopicker.v2.model.MediaSetsQuery;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -47,7 +47,6 @@ import java.util.Locale;
 public class MediaSetsDatabaseUtil {
 
     private static final String TAG = "MediaSetsDatabaseUtil";
-    public static final String DELIMITER = ";";
 
     /**
      * Inserts metadata about a media set into the media sets table. Insertions that violate the
@@ -70,7 +69,7 @@ public class MediaSetsDatabaseUtil {
         requireNonNull(categoryId);
         requireNonNull(authority);
 
-        String mimeTypesAsString = getMimeTypesAsString(mimeTypes);
+        String mimeTypesAsString = MimeFilterUtils.getMimeTypeFilterString(mimeTypes);
         List<ContentValues> insertValues = getMediaSetContentValues(
                 mediaSetMetadataCursor, categoryId, authority, mimeTypesAsString);
 
@@ -153,7 +152,10 @@ public class MediaSetsDatabaseUtil {
                         PickerSQLConstants.MediaSetsTableColumns.MEDIA_SET_ID.getColumnName()));
                 mimeTypes = cursor.getString(cursor.getColumnIndexOrThrow(
                         PickerSQLConstants.MediaSetsTableColumns.MIME_TYPE_FILTER.getColumnName()));
-                return new Pair<>(mediaSetId, mimeTypes.split(MediaSetsDatabaseUtil.DELIMITER));
+                List<String> mimeTypesList = MimeFilterUtils.getMimeTypesAsList(mimeTypes);
+                String[] mimeTypesArray = mimeTypesList != null
+                        ? mimeTypesList.toArray(new String[0]) : null;
+                return new Pair<>(mediaSetId, mimeTypesArray);
             } else {
                 throw new IllegalArgumentException(
                         "No entry found in the database corresponding to "
@@ -553,16 +555,5 @@ public class MediaSetsDatabaseUtil {
             } while (mediaSetCursor.moveToNext());
         }
         return contentValuesList;
-    }
-
-
-    private static String getMimeTypesAsString(@Nullable List<String> mimeTypes) {
-        if (mimeTypes == null || mimeTypes.isEmpty()) {
-            return "";
-        }
-        List<String> modifiableList = new ArrayList<>(mimeTypes);
-        modifiableList.replaceAll(s -> s.toLowerCase(Locale.ROOT));
-        modifiableList.sort(Comparator.naturalOrder());
-        return String.join(DELIMITER, modifiableList);
     }
 }
