@@ -337,6 +337,7 @@ import com.android.providers.media.photopicker.data.ExternalDbFacade;
 import com.android.providers.media.photopicker.data.PickerDbFacade;
 import com.android.providers.media.photopicker.data.PickerSyncRequestExtras;
 import com.android.providers.media.photopicker.sync.PickerSyncLockManager;
+import com.android.providers.media.photopicker.sync.PickerSyncManager;
 import com.android.providers.media.photopicker.util.exceptions.UnableToAcquireLockException;
 import com.android.providers.media.photopicker.v2.PickerDataLayerV2;
 import com.android.providers.media.photopicker.v2.PickerUriResolverV2;
@@ -1031,6 +1032,14 @@ public class MediaProvider extends ContentProvider {
                         mDatabaseBackupAndRecovery.removeRecoveryDataForUserId(
                                 userToBeRemoved.getIdentifier());
                     }
+                    break;
+                // Scheduling the picker periodic sync here too when the device is unlocked since it
+                // might be skipped in onCreate() if the device isn't unlocked by then.
+                case Intent.ACTION_USER_UNLOCKED:
+                    Log.i(TAG, "User unlocked, scheduling periodic background syncs.");
+                    PickerSyncManager syncManager = new PickerSyncManager(
+                            WorkManagerInitializer.getWorkManager(context), context);
+                    syncManager.schedulePeriodicSync(mConfigStore);
                     break;
             }
         }
@@ -1760,6 +1769,7 @@ public class MediaProvider extends ContentProvider {
         // where we would need to remove files stored by removed user.
         final IntentFilter userIntentFilter = new IntentFilter();
         userIntentFilter.addAction(Intent.ACTION_USER_REMOVED);
+        userIntentFilter.addAction(Intent.ACTION_USER_UNLOCKED);
         context.registerReceiver(mUserIntentReceiver, userIntentFilter);
 
         // Watch for invalidation of cached volumes
