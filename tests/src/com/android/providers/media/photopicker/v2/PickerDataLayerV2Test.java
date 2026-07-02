@@ -249,8 +249,7 @@ public class PickerDataLayerV2Test {
         initMocks(this);
         PickerSyncController.setInstance(mMockSyncController);
         mContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        File dbPath = mContext.getDatabasePath(PickerDatabaseHelper.PICKER_DATABASE_NAME);
-        dbPath.delete();
+        mContext.deleteDatabase(PickerDatabaseHelper.PICKER_DATABASE_NAME);
         mFacade = new PickerDbFacade(mContext, new PickerSyncLockManager(), LOCAL_PROVIDER);
         mFacade.setCloudProvider(CLOUD_PROVIDER);
         mLocalProvider = new TestContentProvider();
