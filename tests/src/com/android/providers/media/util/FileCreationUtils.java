@@ -28,11 +28,13 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.providers.media.photopicker.PickerSyncController;
 
+import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
 /**
  * A utility class to assist creating files for tests
@@ -113,5 +115,126 @@ public class FileCreationUtils {
             FileUtils.copy(in, out);
         }
         return file;
+    }
+
+    public static final String XMP_CLEAN_PAYLOAD =
+            "<?xpacket begin=\"\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>"
+            + "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">"
+            + " <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">"
+            + "  <rdf:Description rdf:about=\"\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\">"
+            + "   <dc:format>video/mp4</dc:format>"
+            + "  </rdf:Description>"
+            + " </rdf:RDF>"
+            + "</x:xmpmeta>"
+            + "<?xpacket end=\"w\"?>";
+
+    public static final String XMP_DIRTY_PAYLOAD =
+            "<?xpacket begin=\"\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>"
+            + "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">"
+            + " <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">"
+            + "  <rdf:Description rdf:about=\"\" xmlns:exif=\"http://ns.adobe.com/exif/1.0/\">"
+            + "   <exif:GPSLatitude>37,47.2030N</exif:GPSLatitude>"
+            + "   <exif:GPSLongitude>122,25.4040W</exif:GPSLongitude>"
+            + "  </rdf:Description>"
+            + " </rdf:RDF>"
+            + "</x:xmpmeta>"
+            + "<?xpacket end=\"w\"?>";
+
+    private static void writeUuidBox(BufferedOutputStream out, String payload) throws IOException {
+        byte[] payloadBytes = payload.getBytes(StandardCharsets.UTF_8);
+        // Box size = 4 bytes (size) + 4 bytes (type 'uuid') + 16 bytes (UUID) + payload length
+        int boxSize = 24 + payloadBytes.length;
+
+        // Write Size (4 bytes, Big-Endian)
+        out.write((boxSize >>> 24) & 0xFF);
+        out.write((boxSize >>> 16) & 0xFF);
+        out.write((boxSize >>> 8) & 0xFF);
+        out.write(boxSize & 0xFF);
+
+        // Write Type 'uuid' (User-defined box type)
+        out.write("uuid".getBytes(StandardCharsets.US_ASCII));
+
+        // Write XMP UUID (be7acfcb-97a9-42e8-9c71-999491e3afac)
+        // This is the standard GUID used to identify XMP metadata boxes in MP4 files.
+        long high = 0xbe7acfcb97a942e8L;
+        long low = 0x9c71999491e3afacL;
+        for (int i = 7; i >= 0; i--) {
+            out.write((int) (high >>> (i * 8)) & 0xFF);
+        }
+        for (int i = 7; i >= 0; i--) {
+            out.write((int) (low >>> (i * 8)) & 0xFF);
+        }
+
+        // Write Payload (the actual XMP XML data)
+        out.write(payloadBytes);
+    }
+
+    /**
+     * Creates a temporary MP4 file with two XMP UUID boxes:
+     * 1. A clean XMP box (no sensitive metadata).
+     * 2. A dirty XMP box (contains sensitive GPS metadata).
+     *
+     * @return The temporary File object.
+     */
+    public static File createMultiXmpTestFile() throws Exception {
+        File file = File.createTempFile("multi_xmp_test", ".mp4");
+        try (BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream(file))) {
+            // Write ftyp header (File Type Box)
+            // A valid MP4 container must start with an ftyp box.
+            // Here we write a minimal 8-byte empty ftyp box
+            // (4 bytes size '8' + 4 bytes type 'ftyp') to satisfy the parser's structure checks.
+            out.write(new byte[]{0x00, 0x00, 0x00, 0x08});
+            out.write("ftyp".getBytes(StandardCharsets.US_ASCII));
+
+            // Write Box A (Clean XMP)
+            writeUuidBox(out, XMP_CLEAN_PAYLOAD);
+
+            // Write Box B (Dirty XMP with GPS)
+            writeUuidBox(out, XMP_DIRTY_PAYLOAD);
+        }
+        return file;
+    }
+
+    /**
+     * Creates a temporary MP4 file with one XMP UUID box and one standard XMP box:
+     * 1. A clean XMP UUID box (no sensitive metadata).
+     * 2. A dirty standard XMP box (contains sensitive GPS metadata).
+     *
+     * @return The temporary File object.
+     */
+    public static File createMixedXmpTestFile() throws Exception {
+        File file = File.createTempFile("mixed_xmp_test", ".mp4");
+        try (BufferedOutputStream out = new BufferedOutputStream(new FileOutputStream(file))) {
+            // Write ftyp header (File Type Box)
+            // A valid MP4 container must start with an ftyp box.
+            // Here we write a minimal 8-byte empty ftyp box
+            // (4 bytes size '8' + 4 bytes type 'ftyp') to satisfy the parser's structure checks.
+            out.write(new byte[]{0x00, 0x00, 0x00, 0x08});
+            out.write("ftyp".getBytes(StandardCharsets.US_ASCII));
+
+            // Write Box A (Clean XMP UUID)
+            writeUuidBox(out, XMP_CLEAN_PAYLOAD);
+
+            // Write Box B (Dirty standard XMP)
+            writeXmpBox(out, XMP_DIRTY_PAYLOAD);
+        }
+        return file;
+    }
+
+    private static void writeXmpBox(BufferedOutputStream out, String payload) throws IOException {
+        byte[] payloadBytes = payload.getBytes(StandardCharsets.UTF_8);
+        int boxSize = 8 + payloadBytes.length;
+
+        // Write Size (4 bytes, Big-Endian)
+        out.write((boxSize >>> 24) & 0xFF);
+        out.write((boxSize >>> 16) & 0xFF);
+        out.write((boxSize >>> 8) & 0xFF);
+        out.write(boxSize & 0xFF);
+
+        // Write Type 'XMP_'
+        out.write("XMP_".getBytes(StandardCharsets.US_ASCII));
+
+        // Write Payload
+        out.write(payloadBytes);
     }
 }

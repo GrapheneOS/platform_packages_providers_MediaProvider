@@ -27,6 +27,8 @@ import android.util.Xml;
 import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
 
+import com.android.providers.media.flags.Flags;
+
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
 
@@ -35,7 +37,9 @@ import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 public final class XmpDataParser implements Closeable {
 
@@ -169,7 +173,18 @@ public final class XmpDataParser implements Closeable {
      * Returns ranges to be redacted from an Iso file
      */
     public static LongArray getRedactionRanges(IsoInterface isoInterface) throws IOException {
-        return getRedactionRanges(XmpData.extractXmpData(isoInterface));
+        if (Flags.enableMultiBoxXmpRedaction()) {
+            List<XmpData> dataList = XmpData.extractXmpDataList(isoInterface);
+            LongArray totalRanges = new LongArray();
+
+            // Loop through each XMP box to calculate and accumulate offsets
+            for (XmpData data : dataList) {
+                totalRanges.addAll(getRedactionRanges(data));
+            }
+            return totalRanges;
+        } else {
+            return getRedactionRanges(XmpData.extractXmpData(isoInterface));
+        }
     }
 
     //    /** The [start, end] offsets in the original file where to-be redacted info is
@@ -251,6 +266,7 @@ public final class XmpDataParser implements Closeable {
             mXmpOffsets = offsets;
         }
 
+        /** extracts the FIRST XMP container data. */
         static @NonNull XmpData extractXmpData(@NonNull IsoInterface iso) {
             byte[] buf = iso.getBoxBytesForXmpUuid();
             long[] xmpOffsets = iso.getBoxRangesForXmpUuid();
@@ -267,6 +283,41 @@ public final class XmpDataParser implements Closeable {
                 buf = new byte[0];
             }
             return new XmpData(buf, xmpOffsets);
+        }
+
+        /**
+         * Scans the container and extracts ALL available XMP payloads, pairing
+         * each byte array with its corresponding offsets.
+         */
+        static @NonNull List<XmpData> extractXmpDataList(@NonNull IsoInterface iso) {
+            List<XmpData> list = new ArrayList<>();
+            List<byte[]> buffers = iso.getBoxesBytesForXmpUuid();
+            long[] xmpOffsets = iso.getBoxRangesForXmpUuid();
+
+            // Each buffer must map precisely to a [Start, End] offset pair.
+            // For 'N' buffers, the offsets array length must be exactly 2 * N.
+            if (!buffers.isEmpty() && xmpOffsets.length == (buffers.size() * 2)) {
+                for (int i = 0; i < buffers.size(); i++) {
+                    byte[] buf = buffers.get(i);
+                    // create offsets in pair of [xmp_start,xmp_end]
+                    long[] offsets = new long[]{ xmpOffsets[i * 2], xmpOffsets[i * 2 + 1] };
+                    list.add(new XmpData(buf != null ? buf : new byte[0], offsets));
+                }
+            }
+
+            // Also scan for standard BOX_XMP
+            buffers = iso.getBoxesBytes(IsoInterface.BOX_XMP);
+            xmpOffsets = iso.getBoxRanges(IsoInterface.BOX_XMP);
+
+            // Validate offsets count matches the buffers count for standard BOX_XMP
+            if (!buffers.isEmpty() && xmpOffsets.length == (buffers.size() * 2)) {
+                for (int i = 0; i < buffers.size(); i++) {
+                    byte[] buf = buffers.get(i);
+                    long[] offsets = new long[]{ xmpOffsets[i * 2], xmpOffsets[i * 2 + 1] };
+                    list.add(new XmpData(buf != null ? buf : new byte[0], offsets));
+                }
+            }
+            return list;
         }
 
         static @NonNull XmpData extractXmpData(@NonNull ExifInterface exif) {

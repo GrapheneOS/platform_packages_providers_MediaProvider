@@ -616,3 +616,11 @@ flag {
     description: "This flag controls whether to enable HEIF to JPG transcoding feature in photopicker."
     bug: "513580474"
 }
+
+flag {
+    name: "enable_multi_box_xmp_redaction"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag controls whether to enable multi-box XMP location redaction"
+    bug: "524486315"
+}
