@@ -128,8 +128,7 @@ public class PickerDataLayerTest {
         mContext = InstrumentationRegistry.getTargetContext();
 
         // Delete db so it's recreated on next access and previous test state is cleared
-        final File dbPath = mContext.getDatabasePath(DB_NAME);
-        dbPath.delete();
+        mContext.deleteDatabase(DB_NAME);
 
         final PickerSyncLockManager lockManager = new PickerSyncLockManager();
 
@@ -153,8 +152,14 @@ public class PickerDataLayerTest {
 
     @After
     public void tearDown() {
+        if (mContext != null) {
+            WorkManager.getInstance(mContext).cancelAllWork();
+        }
         if (mFacade != null) {
             mFacade.setCloudProvider(null);
+        }
+        if (mDbHelper != null) {
+            mDbHelper.close();
         }
     }
 
