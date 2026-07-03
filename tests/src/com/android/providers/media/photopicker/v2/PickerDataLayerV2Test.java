@@ -127,6 +127,7 @@ import androidx.work.WorkManager;
 import com.android.providers.media.MediaProvider;
 import com.android.providers.media.PickerUriResolver;
 import com.android.providers.media.TestConfigStore;
+import com.android.providers.media.WorkManagerInitializer;
 import com.android.providers.media.cloudproviders.CloudProviderPrimary;
 import com.android.providers.media.cloudproviders.SearchProvider;
 import com.android.providers.media.flags.Flags;
@@ -294,6 +295,10 @@ public class PickerDataLayerV2Test {
     public void tearDown() {
         if (mFacade != null) {
             mFacade.setCloudProvider(null);
+        }
+        WorkManager workManager = WorkManagerInitializer.getWorkManager(mContext);
+        if (workManager != null) {
+            workManager.cancelAllWork();
         }
         SyncTrackerRegistry.getLocalFirstPageSyncTracker().markAllSyncsCompleted();
     }
