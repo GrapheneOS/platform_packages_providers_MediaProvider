@@ -65,6 +65,8 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.height
 import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import com.android.modules.utils.build.SdkLevel
 import com.android.photopicker.R
 import com.android.photopicker.core.ActivityModule
@@ -2576,4 +2578,123 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
             .that(selection.get().snapshot().size)
             .isEqualTo(1)
     }
+
+    @Test
+    fun testBackPress_notAtStartDestination_NavigatesToPreviousRoute() =
+        testScope.runTest {
+            composeTestRule.setContent {
+                CompositionLocalProvider(LocalEmbeddedState provides testEmbeddedStateExpanded) {
+                    callEmbeddedPhotopickerApp(
+                        embeddedLifecycle = embeddedLifecycle.get(),
+                        featureManager = featureManager.get(),
+                        selection = selection.get(),
+                        events = events.get(),
+                    )
+                }
+            }
+            advanceTimeBy(100)
+            composeTestRule.waitForIdle()
+
+            // Verify we start in PHOTOS tab (photogrid)
+            assertWithMessage("Expected current route to be PHOTO_GRID")
+                .that(navController.currentBackStackEntry?.destination?.route)
+                .isEqualTo(PhotopickerDestinations.PHOTO_GRID.route)
+
+            // Navigate to Category grid tab
+            val resources = getTestableContext().resources
+            val categoriesTabLabel =
+                resources.getString(R.string.photopicker_categories_nav_button_label)
+
+            composeTestRule
+                .onNodeWithText(categoriesTabLabel, ignoreCase = true, useUnmergedTree = true)
+                .performClick()
+
+            composeTestRule.waitForIdle()
+            advanceTimeBy(100)
+
+            assertWithMessage("Expected current route to be CATEGORY_GRID")
+                .that(navController.currentBackStackEntry?.destination?.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
+
+            // Press back via UiDevice
+            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            device.pressBack()
+            composeTestRule.waitForIdle()
+            advanceTimeBy(100)
+
+            // Verify we are back in PHOTO_GRID
+            assertWithMessage("Expected current route to be PHOTO_GRID after back press")
+                .that(navController.currentBackStackEntry?.destination?.route)
+                .isEqualTo(PhotopickerDestinations.PHOTO_GRID.route)
+        }
+
+    @Test
+    fun testBackPress_atPhotosStartDestination_notIntercepted() =
+        testScope.runTest {
+            composeTestRule.setContent {
+                CompositionLocalProvider(LocalEmbeddedState provides testEmbeddedStateExpanded) {
+                    callEmbeddedPhotopickerApp(
+                        embeddedLifecycle = embeddedLifecycle.get(),
+                        featureManager = featureManager.get(),
+                        selection = selection.get(),
+                        events = events.get(),
+                    )
+                }
+            }
+            advanceTimeBy(100)
+            composeTestRule.waitForIdle()
+
+            // Verify we start in PHOTOS tab (PHOTO_GRID)
+            assertWithMessage("Expected current route to be PHOTO_GRID")
+                .that(navController.currentBackStackEntry?.destination?.route)
+                .isEqualTo(PhotopickerDestinations.PHOTO_GRID.route)
+
+            // Press back via UiDevice
+            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            device.pressBack()
+            composeTestRule.waitForIdle()
+            advanceTimeBy(100)
+
+            // Verify we are still in PHOTO_GRID
+            assertWithMessage("Expected current route to be PHOTO_GRID after back press")
+                .that(navController.currentBackStackEntry?.destination?.route)
+                .isEqualTo(PhotopickerDestinations.PHOTO_GRID.route)
+        }
+
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS, Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2)
+    @Test
+    fun testBackPress_atAlbumsStartDestination_notIntercepted() =
+        testScope.runTest {
+            val info = EmbeddedPhotoPickerFeatureInfo.Builder().setLaunchTab(TAB_ALBUMS).build()
+            configurationManager.get().setEmbeddedPhotopickerFeatureInfo(info)
+
+            composeTestRule.setContent {
+                CompositionLocalProvider(LocalEmbeddedState provides testEmbeddedStateExpanded) {
+                    callEmbeddedPhotopickerApp(
+                        embeddedLifecycle = embeddedLifecycle.get(),
+                        featureManager = featureManager.get(),
+                        selection = selection.get(),
+                        events = events.get(),
+                    )
+                }
+            }
+            advanceTimeBy(100)
+            composeTestRule.waitForIdle()
+
+            // Verify we start in Collections tab (CATEGORY_GRID)
+            assertWithMessage("Expected current route to be CATEGORY_GRID")
+                .that(navController.currentBackStackEntry?.destination?.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
+
+            // Press back via UiDevice
+            val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            device.pressBack()
+            composeTestRule.waitForIdle()
+            advanceTimeBy(100)
+
+            // Verify we are still in CATEGORY_GRID
+            assertWithMessage("Expected current route to be CATEGORY_GRID after back press")
+                .that(navController.currentBackStackEntry?.destination?.route)
+                .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
+        }
 }

@@ -19,6 +19,7 @@ package com.android.photopicker.core.navigation
 import android.content.Context
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.Composable
@@ -29,6 +30,7 @@ import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDeepLink
 import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.dialog
@@ -40,6 +42,7 @@ import com.android.photopicker.core.features.FeatureManager
 import com.android.photopicker.core.features.LocalFeatureManager
 import com.android.photopicker.core.features.PhotopickerUiFeature
 import com.android.photopicker.core.features.Priority
+import kotlinx.coroutines.CancellationException
 
 /**
  * The main composable for Photopicker's feature navigation.
@@ -62,7 +65,12 @@ fun PhotopickerNavGraph() {
         startDestination =
             getStartDestination(featureManager.enabledUiFeatures, configuration).route,
         builder = {
-            this.setupFeatureRoutesForNavigation(featureManager, configuration, sessionContext)
+            this.setupFeatureRoutesForNavigation(
+                featureManager,
+                configuration,
+                sessionContext,
+                navController,
+            )
         },
         // Disable all transitions by default so that routes fully control the transition logic.
         enterTransition = { EnterTransition.None },
@@ -79,15 +87,24 @@ fun PhotopickerNavGraph() {
  * This will construct a navigation graph that contains exposed [Route]s from all enabled
  * [PhotopickerUiFeature]s at runtime.
  *
+ * In embedded mode ([PhotopickerRuntimeEnv.EMBEDDED]), routes are wrapped with a
+ * [PredictiveBackHandler] inside each destination. Because Compose back handlers take priority
+ * based on depth in the UI hierarchy, placing the handler within individual routes ensures it sits
+ * deeper than [NavHost]'s internal transition handler. This intercepts gesture progress without
+ * updating UI state, successfully dropping predictive back animations while popping the back stack.
+ *
  * @param featureManager the Photopicker session's feature manager object
  * @param configuration the Photopicker session's configuration
  * @param context the activity context that will be provided to the dialogs in the NavGraph. This
  *   doesn't impact Embedded Picker, since we cannot display dialogs in an Embedded Picker session.
+ * @param navController the [NavHostController] managing navigation back stack transitions inside
+ *   the navigation graph.
  */
 private fun NavGraphBuilder.setupFeatureRoutesForNavigation(
     featureManager: FeatureManager,
     configuration: PhotopickerConfiguration,
     context: Context,
+    navController: NavHostController,
 ) {
 
     // Create a flat set of all registered routes, across all features.
@@ -140,6 +157,24 @@ private fun NavGraphBuilder.setupFeatureRoutesForNavigation(
                 popEnterTransition = route.popEnterTransition,
                 popExitTransition = route.popExitTransition,
             ) { backStackEntry ->
+                if (configuration.runtimeEnv == PhotopickerRuntimeEnv.EMBEDDED) {
+                    // Only intercept predictive back when there is a previous screen to pop to.
+                    // At the root screen (canPop == false), the handler disables itself so the host
+                    // application can handle the system back button normally.
+                    val canPop = navController.previousBackStackEntry != null
+                    PredictiveBackHandler(enabled = canPop) { progressFlow ->
+                        try {
+                            progressFlow.collect {
+                                // Intentionally drop animation progress events without updating UI
+                                // state or modifiers. This keeps the screen static during the swipe
+                                // gesture, overriding NavHost's default transition animation.
+                            }
+                            navController.popBackStack()
+                        } catch (e: CancellationException) {
+                            // Gesture cancelled by user (released swipe early)
+                        }
+                    }
+                }
                 route.composable(backStackEntry)
             }
         }

@@ -27,11 +27,11 @@ import android.os.RemoteException
 import android.util.Log
 import android.view.Display
 import android.view.SurfaceControlViewHost
+import android.view.View
 import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo
 import android.widget.photopicker.IEmbeddedPhotoPickerClient
 import android.widget.photopicker.IEmbeddedPhotoPickerSession
 import android.widget.photopicker.ParcelableException
-import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.RequiresApi
@@ -232,12 +232,13 @@ open class Session(
     private val _host: SurfaceControlViewHost
     private val _view: ComposeView
     private val _stateManager: EmbeddedStateManager
-    private val _onBackInvokedCallback: OnBackInvokedCallback
 
     // Map to track the EXACT URI string that was granted to the client.
     // Key: The base mediaUri (e.g., content://media/picker/.../123)
     // Value: The granted URI (e.g., content://media/picker.location-true/.../123)
     private val grantedUrisMap = ConcurrentHashMap<Uri, Uri>()
+
+    private var _viewAttachListener: View.OnAttachStateChangeListener? = null
 
     fun getView(): ComposeView = _view
 
@@ -311,7 +312,6 @@ open class Session(
         startListeningToTelemetryEvents()
 
         _view = createPhotopickerComposeView(context)
-        _onBackInvokedCallback = setupBackInvokedCallback()
 
         val displayManager: DisplayManager = context.requireSystemService()
         val display = displayManager.getDisplay(displayId)
@@ -327,9 +327,6 @@ open class Session(
             }
             // Close the session to cleanup view/lifecycle
             runBlocking(_main) {
-                _view
-                    .findOnBackInvokedDispatcher()
-                    ?.unregisterOnBackInvokedCallback(_onBackInvokedCallback)
                 _embeddedViewLifecycle.onStop()
                 _embeddedViewLifecycle.onDestroy()
             }
@@ -338,6 +335,7 @@ open class Session(
         }
 
         _host = createSurfaceControlViewHost(context, display, hostToken)
+
         // This initialization should happen only after receiving the [_host]
         _stateManager =
             EmbeddedStateManager(
@@ -345,6 +343,8 @@ open class Session(
                 themeNightMode = featureInfo.themeNightMode,
                 initialExpandedState = featureInfo.isPickerLaunchedInExpandedState,
             )
+
+        setupViewAttachListenerForBackCallback()
         runBlocking(_main) { _host.setView(_view, width, height) }
 
         // Log the picker launch details
@@ -366,6 +366,34 @@ open class Session(
         } catch (e: RemoteException) {
             this.binderDied()
         }
+    }
+
+    /**
+     * Sets up a View attach state listener to link our local [OnBackPressedDispatcher] to the
+     * system [OnBackInvokedDispatcher] when the view is attached.
+     */
+    private fun setupViewAttachListenerForBackCallback() {
+        // Store the listener so we can remove it on close to prevent memory leaks
+        val listener =
+            object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) {
+                    Log.d(TAG, "onViewAttachedToWindow")
+                    val dispatcher = _view.findOnBackInvokedDispatcher()
+                    if (dispatcher != null) {
+                        _embeddedViewLifecycle.onBackPressedDispatcher.setOnBackInvokedDispatcher(
+                            dispatcher
+                        )
+                    } else {
+                        Log.w(TAG, "findOnBackInvokedDispatcher returned null on view attach")
+                    }
+                }
+
+                override fun onViewDetachedFromWindow(v: View) {
+                    Log.d(TAG, "onViewDetachedFromWindow")
+                }
+            }
+        _viewAttachListener = listener
+        _view.addOnAttachStateChangeListener(listener)
     }
 
     override fun close() {
@@ -395,6 +423,10 @@ open class Session(
         // Mark the [EmbeddedLifecycle] associated with the session as destroyed when this class is
         // closed. Block until the call is complete to ensure the lifecycle is marked as destroyed.
         runBlocking(_main) {
+            // Clean up the attach listener to prevent memory leaks
+            _viewAttachListener?.let { _view.removeOnAttachStateChangeListener(it) }
+            _viewAttachListener = null
+
             // Safely persist the user's location sharing choice before the underlying
             // SurfaceControlViewHost and lifecycle are completely destroyed.
             if (isLocationMetadataFeatureEnabled) {
@@ -405,10 +437,8 @@ open class Session(
                 }
             }
 
-            _view
-                .findOnBackInvokedDispatcher()
-                ?.unregisterOnBackInvokedCallback(_onBackInvokedCallback)
             _host.release()
+
             _embeddedViewLifecycle.onDestroy()
         }
     }
@@ -775,24 +805,6 @@ open class Session(
             _dependencies.dataService().get().ensureProviders()
             _dependencies.bannerManager().get().refreshBanners()
         }
-    }
-
-    // TODO(b/500261778): Ensure user's choice of location sharing is persisted
-    //  to the DB on back key press and clean grantedUrisMap in embedded mode
-    private fun setupBackInvokedCallback(): OnBackInvokedCallback {
-        val callback = OnBackInvokedCallback {
-            try {
-                clientCallback.onSelectionComplete()
-            } catch (e: RemoteException) {
-                Log.e(TAG, "onSelectionComplete failed: client binder is likely dead.", e)
-            }
-        }
-        runBlocking(_main) {
-            _view
-                .findOnBackInvokedDispatcher()
-                ?.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
-        }
-        return callback
     }
 
     // ---------- Begin Telemetry event functions ----------
