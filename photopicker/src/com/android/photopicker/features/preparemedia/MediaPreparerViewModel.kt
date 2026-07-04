@@ -396,7 +396,7 @@ constructor(
      * @param uri The URI of the media item to transcode.
      * @return true if the transcoding call was successful, false otherwise.
      */
-    private fun transcodeMedia(uri: Uri): Boolean {
+    private fun transcodeMedia(uri: Uri): Pair<Boolean, Long> {
         val contentResolver = userMonitor.userStatus.value.activeContentResolver
         val resultBundle =
             contentResolver.call(
@@ -405,7 +405,23 @@ constructor(
                 null,
                 Bundle().apply { putParcelable(EXTRA_URI, uri) },
             )
-        return resultBundle?.getBoolean(PICKER_TRANSCODE_RESULT, false) == true
+        val isSuccess = resultBundle?.getBoolean(PICKER_TRANSCODE_RESULT, false) == true
+        val transcodedSizeBytes = resultBundle?.getLong("transcoded_size_bytes", -1L) ?: -1L
+        return Pair(isSuccess, transcodedSizeBytes)
+    }
+
+    private fun logImageTranscodingEvent(uiEvent: Telemetry.UiEvent) {
+        scope.launch {
+            val configuration = configurationManager.configuration.value
+            events.dispatch(
+                Event.LogPhotopickerUIEvent(
+                    FeatureToken.CORE.token,
+                    configuration.sessionId,
+                    configuration.callingPackageUid ?: -1,
+                    uiEvent,
+                )
+            )
+        }
     }
 
     /**
@@ -530,7 +546,8 @@ constructor(
                             )
                         }
 
-                        if (transcodeMedia(item.mediaUri)) {
+                        val (isTranscoded, _) = transcodeMedia(item.mediaUri)
+                        if (isTranscoded) {
                             Log.v(PrepareMediaFeature.TAG, "Transcode successful: $item")
                             scope.launch {
                                 val configuration = configurationManager.configuration.value
@@ -570,14 +587,49 @@ constructor(
                 val isUserRequested = selection.imagesToTranscode.value.contains(item)
                 val transcodeStatus =
                     if (transcoder.isImageTranscodeRequired(item, isUserRequested)) {
-                        if (transcodeMedia(item.mediaUri)) {
+                        logImageTranscodingEvent(Telemetry.UiEvent.PICKER_IMAGE_TRANSCODING_START)
+                        val (isTranscoded, outputSizeBytes) = transcodeMedia(item.mediaUri)
+                        transcoder.updateTranscodedSizeBytes(outputSizeBytes)
+                        val updatedImageInfo: Transcoder.ImageInfo? =
+                            transcoder.getTranscodingImageInfo()
+                        if (updatedImageInfo != null) {
+                            scope.launch {
+                                val configuration = configurationManager.configuration.value
+                                events.dispatch(
+                                    Event.ReportTranscodingImageDetails(
+                                        dispatcherToken = FeatureToken.CORE.token,
+                                        sessionId = configuration.sessionId,
+                                        width = updatedImageInfo.width,
+                                        height = updatedImageInfo.height,
+                                        sizeBytes = updatedImageInfo.sizeBytes,
+                                        mimeType = updatedImageInfo.mimeType,
+                                        transcodedSizeBytes = updatedImageInfo.transcodedSizeBytes,
+                                    )
+                                )
+                            }
+                        }
+                        if (isTranscoded) {
                             Log.v(PrepareMediaFeature.TAG, "Image transcode successful: $item")
+                            logImageTranscodingEvent(
+                                Telemetry.UiEvent.PICKER_IMAGE_TRANSCODING_SUCCESS
+                            )
                             TranscodeStatus.SUCCEED
                         } else {
                             Log.w(PrepareMediaFeature.TAG, "Not able to transcode image: $item")
+                            logImageTranscodingEvent(
+                                Telemetry.UiEvent.PICKER_IMAGE_TRANSCODING_FAILED
+                            )
                             TranscodeStatus.NOT_APPLIED
                         }
                     } else {
+                        if (
+                            isUserRequested &&
+                                item.sizeInBytes > TranscoderImpl.MAX_TRANSCODING_IMAGE_SIZE_BYTES
+                        ) {
+                            logImageTranscodingEvent(
+                                Telemetry.UiEvent.PICKER_IMAGE_TRANSCODING_SIZE_LIMIT_EXCEEDED
+                            )
+                        }
                         Log.v(PrepareMediaFeature.TAG, "No need to transcode: $item")
                         TranscodeStatus.NOT_APPLIED
                     }

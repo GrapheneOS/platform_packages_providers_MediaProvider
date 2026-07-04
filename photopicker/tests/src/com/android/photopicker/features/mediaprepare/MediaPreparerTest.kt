@@ -60,9 +60,12 @@ import com.android.photopicker.core.configuration.FEATURE_CLOUD_MEDIA_PROVIDER_A
 import com.android.photopicker.core.configuration.LocalPhotopickerConfiguration
 import com.android.photopicker.core.configuration.NAMESPACE_MEDIAPROVIDER
 import com.android.photopicker.core.configuration.TestDeviceConfigProxyImpl
+import com.android.photopicker.core.events.Event
 import com.android.photopicker.core.events.Events
 import com.android.photopicker.core.events.LocalEvents
+import com.android.photopicker.core.events.Telemetry
 import com.android.photopicker.core.features.FeatureManager
+import com.android.photopicker.core.features.FeatureToken
 import com.android.photopicker.core.features.Location
 import com.android.photopicker.core.features.LocationParams
 import com.android.photopicker.core.glide.GlideTestRule
@@ -97,9 +100,12 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Rule
@@ -751,6 +757,96 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
     @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
     @Test
     @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testMediaPreparerTranscodeHEIFImage_transcodeSucceeds_logsSuccessTelemetryEvents() =
+        testScope.runTest {
+            val eventDispatches = collectEvents()
+
+            // 1. Initialize media preparer with a deferred result.
+            val prepareDeferred = CompletableDeferred<PrepareMediaResult>()
+            initialMediaPreparer(prepareDeferred)
+
+            // 2. Add local HEIF images to selection and enable transcoding.
+            val testData = LOCAL_HEIF_DATA.take(1)
+            val testImage = testData[0] as Media.Image
+            selection.get().addAll(testData)
+            toggleImageTranscoding(testData)
+
+            // 3. Emit media selection to trigger preparation and advance clock for processing.
+            emitSelectionToPrepareAndWait()
+
+            // 4. Assert preparation completed successfully and output URIs point to transcoded
+            // paths.
+            assertPreparationResult(prepareDeferred, expectedSize = 1) { index, uri ->
+                val expectedTranscodedUri = Transcoder.toTranscodedUri(testData[index].mediaUri)
+                assertWithMessage("Output URI should point to transcoded file path")
+                    .that(uri)
+                    .isEqualTo(expectedTranscodedUri)
+            }
+
+            // 5. Verify telemetry events are dispatched for transcoding start, details, and
+            // success.
+            assertTelemetryUiEventDispatched(
+                Telemetry.UiEvent.PICKER_IMAGE_TRANSCODING_START,
+                eventDispatches,
+            )
+            assertTelemetryUiEventDispatched(
+                Telemetry.UiEvent.PICKER_IMAGE_TRANSCODING_SUCCESS,
+                eventDispatches,
+            )
+
+            val sessionId = configurationManager.get().configuration.value.sessionId
+            val expectedDetailsEvent =
+                createExpectedImageDetailsEvent(sessionId, testImage, Telemetry.ImageMimeType.HEIF)
+            assertWithMessage("Expected ReportTranscodingImageDetails event to be dispatched")
+                .that(eventDispatches)
+                .contains(expectedDetailsEvent)
+        }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testMediaPreparerTranscodeHEIFImage_transcodeFails_logsFailureTelemetryEvent() =
+        testScope.runTest {
+            val eventDispatches = collectEvents()
+
+            // 1. Mock ContentProvider call() to return transcoding failure.
+            whenever(mockContentProvider.call(any(), any(), any(), any())) {
+                Bundle().apply { putBoolean(PICKER_TRANSCODE_RESULT, false) }
+            }
+
+            // 2. Initialize media preparer with a deferred result.
+            val prepareDeferred = CompletableDeferred<PrepareMediaResult>()
+            initialMediaPreparer(prepareDeferred)
+
+            // 3. Add local HEIF images to selection and enable transcoding.
+            val testData = LOCAL_HEIF_DATA.take(1)
+            selection.get().addAll(testData)
+            toggleImageTranscoding(testData)
+
+            // 4. Emit media selection to trigger preparation and advance clock for processing.
+            emitSelectionToPrepareAndWait()
+
+            // 5. Assert preparation completed and output URIs fall back to original media URIs.
+            assertPreparationResult(prepareDeferred, expectedSize = 1) { index, uri ->
+                assertWithMessage("Output URI should fall back to original on failure")
+                    .that(uri)
+                    .isEqualTo(testData[index].mediaUri)
+            }
+
+            // 6. Verify telemetry start and failure events are dispatched.
+            assertTelemetryUiEventDispatched(
+                Telemetry.UiEvent.PICKER_IMAGE_TRANSCODING_START,
+                eventDispatches,
+            )
+            assertTelemetryUiEventDispatched(
+                Telemetry.UiEvent.PICKER_IMAGE_TRANSCODING_FAILED,
+                eventDispatches,
+            )
+        }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
     fun testMediaPreparerTranscodeHEIFImage_sizeExceedsLimit_skipsTranscode() =
         testScope.runTest {
             // 1. Initialize media preparer with a deferred result.
@@ -773,6 +869,31 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
                     .that(uri)
                     .isEqualTo(LARGE_LOCAL_HEIF_IMAGE.mediaUri)
             }
+        }
+
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testMediaPreparerTranscodeHEIFImage_sizeExceedsLimit_logsTelemetryEvent() =
+        testScope.runTest {
+            val eventDispatches = collectEvents()
+
+            // 1. Initialize media preparer with a deferred result.
+            val prepareDeferred = CompletableDeferred<PrepareMediaResult>()
+            initialMediaPreparer(prepareDeferred)
+
+            // 2. Add oversized local HEIF image to selection and request transcoding.
+            selection.get().add(LARGE_LOCAL_HEIF_IMAGE)
+            toggleImageTranscoding(setOf(LARGE_LOCAL_HEIF_IMAGE))
+
+            // 3. Emit media selection to trigger preparation and advance clock for processing.
+            emitSelectionToPrepareAndWait()
+
+            // 4. Verify telemetry failure event is dispatched when file size exceeds safety limit.
+            assertTelemetryUiEventDispatched(
+                Telemetry.UiEvent.PICKER_IMAGE_TRANSCODING_SIZE_LIMIT_EXCEEDED,
+                eventDispatches,
+            )
         }
 
     @Test
@@ -1053,5 +1174,66 @@ class MediaPreparerTest : PhotopickerFeatureBaseTest() {
         mediaToPrepare.emit(selection.get().snapshot())
         advanceTimeBy(100)
         advanceTimeBy(1000)
+    }
+
+    /**
+     * Helper method to construct an expected [Event.LogPhotopickerUIEvent] for assertions.
+     *
+     * @param sessionId The active PhotoPicker session ID.
+     * @param uiEvent The [Telemetry.UiEvent] expected to be dispatched.
+     */
+    private fun createExpectedUIEvent(
+        sessionId: Int,
+        uiEvent: Telemetry.UiEvent,
+    ): Event.LogPhotopickerUIEvent {
+        return Event.LogPhotopickerUIEvent(
+            dispatcherToken = FeatureToken.CORE.token,
+            sessionId = sessionId,
+            packageUid = -1,
+            uiEvent = uiEvent,
+        )
+    }
+
+    /**
+     * Helper method to construct an expected [Event.ReportTranscodingImageDetails] for assertions.
+     *
+     * @param sessionId The active PhotoPicker session ID.
+     * @param image The [Media.Image] item whose metadata is logged.
+     * @param mimeType The [Telemetry.ImageMimeType] expected to be logged.
+     */
+    private fun createExpectedImageDetailsEvent(
+        sessionId: Int,
+        image: Media.Image,
+        mimeType: Telemetry.ImageMimeType,
+    ): Event.ReportTranscodingImageDetails {
+        return Event.ReportTranscodingImageDetails(
+            dispatcherToken = FeatureToken.CORE.token,
+            sessionId = sessionId,
+            width = image.width,
+            height = image.height,
+            sizeBytes = image.sizeInBytes,
+            mimeType = mimeType.type,
+        )
+    }
+
+    /** Helper to continuously collect events emitted during a test. */
+    private fun TestScope.collectEvents(): MutableList<Event> {
+        val eventDispatches = mutableListOf<Event>()
+        backgroundScope.launch { events.get().flow.toList(eventDispatches) }
+        runCurrent()
+        return eventDispatches
+    }
+
+    /** Helper to assert that a specific [Telemetry.UiEvent] was dispatched. */
+    private fun TestScope.assertTelemetryUiEventDispatched(
+        expectedUiEvent: Telemetry.UiEvent,
+        eventDispatches: List<Event>,
+    ) {
+        advanceTimeBy(100L)
+        val sessionId = configurationManager.get().configuration.value.sessionId
+        val expectedEvent = createExpectedUIEvent(sessionId, expectedUiEvent)
+        assertWithMessage("Expected $expectedUiEvent event to be dispatched")
+            .that(eventDispatches)
+            .contains(expectedEvent)
     }
 }

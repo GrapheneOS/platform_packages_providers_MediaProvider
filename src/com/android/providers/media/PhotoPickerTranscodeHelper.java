@@ -35,6 +35,7 @@ import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.os.UserHandle;
 import android.util.Log;
+import android.util.Pair;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -156,6 +157,20 @@ public class PhotoPickerTranscodeHelper {
             return transcodedFile.length();
         }
 
+        return INVALID_FILE_SIZE;
+    }
+
+    /**
+     * Gets the size of the transcoded file for the given source URI.
+     *
+     * @param sourceUri The content URI of the source media item.
+     * @return The size of the transcoded file in bytes, or {@link #INVALID_FILE_SIZE} if not found.
+     */
+    public long getTranscodedFileSize(@NonNull Uri sourceUri) {
+        final Pair<String, String> hostAndId = FileUtils.extractHostAndMediaId(sourceUri);
+        if (hostAndId != null) {
+            return getTranscodedFileSize(hostAndId.first, hostAndId.second);
+        }
         return INVALID_FILE_SIZE;
     }
 
