@@ -89,8 +89,7 @@ public class CategoriesAndAlbumsCacheUtilsTest {
         ContentValues album = createAlbumCV("album_1", "Album 1", 1000L,
                 "cover_1", 5, AUTHORITY_1, MIME_TYPE_FILTER_ALL,
                 /* predefinedSortOrder= */ 2);
-        CategoriesAndAlbumsCacheUtils.cacheAlbums(mDatabase, AUTHORITY_1, MIME_TYPE_FILTER_ALL,
-                Arrays.asList(album));
+        CategoriesAndAlbumsCacheUtils.insertAlbums(mDatabase, Arrays.asList(album));
 
         // categoriesAuthorities is empty, albumsAuthorities is non-empty
         try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
@@ -113,8 +112,7 @@ public class CategoriesAndAlbumsCacheUtilsTest {
         ContentValues category = createCategoryCV("cat_1", "Category 1", "IMAGE",
                 "cover_1", "cover_2", null, null, AUTHORITY_1, MIME_TYPE_FILTER_ALL,
                 /* predefinedSortOrder= */ 1);
-        CategoriesAndAlbumsCacheUtils.cacheCategories(mDatabase, AUTHORITY_1, MIME_TYPE_FILTER_ALL,
-                Arrays.asList(category));
+        CategoriesAndAlbumsCacheUtils.insertCategories(mDatabase, Arrays.asList(category));
 
         // categoriesAuthorities is non-empty, albumsAuthorities is empty
         try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
@@ -142,8 +140,8 @@ public class CategoriesAndAlbumsCacheUtilsTest {
                 /* predefinedSortOrder= */ 2);
 
         // Cache categories
-        CategoriesAndAlbumsCacheUtils.cacheCategories(mDatabase, AUTHORITY_1, MIME_TYPE_FILTER_ALL,
-                Arrays.asList(category1, category2));
+        CategoriesAndAlbumsCacheUtils.insertCategories(
+                mDatabase, Arrays.asList(category1, category2));
 
         // Query cache
         try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
@@ -155,13 +153,16 @@ public class CategoriesAndAlbumsCacheUtilsTest {
             // Verify content and sorting (by predefined_sort_order ASC)
             assertThat(cursor.moveToNext()).isTrue();
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.MEDIA_GROUP.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.MEDIA_GROUP
+                            .getColumnName())))
                     .isEqualTo("CATEGORY");
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID
+                            .getColumnName())))
                     .isEqualTo("cat_1");
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME
+                            .getColumnName())))
                     .isEqualTo("Category 1");
             assertThat(cursor.getString(cursor.getColumnIndex(
                     PickerSQLConstants.MediaGroupResponseColumns.UNWRAPPED_COVER_URI
@@ -172,14 +173,17 @@ public class CategoriesAndAlbumsCacheUtilsTest {
                             .getColumnName())))
                     .isEqualTo("content://" + mUserId + "@authority_1/media/cover_2");
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.AUTHORITY.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.AUTHORITY
+                            .getColumnName())))
                     .isEqualTo(AUTHORITY_1);
             assertThat(cursor.moveToNext()).isTrue();
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID
+                            .getColumnName())))
                     .isEqualTo("cat_2");
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME
+                            .getColumnName())))
                     .isEqualTo("Category 2");
         }
     }
@@ -196,8 +200,8 @@ public class CategoriesAndAlbumsCacheUtilsTest {
                 /* predefinedSortOrder= */ 3);
 
         // Cache albums
-        CategoriesAndAlbumsCacheUtils.cacheAlbums(mDatabase, AUTHORITY_1, MIME_TYPE_FILTER_ALL,
-                Arrays.asList(album1, album2));
+        CategoriesAndAlbumsCacheUtils.insertAlbums(
+                mDatabase, Arrays.asList(album1, album2));
 
         // Query cache - sort order is: predefined_sort_order ASC, date_taken_ms DESC, group_id ASC
         // Expected order: album1 (newer) then album2 (older)
@@ -209,27 +213,33 @@ public class CategoriesAndAlbumsCacheUtilsTest {
 
             assertThat(cursor.moveToNext()).isTrue();
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.MEDIA_GROUP.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.MEDIA_GROUP
+                            .getColumnName())))
                     .isEqualTo("ALBUM");
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID
+                            .getColumnName())))
                     .isEqualTo("album_1");
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME
+                            .getColumnName())))
                     .isEqualTo("Album 1 (Newer)");
             assertThat(cursor.getString(cursor.getColumnIndex(
                     PickerSQLConstants.MediaGroupResponseColumns.UNWRAPPED_COVER_URI
                             .getColumnName())))
                     .isEqualTo("content://" + mUserId + "@authority_1/media/cover_a");
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.AUTHORITY.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.AUTHORITY
+                            .getColumnName())))
                     .isEqualTo(AUTHORITY_1);
             assertThat(cursor.moveToNext()).isTrue();
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID
+                            .getColumnName())))
                     .isEqualTo("album_2");
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME
+                            .getColumnName())))
                     .isEqualTo("Album 2 (Older)");
 
         }
@@ -244,10 +254,10 @@ public class CategoriesAndAlbumsCacheUtilsTest {
                 "cover_a", 10, AUTHORITY_1, MIME_TYPE_FILTER_ALL,
                 /* predefinedSortOrder= */ 1);
 
-        CategoriesAndAlbumsCacheUtils.cacheCategories(mDatabase, AUTHORITY_1,
-                MIME_TYPE_FILTER_ALL, Collections.singletonList(category));
-        CategoriesAndAlbumsCacheUtils.cacheAlbums(mDatabase, AUTHORITY_1, MIME_TYPE_FILTER_ALL,
-                Collections.singletonList(album));
+        CategoriesAndAlbumsCacheUtils.insertCategories(
+                mDatabase, Collections.singletonList(category));
+        CategoriesAndAlbumsCacheUtils.insertAlbums(
+                mDatabase, Collections.singletonList(album));
 
         // Query cache - expected order: album (predefined_sort_order 1)
         // then category (predefined_sort_order 2)
@@ -259,18 +269,22 @@ public class CategoriesAndAlbumsCacheUtilsTest {
 
             assertThat(cursor.moveToNext()).isTrue();
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.MEDIA_GROUP.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.MEDIA_GROUP
+                            .getColumnName())))
                     .isEqualTo("ALBUM");
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID
+                            .getColumnName())))
                     .isEqualTo("album_1");
 
             assertThat(cursor.moveToNext()).isTrue();
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.MEDIA_GROUP.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.MEDIA_GROUP
+                            .getColumnName())))
                     .isEqualTo("CATEGORY");
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID
+                            .getColumnName())))
                     .isEqualTo("cat_1");
         }
     }
@@ -287,12 +301,12 @@ public class CategoriesAndAlbumsCacheUtilsTest {
                 "IMAGE", "cover_c", null, null, null, AUTHORITY_2,
                 MIME_TYPE_FILTER_ALL, /* predefinedSortOrder= */ 1);
 
-        CategoriesAndAlbumsCacheUtils.cacheCategories(mDatabase, AUTHORITY_1,
-                MIME_TYPE_FILTER_IMAGES, Collections.singletonList(category1));
-        CategoriesAndAlbumsCacheUtils.cacheCategories(mDatabase, AUTHORITY_1,
-                MIME_TYPE_FILTER_ALL, Collections.singletonList(category2));
-        CategoriesAndAlbumsCacheUtils.cacheCategories(mDatabase, AUTHORITY_2,
-                MIME_TYPE_FILTER_ALL, Collections.singletonList(category3));
+        CategoriesAndAlbumsCacheUtils.insertCategories(
+                mDatabase, Collections.singletonList(category1));
+        CategoriesAndAlbumsCacheUtils.insertCategories(
+                mDatabase, Collections.singletonList(category2));
+        CategoriesAndAlbumsCacheUtils.insertCategories(
+                mDatabase, Collections.singletonList(category3));
 
         // Query AUTHORITY_1 + MIME_TYPE_FILTER_ALL -> should only return category2
         try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
@@ -302,10 +316,12 @@ public class CategoriesAndAlbumsCacheUtilsTest {
             assertThat(cursor.getCount()).isEqualTo(1);
             assertThat(cursor.moveToFirst()).isTrue();
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME
+                            .getColumnName())))
                     .isEqualTo("Category 1 All");
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.AUTHORITY.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.AUTHORITY
+                            .getColumnName())))
                     .isEqualTo(AUTHORITY_1);
         }
 
@@ -317,10 +333,12 @@ public class CategoriesAndAlbumsCacheUtilsTest {
             assertThat(cursor.getCount()).isEqualTo(1);
             assertThat(cursor.moveToFirst()).isTrue();
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME
+                            .getColumnName())))
                     .isEqualTo("Category 1 Images");
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.AUTHORITY.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.AUTHORITY
+                            .getColumnName())))
                     .isEqualTo(AUTHORITY_1);
         }
 
@@ -332,10 +350,12 @@ public class CategoriesAndAlbumsCacheUtilsTest {
             assertThat(cursor.getCount()).isEqualTo(1);
             assertThat(cursor.moveToFirst()).isTrue();
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME
+                            .getColumnName())))
                     .isEqualTo("Category 1 Auth 2");
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.AUTHORITY.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.AUTHORITY
+                            .getColumnName())))
                     .isEqualTo(AUTHORITY_2);
         }
 
@@ -357,10 +377,10 @@ public class CategoriesAndAlbumsCacheUtilsTest {
                 "cover_a", 10, AUTHORITY_1, MIME_TYPE_FILTER_ALL,
                 /* predefinedSortOrder= */ 1);
 
-        CategoriesAndAlbumsCacheUtils.cacheCategories(mDatabase, AUTHORITY_1,
-                MIME_TYPE_FILTER_ALL, Collections.singletonList(category));
-        CategoriesAndAlbumsCacheUtils.cacheAlbums(mDatabase, AUTHORITY_1,
-                MIME_TYPE_FILTER_ALL, Collections.singletonList(album));
+        CategoriesAndAlbumsCacheUtils.insertCategories(
+                mDatabase, Collections.singletonList(category));
+        CategoriesAndAlbumsCacheUtils.insertAlbums(
+                mDatabase, Collections.singletonList(album));
 
         // Ensure cached
         try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
@@ -390,13 +410,13 @@ public class CategoriesAndAlbumsCacheUtilsTest {
                 AUTHORITY_1, MIME_TYPE_FILTER_ALL, /* predefinedSortOrder= */ 1);
 
         // Insert first version
-        CategoriesAndAlbumsCacheUtils.cacheCategories(mDatabase, AUTHORITY_1,
-                MIME_TYPE_FILTER_ALL, Collections.singletonList(categoryV1));
+        CategoriesAndAlbumsCacheUtils.insertCategories(
+                mDatabase, Collections.singletonList(categoryV1));
 
         // Insert second version (overwrites categoryV1 because of delete-before-insert and
         // primary/unique key)
-        CategoriesAndAlbumsCacheUtils.cacheCategories(mDatabase, AUTHORITY_1,
-                MIME_TYPE_FILTER_ALL, Collections.singletonList(categoryV2));
+        CategoriesAndAlbumsCacheUtils.insertCategories(
+                mDatabase, Collections.singletonList(categoryV2));
 
         try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
                 mDatabase, Collections.singletonList(AUTHORITY_1),
@@ -404,7 +424,8 @@ public class CategoriesAndAlbumsCacheUtilsTest {
             assertThat(cursor.getCount()).isEqualTo(1);
             assertThat(cursor.moveToFirst()).isTrue();
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME
+                            .getColumnName())))
                     .isEqualTo("Category 1 Overwritten");
             assertThat(cursor.getString(cursor.getColumnIndex(
                     PickerSQLConstants.MediaGroupResponseColumns.UNWRAPPED_COVER_URI
@@ -428,14 +449,14 @@ public class CategoriesAndAlbumsCacheUtilsTest {
                 "cover_b", 5, AUTHORITY_2, MIME_TYPE_FILTER_ALL,
                 /* predefinedSortOrder= */ 4);
 
-        CategoriesAndAlbumsCacheUtils.cacheCategories(mDatabase, AUTHORITY_1,
-                MIME_TYPE_FILTER_ALL, Collections.singletonList(category1));
-        CategoriesAndAlbumsCacheUtils.cacheCategories(mDatabase, AUTHORITY_2,
-                MIME_TYPE_FILTER_ALL, Collections.singletonList(category2));
-        CategoriesAndAlbumsCacheUtils.cacheAlbums(mDatabase, AUTHORITY_1,
-                MIME_TYPE_FILTER_ALL, Collections.singletonList(album1));
-        CategoriesAndAlbumsCacheUtils.cacheAlbums(mDatabase, AUTHORITY_2,
-                MIME_TYPE_FILTER_ALL, Collections.singletonList(album2));
+        CategoriesAndAlbumsCacheUtils.insertCategories(
+                mDatabase, Collections.singletonList(category1));
+        CategoriesAndAlbumsCacheUtils.insertCategories(
+                mDatabase, Collections.singletonList(category2));
+        CategoriesAndAlbumsCacheUtils.insertAlbums(
+                mDatabase, Collections.singletonList(album1));
+        CategoriesAndAlbumsCacheUtils.insertAlbums(
+                mDatabase, Collections.singletonList(album2));
 
         // Query only category from AUTHORITY_1 and albums from AUTHORITY_2
         try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
@@ -449,18 +470,22 @@ public class CategoriesAndAlbumsCacheUtilsTest {
 
             assertThat(cursor.moveToNext()).isTrue();
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.MEDIA_GROUP.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.MEDIA_GROUP
+                            .getColumnName())))
                     .isEqualTo("CATEGORY");
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID
+                            .getColumnName())))
                     .isEqualTo("cat_1");
 
             assertThat(cursor.moveToNext()).isTrue();
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.MEDIA_GROUP.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.MEDIA_GROUP
+                            .getColumnName())))
                     .isEqualTo("ALBUM");
             assertThat(cursor.getString(cursor.getColumnIndex(
-                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID.getColumnName())))
+                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID
+                            .getColumnName())))
                     .isEqualTo("album_2");
         }
     }
@@ -493,9 +518,11 @@ public class CategoriesAndAlbumsCacheUtilsTest {
                 coverId4);
         values.put(PickerSQLConstants.CategoriesTableColumns.AUTHORITY.getColumnName(),
                 authority);
-        values.put(PickerSQLConstants.CategoriesTableColumns.MIME_TYPE_FILTER.getColumnName(),
+        values.put(PickerSQLConstants.CategoriesTableColumns.MIME_TYPE_FILTER
+                        .getColumnName(),
                 MimeFilterUtils.getMimeTypeFilterString(mimeTypes));
-        values.put(PickerSQLConstants.CategoriesTableColumns.PREDEFINED_SORT_ORDER.getColumnName(),
+        values.put(PickerSQLConstants.CategoriesTableColumns.PREDEFINED_SORT_ORDER
+                        .getColumnName(),
                 predefinedSortOrder);
         return values;
     }

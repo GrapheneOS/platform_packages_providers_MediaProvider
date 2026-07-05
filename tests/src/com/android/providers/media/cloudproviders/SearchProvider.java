@@ -173,6 +173,14 @@ public class SearchProvider extends CloudMediaProvider {
         return sSearchResults;
     }
 
+    public static void setMediaCategories(Cursor mediaCategories) {
+        sMediaCategories = mediaCategories;
+    }
+
+    public static void setAlbums(Cursor albums) {
+        sAlbums = albums;
+    }
+
     public static void setMediaSets(Cursor mediaSets) {
         sMediaSets = mediaSets;
     }
