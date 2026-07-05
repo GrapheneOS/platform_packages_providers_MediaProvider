@@ -21,7 +21,7 @@ import android.content.Context;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.providers.media.ConfigStore;
 import com.android.providers.media.flags.Flags;
-import com.android.providers.media.photopicker.sync.PickerSearchProviderClient;
+import com.android.providers.media.photopicker.sync.CloudMediaProviderClient;
 
 /*
  Checks whether the CMP has implemented the categories feature or not. Exposes a function to check
@@ -41,7 +41,7 @@ public class CategoriesState {
      * @return True if the provider has enabled media categories
      */
     public boolean areCategoriesEnabled(Context context, String authority) {
-        PickerSearchProviderClient client = PickerSearchProviderClient.create(
+        CloudMediaProviderClient client = CloudMediaProviderClient.create(
                 context, authority);
 
         return SdkLevel.isAtLeastT()
@@ -58,7 +58,7 @@ public class CategoriesState {
      * @return True if the provider sends cloud albums as a category
      */
     public boolean isCloudAlbumsAsCategoryEnabled(Context context, String authority) {
-        PickerSearchProviderClient client = PickerSearchProviderClient.create(
+        CloudMediaProviderClient client = CloudMediaProviderClient.create(
                 context, authority);
 
         return SdkLevel.isAtLeastT()

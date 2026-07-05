@@ -41,11 +41,11 @@ import androidx.annotation.Nullable;
 import java.util.List;
 
 /**
- * A client class responsible for fetching search results from
- * cloud media provider and local search provider.
+ * A client class responsible for fetching results from cloud media provider implementations
+ * (which could be cloud provider or local provider).
  */
-public class PickerSearchProviderClient {
-    private static final String TAG = "PickerSearchProviderClient";
+public class CloudMediaProviderClient {
+    private static final String TAG = "CloudMediaProviderClient";
 
     @NonNull
     private final Context mContext;
@@ -53,18 +53,18 @@ public class PickerSearchProviderClient {
     @NonNull
     private final String mCloudProviderAuthority;
 
-    private PickerSearchProviderClient(@NonNull Context context,
+    private CloudMediaProviderClient(@NonNull Context context,
             @NonNull String cloudProviderAuthority) {
         mContext = requireNonNull(context);
         mCloudProviderAuthority = requireNonNull(cloudProviderAuthority);
     }
 
     /**
-     * Create instance of a picker search client.
+     * Create instance of this class.
      */
-    public static PickerSearchProviderClient create(@NonNull Context context,
+    public static CloudMediaProviderClient create(@NonNull Context context,
             @NonNull String cloudProviderAuthority) {
-        return new PickerSearchProviderClient(context, cloudProviderAuthority);
+        return new CloudMediaProviderClient(context, cloudProviderAuthority);
     }
 
     /**

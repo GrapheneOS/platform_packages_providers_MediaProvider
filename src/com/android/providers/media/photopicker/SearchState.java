@@ -28,7 +28,7 @@ import androidx.annotation.Nullable;
 import com.android.modules.utils.build.SdkLevel;
 import com.android.providers.media.ConfigStore;
 import com.android.providers.media.flags.Flags;
-import com.android.providers.media.photopicker.sync.PickerSearchProviderClient;
+import com.android.providers.media.photopicker.sync.CloudMediaProviderClient;
 
 /**
  * Contains the logic to decide if search feature is enabled.
@@ -83,8 +83,8 @@ public class SearchState {
 
         requireNonNull(context);
 
-        final PickerSearchProviderClient client =
-                PickerSearchProviderClient.create(context, cloudAuthority);
+        final CloudMediaProviderClient client =
+                CloudMediaProviderClient.create(context, cloudAuthority);
         final boolean cloudPickerSearchState =  client.fetchCapabilities().isSearchEnabled();
         Log.d(TAG, String.format(
                 "Current cloud media provider: %s, Is search capability available: %s",
@@ -103,8 +103,8 @@ public class SearchState {
 
         requireNonNull(context);
 
-        final PickerSearchProviderClient client =
-                PickerSearchProviderClient.create(context, localAuthority);
+        final CloudMediaProviderClient client =
+                CloudMediaProviderClient.create(context, localAuthority);
         final boolean searchEnabled =  client.fetchCapabilities().isSearchEnabled();
         Log.d(TAG, String.format(
                 "Local media provider: %s, Is search capability available: %s",

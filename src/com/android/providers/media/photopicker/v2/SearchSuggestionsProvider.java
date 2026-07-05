@@ -35,7 +35,7 @@ import androidx.annotation.VisibleForTesting;
 import com.android.providers.media.PickerUriResolver;
 import com.android.providers.media.photopicker.PickerSyncController;
 import com.android.providers.media.photopicker.SearchState;
-import com.android.providers.media.photopicker.sync.PickerSearchProviderClient;
+import com.android.providers.media.photopicker.sync.CloudMediaProviderClient;
 import com.android.providers.media.photopicker.v2.model.SearchSuggestion;
 import com.android.providers.media.photopicker.v2.sqlite.PickerSQLConstants;
 import com.android.providers.media.photopicker.v2.sqlite.SearchSuggestionsDatabaseUtils;
@@ -222,10 +222,10 @@ public class SearchSuggestionsProvider {
             @NonNull SearchSuggestionsQuery query,
             @NonNull String authority,
             @Nullable CancellationSignal cancellationSignal) {
-        final PickerSearchProviderClient searchClient =
-                PickerSearchProviderClient.create(appContext, authority);
+        final CloudMediaProviderClient cloudMediaProviderClient =
+                CloudMediaProviderClient.create(appContext, authority);
 
-        try (Cursor cursor = searchClient.fetchSearchSuggestionsFromCmp(
+        try (Cursor cursor = cloudMediaProviderClient.fetchSearchSuggestionsFromCmp(
                 query.getPrefix(), query.getLimit(), cancellationSignal)) {
 
             if (cursor != null) {

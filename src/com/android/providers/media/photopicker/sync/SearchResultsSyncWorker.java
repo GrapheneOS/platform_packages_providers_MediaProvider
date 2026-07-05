@@ -155,8 +155,8 @@ public class SearchResultsSyncWorker extends Worker {
             int searchRequestId,
             @Nullable SearchRequest searchRequest)
             throws IllegalArgumentException, RequestObsoleteException {
-        final PickerSearchProviderClient searchClient =
-                PickerSearchProviderClient.create(mContext, authority);
+        final CloudMediaProviderClient cloudMediaProviderClient =
+                CloudMediaProviderClient.create(mContext, authority);
 
         final boolean resetResumeKey =
                 maybeResetResumeKey(searchRequestId, searchRequest, authority, syncSource);
@@ -186,7 +186,7 @@ public class SearchResultsSyncWorker extends Worker {
                 throwIfCloudProviderHasChanged(authority);
 
                 try (Cursor cursor = fetchSearchResultsFromCmp(
-                        searchClient, authority, searchRequest, nextPageToken,
+                        cloudMediaProviderClient, authority, searchRequest, nextPageToken,
                         searchRequest.getMimeTypes())) {
                     Log.d(TAG, "Fetching search results for request id " + searchRequestId
                             + " and next page token " + nextPageToken);
@@ -330,7 +330,7 @@ public class SearchResultsSyncWorker extends Worker {
      */
     @NonNull
     private Cursor fetchSearchResultsFromCmp(
-            @NonNull PickerSearchProviderClient searchClient,
+            @NonNull CloudMediaProviderClient cloudMediaProviderClient,
             @NonNull String authority,
             @NonNull SearchRequest searchRequest,
             @Nullable String resumePageToken,
@@ -353,7 +353,7 @@ public class SearchResultsSyncWorker extends Worker {
             throw new IllegalArgumentException("Could not recognize the type of SearchRequest");
         }
 
-        final Cursor cursor = searchClient.fetchSearchResultsFromCmp(
+        final Cursor cursor = cloudMediaProviderClient.fetchSearchResultsFromCmp(
                 suggestedMediaSetId,
                 searchText,
                 CloudMediaProviderContract.SORT_ORDER_DESC_DATE_TAKEN,

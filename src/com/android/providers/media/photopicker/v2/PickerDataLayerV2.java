@@ -39,8 +39,6 @@ import static com.android.providers.media.photopicker.v2.SearchSuggestionsProvid
 import static com.android.providers.media.photopicker.v2.SearchSuggestionsProvider.maybeCacheSearchSuggestions;
 import static com.android.providers.media.photopicker.v2.SearchSuggestionsProvider.suggestionsToCursor;
 import static com.android.providers.media.photopicker.v2.model.AlbumsCursorWrapper.EMPTY_MEDIA_ID;
-import static com.android.providers.media.photopicker.v2.model.MediaGroup.ALBUM;
-import static com.android.providers.media.photopicker.v2.model.MediaGroup.CATEGORY;
 
 import static java.util.Objects.requireNonNull;
 
@@ -74,7 +72,7 @@ import com.android.providers.media.ConfigStore;
 import com.android.providers.media.flags.Flags;
 import com.android.providers.media.photopicker.PickerSyncController;
 import com.android.providers.media.photopicker.SearchState;
-import com.android.providers.media.photopicker.sync.PickerSearchProviderClient;
+import com.android.providers.media.photopicker.sync.CloudMediaProviderClient;
 import com.android.providers.media.photopicker.sync.PickerSyncManager;
 import com.android.providers.media.photopicker.sync.SyncCompletionWaiter;
 import com.android.providers.media.photopicker.sync.SyncTracker;
@@ -1657,14 +1655,14 @@ public class PickerDataLayerV2 {
                 return null;
             }
 
-            final PickerSearchProviderClient searchClient = PickerSearchProviderClient.create(
-                    appContext, providerAuthority);
+            final CloudMediaProviderClient cloudMediaProviderClient =
+                    CloudMediaProviderClient.create(appContext, providerAuthority);
             if (syncController.getCategoriesState().areCategoriesEnabled(
                     appContext, providerAuthority)) {
                 Log.d(TAG, String.format(Locale.ROOT,
                         "Media categories feature is enabled. Fetching %s categories.",
                         providerAuthority));
-                return searchClient.fetchMediaCategoriesFromCmp(
+                return cloudMediaProviderClient.fetchMediaCategoriesFromCmp(
                         /* parentCategoryId */ null,
                         query.prepareCMPQueryArgs(),
                         /* cancellationSignal */ cancellationSignal);

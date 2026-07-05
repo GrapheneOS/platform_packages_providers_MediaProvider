@@ -130,8 +130,8 @@ public class MediaSetsSyncWorker extends Worker {
 
         List<String> mimeTypesList = mimeTypes == null || mimeTypes.length == 0 ? null
                 : Arrays.asList(mimeTypes);
-        final PickerSearchProviderClient searchClient =
-                PickerSearchProviderClient.create(mContext, categoryAuthority);
+        final CloudMediaProviderClient cloudMediaProviderClient =
+                CloudMediaProviderClient.create(mContext, categoryAuthority);
         final Set<String> knownTokens = new HashSet<>();
         String nextPageToken = null;
 
@@ -141,7 +141,8 @@ public class MediaSetsSyncWorker extends Worker {
                 checkIfCurrentCloudProviderAuthorityHasChanged(categoryAuthority);
 
                 try (Cursor mediaSetsCursor = fetchMediaSetsFromCmp(
-                        searchClient, categoryId, nextPageToken, mimeTypes, mCancellationSignal)) {
+                        cloudMediaProviderClient, categoryId, nextPageToken, mimeTypes,
+                        mCancellationSignal)) {
                     // Cache the retrieved media sets
                     int numberOfRowsInserted = MediaSetsDatabaseUtil.cacheMediaSets(
                             mPhotopickerSyncHelper.getDatabase(), mediaSetsCursor, categoryId,
@@ -181,7 +182,7 @@ public class MediaSetsSyncWorker extends Worker {
     }
 
     private Cursor fetchMediaSetsFromCmp(
-            PickerSearchProviderClient client,
+            CloudMediaProviderClient client,
             String categoryId,
             String nextPageToken,
             String[] mimeTypes,
