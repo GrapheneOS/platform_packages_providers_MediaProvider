@@ -19,6 +19,8 @@ package com.android.providers.media.photopicker.sync;
 import static android.provider.CloudMediaProviderContract.EXTRA_PROVIDER_CAPABILITIES;
 import static android.provider.CloudMediaProviderContract.METHOD_GET_CAPABILITIES;
 
+import static com.android.providers.media.PickerUriResolver.getAlbumUri;
+
 import static java.util.Objects.requireNonNull;
 
 import android.content.ContentProviderClient;
@@ -163,6 +165,32 @@ public class CloudMediaProviderClient {
 
         } else {
             Log.d(TAG, "Categories received from the CMP: " + cursor.getCount()
+                    + " extras: " + cursor.getExtras());
+        }
+        return cursor;
+    }
+
+    /**
+     * Method for querying CloudMediaProvider for Albums
+     */
+    @Nullable
+    public Cursor fetchAlbumsFromCmp(
+            @Nullable Bundle queryArgs,
+            @Nullable CancellationSignal cancellationSignal) {
+        if (queryArgs == null) {
+            queryArgs = new Bundle();
+        }
+
+        Log.d(TAG, "Albums query sent to CMP: " + queryArgs);
+
+        final Cursor cursor = mContext.getContentResolver().query(
+                getAlbumUri(mCloudProviderAuthority),
+                null, queryArgs, cancellationSignal);
+
+        if (cursor == null) {
+            Log.d(TAG, "Albums response from the CMP is null.");
+        } else {
+            Log.d(TAG, "Albums received from the CMP: " + cursor.getCount()
                     + " extras: " + cursor.getExtras());
         }
         return cursor;

@@ -30,6 +30,7 @@ import androidx.annotation.Nullable;
 import com.android.providers.media.photopicker.v2.sqlite.PickerSQLConstants;
 import com.android.providers.media.photopicker.v2.sqlite.SelectSQLiteQueryBuilder;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -47,6 +48,17 @@ public class FavoritesMediaQuery extends MediaQuery {
 
     public FavoritesMediaQuery(@NonNull Bundle queryArgs) {
         super(queryArgs);
+    }
+
+    public FavoritesMediaQuery(
+            @NonNull List<String> providers,
+            @Nullable List<String> mimeTypes,
+            @Nullable String intentAction,
+            int callingUid,
+            int pageSize) {
+        super(providers, mimeTypes, intentAction, callingUid);
+
+        mCurrentPageSize = pageSize;
     }
 
     @Override

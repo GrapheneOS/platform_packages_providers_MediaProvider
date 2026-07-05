@@ -19,25 +19,47 @@ package com.android.providers.media.photopicker.v2.model;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.android.providers.media.util.MimeUtils;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * This is a convenience class for Videos album related SQL queries performed on the Picker
  * Database.
  */
 public class VideoMediaQuery extends MediaQuery {
+
     public VideoMediaQuery(@NonNull Bundle queryArgs, int pageSize) {
         this(queryArgs);
 
         mCurrentPageSize = pageSize;
     }
 
+    public VideoMediaQuery(
+            @NonNull List<String> providers,
+            @Nullable List<String> mimeTypes,
+            @Nullable String intentAction,
+            int callingUid,
+            int pageSize) {
+        super(providers,
+                mimeTypes == null ? null : new ArrayList<>(mimeTypes),
+                intentAction,
+                callingUid);
+
+        initMimeTypes();
+        mCurrentPageSize = pageSize;
+    }
+
     public VideoMediaQuery(@NonNull Bundle queryArgs) {
         super(queryArgs);
 
+        initMimeTypes();
+    }
+
+    private void initMimeTypes() {
         if (mMimeTypes == null) {
             // If there are no MIME type filters applied, add all videos MIME type filter.
             mMimeTypes = new ArrayList<String>();

@@ -81,7 +81,7 @@ public class MediaGroupCursorUtils {
             PickerSQLConstants.MediaGroupResponseColumns.BADGE_ICON_URI.getColumnName(),
     };
 
-    private static final List<String> MEDIA_COVER_ID_COLUMNS = List.of(
+    public static final List<String> MEDIA_COVER_ID_COLUMNS = List.of(
             CloudMediaProviderContract.MediaCategoryColumns.MEDIA_COVER_ID1,
             CloudMediaProviderContract.MediaCategoryColumns.MEDIA_COVER_ID2,
             CloudMediaProviderContract.MediaCategoryColumns.MEDIA_COVER_ID3,
