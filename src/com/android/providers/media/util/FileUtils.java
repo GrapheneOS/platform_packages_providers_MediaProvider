@@ -1327,21 +1327,106 @@ public class FileUtils {
     }
 
     public static @Nullable String extractPathOwnerPackageName(@Nullable String path) {
+        return extractPathOwnerPackageNameOptimized(path, PROP_CROSS_USER_ROOT);
+    }
+
+    // This is implemented as an efficient custom scanner instead of a regex to optimize
+    // performance of this extremely hot code path.
+    @VisibleForTesting
+    static @Nullable String extractPathOwnerPackageNameOptimized(
+            String path, String crossUserRoot) {
         if (path == null) return null;
-        final Matcher m = PATTERN_OWNED_PATH.matcher(path);
-        if (m.matches()) {
-            return m.group(1);
+
+        int len = path.length();
+        if (!path.startsWith("/storage/")) {
+            return null;
         }
-        return null;
+
+        // Start after "/storage/"
+        int pos = 9;
+        int nextSlash = path.indexOf('/', pos);
+        // Reject empty volume segment (e.g. "/storage//")
+        if (nextSlash == -1 || nextSlash == pos) {
+            return null;
+        }
+
+         // Position after "/storage/vol/"
+        pos = nextSlash + 1;
+
+        // Check for optional user ID: (?:[0-9]+/)?
+        nextSlash = path.indexOf('/', pos);
+        if (nextSlash != -1 && isNumeric(path, pos, nextSlash)) {
+            pos = nextSlash + 1;
+        }
+
+        // Check for optional cross user root
+        if (crossUserRoot != null && !crossUserRoot.isEmpty()) {
+            int rootLen = crossUserRoot.length();
+            if (path.regionMatches(true, pos, crossUserRoot, 0, rootLen)
+                && pos + rootLen < len
+                && path.charAt(pos + rootLen) == '/') {
+                pos += rootLen + 1;
+            }
+        }
+
+        return extractOwnerPackageNameFromRelativePath(path, pos);
+    }
+
+    private static boolean isNumeric(String s, int start, int end) {
+        if (start >= end) {
+            return false;
+        }
+        for (int i = start; i < end; i++) {
+            char c = s.charAt(i);
+            if (c < '0' || c > '9') {
+                return false;
+            }
+        }
+        return true;
     }
 
     public static @Nullable String extractOwnerPackageNameFromRelativePath(@Nullable String path) {
+        return extractOwnerPackageNameFromRelativePath(path, 0);
+    }
+
+    private static @Nullable String extractOwnerPackageNameFromRelativePath(
+            String path, int offset) {
         if (path == null) return null;
-        final Matcher m = PATTERN_OWNED_RELATIVE_PATH.matcher(path);
-        if (m.matches()) {
-            return m.group(1);
+
+        int len = path.length();
+        int remainingLen = len - offset;
+        // Minimum length is "Android/obb/a" which is 13 characters.
+        if (remainingLen < 13) return null;
+
+        if (!path.regionMatches(true, offset, "Android/", 0, 8)) {
+            return null;
         }
-        return null;
+
+        int subFolderOffset = offset + 8; // Start index of the sub-folder after "Android/"
+        int start;
+        if (path.regionMatches(true, subFolderOffset, "data/", 0, 5)) {
+            start = subFolderOffset + 5;
+        } else if (path.regionMatches(true, subFolderOffset, "media/", 0, 6)) {
+            start = subFolderOffset + 6;
+        } else if (path.regionMatches(true, subFolderOffset, "obb/", 0, 4)) {
+            start = subFolderOffset + 4;
+        } else {
+            return null;
+        }
+
+        if (start >= len) {
+            return null;
+        }
+
+        int nextSlash = path.indexOf('/', start);
+        if (nextSlash == -1) {
+            return path.substring(start);
+        } else {
+            if (nextSlash == start) {
+                return null;
+            }
+            return path.substring(start, nextSlash);
+        }
     }
 
     public static boolean isExternalMediaDirectory(@NonNull String path) {
