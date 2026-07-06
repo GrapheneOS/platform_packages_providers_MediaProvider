@@ -113,10 +113,6 @@ public final class OemMetadataServiceWrapper {
      */
     public Map<String, String> getOemCustomDataUsingMimeType(ParcelFileDescriptor pfd,
             String mimeType) throws ExecutionException, InterruptedException, TimeoutException {
-        if (!Flags.enableOemMetadataUsingMimetype()) {
-            return new HashMap<>();
-        }
-
         return mExecutorService.submit(() -> {
             CompletableFuture<Map<String, String>> future = new CompletableFuture<>();
             RemoteCallback callback = new RemoteCallback(
