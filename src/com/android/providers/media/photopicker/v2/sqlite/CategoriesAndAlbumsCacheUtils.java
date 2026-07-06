@@ -1,0 +1,249 @@
+/*
+ * Copyright (C) 2026 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.providers.media.photopicker.v2.sqlite;
+
+import android.content.ContentValues;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteException;
+import android.util.Log;
+
+import androidx.annotation.NonNull;
+
+import com.android.providers.media.photopicker.util.MimeFilterUtils;
+import com.android.providers.media.photopicker.v2.sqlite.PickerSQLConstants.MediaGroupResponseColumns;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Utility class to manage read, write, and clear database operations for the photopicker's
+ * categories and albums tables cache.
+ */
+public class CategoriesAndAlbumsCacheUtils {
+    private static final String TAG = "CategoriesAndAlbumsCacheUtils";
+
+    /**
+     * Queries the cache for categories and albums from the given list of authorities
+     * matching the specified mime types.
+     *
+     * @param database The writable or readable database.
+     * @param authorities The list of provider authorities to query.
+     * @param mimeTypes The list of MIME type filters applied to the query.
+     * @return A cursor containing the merged categories and albums results in the order they should
+     *         be displayed on the UI.
+     * @throws SQLiteException If a database error occurs during the query.
+     */
+    public static Cursor queryCategoriesAndAlbums(
+            @NonNull SQLiteDatabase database,
+            @NonNull List<String> authorities,
+            @NonNull List<String> mimeTypes) {
+        if (authorities.isEmpty()) {
+            throw new IllegalArgumentException("Authorities list cannot be empty");
+        }
+
+        String mimeTypeFilterStr = MimeFilterUtils.getMimeTypeFilterString(mimeTypes);
+
+        List<String> bindArgs = new ArrayList<>();
+
+        String categoriesQuery =
+                getCategoriesQuery(database, authorities, mimeTypeFilterStr, bindArgs);
+        String albumsQuery =
+                getAlbumsQuery(database, authorities, mimeTypeFilterStr, bindArgs);
+
+        String unionQuery = categoriesQuery
+                + " UNION ALL "
+                + albumsQuery;
+
+        SelectSQLiteQueryBuilder builder = new SelectSQLiteQueryBuilder(database)
+                .setTables("(" + unionQuery + ")")
+                .setProjection(PickerSQLConstants.CATEGORIES_AND_ALBUMS_PROJECTION)
+                .setSortOrder(PickerSQLConstants.PREDEFINED_SORT_ORDER_COLUMN
+                        + " ASC, "
+                        + PickerSQLConstants.AlbumsTableColumns.DATE_TAKEN_MS.getColumnName()
+                        + " DESC, "
+                        + MediaGroupResponseColumns.PICKER_ID.getColumnName()
+                        + " ASC");
+
+        return database.rawQuery(builder.buildQuery(), bindArgs.toArray(new String[0]));
+    }
+
+    private static String getCategoriesQuery(
+            @NonNull SQLiteDatabase database,
+            @NonNull List<String> authorities,
+            @NonNull String mimeTypeFilterStr,
+            @NonNull List<String> bindArgs) {
+        final String authorityTableColumn = PickerSQLConstants.CategoriesTableColumns
+                .AUTHORITY.getColumnName();
+
+        SelectSQLiteQueryBuilder builder = new SelectSQLiteQueryBuilder(database)
+                .setTables(PickerSQLConstants.Table.CATEGORIES.name())
+                .setProjection(
+                        PickerSQLConstants.getCategoriesCacheProjection());
+        builder.appendWhereStandalone(authorityTableColumn + " IN ("
+                + getPlaceholders(authorities.size()) + ")");
+        bindArgs.addAll(authorities);
+        builder.appendWhereStandalone(
+                PickerSQLConstants.CategoriesTableColumns.MIME_TYPE_FILTER.getColumnName()
+                + " = ?");
+        bindArgs.add(mimeTypeFilterStr);
+        return builder.buildQuery();
+    }
+
+    private static String getAlbumsQuery(
+            @NonNull SQLiteDatabase database,
+            @NonNull List<String> authorities,
+            @NonNull String mimeTypeFilterStr,
+            @NonNull List<String> bindArgs) {
+        final String authorityTableColumn = PickerSQLConstants.AlbumsTableColumns
+                .AUTHORITY.getColumnName();
+
+        SelectSQLiteQueryBuilder builder = new SelectSQLiteQueryBuilder(database)
+                .setTables(PickerSQLConstants.Table.ALBUMS.name())
+                .setProjection(
+                        PickerSQLConstants.getAlbumsCacheProjection());
+        builder.appendWhereStandalone(authorityTableColumn + " IN ("
+                + getPlaceholders(authorities.size()) + ")");
+        bindArgs.addAll(authorities);
+        builder.appendWhereStandalone(
+                PickerSQLConstants.AlbumsTableColumns.MIME_TYPE_FILTER.getColumnName() + " = ?");
+        bindArgs.add(mimeTypeFilterStr);
+        return builder.buildQuery();
+    }
+
+    /**
+     * Caches the list of categories for the given provider authority and mime types.
+     * Deletes any existing cached categories for the provider and mime types before writing.
+     *
+     * @param database The database.
+     * @param authority The provider authority.
+     * @param mimeTypes The list of MIME types.
+     * @param categories The list of categories to cache.
+     * @throws SQLiteException If a database error occurs.
+     */
+    public static void cacheCategories(
+            @NonNull SQLiteDatabase database,
+            @NonNull String authority,
+            @NonNull List<String> mimeTypes,
+            @NonNull List<ContentValues> categories) {
+        database.beginTransaction();
+        try {
+            int deletedCount = database.delete(PickerSQLConstants.Table.CATEGORIES.name(),
+                    PickerSQLConstants.CategoriesTableColumns.AUTHORITY.getColumnName()
+                    + " = ? AND "
+                    + PickerSQLConstants.CategoriesTableColumns.MIME_TYPE_FILTER.getColumnName()
+                    + " = ?",
+                    new String[]{
+                            authority,
+                            MimeFilterUtils.getMimeTypeFilterString(mimeTypes)
+                    });
+            int insertedCount = 0;
+            for (ContentValues values : categories) {
+                long rowId = database.insertWithOnConflict(
+                        PickerSQLConstants.Table.CATEGORIES.name(),
+                        null,
+                        values,
+                        SQLiteDatabase.CONFLICT_REPLACE);
+                if (rowId != -1) {
+                    insertedCount++;
+                } else {
+                    Log.w(TAG, "Failed to cache category: " + values);
+                }
+            }
+            database.setTransactionSuccessful();
+            Log.d(TAG, "Deleted " + deletedCount + " categories from cache and committed "
+                    + insertedCount + " categories.");
+        } finally {
+            database.endTransaction();
+        }
+    }
+
+    /**
+     * Caches the list of albums for the given provider authority and mime types.
+     * Deletes any existing cached albums for the provider and mime types before writing.
+     *
+     * @param database The database.
+     * @param authority The provider authority.
+     * @param mimeTypes The list of MIME types.
+     * @param albums The list of albums to cache.
+     * @throws SQLiteException If a database error occurs.
+     */
+    public static void cacheAlbums(
+            @NonNull SQLiteDatabase database,
+            @NonNull String authority,
+            @NonNull List<String> mimeTypes,
+            @NonNull List<ContentValues> albums) {
+        database.beginTransaction();
+        try {
+            int deletedCount = database.delete(PickerSQLConstants.Table.ALBUMS.name(),
+                    PickerSQLConstants.AlbumsTableColumns.AUTHORITY.getColumnName()
+                    + " = ? AND "
+                    + PickerSQLConstants.AlbumsTableColumns.MIME_TYPE_FILTER.getColumnName()
+                    + " = ?",
+                    new String[]{
+                            authority,
+                            MimeFilterUtils.getMimeTypeFilterString(mimeTypes)
+                    });
+            int insertedCount = 0;
+            for (ContentValues values : albums) {
+                long rowId = database.insertWithOnConflict(
+                        PickerSQLConstants.Table.ALBUMS.name(),
+                        null,
+                        values,
+                        SQLiteDatabase.CONFLICT_REPLACE);
+                if (rowId != -1) {
+                    insertedCount++;
+                } else {
+                    Log.w(TAG, "Failed to cache album: " + values);
+                }
+            }
+            database.setTransactionSuccessful();
+            Log.d(TAG, "Deleted " + deletedCount + " albums from cache and committed "
+                    + insertedCount + " albums.");
+        } finally {
+            database.endTransaction();
+        }
+    }
+
+    /**
+     * Wipes the entire categories and albums cache.
+     *
+     * @param database The database.
+     * @throws SQLiteException If a database error occurs.
+     */
+    public static void clearCache(@NonNull SQLiteDatabase database) {
+        database.beginTransaction();
+        try {
+            int deletedCategories = database.delete(
+                    PickerSQLConstants.Table.CATEGORIES.name(), null, null);
+            int deletedAlbums = database.delete(
+                    PickerSQLConstants.Table.ALBUMS.name(), null, null);
+            database.setTransactionSuccessful();
+            Log.d(TAG, "Cleared cache: deleted " + deletedCategories + " categories and "
+                    + deletedAlbums + " albums.");
+        } finally {
+            database.endTransaction();
+        }
+    }
+
+    @NonNull
+    private static String getPlaceholders(int count) {
+        return String.join(",", Collections.nCopies(count, "?"));
+    }
+
+}

@@ -25,8 +25,10 @@ import static com.android.providers.media.photopicker.v2.PickerDataLayerV2.getPa
 
 import static java.util.Objects.requireNonNull;
 
+import android.content.ContentResolver;
 import android.content.Context;
 import android.os.Bundle;
+import android.provider.CloudMediaProviderContract;
 import android.provider.MediaStore;
 
 import androidx.annotation.NonNull;
@@ -217,14 +219,33 @@ public class MediaProjection {
             @Nullable String localAuthority,
             @Nullable String cloudAuthority
     ) {
-        // The format is:
-        // content://<cloud-provider-authority>/media/<media-id>
-        return String.format(
-                Locale.ROOT,
-                "'content://%s@' || %s || '/media/' || %s",
-                MediaStore.MY_USER_ID,
+        return getUnwrappedUriSqlExpression(
                 getAuthority(localAuthority, cloudAuthority),
                 getMediaId()
+        );
+    }
+
+    /**
+     * Returns a SQLite expression that constructs the unwrapped Media URI string from the given
+     * authority and media ID columns.
+     * The expression has the format:
+     * 'content://{@code <user-id>}@' || {@code <authority-column>} || '/media/'
+     *         || {@code <media-id-column>}
+     *
+     * Example: content://0@com.example.provider/media/123
+     */
+    @NonNull
+    public static String getUnwrappedUriSqlExpression(
+            @NonNull String authorityColumn,
+            @NonNull String mediaIdColumn) {
+        return String.format(
+                Locale.ROOT,
+                "('%s://' || %s || '@' || %s || '/' || '%s' || '/' || %s)",
+                ContentResolver.SCHEME_CONTENT,
+                MediaStore.MY_USER_ID,
+                authorityColumn,
+                CloudMediaProviderContract.URI_PATH_MEDIA,
+                mediaIdColumn
         );
     }
 
