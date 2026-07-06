@@ -841,24 +841,24 @@ public class ProcessingHelperTest {
 
     @Test
     public void testEnforceDocumentLimit_deletesOldestDocuments() throws Exception {
+        // Insert 1500 documents in AppSearchDb
         int totalDocs = 1500;
         int limit = 500;
         int expectedDocsToDelete = totalDocs - limit;
 
+        long genModified = 200L;
+
         List<Long> expectedIds = new ArrayList<>();
         for (int i = 1; i <= totalDocs; i++) {
-            long genModified = i;
             long fileId = insertFile(FileColumns.MEDIA_TYPE_IMAGE, "img" + i + ".jpg",
                     "/storage/emulated/0/DCIM/img" + i + ".jpg", genModified,
                     /* lat */ null, /* lon */ null);
             if (i > expectedDocsToDelete) {
                 expectedIds.add(fileId);
             }
-
-            if (i % METADATA_INSERTION_BATCH_SIZE == 0) {
-                mProcessingHelper.processMetadataLabels();
-            }
         }
+
+        mProcessingHelper.runProcessMetadataLabels();
 
         // Verify initial state
         List<Long> allIdsBefore = new ArrayList<>(mAppSearchDbManager.getAllFileIds());
@@ -1005,8 +1005,55 @@ public class ProcessingHelperTest {
         });
     }
 
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    public void testMediaProcessing_exceedsMaxBatchSize() throws Exception {
+        long genModified = 400L;
+        int fileCount = AppSearchDbManager.MAX_BULK_OPERATIONS_SIZE * 2;
+
+        String testDescription = "A test description for item ";
+        float[] vectorValues = {0.1f, 0.2f, 0.3f};
+        EmbeddingVector testEmbedding = new EmbeddingVector(vectorValues, MODEL_SIG);
+
+        for (int i = 1; i <= fileCount; i++) {
+            String fileName = "bulk_test_" + i + "_" + System.currentTimeMillis() + ".jpg";
+            long fileId = insertFile(FileColumns.MEDIA_TYPE_IMAGE, fileName,
+                    "/storage/emulated/0/DCIM/" + fileName, genModified, null, null);
+            Uri uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY, fileId);
+            mMediaLabelResolver.mockGenerateImageDescriptionForMedia(uri,
+                    List.of(testDescription + i));
+            mMediaLabelResolver.mockGenerateEmbeddingsForMedia(uri, List.of(testEmbedding));
+        }
+
+        // Run metadata processing
+        mProcessingHelper.runProcessMetadataLabels();
+
+        // Run media labels (image descriptions) processing
+        mProcessingHelper.runProcessImageDescriptions();
+
+        mockSafetyAnchors();
+
+        // Run media embeddings processing
+        mProcessingHelper.runProcessMediaEmbeddings();
+
+        // Verify that all files have completed both metadata and media label processing
+        mDatabaseHelper.runWithoutTransaction((db) -> {
+            String selection = METADATA_LABEL_STATUS + " = " + STATUS_COMPLETED
+                    + " AND " + MEDIA_LABEL_STATUS + " = " + STATUS_COMPLETED
+                    + " AND " + MEDIA_EMBEDDING_STATUS + " = " + STATUS_COMPLETED
+                    + " AND " + GEN_MODIFIED + " = " + genModified;
+            try (Cursor c = db.query(MEDIA_PROCESSING_STATUS_TABLE, new String[]{FILE_ID_COLUMN},
+                    selection, /* selectionArgs */ null, /* groupBy */ null,
+                    /* having */ null, /* orderBy */ null)) {
+                assertThat(c.getCount()).isEqualTo(fileCount);
+            }
+
+            return null;
+        });
+    }
+
     /**
-     * Helper to insert a file into the real (isolated) SQLute DV
+     * Helper to insert a file into the SQLite DB
      */
     private long insertFile(int mediaType, String displayName, String data, long genModified,
             Double lat, Double lon) {

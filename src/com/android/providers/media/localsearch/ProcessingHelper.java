@@ -24,6 +24,7 @@ import static android.provider.MediaStore.MediaColumns.GENERATION_MODIFIED;
 import static android.provider.mediaprocessingservice.MediaProcessingService.ProcessingType;
 
 import static com.android.providers.media.MediaProvider.MEDIAPROVIDER_PREFS;
+import static com.android.providers.media.appsearch.AppSearchDbManager.MAX_BULK_OPERATIONS_SIZE;
 import static com.android.providers.media.appsearch.MediaItem.PROPERTY_FILE_ID;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.FILE_ID_COLUMN;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.GEN_MODIFIED;
@@ -358,7 +359,7 @@ public class ProcessingHelper implements AutoCloseable {
             int deletedCount = 0;
             for (Long id : idsToDelete) {
                 batch.add(id);
-                if (batch.size() == AppSearchDbManager.MAX_BULK_OPERATIONS_SIZE) {
+                if (batch.size() == MAX_BULK_OPERATIONS_SIZE) {
                     if (mCancellationSignal.isCanceled()) {
                         break;
                     }
@@ -394,7 +395,7 @@ public class ProcessingHelper implements AutoCloseable {
                 .setRankingStrategy(EXPR_RANKING_DATE_TAKEN)
                 .setOrder(SearchSpec.ORDER_ASCENDING)
                 .addProjection(MediaItem.SCHEMA_TYPE, List.of(PROPERTY_FILE_ID))
-                .setResultCountPerPage(AppSearchDbManager.MAX_BULK_OPERATIONS_SIZE)
+                .setResultCountPerPage(MAX_BULK_OPERATIONS_SIZE)
                 .setScorablePropertyRankingEnabled(true)
                 .build();
 
@@ -407,8 +408,14 @@ public class ProcessingHelper implements AutoCloseable {
                 }
 
                 for (SearchResult result : page) {
-                    idsToDelete.add(result.getGenericDocument().getPropertyLong(
-                            PROPERTY_FILE_ID));
+                    long fileId = result.getGenericDocument().getPropertyLong(PROPERTY_FILE_ID);
+
+                    if (SAFETY_ANCHORS.containsKey(fileId)) {
+                        // Ensure no safety anchors are deleted while enforcing AppSearch db limit
+                        continue;
+                    }
+
+                    idsToDelete.add(fileId);
                     if (idsToDelete.size() == numDocsToDelete) {
                         break;
                     }
@@ -656,10 +663,17 @@ public class ProcessingHelper implements AutoCloseable {
 
                         // 5. Insert documents in AppSearchDb
                         try {
-                            mAppSearchDbManager.upsertDocuments(mediaItemsToInsert,
-                                    /* updateOnly */ false);
-                            Log.d(TAG, "Processed metadata labels for " + mediaItemsToInsert.size()
-                                    + " files");
+                            int totalItems = mediaItemsToInsert.size();
+
+                            for (int i = 0; i < totalItems; i += MAX_BULK_OPERATIONS_SIZE) {
+                                int end = Math.min(i + MAX_BULK_OPERATIONS_SIZE, totalItems);
+                                List<MediaItem> batch = mediaItemsToInsert.subList(i, end);
+                                mAppSearchDbManager.upsertDocuments(batch, /* updateOnly */ false);
+
+                                Log.d(TAG, "Processed metadata labels for " + batch.size()
+                                        + " files (Batch " + (i / MAX_BULK_OPERATIONS_SIZE + 1)
+                                        + ")");
+                            }
                         } catch (Exception e) {
                             Log.e(TAG, "Failed to insert documents in AppSearchDb", e);
                             throw new RuntimeException(e);
