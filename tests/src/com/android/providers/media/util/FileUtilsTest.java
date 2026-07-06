@@ -1161,6 +1161,57 @@ public class FileUtilsTest {
     }
 
     @Test
+    public void testExtractPathOwnerPackageName_emptyVolume() {
+        // Reject empty volume segment
+        assertThat(extractPathOwnerPackageName("/storage//0/Android/data/foo")).isNull();
+        assertThat(extractPathOwnerPackageName("/storage///Android/data/foo")).isNull();
+    }
+
+    @Test
+    public void testExtractPathOwnerPackageName_noUserId() {
+        assertThat(extractPathOwnerPackageName("/storage/emulated/Android/data/foo"))
+                .isEqualTo("foo");
+        assertThat(extractPathOwnerPackageName("/storage/ABCD-1234/Android/data/foo"))
+                .isEqualTo("foo");
+    }
+
+    @Test
+    public void testExtractPathOwnerPackageName_crossUser() {
+        // Test with crossUserRoot = "AppClone"
+        assertThat(FileUtils.extractPathOwnerPackageNameOptimized(
+                "/storage/emulated/0/AppClone/Android/data/foo", "AppClone")).isEqualTo("foo");
+
+        // Test with crossUserRoot = "AppClone" case insensitivity
+        assertThat(FileUtils.extractPathOwnerPackageNameOptimized(
+                "/storage/emulated/0/appclone/Android/data/foo", "AppClone")).isEqualTo("foo");
+
+        // Partial match of crossUserRoot should not match
+        assertThat(FileUtils.extractPathOwnerPackageNameOptimized(
+                "/storage/emulated/0/AppCloneSuffix/Android/data/foo", "AppClone")).isNull();
+
+        // Match of crossUserRoot but not followed by '/'
+        assertThat(FileUtils.extractPathOwnerPackageNameOptimized(
+                "/storage/emulated/0/AppCloneAndroid/data/foo", "AppClone")).isNull();
+
+        // No crossUserRoot in path, should still match normally
+        assertThat(FileUtils.extractPathOwnerPackageNameOptimized(
+                "/storage/emulated/0/Android/data/foo", "AppClone")).isEqualTo("foo");
+    }
+
+    @Test
+    public void testExtractPathOwnerPackageName_malformed() {
+        assertThat(extractPathOwnerPackageName("/storage/emulated/0/Android/data/")).isNull();
+        assertThat(extractPathOwnerPackageName("/storage/emulated/0/Android/data/foo/"))
+                .isEqualTo("foo");
+        assertThat(extractPathOwnerPackageName("/storage/emulated/0/Android/data/foo/bar"))
+                .isEqualTo("foo");
+        assertThat(extractPathOwnerPackageName("/storage/emulated/0/")).isNull();
+        assertThat(extractPathOwnerPackageName("/storage/")).isNull();
+        assertThat(extractPathOwnerPackageName("")).isNull();
+        assertThat(extractPathOwnerPackageName(null)).isNull();
+    }
+
+    @Test
     public void testExtractOwnerPackageNameFromRelativePath() {
         assertThat(extractOwnerPackageNameFromRelativePath("Android/data/foo")).isEqualTo("foo");
         assertThat(extractOwnerPackageNameFromRelativePath("Android/obb/foo")).isEqualTo("foo");
