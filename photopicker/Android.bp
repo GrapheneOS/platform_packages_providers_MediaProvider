@@ -43,6 +43,8 @@ android_library {
         "androidx.lifecycle_lifecycle-runtime-compose",
         "androidx.lifecycle_lifecycle-runtime-ktx",
         "androidx.hilt_hilt-navigation-compose",
+        "androidx.navigationevent_navigationevent",
+        "androidx.navigationevent_navigationevent-compose",
         "androidx.navigation_navigation-compose",
         "androidx.navigation_navigation-runtime-ktx",
         "androidx.paging_paging-common",
