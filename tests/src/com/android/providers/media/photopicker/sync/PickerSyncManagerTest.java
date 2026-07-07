@@ -77,6 +77,7 @@ import com.android.providers.media.photopicker.v2.model.MediaSetsSyncRequestPara
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.SettableFuture;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -127,6 +128,11 @@ public class PickerSyncManagerTest {
         final SettableFuture<List<WorkInfo>> listenableFuture = SettableFuture.create();
         listenableFuture.set(List.of());
         doReturn(listenableFuture).when(mMockWorkManager).getWorkInfosByTag(anyString());
+    }
+
+    @After
+    public void tearDown() {
+        SyncTrackerRegistry.clearAllSyncTrackers();
     }
 
 

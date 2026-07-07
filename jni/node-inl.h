@@ -75,7 +75,7 @@ struct dirhandle {
     // number of directory entries in the given directory. 'de' holds the list
     // of directory entries for the directory handle and this list is available
     // across subsequent readdir() calls for the same directory handle.
-    std::vector<std::shared_ptr<DirectoryEntry>> de;
+    std::vector<DirectoryEntry> de;
 
     ~dirhandle() { closedir(d); }
 };

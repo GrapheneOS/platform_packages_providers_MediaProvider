@@ -137,9 +137,9 @@ class MediaProviderWrapper final {
      * An empty string in first directory entry name indicates the error occurred while obtaining
      * directory entries, directory entry type will hold the corresponding errno information.
      */
-    std::vector<std::shared_ptr<DirectoryEntry>> GetDirectoryEntries(uid_t uid,
-                                                                     const std::string& path,
-                                                                     DIR* dirp);
+    std::vector<DirectoryEntry> GetDirectoryEntries(uid_t uid,
+                                                    const std::string& path,
+                                                    DIR* dirp);
 
     /**
      * Determines if the given UID is allowed to open the file denoted by the given path.

@@ -442,6 +442,77 @@ public class SearchResultsDatabaseUtilTest {
     }
 
     @Test
+    public void testQuerySearchResultsPaginationUnlimitedPageSize() {
+        doReturn(true).when(mMockSyncController).shouldQueryCloudMedia(any());
+        doReturn(true).when(mMockSyncController).shouldQueryCloudMedia(any(), any());
+
+        final long dateTaken = 0L;
+
+        final Cursor cursor1 = getCloudMediaCursor(CLOUD_ID_1, null, dateTaken + 1);
+        assertAddMediaOperation(mFacade, CLOUD_PROVIDER, cursor1, 1);
+        final Cursor localCursor2 = getLocalMediaCursor(LOCAL_ID_2, dateTaken);
+        assertAddMediaOperation(mFacade, LOCAL_PROVIDER, localCursor2, 1);
+        final Cursor cursor2 = getCloudMediaCursor(CLOUD_ID_2, LOCAL_ID_2, dateTaken);
+        assertAddMediaOperation(mFacade, CLOUD_PROVIDER, cursor2, 1);
+
+        final int searchRequestId = 1;
+
+        // Batch insert items in the search results table.
+        final long cloudRowsInsertedCount = SearchResultsDatabaseUtil.cacheSearchResults(
+                mDatabase, CLOUD_PROVIDER, List.of(
+                        getContentValues(LOCAL_ID_2, CLOUD_ID_2, searchRequestId),
+                        getContentValues(LOCAL_ID_1, CLOUD_ID_1, searchRequestId)
+                ), /* cancellationSignal */ null);
+
+        assertWithMessage("Unexpected number of rows inserted in the search results table")
+                .that(cloudRowsInsertedCount)
+                .isEqualTo(2);
+
+        Bundle extras = new Bundle();
+        extras.putInt("current_page_size", Integer.MAX_VALUE);
+        extras.putInt("next_page_size", Integer.MAX_VALUE);
+        extras.putStringArrayList("providers",
+                new ArrayList<>(Arrays.asList(LOCAL_PROVIDER, CLOUD_PROVIDER)));
+        extras.putString("intent_action", MediaStore.ACTION_PICK_IMAGES);
+
+        SearchMediaQuery searchQuery = new SearchMediaQuery(extras, (int) searchRequestId);
+        try (Cursor cursor = SearchResultsDatabaseUtil.querySearchMedia(
+                mMockSyncController, searchQuery, LOCAL_PROVIDER, CLOUD_PROVIDER)) {
+            assertWithMessage("Cursor should not be null")
+                    .that(cursor)
+                    .isNotNull();
+
+            assertWithMessage("Cursor count is not as expected")
+                    .that(cursor.getCount())
+                    .isEqualTo(2);
+
+            cursor.moveToFirst();
+            assertWithMessage("Media ID is not as expected in the search results")
+                    .that(cursor.getString(cursor.getColumnIndexOrThrow(
+                            PickerSQLConstants.MediaResponse.MEDIA_ID.getProjectedName())))
+                    .isEqualTo(CLOUD_ID_1);
+
+            cursor.moveToNext();
+            assertWithMessage("Media ID is not as expected in the search results")
+                    .that(cursor.getString(cursor.getColumnIndexOrThrow(
+                            PickerSQLConstants.MediaResponse.MEDIA_ID.getProjectedName())))
+                    .isEqualTo(LOCAL_ID_2);
+
+            Bundle cursorExtras = cursor.getExtras();
+            long nextPageKey = cursorExtras.getLong(
+                    PickerSQLConstants.MediaResponseExtras.NEXT_PAGE_ID.getKey(), -1);
+            long prevPageKey = cursorExtras.getLong(
+                    PickerSQLConstants.MediaResponseExtras.PREV_PAGE_ID.getKey(), -1);
+            assertWithMessage("No next page key for unlimited page size")
+                    .that(nextPageKey)
+                    .isEqualTo(-1L);
+            assertWithMessage("No prev page key for first page query")
+                    .that(prevPageKey)
+                    .isEqualTo(-1L);
+        }
+    }
+
+    @Test
     public void testCombinedCloudAndLocalSearchResults() {
         doReturn(true).when(mMockSyncController).shouldQueryCloudMedia(any());
         doReturn(true).when(mMockSyncController).shouldQueryCloudMedia(any(), any());

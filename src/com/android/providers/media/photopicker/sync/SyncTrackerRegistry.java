@@ -483,4 +483,25 @@ public class SyncTrackerRegistry {
             getCloudMediaInMediaSetTracker().markAllSyncsCompleted();
         }
     }
+
+    /**
+     * Mark all pending sync futures across all trackers as completed. Only for test teardowns.
+     */
+    @VisibleForTesting
+    public static void clearAllSyncTrackers() {
+        getLocalSyncTracker().markAllSyncsCompleted();
+        getLocalFirstPageSyncTracker().markAllSyncsCompleted();
+        getLocalAlbumFirstPageSyncTracker().markAllSyncsCompleted();
+        getLocalAlbumFullSyncTracker().markAllSyncsCompleted();
+        getCloudSyncTracker().markAllSyncsCompleted();
+        getCloudAlbumFirstPageSyncTracker().markAllSyncsCompleted();
+        getCloudAlbumFullSyncTracker().markAllSyncsCompleted();
+        getGrantsSyncTracker().markAllSyncsCompleted();
+        getLocalSearchSyncTracker().markAllSyncsCompleted();
+        getCloudSearchSyncTracker().markAllSyncsCompleted();
+        getCloudMediaSetsSyncTracker().markAllSyncsCompleted();
+        getLocalMediaSetsSyncTracker().markAllSyncsCompleted();
+        getCloudMediaInMediaSetTracker().markAllSyncsCompleted();
+        getLocalMediaInMediaSetTracker().markAllSyncsCompleted();
+    }
 }

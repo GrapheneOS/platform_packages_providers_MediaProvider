@@ -2194,7 +2194,7 @@ public class MediaProvider extends ContentProvider {
 
     @VisibleForTesting
     void deleteStaleVolumes(CancellationSignal signal) {
-        mExternalDatabase.runWithTransaction((db) -> {
+        final Set<String> staleVolumes = mExternalDatabase.runWithTransaction((db) -> {
             final Set<String> recentVolumeNames = MediaStore
                     .getRecentExternalVolumeNames(getContext());
             final Set<String> knownVolumeNames = new ArraySet<>();
@@ -2207,15 +2207,33 @@ public class MediaProvider extends ContentProvider {
             final Set<String> staleVolumeNames = new ArraySet<>();
             staleVolumeNames.addAll(knownVolumeNames);
             staleVolumeNames.removeAll(recentVolumeNames);
-            for (String staleVolumeName : staleVolumeNames) {
-                final int num = db.delete("files", FileColumns.VOLUME_NAME + "=?",
-                        new String[] { staleVolumeName });
-                DeletedFilesHelper.removeDeletedFilesForVolume(db, staleVolumeName);
-                Log.d(TAG, "Forgot " + num + " stale items from " + staleVolumeName);
-                mDatabaseBackupAndRecovery.deleteBackupForVolume(staleVolumeName);
-            }
-            return null;
+            return staleVolumeNames;
         });
+
+        final int batchSize = 1000;
+        for (String staleVolumeName : staleVolumes) {
+            int totalDeleted = 0;
+            int numDeleted;
+            do {
+                if (signal != null) {
+                    signal.throwIfCanceled();
+                }
+                numDeleted = mExternalDatabase.runWithTransaction((db) -> {
+                    return db.delete("files",
+                            FileColumns.VOLUME_NAME + "=? AND _id IN "
+                                    + "(SELECT _id FROM files WHERE "
+                                    + FileColumns.VOLUME_NAME + "=? LIMIT " + batchSize + ")",
+                            new String[] { staleVolumeName, staleVolumeName });
+                });
+                totalDeleted += numDeleted;
+            } while (numDeleted == batchSize);
+            mExternalDatabase.runWithTransaction((db) -> {
+                DeletedFilesHelper.removeDeletedFilesForVolume(db, staleVolumeName);
+                return null;
+            });
+            Log.d(TAG, "Forgot " + totalDeleted + " stale items from " + staleVolumeName);
+            mDatabaseBackupAndRecovery.deleteBackupForVolume(staleVolumeName);
+        }
 
         synchronized (mDirectoryCache) {
             mDirectoryCache.clear();

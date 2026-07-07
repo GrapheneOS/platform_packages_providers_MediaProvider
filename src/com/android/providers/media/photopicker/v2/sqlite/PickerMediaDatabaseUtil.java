@@ -107,34 +107,42 @@ public class PickerMediaDatabaseUtil {
                         /* selectionArgs */ null
                 );
                 Bundle extraArgs = new Bundle();
-                Cursor nextPageKeyCursor = database.rawQuery(
-                        getMediaNextPageKeyQuery(
-                                appContext,
-                                query,
-                                database,
-                                PickerSQLConstants.Table.MEDIA,
-                                localAuthority,
-                                cloudAuthority
-                        ),
-                        /* selectionArgs */ null
+                final String nextPageKeyQuery = getMediaNextPageKeyQuery(
+                        appContext,
+                        query,
+                        database,
+                        PickerSQLConstants.Table.MEDIA,
+                        localAuthority,
+                        cloudAuthority
                 );
-                addNextPageKey(extraArgs, nextPageKeyCursor);
+                if (nextPageKeyQuery != null) {
+                    try (Cursor nextPageKeyCursor = database.rawQuery(
+                            nextPageKeyQuery,
+                            /* selectionArgs */ null
+                    )) {
+                        addNextPageKey(extraArgs, nextPageKeyCursor);
+                    }
+                }
 
-                Cursor prevPageKeyCursor = database.rawQuery(
-                        getMediaPreviousPageQuery(
-                                appContext,
-                                query,
-                                database,
-                                PickerSQLConstants.Table.MEDIA,
-                                localAuthority,
-                                cloudAuthority
-                        ),
-                        /* selectionArgs */ null
+                final String prevPageQuery = getMediaPreviousPageQuery(
+                        appContext,
+                        query,
+                        database,
+                        PickerSQLConstants.Table.MEDIA,
+                        localAuthority,
+                        cloudAuthority
                 );
-                addPrevPageKey(extraArgs, prevPageKeyCursor);
+                if (prevPageQuery != null) {
+                    try (Cursor prevPageKeyCursor = database.rawQuery(
+                            prevPageQuery,
+                            /* selectionArgs */ null
+                    )) {
+                        addPrevPageKey(extraArgs, prevPageKeyCursor);
+                    }
+                }
 
                 if (query.shouldPopulateItemsBeforeCount()) {
-                    Cursor itemsBeforeCountCursor = database.rawQuery(
+                    try (Cursor itemsBeforeCountCursor = database.rawQuery(
                             getMediaItemsBeforeCountQuery(
                                     appContext,
                                     query,
@@ -144,12 +152,13 @@ public class PickerMediaDatabaseUtil {
                                     cloudAuthority
                             ),
                             /* selectionArgs */ null
-                    );
-                    addItemsBeforeCountKey(extraArgs, itemsBeforeCountCursor);
+                    )) {
+                        addItemsBeforeCountKey(extraArgs, itemsBeforeCountCursor);
+                    }
                 }
 
                 if (query.shouldPopulateItemsAfterCount()) {
-                    Cursor itemsAfterCountCursor = database.rawQuery(
+                    try (Cursor itemsAfterCountCursor = database.rawQuery(
                             getMediaItemsAfterCountIncludingCurrentPageQuery(
                                     appContext,
                                     query,
@@ -159,8 +168,9 @@ public class PickerMediaDatabaseUtil {
                                     cloudAuthority
                             ),
                             /* selectionArgs */ null
-                    );
-                    addItemsAfterCountKey(extraArgs, itemsAfterCountCursor, query);
+                    )) {
+                        addItemsAfterCountKey(extraArgs, itemsAfterCountCursor, query);
+                    }
                 }
 
                 if (database.inTransaction()) {
@@ -223,34 +233,42 @@ public class PickerMediaDatabaseUtil {
                 );
 
                 Bundle extraArgs = new Bundle();
-                Cursor nextPageKeyCursor = database.rawQuery(
-                        getMediaNextPageKeyQuery(
-                                appContext,
-                                query,
-                                database,
-                                PickerSQLConstants.Table.MEDIA,
-                                localAuthority,
-                                cloudAuthority
-                        ),
-                        /* selectionArgs */ null
+                final String nextPageKeyQuery = getMediaNextPageKeyQuery(
+                        appContext,
+                        query,
+                        database,
+                        PickerSQLConstants.Table.MEDIA,
+                        localAuthority,
+                        cloudAuthority
                 );
-                addNextPageKey(extraArgs, nextPageKeyCursor);
+                if (nextPageKeyQuery != null) {
+                    try (Cursor nextPageKeyCursor = database.rawQuery(
+                            nextPageKeyQuery,
+                            /* selectionArgs */ null
+                    )) {
+                        addNextPageKey(extraArgs, nextPageKeyCursor);
+                    }
+                }
 
-                Cursor prevPageKeyCursor = database.rawQuery(
-                        getMediaPreviousPageQuery(
-                                appContext,
-                                query,
-                                database,
-                                PickerSQLConstants.Table.MEDIA,
-                                localAuthority,
-                                cloudAuthority
-                        ),
-                        /* selectionArgs */ null
+                final String prevPageQuery = getMediaPreviousPageQuery(
+                        appContext,
+                        query,
+                        database,
+                        PickerSQLConstants.Table.MEDIA,
+                        localAuthority,
+                        cloudAuthority
                 );
-                addPrevPageKey(extraArgs, prevPageKeyCursor);
+                if (prevPageQuery != null) {
+                    try (Cursor prevPageKeyCursor = database.rawQuery(
+                            prevPageQuery,
+                            /* selectionArgs */ null
+                    )) {
+                        addPrevPageKey(extraArgs, prevPageKeyCursor);
+                    }
+                }
 
                 if (query.shouldPopulateItemsBeforeCount()) {
-                    Cursor itemsBeforeCountCursor = database.rawQuery(
+                    try (Cursor itemsBeforeCountCursor = database.rawQuery(
                             getMediaItemsBeforeCountQuery(
                                     appContext,
                                     query,
@@ -260,12 +278,13 @@ public class PickerMediaDatabaseUtil {
                                     cloudAuthority
                             ),
                             /* selectionArgs */ null
-                    );
-                    addItemsBeforeCountKey(extraArgs, itemsBeforeCountCursor);
+                    )) {
+                        addItemsBeforeCountKey(extraArgs, itemsBeforeCountCursor);
+                    }
                 }
 
                 if (query.shouldPopulateItemsAfterCount()) {
-                    Cursor itemsAfterCountCursor = database.rawQuery(
+                    try (Cursor itemsAfterCountCursor = database.rawQuery(
                             getMediaItemsAfterCountIncludingCurrentPageQuery(
                                     appContext,
                                     query,
@@ -275,8 +294,9 @@ public class PickerMediaDatabaseUtil {
                                     cloudAuthority
                             ),
                             /* selectionArgs */ null
-                    );
-                    addItemsAfterCountKey(extraArgs, itemsAfterCountCursor, query);
+                    )) {
+                        addItemsAfterCountKey(extraArgs, itemsAfterCountCursor, query);
+                    }
                 }
 
                 if (database.inTransaction()) {
@@ -409,34 +429,42 @@ public class PickerMediaDatabaseUtil {
                 );
 
                 Bundle extraArgs = new Bundle();
-                Cursor nextPageKeyCursor = database.rawQuery(
-                        getMediaNextPageKeyQuery(
-                                appContext,
-                                query,
-                                database,
-                                PickerSQLConstants.Table.MEDIA,
-                                localAuthority,
-                                cloudAuthority
-                        ),
-                        /* selectionArgs */ null
+                final String nextPageKeyQuery = getMediaNextPageKeyQuery(
+                        appContext,
+                        query,
+                        database,
+                        PickerSQLConstants.Table.MEDIA,
+                        localAuthority,
+                        cloudAuthority
                 );
-                addNextPageKey(extraArgs, nextPageKeyCursor);
+                if (nextPageKeyQuery != null) {
+                    try (Cursor nextPageKeyCursor = database.rawQuery(
+                            nextPageKeyQuery,
+                            /* selectionArgs */ null
+                    )) {
+                        addNextPageKey(extraArgs, nextPageKeyCursor);
+                    }
+                }
 
-                Cursor prevPageKeyCursor = database.rawQuery(
-                        getMediaPreviousPageQuery(
-                                appContext,
-                                query,
-                                database,
-                                PickerSQLConstants.Table.MEDIA,
-                                localAuthority,
-                                cloudAuthority
-                        ),
-                        /* selectionArgs */ null
+                final String prevPageQuery = getMediaPreviousPageQuery(
+                        appContext,
+                        query,
+                        database,
+                        PickerSQLConstants.Table.MEDIA,
+                        localAuthority,
+                        cloudAuthority
                 );
-                addPrevPageKey(extraArgs, prevPageKeyCursor);
+                if (prevPageQuery != null) {
+                    try (Cursor prevPageKeyCursor = database.rawQuery(
+                            prevPageQuery,
+                            /* selectionArgs */ null
+                    )) {
+                        addPrevPageKey(extraArgs, prevPageKeyCursor);
+                    }
+                }
 
                 if (query.shouldPopulateItemsBeforeCount()) {
-                    Cursor itemsBeforeCountCursor = database.rawQuery(
+                    try (Cursor itemsBeforeCountCursor = database.rawQuery(
                             getMediaItemsBeforeCountQuery(
                                     appContext,
                                     query,
@@ -446,12 +474,13 @@ public class PickerMediaDatabaseUtil {
                                     cloudAuthority
                             ),
                             /* selectionArgs */ null
-                    );
-                    addItemsBeforeCountKey(extraArgs, itemsBeforeCountCursor);
+                    )) {
+                        addItemsBeforeCountKey(extraArgs, itemsBeforeCountCursor);
+                    }
                 }
 
                 if (query.shouldPopulateItemsAfterCount()) {
-                    Cursor itemsAfterCountCursor = database.rawQuery(
+                    try (Cursor itemsAfterCountCursor = database.rawQuery(
                             getMediaItemsAfterCountIncludingCurrentPageQuery(
                                     appContext,
                                     query,
@@ -461,8 +490,9 @@ public class PickerMediaDatabaseUtil {
                                     cloudAuthority
                             ),
                             /* selectionArgs */ null
-                    );
-                    addItemsAfterCountKey(extraArgs, itemsAfterCountCursor, query);
+                    )) {
+                        addItemsAfterCountKey(extraArgs, itemsAfterCountCursor, query);
+                    }
                 }
 
                 if (database.inTransaction()) {
@@ -495,9 +525,10 @@ public class PickerMediaDatabaseUtil {
      * @param cloudAuthority The cloud authority if cloud albums should be returned, otherwise this
      *                       argument should be null.
      */
+    @Nullable
     public static AlbumsCursorWrapper getMergedAlbumsCursor(
             @NonNull String albumId,
-            Context appContext,
+            @NonNull Context appContext,
             @NonNull Bundle queryArgs,
             @NonNull SQLiteDatabase database,
             @Nullable String localAuthority,
@@ -527,7 +558,7 @@ public class PickerMediaDatabaseUtil {
             } else {
                 database.beginTransactionNonExclusive();
             }
-            Cursor pickerDBResponse = database.rawQuery(
+            try (Cursor pickerDBResponse = database.rawQuery(
                     getMediaPageQuery(
                             appContext,
                             query,
@@ -537,30 +568,33 @@ public class PickerMediaDatabaseUtil {
                             cloudAuthority
                     ),
                     /* selectionArgs */ null
-            );
-
-            if (pickerDBResponse.moveToFirst()) {
-                // Conform to the album response projection. Temporary code, this will change once
-                // we start caching album metadata.
-                final MatrixCursor result =
-                        new MatrixCursor(CloudMediaProviderContract.AlbumColumns.ALL_PROJECTION);
-                final String authority = pickerDBResponse.getString(pickerDBResponse.getColumnIndex(
-                        PickerSQLConstants.MediaResponse.AUTHORITY.getProjectedName()));
-                final String[] projectionValue = new String[]{
-                        /* albumId */ albumId,
-                        pickerDBResponse.getString(pickerDBResponse.getColumnIndex(
-                                PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName())),
-                        /* displayName */ getLocalizedDisplayName(albumId, appContext, albumId),
-                        pickerDBResponse.getString(pickerDBResponse.getColumnIndex(
-                                PickerSQLConstants.MediaResponse.MEDIA_ID.getProjectedName())),
-                        /* count */ "0", // This value is not used anymore
-                        authority,
-                };
-                result.addRow(projectionValue);
-                return new AlbumsCursorWrapper(result, authority, localAuthority);
+            )) {
+                if (pickerDBResponse.moveToFirst()) {
+                    // Conform to the album response projection. Temporary code, this will
+                    // change once we start caching album metadata.
+                    final MatrixCursor result =
+                            new MatrixCursor(
+                                    CloudMediaProviderContract.AlbumColumns.ALL_PROJECTION);
+                    final String authority = pickerDBResponse.getString(
+                            pickerDBResponse.getColumnIndex(
+                                    PickerSQLConstants.MediaResponse.AUTHORITY
+                                            .getProjectedName()));
+                    final String[] projectionValue = new String[]{
+                            /* albumId */ albumId,
+                            pickerDBResponse.getString(
+                                    pickerDBResponse.getColumnIndex(
+                                            PickerSQLConstants.MediaResponse.DATE_TAKEN_MS
+                                                    .getProjectedName())),
+                            /* displayName */ getLocalizedDisplayName(albumId, appContext, albumId),
+                            pickerDBResponse.getString(pickerDBResponse.getColumnIndex(
+                                    PickerSQLConstants.MediaResponse.MEDIA_ID.getProjectedName())),
+                            /* count */ "0", // This value is not used anymore
+                            authority,
+                    };
+                    result.addRow(projectionValue);
+                    return new AlbumsCursorWrapper(result, authority, localAuthority);
+                }
             }
-
-            pickerDBResponse.close();
 
             // Always show Videos album if cloud feature is turned on and the MIME types filter
             // would allow for video format(s).
@@ -588,6 +622,7 @@ public class PickerMediaDatabaseUtil {
             }
         }
     }
+
     /**
      * Resolves and returns the localized display name for a given album ID.
      * If the album ID is null, the application context is null, or the album ID is not a
@@ -690,7 +725,7 @@ public class PickerMediaDatabaseUtil {
      * Builds and returns the SQL query to get media item count available in each month from media
      * table in Picker DB.
      */
-    @Nullable
+    @NonNull
     private static String getItemsPerMonthQuery(
             @Nullable Context appContext,
             @NonNull MediaQuery query,
@@ -736,6 +771,7 @@ public class PickerMediaDatabaseUtil {
     /**
      * Builds and returns the SQL query to get the page contents from the Media table in Picker DB.
      */
+    @NonNull
     private static String getMediaPageQuery(
             @Nullable Context appContext,
             @NonNull MediaQuery query,
@@ -839,7 +875,7 @@ public class PickerMediaDatabaseUtil {
      * Builds and returns the SQL query to get picker id and date taken for the item at specified
      * position in Media table in Picker DB.
      */
-    @Nullable
+    @NonNull
     private static String getMediaPageKeyQuery(
             @Nullable Context appContext,
             @NonNull MediaPageKeyQuery query,
@@ -936,7 +972,7 @@ public class PickerMediaDatabaseUtil {
      * Builds and returns the SQL query to get picker id and date taken for all the items at given
      * interval in Media table in Picker DB.
      */
-    @Nullable
+    @NonNull
     private static String getMediaPageKeyQueryList(
             @Nullable Context appContext,
             @NonNull MediaPageKeyListQuery query,
@@ -1039,6 +1075,7 @@ public class PickerMediaDatabaseUtil {
      * is smaller than the page size. So, we get the whole page and only use the last row item to
      * get the previous page key.
      */
+    @Nullable
     private static String getMediaPreviousPageQuery(
             @Nullable Context appContext,
             @NonNull MediaQuery query,
@@ -1046,6 +1083,9 @@ public class PickerMediaDatabaseUtil {
             @NonNull PickerSQLConstants.Table table,
             @Nullable String localAuthority,
             @Nullable String cloudAuthority) {
+        if (query.getNextPageSize() == Integer.MAX_VALUE) {
+            return null;
+        }
         final MediaProjection projectionUtil = new MediaProjection(
                 localAuthority,
                 cloudAuthority,
@@ -1081,6 +1121,7 @@ public class PickerMediaDatabaseUtil {
      *
      * The result only contains one row with one column that will hold the count of the items.
      */
+    @NonNull
     private static String getMediaItemsBeforeCountQuery(
             @Nullable Context appContext,
             @NonNull MediaQuery query,
@@ -1113,6 +1154,7 @@ public class PickerMediaDatabaseUtil {
      * The result only contains one row with one column that will hold the count of items (No of
      * items in given page + No of items after the given page) .
      */
+    @NonNull
     private static String getMediaItemsAfterCountIncludingCurrentPageQuery(
             @Nullable Context appContext,
             @NonNull MediaQuery query,
@@ -1146,7 +1188,8 @@ public class PickerMediaDatabaseUtil {
      * The page key in this case refers to the date taken and the picker id of the first item in
      * the page.
      */
-    public static void addPrevPageKey(Bundle extraArgs, Cursor prevPageKeyCursor) {
+    public static void addPrevPageKey(
+            @NonNull Bundle extraArgs, @NonNull Cursor prevPageKeyCursor) {
         if (prevPageKeyCursor.moveToLast()) {
             final int pickerIdColumnIndex = prevPageKeyCursor.getColumnIndex(
                     PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName()
@@ -1174,10 +1217,11 @@ public class PickerMediaDatabaseUtil {
     /**
      * Adds items before count key to the cursor extras from the provided cursor.
      */
-    private static void addItemsBeforeCountKey(Bundle extraArgs, Cursor itemsBeforeCountCursor) {
+    private static void addItemsBeforeCountKey(
+            @NonNull Bundle extraArgs, @NonNull Cursor itemsBeforeCountCursor) {
         if (itemsBeforeCountCursor.moveToFirst()) {
             final int itemsBeforeCountIndex =
-                    itemsBeforeCountCursor.getColumnIndex(PickerSQLConstants.COUNT_COLUMN);
+                     itemsBeforeCountCursor.getColumnIndex(PickerSQLConstants.COUNT_COLUMN);
             extraArgs.putInt(
                     PickerSQLConstants.MediaResponseExtras.ITEMS_BEFORE_COUNT.getKey(),
                     itemsBeforeCountCursor.getInt(itemsBeforeCountIndex)
@@ -1188,8 +1232,9 @@ public class PickerMediaDatabaseUtil {
     /**
      * Adds items after count key to the cursor extras from the provided cursor.
      */
-    private static void addItemsAfterCountKey(Bundle extraArgs, Cursor itemsAfterCountCursor,
-            MediaQuery query) {
+    private static void addItemsAfterCountKey(
+            @NonNull Bundle extraArgs, @NonNull Cursor itemsAfterCountCursor,
+            @NonNull MediaQuery query) {
         if (itemsAfterCountCursor.moveToFirst()) {
             final int itemsAfterCountIndex =
                     itemsAfterCountCursor.getColumnIndex(PickerSQLConstants.COUNT_COLUMN);
@@ -1211,7 +1256,8 @@ public class PickerMediaDatabaseUtil {
      * The page key in this case refers to the date taken and the picker id of the first item in
      * the page.
      */
-    public static void addNextPageKey(Bundle extraArgs, Cursor nextPageKeyCursor) {
+    public static void addNextPageKey(
+            @NonNull Bundle extraArgs, @NonNull Cursor nextPageKeyCursor) {
         if (nextPageKeyCursor.moveToFirst()) {
             final int pickerIdColumnIndex = nextPageKeyCursor.getColumnIndex(
                     PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName()
@@ -1236,6 +1282,7 @@ public class PickerMediaDatabaseUtil {
         }
     }
 
+    @NonNull
     private static String getSortOrder(
             @NonNull PickerSQLConstants.Table table,
             boolean reverseOrder) {

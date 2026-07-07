@@ -124,10 +124,10 @@ bool isUidAllowedAccessToDataOrObbPathInternal(JNIEnv* env, jobject media_provid
     return res;
 }
 
-std::vector<std::shared_ptr<DirectoryEntry>> getFilesInDirectoryInternal(
+std::vector<DirectoryEntry> getFilesInDirectoryInternal(
         JNIEnv* env, jobject media_provider_object, jmethodID mid_get_files_in_dir, uid_t uid,
         const string& path) {
-    std::vector<std::shared_ptr<DirectoryEntry>> directory_entries;
+    std::vector<DirectoryEntry> directory_entries;
     ScopedLocalRef<jstring> j_path(env, env->NewStringUTF(path.c_str()));
 
     ScopedLocalRef<jobjectArray> files_list(
@@ -135,22 +135,23 @@ std::vector<std::shared_ptr<DirectoryEntry>> getFilesInDirectoryInternal(
                          media_provider_object, mid_get_files_in_dir, j_path.get(), uid)));
 
     if (CheckForJniException(env)) {
-        directory_entries.push_back(std::make_shared<DirectoryEntry>("", EFAULT));
+        directory_entries.emplace_back("", EFAULT);
         return directory_entries;
     }
 
     int de_count = env->GetArrayLength(files_list.get());
+    directory_entries.reserve(de_count);
     if (de_count == 1) {
         ScopedLocalRef<jstring> j_d_name(env,
                                          (jstring)env->GetObjectArrayElement(files_list.get(), 0));
         ScopedUtfChars d_name(env, j_d_name.get());
         if (d_name.c_str() == nullptr) {
             LOG(ERROR) << "Error reading file name returned from MediaProvider at index " << 0;
-            directory_entries.push_back(std::make_shared<DirectoryEntry>("", EFAULT));
+            directory_entries.emplace_back("", EFAULT);
             return directory_entries;
         } else if (d_name.c_str()[0] == '\0') {
             // Calling package has no storage permissions.
-            directory_entries.push_back(std::make_shared<DirectoryEntry>("", EPERM));
+            directory_entries.emplace_back("", EPERM);
             return directory_entries;
         }
     }
@@ -162,11 +163,11 @@ std::vector<std::shared_ptr<DirectoryEntry>> getFilesInDirectoryInternal(
 
         if (d_name.c_str() == nullptr) {
             LOG(ERROR) << "Error reading file name returned from MediaProvider at index " << i;
-            directory_entries.resize(0);
-            directory_entries.push_back(std::make_shared<DirectoryEntry>("", EFAULT));
+            directory_entries.clear();
+            directory_entries.emplace_back("", EFAULT);
             break;
         }
-        directory_entries.push_back(std::make_shared<DirectoryEntry>(d_name.c_str(), DT_REG));
+        directory_entries.emplace_back(d_name.c_str(), DT_REG);
     }
     return directory_entries;
 }
@@ -400,10 +401,10 @@ int MediaProviderWrapper::IsDeletingDirAllowed(const string& path, uid_t uid) {
                                       uid, kDeleteDirectoryRequest);
 }
 
-std::vector<std::shared_ptr<DirectoryEntry>> MediaProviderWrapper::GetDirectoryEntries(
+std::vector<DirectoryEntry> MediaProviderWrapper::GetDirectoryEntries(
         uid_t uid, const string& path, DIR* dirp) {
     // Default value in case JNI thread was being terminated
-    std::vector<std::shared_ptr<DirectoryEntry>> res;
+    std::vector<DirectoryEntry> res;
     if (shouldBypassMediaProvider(uid)) {
         addDirectoryEntriesFromLowerFs(dirp, /* filter */ nullptr, &res);
         return res;
@@ -413,11 +414,11 @@ std::vector<std::shared_ptr<DirectoryEntry>> MediaProviderWrapper::GetDirectoryE
     res = getFilesInDirectoryInternal(env, media_provider_object_, mid_get_files_in_dir_, uid, path);
 
     const int res_size = res.size();
-    if (res_size && res[0]->d_name[0] == '/') {
+    if (res_size && res[0].d_name[0] == '/') {
         // Path is unknown to MediaProvider, get files and directories from lower file system.
-        res.resize(0);
+        res.clear();
         addDirectoryEntriesFromLowerFs(dirp, /* filter */ nullptr, &res);
-    } else if (res_size == 0 || !res[0]->d_name.empty()) {
+    } else if (res_size == 0 || !res[0].d_name.empty()) {
         // add directory names from lower file system.
         addDirectoryEntriesFromLowerFs(dirp, /* filter */ &isDirectory, &res);
     }

@@ -35,15 +35,15 @@ bool isDirectory(const dirent& entry) {
 }
 
 void addDirectoryEntriesFromLowerFs(DIR* dirp, bool (*const filter)(const dirent&),
-        std::vector<std::shared_ptr<DirectoryEntry>>* directory_entries) {
+        std::vector<DirectoryEntry>* directory_entries) {
     while (1) {
         errno = 0;
         const struct dirent* entry = readdir(dirp);
         if (entry == nullptr) {
             if (errno) {
                 PLOG(ERROR) << "DEBUG: readdir(): readdir failed with %d" << errno;
-                directory_entries->resize(0);
-                directory_entries->push_back(std::make_shared<DirectoryEntry>("", errno));
+                directory_entries->clear();
+                directory_entries->emplace_back("", errno);
             }
             break;
         }
@@ -51,8 +51,7 @@ void addDirectoryEntriesFromLowerFs(DIR* dirp, bool (*const filter)(const dirent
         // returned by MediaProvider.
         if (is_dot_or_dotdot(entry->d_name)) continue;
         if (filter == nullptr || filter(*entry)) {
-            directory_entries->push_back(
-                    std::make_shared<DirectoryEntry>(entry->d_name, entry->d_type));
+            directory_entries->emplace_back(entry->d_name, entry->d_type);
         }
     }
 }

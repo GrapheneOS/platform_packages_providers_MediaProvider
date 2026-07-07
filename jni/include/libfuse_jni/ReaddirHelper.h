@@ -20,6 +20,7 @@
 #include <dirent.h>
 #include <string>
 #include <vector>
+#include <utility>
 
 namespace mediaprovider {
 namespace fuse {
@@ -38,9 +39,17 @@ struct DirectoryEntry {
      * @param type directory entry type. Directory entry type corresponds to
      * d_type of dirent structure defined in dirent.h
      */
-    DirectoryEntry(const std::string& name, int type) : d_name(name), d_type(type) {}
-    const std::string d_name;
-    const int d_type;
+    DirectoryEntry(std::string name, int type) : d_name(std::move(name)), d_type(type) {}
+
+    // Explicitly guarantee efficient, non-throwing moves within std::vector
+    DirectoryEntry(DirectoryEntry&&) noexcept = default;
+    DirectoryEntry& operator=(DirectoryEntry&&) noexcept = default;
+
+    DirectoryEntry(const DirectoryEntry&) = default;
+    DirectoryEntry& operator=(const DirectoryEntry&) = default;
+
+    std::string d_name;
+    int d_type;
 };
 
 /**
@@ -50,7 +59,7 @@ struct DirectoryEntry {
  * all directory entries(except '.' & '..') are returned.
  */
 void addDirectoryEntriesFromLowerFs(DIR* dirp, bool (*const filter)(const dirent&),
-        std::vector<std::shared_ptr<DirectoryEntry>>* directory_entries);
+        std::vector<DirectoryEntry>* directory_entries);
 
 /**
  * Checks if the given dirent is directory.
