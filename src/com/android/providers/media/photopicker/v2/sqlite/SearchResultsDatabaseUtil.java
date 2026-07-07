@@ -251,29 +251,37 @@ public class SearchResultsDatabaseUtil {
             );
 
             Bundle extraArgs = new Bundle();
-            Cursor nextPageKeyCursor = database.rawQuery(
-                    getSearchMediaNextPageKeyQuery(
-                            query,
-                            database,
-                            query.getTableWithRequiredJoins(
-                                    database, localAuthority, cloudAuthority,
-                                    /* reverseOrder */ false)
-                    ),
-                    /* selectionArgs */ null
+            final String nextPageKeyQuery = getSearchMediaNextPageKeyQuery(
+                    query,
+                    database,
+                    query.getTableWithRequiredJoins(
+                            database, localAuthority, cloudAuthority,
+                            /* reverseOrder */ false)
             );
-            addNextPageKey(extraArgs, nextPageKeyCursor);
+            if (nextPageKeyQuery != null) {
+                try (Cursor nextPageKeyCursor = database.rawQuery(
+                        nextPageKeyQuery,
+                        /* selectionArgs */ null
+                )) {
+                    addNextPageKey(extraArgs, nextPageKeyCursor);
+                }
+            }
 
-            Cursor prevPageKeyCursor = database.rawQuery(
-                    getSearchMediaPreviousPageQuery(
-                            query,
-                            database,
-                            query.getTableWithRequiredJoins(
-                                    database, localAuthority, cloudAuthority,
-                                    /* reverseOrder */ true)
-                    ),
-                    /* selectionArgs */ null
+            final String prevPageQuery = getSearchMediaPreviousPageQuery(
+                    query,
+                    database,
+                    query.getTableWithRequiredJoins(
+                            database, localAuthority, cloudAuthority,
+                            /* reverseOrder */ true)
             );
-            addPrevPageKey(extraArgs, prevPageKeyCursor);
+            if (prevPageQuery != null) {
+                try (Cursor prevPageKeyCursor = database.rawQuery(
+                        prevPageQuery,
+                        /* selectionArgs */ null
+                )) {
+                    addPrevPageKey(extraArgs, prevPageKeyCursor);
+                }
+            }
 
             if (database.inTransaction()) {
                 database.setTransactionSuccessful();
@@ -374,10 +382,14 @@ public class SearchResultsDatabaseUtil {
      * is smaller than the page size. So, we get the whole page and only use the last row item to
      * get the previous page key.
      */
+    @Nullable
     public static String getSearchMediaPreviousPageQuery(
             @NonNull SearchMediaQuery query,
             @NonNull SQLiteDatabase database,
             @NonNull String table) {
+        if (query.getNextPageSize() == Integer.MAX_VALUE) {
+            return null;
+        }
         SelectSQLiteQueryBuilder queryBuilder = new SelectSQLiteQueryBuilder(database)
                 .setTables(table)
                 .setProjection(List.of(
