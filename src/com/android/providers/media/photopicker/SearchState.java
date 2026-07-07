@@ -162,11 +162,6 @@ public class SearchState {
             return false;
         }
 
-        if (!Flags.enableCloudMediaProviderCapabilities()) {
-            Log.d(TAG, "Capability API is disabled.");
-            return false;
-        }
-
         if (!Flags.enablePhotopickerSearch()) {
             Log.d(TAG, "Search feature flag is disabled.");
             return false;

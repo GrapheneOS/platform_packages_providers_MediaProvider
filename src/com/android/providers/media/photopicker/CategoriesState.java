@@ -47,7 +47,6 @@ public class CategoriesState {
         return SdkLevel.isAtLeastT()
                 && mConfigStore.isModernPickerEnabled()
                 && Flags.enablePhotopickerSearch()
-                && Flags.enableCloudMediaProviderCapabilities()
                 && client.fetchCapabilities().isMediaCategoriesEnabled();
     }
 
@@ -64,7 +63,6 @@ public class CategoriesState {
         return SdkLevel.isAtLeastT()
                 && mConfigStore.isModernPickerEnabled()
                 && Flags.enablePhotopickerSearch()
-                && Flags.enableCloudMediaProviderCapabilities()
                 && client.fetchCapabilities().isMediaCategoriesEnabled()
                 && client.fetchCapabilities().isAlbumsAsCategoryEnabled();
     }

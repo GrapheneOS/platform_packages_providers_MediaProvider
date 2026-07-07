@@ -73,7 +73,6 @@ public final class CloudMediaProviderContract {
      *
      * @see CloudMediaProvider#onGetCapabilities()
      */
-    @FlaggedApi(Flags.FLAG_ENABLE_CLOUD_MEDIA_PROVIDER_CAPABILITIES)
     public static final class Capabilities implements Parcelable {
 
         private boolean mSearchEnabled;
@@ -214,7 +213,6 @@ public final class CloudMediaProviderContract {
          *
          * @see Capabilities
          */
-        @FlaggedApi(Flags.FLAG_ENABLE_CLOUD_MEDIA_PROVIDER_CAPABILITIES)
         public static final class Builder {
 
             // Default values for each capability. These are used if not explicitly changed.

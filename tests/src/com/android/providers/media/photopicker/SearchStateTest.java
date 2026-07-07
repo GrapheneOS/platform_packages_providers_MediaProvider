@@ -67,10 +67,7 @@ public class SearchStateTest {
         mConfigStore.setIsModernPickerEnabled(true);
     }
 
-    @EnableFlags({
-            Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
-            Flags.FLAG_ENABLE_CLOUD_MEDIA_PROVIDER_CAPABILITIES
-    })
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     @DisableFlags(Flags.FLAG_CLOUD_MEDIA_PROVIDER_SEARCH)
     @Test
     public void testSearchAPIFlagIsDisabled() {
@@ -83,10 +80,7 @@ public class SearchStateTest {
         assertThat(isCloudSearchEnabled).isFalse();
     }
 
-    @EnableFlags({
-            Flags.FLAG_CLOUD_MEDIA_PROVIDER_SEARCH,
-            Flags.FLAG_ENABLE_CLOUD_MEDIA_PROVIDER_CAPABILITIES
-    })
+    @EnableFlags(Flags.FLAG_CLOUD_MEDIA_PROVIDER_SEARCH)
     @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     @Test
     public void testSearchFeatureFlagIsDisabled() {
@@ -101,7 +95,6 @@ public class SearchStateTest {
 
     @EnableFlags({
             Flags.FLAG_CLOUD_MEDIA_PROVIDER_SEARCH,
-            Flags.FLAG_ENABLE_CLOUD_MEDIA_PROVIDER_CAPABILITIES,
             Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH
     })
     @Test
