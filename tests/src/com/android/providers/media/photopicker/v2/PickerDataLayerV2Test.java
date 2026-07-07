@@ -172,7 +172,6 @@ import org.junit.rules.TestRule;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 
-import java.io.File;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -300,7 +299,7 @@ public class PickerDataLayerV2Test {
         if (workManager != null) {
             workManager.cancelAllWork();
         }
-        SyncTrackerRegistry.getLocalFirstPageSyncTracker().markAllSyncsCompleted();
+        SyncTrackerRegistry.clearAllSyncTrackers();
     }
 
     @Test
