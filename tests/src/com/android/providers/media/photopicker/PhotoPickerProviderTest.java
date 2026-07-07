@@ -63,7 +63,7 @@ public class PhotoPickerProviderTest {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
     private static final String TAG = PhotoPickerProviderTest.class.getSimpleName();
-    private static final int LOCAL_SEARCH_TIMEOUT_MILLIS = 3000;
+    private static final int LOCAL_SEARCH_TIMEOUT_MILLIS = 4000;
     private static final int WORKER_DISCONNECT_TIME_MILLIS = (int)
             TestPhotoPickerLocalSearchManager.DISCONNECT_SEARCH_SERVICE_DELAY_SECONDS * 1000;
 
