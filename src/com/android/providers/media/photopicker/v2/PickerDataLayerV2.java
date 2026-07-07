@@ -140,7 +140,7 @@ public class PickerDataLayerV2 {
                     + " ON " + MEDIA_TABLE + "." + KEY_LOCAL_ID
                     + " = " + MEDIA_GRANTS_TABLE + "." + FILE_ID_COLUMN;
     private static final Duration TOTAL_SEARCH_TIMEOUT = Duration.ofSeconds(5);
-    private static final Duration LOCAL_SEARCH_TIMEOUT = Duration.ofSeconds(3);
+    private static final Duration LOCAL_SEARCH_TIMEOUT = Duration.ofSeconds(4);
     private static final Duration GET_SEARCH_PROVIDERS_TIMEOUT = Duration.ofMillis(150);
 
     // Local and merged albums have a predefined order that they should be displayed in. They always
