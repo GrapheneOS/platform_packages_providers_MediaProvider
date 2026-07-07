@@ -394,8 +394,6 @@ public class PdfProcessor {
     public void releasePage(int pageNum) {
         synchronized (sPdfiumLock) {
             assertPdfDocumentNotNull();
-            mPageObjectIdManagerMap.remove(pageNum);
-            mPageAnnotationsIdManagerMap.remove(pageNum);
             mPdfDocument.releasePage(pageNum);
         }
     }
