@@ -54,6 +54,7 @@ data class PhotopickerFlags(
     val OWNED_PHOTOS_ENABLED: Boolean = Flags.revokeAccessOwnedPhotos(),
     val PICKER_THUMBNAIL_PRELOAD_ENABLED: Boolean = Flags.enablePhotopickerThumbnailPreload(),
     val POLAROID_ENABLED: Boolean = Flags.photopickerPolaroid(),
+    val IMAGE_EDITING_ENABLED: Boolean = Flags.photopickerImageEditing(),
     val MODERN_CLOUD_SETTINGS_ENABLED: Boolean = Flags.enableModernPhotopickerCloudSettingsPage(),
     val PHOTOPICKER_DESKTOP_ENABLED: Boolean = Flags.enablePhotopickerDesktop(),
     val PICKER_OFFLINE_BANNERS_ENABLED: Boolean = Flags.enablePhotopickerOfflineBanners(),
@@ -90,6 +91,7 @@ data class PhotopickerFlags(
         if (OWNED_PHOTOS_ENABLED != other.OWNED_PHOTOS_ENABLED) return false
         if (PICKER_THUMBNAIL_PRELOAD_ENABLED != other.PICKER_THUMBNAIL_PRELOAD_ENABLED) return false
         if (POLAROID_ENABLED != other.POLAROID_ENABLED) return false
+        if (IMAGE_EDITING_ENABLED != other.IMAGE_EDITING_ENABLED) return false
         if (MODERN_CLOUD_SETTINGS_ENABLED != other.MODERN_CLOUD_SETTINGS_ENABLED) return false
         if (PHOTOPICKER_DESKTOP_ENABLED != other.PHOTOPICKER_DESKTOP_ENABLED) return false
         if (PICKER_OFFLINE_BANNERS_ENABLED != other.PICKER_OFFLINE_BANNERS_ENABLED) return false
@@ -125,6 +127,7 @@ data class PhotopickerFlags(
             OWNED_PHOTOS_ENABLED,
             PICKER_THUMBNAIL_PRELOAD_ENABLED,
             POLAROID_ENABLED,
+            IMAGE_EDITING_ENABLED,
             MODERN_CLOUD_SETTINGS_ENABLED,
             PHOTOPICKER_DESKTOP_ENABLED,
             PICKER_OFFLINE_BANNERS_ENABLED,

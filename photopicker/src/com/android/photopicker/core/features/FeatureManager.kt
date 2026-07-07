@@ -28,6 +28,7 @@ import com.android.photopicker.features.camera.CameraFeature
 import com.android.photopicker.features.categorygrid.CategoryGridFeature
 import com.android.photopicker.features.cloudmedia.CloudMediaFeature
 import com.android.photopicker.features.datescrubber.DateScrubberFeature
+import com.android.photopicker.features.edit.EditFeature
 import com.android.photopicker.features.highlightmediaresults.HighlightMediaResultsFeature
 import com.android.photopicker.features.locationmetadata.LocationMetadataFeature
 import com.android.photopicker.features.navigationbar.NavigationBarFeature
@@ -103,6 +104,7 @@ class FeatureManager(
                 HighlightMediaResultsFeature.Registration,
                 DateScrubberFeature.Registration,
                 LocationMetadataFeature.Registration,
+                EditFeature.Registration,
             )
 
         /* The list of events that the core library consumes. */
