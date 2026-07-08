@@ -233,6 +233,7 @@ fun Search(
  * @param viewModel The `SearchViewModel` providing the search logic and state.
  * @param modifier The modifier to be applied to the composable.
  */
+@Suppress("DEPRECATION")
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun SearchBarEnabled(params: LocationParams, viewModel: SearchViewModel, modifier: Modifier) {
@@ -352,6 +353,7 @@ fun SearchBarEnabled(params: LocationParams, viewModel: SearchViewModel, modifie
  *
  * @param modifier The modifier to be applied to the composable.
  */
+@Suppress("DEPRECATION")
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun SearchBarWithTooltip(modifier: Modifier) {
@@ -489,6 +491,7 @@ fun SearchInputContent(
  * @param modifier A Modifier that can be applied to the SearchInput composable to customize its
  *   appearance and behavior.
  */
+@Suppress("DEPRECATION")
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 private fun SearchInput(
