@@ -33,10 +33,12 @@ import android.annotation.NonNull;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.net.Uri;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.util.Log;
 
 import com.android.providers.media.photopicker.PickerSyncController;
+import com.android.providers.media.util.ForegroundThread;
 
 public class PickerNotificationSender {
     private static final String TAG = "PickerNotificationSender";
@@ -116,8 +118,15 @@ public class PickerNotificationSender {
      */
     public static void notifyAvailableProvidersChange(@NonNull Context context) {
         Log.d(TAG, "Sending a notification for available providers update");
-        context.getContentResolver().notifyChange(
-                AVAILABLE_PROVIDERS_UPDATE_URI, /* observer= */ null, NOTIFY_NO_DELAY);
+        if (Looper.getMainLooper().isCurrentThread()) {
+            ForegroundThread.getExecutor().execute(() -> {
+                context.getContentResolver().notifyChange(
+                        AVAILABLE_PROVIDERS_UPDATE_URI, /* observer= */ null, NOTIFY_NO_DELAY);
+            });
+        } else {
+            context.getContentResolver().notifyChange(
+                    AVAILABLE_PROVIDERS_UPDATE_URI, /* observer= */ null, NOTIFY_NO_DELAY);
+        }
     }
 
     /**
@@ -127,8 +136,16 @@ public class PickerNotificationSender {
      */
     public static void notifySelectedCloudProviderChange(@NonNull Context context) {
         Log.d(TAG, "Sending a notification for selected provider update");
-        context.getContentResolver().notifyChange(
-                SELECTED_CLOUD_PROVIDER_UPDATE_URI, /* observer= */ null, NOTIFY_NO_DELAY);
+        if (Looper.getMainLooper().isCurrentThread()) {
+            ForegroundThread.getExecutor().execute(() -> {
+                context.getContentResolver().notifyChange(
+                        SELECTED_CLOUD_PROVIDER_UPDATE_URI, /* observer= */ null,
+                        NOTIFY_NO_DELAY);
+            });
+        } else {
+            context.getContentResolver().notifyChange(
+                    SELECTED_CLOUD_PROVIDER_UPDATE_URI, /* observer= */ null, NOTIFY_NO_DELAY);
+        }
     }
 
     /**
