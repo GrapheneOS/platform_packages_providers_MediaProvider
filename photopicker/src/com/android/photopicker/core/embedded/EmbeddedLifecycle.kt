@@ -30,6 +30,9 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.NavigationEventDispatcherOwner
+import androidx.navigationevent.setViewTreeNavigationEventDispatcherOwner
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
@@ -61,6 +64,7 @@ class EmbeddedLifecycle(viewModelFactory: ViewModelProvider.Factory) :
     ViewModelStoreOwner,
     SavedStateRegistryOwner,
     OnBackPressedDispatcherOwner,
+    NavigationEventDispatcherOwner,
     HasDefaultViewModelProviderFactory {
 
     companion object {
@@ -89,8 +93,12 @@ class EmbeddedLifecycle(viewModelFactory: ViewModelProvider.Factory) :
     /**
      * This [OnBackPressedDispatcher] should be used to provide dispatcher for any
      * [OnBackPressedCallback] in embedded session to [PhotopickerNavGraph]
+     *
+     * This [NavigationEventDispatcher] should be used to route navigation events for any embedded
+     * session to [PhotopickerNavGraph].
      */
     override val onBackPressedDispatcher: OnBackPressedDispatcher = OnBackPressedDispatcher()
+    override val navigationEventDispatcher: NavigationEventDispatcher = NavigationEventDispatcher()
 
     /**
      * This [ViewModelStore] holds all of the Photopicker view models for an individual embedded
@@ -156,5 +164,6 @@ class EmbeddedLifecycle(viewModelFactory: ViewModelProvider.Factory) :
         view.setViewTreeLifecycleOwner(this)
         view.setViewTreeViewModelStoreOwner(this)
         view.setViewTreeSavedStateRegistryOwner(this)
+        view.setViewTreeNavigationEventDispatcherOwner(this)
     }
 }
