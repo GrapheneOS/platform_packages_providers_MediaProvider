@@ -31,6 +31,7 @@ import androidx.annotation.NonNull;
 import androidx.work.Constraints;
 import androidx.work.ExistingPeriodicWorkPolicy;
 import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 
@@ -60,13 +61,18 @@ public class MediaProcessingRecoveryScheduler extends Worker {
      * Enqueue unique periodic work to retry failed media processing tasks for local search.
      */
     public static void enqueueWork(Context context) {
+        WorkManager workManager = WorkManagerInitializer.getWorkManager(context);
+        if (workManager == null) {
+            Log.e(TAG, "WorkManager is null, cannot proceed with work scheduling/cancellation.");
+            return;
+        }
         if (isMediaProcessingRequired(context)) {
-            WorkManagerInitializer.getWorkManager(context).enqueueUniquePeriodicWork(
+            workManager.enqueueUniquePeriodicWork(
                     PERIODIC_WORK_NAME, ExistingPeriodicWorkPolicy.KEEP,
                     createPeriodicWorkRequest());
         } else {
             // Disable any scheduled work if processing job no longer required.
-            WorkManagerInitializer.getWorkManager(context).cancelUniqueWork(PERIODIC_WORK_NAME);
+            workManager.cancelUniqueWork(PERIODIC_WORK_NAME);
         }
     }
 

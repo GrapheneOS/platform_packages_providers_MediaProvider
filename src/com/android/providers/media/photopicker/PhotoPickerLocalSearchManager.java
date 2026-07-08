@@ -39,6 +39,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.work.Constraints;
 import androidx.work.ExistingWorkPolicy;
 import androidx.work.OneTimeWorkRequest;
+import androidx.work.WorkManager;
 
 import com.android.providers.media.WorkManagerInitializer;
 import com.android.providers.media.photopicker.sync.SearchMediaServiceDisconnectWorker;
@@ -301,9 +302,13 @@ public class PhotoPickerLocalSearchManager {
      */
     private void scheduleSearchMediaServiceDisconnect() {
         try {
+            WorkManager workManager = WorkManagerInitializer.getWorkManager(mContext);
+            if (workManager == null) {
+                Log.e(TAG, "WorkManager is null, cannot schedule disconnect work.");
+                return;
+            }
             OneTimeWorkRequest disconnectWork = getSearchMediaServiceDisconnectWorkRequest();
-
-            WorkManagerInitializer.getWorkManager(mContext).enqueueUniqueWork(
+            workManager.enqueueUniqueWork(
                     DISCONNECT_SEARCH_SERVICE_WORK_NAME,
                     ExistingWorkPolicy.REPLACE,
                     disconnectWork
