@@ -25,6 +25,7 @@ import androidx.paging.PagingSource
 import com.android.photopicker.core.configuration.PhotopickerConfiguration
 import com.android.photopicker.core.events.Events
 import com.android.photopicker.core.user.UserStatus
+import com.android.photopicker.data.CATEGORIES_CHANGE_NOTIFICATION_URI
 import com.android.photopicker.data.DataService
 import com.android.photopicker.data.MEDIA_SETS_UPDATE_URI
 import com.android.photopicker.data.MEDIA_SET_CONTENT_UPDATE_URI
@@ -113,6 +114,12 @@ class CategoryDataServiceImpl(
     // Cancel this job when there is a change in the current profile's content resolver.
     private var mediaSetsUpdateCollectJob: Job? = null
 
+    // Callback flow that listens to changes in categories and emits when a change is observed.
+    private var categoriesUpdateCallbackFlow: Flow<Unit>? = null
+
+    // Saves the current job that collects the [categoriesUpdateCallbackFlow].
+    private var categoriesUpdateCollectJob: Job? = null
+
     init {
         // Listen to available provider changes and clear category cache when required.
         scope.launch(dispatcher) {
@@ -150,6 +157,25 @@ class CategoryDataServiceImpl(
         scope.launch(dispatcher) {
             dataService.activeContentResolver.collect { activeContentResolver: ContentResolver ->
                 Log.d(CategoryDataService.TAG, "Active content resolver has changed")
+
+                categoriesUpdateCollectJob?.cancel()
+                categoriesUpdateCallbackFlow = initCategoriesCallbackFlow(activeContentResolver)
+
+                categoriesUpdateCollectJob =
+                    scope.launch(dispatcher) {
+                        categoriesUpdateCallbackFlow?.collect {
+                            Log.d(
+                                CategoryDataService.TAG,
+                                "Categories update notification received",
+                            )
+                            cachedPagingSourceMutex.withLock {
+                                rootCategoryAndAlbumPagingSource?.invalidate()
+                                childCategoryPagingSources.values.forEach { pagingSource ->
+                                    pagingSource.invalidate()
+                                }
+                            }
+                        }
+                    }
 
                 // Stop collecting media sets from previously initialised callback flow
                 mediaSetsUpdateCollectJob?.cancel()
@@ -217,6 +243,30 @@ class CategoryDataServiceImpl(
         // Unregister when the flow is closed.
         awaitClose { notificationService.unregisterContentObserverCallback(resolver, observer) }
     }
+
+    private fun initCategoriesCallbackFlow(resolver: ContentResolver): Flow<Unit> =
+        callbackFlow {
+                val observer =
+                    object : ContentObserver(/* handler */ null) {
+                        override fun onChange(selfChange: Boolean, uri: Uri?) {
+                            trySend(Unit)
+                        }
+                    }
+
+                // Register the content observer callback.
+                notificationService.registerContentObserverCallback(
+                    resolver,
+                    CATEGORIES_CHANGE_NOTIFICATION_URI,
+                    /* notifyForDescendants */ true,
+                    observer,
+                )
+
+                // Unregister when the flow is closed.
+                awaitClose {
+                    notificationService.unregisterContentObserverCallback(resolver, observer)
+                }
+            }
+            .throttleTakeLatest(UPDATE_FLOW_THROTTLE_MILLIS)
 
     private fun getMediaSetPagingSourceForCategoryId(
         categoryId: String

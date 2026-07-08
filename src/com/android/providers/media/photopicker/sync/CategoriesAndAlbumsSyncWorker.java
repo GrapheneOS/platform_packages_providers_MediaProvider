@@ -55,6 +55,7 @@ import com.android.providers.media.MediaApplication;
 import com.android.providers.media.photopicker.PickerSyncController;
 import com.android.providers.media.photopicker.util.MimeFilterUtils;
 import com.android.providers.media.photopicker.util.exceptions.RequestObsoleteException;
+import com.android.providers.media.photopicker.v2.PickerNotificationSender;
 import com.android.providers.media.photopicker.v2.model.AlbumsCursorWrapper;
 import com.android.providers.media.photopicker.v2.model.FavoritesMediaQuery;
 import com.android.providers.media.photopicker.v2.model.MediaGroup;
@@ -119,6 +120,7 @@ public class CategoriesAndAlbumsSyncWorker extends Worker {
 
             syncCategoriesAndAlbums(authority, mimeTypes, allowedProviders, intentAction,
                     callingUid);
+            PickerNotificationSender.notifyCategoriesChange(mContext);
 
             Log.i(TAG, "Completed categories and albums sync from source "
                     + syncSource + " for " + authority);
