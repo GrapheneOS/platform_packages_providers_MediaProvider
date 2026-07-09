@@ -544,15 +544,21 @@ private fun PreviewPager(
                     val contentDescription = "$mediaDescription $pageDescription"
                     when (media) {
                         is Media.Image -> ImageUi(media, singleItemPreview, contentDescription)
-                        is Media.Video ->
-                            VideoUi(
-                                media,
-                                audioIsMuted.value,
-                                { audioIsMuted.value = it },
-                                snackbarHostState,
-                                singleItemPreview,
-                                contentDescription,
-                            )
+                        is Media.Video -> {
+                            // Only compose the active page. The remote player controller only
+                            // supports a single active session, and prefetching adjacent pages
+                            // would cause conflicts.
+                            if (state.currentPage == page) {
+                                VideoUi(
+                                    media,
+                                    audioIsMuted.value,
+                                    { audioIsMuted.value = it },
+                                    snackbarHostState,
+                                    singleItemPreview,
+                                    contentDescription,
+                                )
+                            }
+                        }
                     }
 
                     if (media.disabledReason != null) {
