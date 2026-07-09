@@ -137,8 +137,8 @@ public class MediaInMediaSetsSyncWorker extends Worker {
             @NonNull Long mediaSetPickerId, @NonNull String mediaSetAuthority,
             @Nullable String[] mimeTypes)
             throws RequestObsoleteException, IllegalArgumentException, OperationCanceledException {
-        final PickerSearchProviderClient searchClient =
-                PickerSearchProviderClient.create(mContext, mediaSetAuthority);
+        final CloudMediaProviderClient cloudMediaProviderClient =
+                CloudMediaProviderClient.create(mContext, mediaSetAuthority);
 
         String resumePageToken = MediaSetsDatabaseUtil.getMediaResumeKey(
                 mDatabase, mediaSetPickerId
@@ -162,7 +162,7 @@ public class MediaInMediaSetsSyncWorker extends Worker {
                 checkIfCurrentCloudProviderAuthorityHasChanged(mediaSetAuthority);
 
                 try (Cursor mediaInMediaSetsCursor = fetchMediaInMediaSetFromCmp(
-                        searchClient, mediaSetId, resumePageToken, mimeTypes)) {
+                        cloudMediaProviderClient, mediaSetId, resumePageToken, mimeTypes)) {
                     Log.d(TAG, "Fetching media set content for request id " + mediaSetPickerId
                             + " and next page token " + resumePageToken);
 
@@ -222,16 +222,16 @@ public class MediaInMediaSetsSyncWorker extends Worker {
 
     /**
      * Makes a call to CMP to fetch the media of a media set
-     * @param pickerSearchProviderClient Helper client to fetch media
+     * @param cloudMediaProviderClient Helper client to fetch media
      * @param mediaSetId Identifying id of the media set
      * @param resumePageToken The page token to fetch media
      * @return Cursor with the media of the corresponding mediaSetId
      */
     private Cursor fetchMediaInMediaSetFromCmp(
-            @NonNull PickerSearchProviderClient pickerSearchProviderClient,
+            @NonNull CloudMediaProviderClient cloudMediaProviderClient,
             @NonNull String mediaSetId, @Nullable String resumePageToken,
             @Nullable String[] mimeTypes) throws OperationCanceledException {
-        final Cursor cursor = pickerSearchProviderClient.fetchMediasInMediaSetFromCmp(
+        final Cursor cursor = cloudMediaProviderClient.fetchMediasInMediaSetFromCmp(
                 mediaSetId,
                 resumePageToken,
                 PAGE_SIZE,

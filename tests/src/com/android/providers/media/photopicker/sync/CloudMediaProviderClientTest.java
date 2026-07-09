@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package com.android.providers.media.photopickersearch;
+package com.android.providers.media.photopicker.sync;
 
 import static com.android.providers.media.photopickersearch.CloudMediaProviderSearch.MEDIA_PROJECTIONS;
 import static com.android.providers.media.photopickersearch.CloudMediaProviderSearch.SEARCH_PROVIDER_FOR_PICKER_CLIENT_AUTHORITY;
@@ -40,7 +40,6 @@ import androidx.test.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
 import com.android.providers.media.flags.Flags;
-import com.android.providers.media.photopicker.sync.PickerSearchProviderClient;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -49,26 +48,26 @@ import org.junit.runner.RunWith;
 
 @RequiresFlagsEnabled(Flags.FLAG_CLOUD_MEDIA_PROVIDER_SEARCH)
 @RunWith(AndroidJUnit4.class)
-public class PickerSearchProviderClientTest {
+public class CloudMediaProviderClientTest {
 
 
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
 
-    private PickerSearchProviderClient mPickerSearchProviderClient;
+    private CloudMediaProviderClient mCloudMediaProviderClient;
     private Context mContext;
 
     @Before
     public void setUp() {
         mContext = InstrumentationRegistry.getTargetContext();
-        mPickerSearchProviderClient =
-                PickerSearchProviderClient.create(
+        mCloudMediaProviderClient =
+                CloudMediaProviderClient.create(
                         mContext, SEARCH_PROVIDER_FOR_PICKER_CLIENT_AUTHORITY);
     }
 
     @Test
     public void testFetchSearchSuggestionsFromCmp() {
-        Cursor cursor = mPickerSearchProviderClient.fetchSearchSuggestionsFromCmp("test",
+        Cursor cursor = mCloudMediaProviderClient.fetchSearchSuggestionsFromCmp("test",
                 10,  null);
         cursor.moveToFirst();
         assertEquals(TEST_SEARCH_SUGGESTION_MEDIA_SET_ID, cursor.getString(cursor.getColumnIndex(
@@ -79,7 +78,7 @@ public class PickerSearchProviderClientTest {
 
     @Test
     public void testFetchSuggestedSearchResultsFromCmp() {
-        Cursor cursor = mPickerSearchProviderClient.fetchSearchResultsFromCmp(
+        Cursor cursor = mCloudMediaProviderClient.fetchSearchResultsFromCmp(
                 TEST_SEARCH_SUGGESTION_MEDIA_SET_ID, null, 1, null, 100,
                 null, null);
         cursor.moveToFirst();
@@ -90,7 +89,7 @@ public class PickerSearchProviderClientTest {
 
     @Test
     public void testFetchTextSearchResultsFromCmp() {
-        Cursor cursor = mPickerSearchProviderClient.fetchSearchResultsFromCmp(
+        Cursor cursor = mCloudMediaProviderClient.fetchSearchResultsFromCmp(
                 null, "test", 1, null, 100,
                 null, null);
         cursor.moveToFirst();
@@ -101,7 +100,7 @@ public class PickerSearchProviderClientTest {
 
     @Test
     public void testFetchMediasInMediaSetFromCmp() throws OperationCanceledException {
-        Cursor cursor = mPickerSearchProviderClient.fetchMediasInMediaSetFromCmp(TEST_MEDIA_SET_ID,
+        Cursor cursor = mCloudMediaProviderClient.fetchMediasInMediaSetFromCmp(TEST_MEDIA_SET_ID,
                 null, 100, CloudMediaProviderContract.SORT_ORDER_DESC_DATE_TAKEN,
                 null, null);
         cursor.moveToFirst();
@@ -113,7 +112,7 @@ public class PickerSearchProviderClientTest {
 
     @Test
     public void testFetchMediaCategoriesFromCmp() {
-        Cursor cursor = mPickerSearchProviderClient.fetchMediaCategoriesFromCmp(null, null, null);
+        Cursor cursor = mCloudMediaProviderClient.fetchMediaCategoriesFromCmp(null, null, null);
         cursor.moveToFirst();
         assertEquals(TEST_MEDIA_CATEGORY_ID, cursor.getString(
                 cursor.getColumnIndex(CloudMediaProviderContract.MediaCategoryColumns.ID)));
@@ -122,7 +121,7 @@ public class PickerSearchProviderClientTest {
 
     @Test
     public void testFetchMediaSetsFromCmp() throws OperationCanceledException {
-        Cursor cursor = mPickerSearchProviderClient.fetchMediaSetsFromCmp(TEST_MEDIA_CATEGORY_ID,
+        Cursor cursor = mCloudMediaProviderClient.fetchMediaSetsFromCmp(TEST_MEDIA_CATEGORY_ID,
                 null, 10, null, null);
         cursor.moveToFirst();
         assertEquals(TEST_MEDIA_SET_ID, cursor.getString(
