@@ -54,4 +54,8 @@
 
   <!-- A11y description for a page in horizontal pager -->
   <string name="pohtopicker_horizontal_pager_description" translation_description="Accessibility description for a page in horizontal pager">Page <xliff:g id="page_number" example="1">%1$s</xliff:g> of <xliff:g id="total_pages" example="2">%2$s</xliff:g></string>
+
+  <!-- Label for the Use supported format menu item in preview -->
+  <string name="photopicker_preview_menu_use_supported_format" translation_description="Label for use supported format option in preview">Use supported format</string>
+
 </resources>

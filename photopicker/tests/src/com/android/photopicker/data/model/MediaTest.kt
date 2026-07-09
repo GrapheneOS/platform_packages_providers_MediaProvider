@@ -32,6 +32,12 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MediaTest {
 
+    companion object {
+        private const val MIME_TYPE_JPEG = "image/jpeg"
+        private const val MIME_TYPE_MP4 = "video/mp4"
+        private const val MIME_TYPE_PNG = "image/png"
+    }
+
     private val SIZE_BYTES_DEFAULT = 1000L
     private val WIDTH_DEFAULT = 1000
     private val HEIGHT_DEFAULT = 1000
@@ -281,6 +287,33 @@ class MediaTest {
         assertThat(image.disabledReason).isEqualTo(SelectionDisabledReason.MIME_TYPE_NOT_ALLOWED)
     }
 
+    @Test
+    fun testIsHeifOrHeicMimeType_nullMimeType_returnsFalse() {
+        assertThat(Media.isHeifOrHeicMimeType(null)).isFalse()
+    }
+
+    @Test
+    fun testIsHeifOrHeicMimeType_heifMimeType_returnsTrue() {
+        assertThat(Media.isHeifOrHeicMimeType(Media.MIME_TYPE_HEIF)).isTrue()
+    }
+
+    @Test
+    fun testIsHeifOrHeicMimeType_heicMimeType_returnsTrue() {
+        assertThat(Media.isHeifOrHeicMimeType(Media.MIME_TYPE_HEIC)).isTrue()
+    }
+
+    @Test
+    fun testIsHeifOrHeicMimeType_otherMimeType_returnsFalse() {
+        assertThat(Media.isHeifOrHeicMimeType(MIME_TYPE_JPEG)).isFalse()
+        assertThat(Media.isHeifOrHeicMimeType(MIME_TYPE_MP4)).isFalse()
+    }
+
+    @Test
+    fun testIsHeifOrHeicMimeType_caseInsensitive_returnsTrue() {
+        assertThat(Media.isHeifOrHeicMimeType(Media.MIME_TYPE_HEIF.uppercase())).isTrue()
+        assertThat(Media.isHeifOrHeicMimeType(Media.MIME_TYPE_HEIC.uppercase())).isTrue()
+    }
+
     private fun createImage(
         mediaId: String = "image_id",
         pickerId: Long = 123456789L,
@@ -307,7 +340,7 @@ class MediaTest {
                 .build(),
         dateTakenMillisLong: Long = 987654321L,
         sizeInBytes: Long = SIZE_BYTES_DEFAULT,
-        mimeType: String = "image/png",
+        mimeType: String = MIME_TYPE_PNG,
         standardMimeTypeExtension: Int = 1,
         width: Int = WIDTH_DEFAULT,
         height: Int = HEIGHT_DEFAULT,
@@ -357,7 +390,7 @@ class MediaTest {
                 .build(),
         dateTakenMillisLong: Long = 987654321L,
         sizeInBytes: Long = SIZE_BYTES_DEFAULT,
-        mimeType: String = "video/mp4",
+        mimeType: String = MIME_TYPE_MP4,
         standardMimeTypeExtension: Int = 1,
         duration: Int = DURATION_DEFAULT.toMillis().toInt(),
         width: Int = WIDTH_DEFAULT,
