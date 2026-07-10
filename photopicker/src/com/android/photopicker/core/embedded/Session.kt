@@ -45,8 +45,11 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.flowWithLifecycle
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.android.photopicker.core.Background
 import com.android.photopicker.core.EmbeddedServiceComponent
 import com.android.photopicker.core.Main
@@ -85,6 +88,7 @@ import dagger.Lazy
 import dagger.hilt.EntryPoint
 import dagger.hilt.EntryPoints
 import dagger.hilt.InstallIn
+import java.util.NoSuchElementException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineDispatcher
@@ -438,8 +442,16 @@ open class Session(
                 }
             }
 
+            try {
+                clientCallback.asBinder()?.unlinkToDeath(this@Session, 0)
+            } catch (e: NoSuchElementException) {
+                Log.w(TAG, "Failed to unlink death recipient during close", e)
+            }
+            _view.disposeComposition()
+            _view.setViewTreeLifecycleOwner(null)
+            _view.setViewTreeViewModelStoreOwner(null)
+            _view.setViewTreeSavedStateRegistryOwner(null)
             _host.release()
-
             _embeddedViewLifecycle.onDestroy()
         }
     }
@@ -450,7 +462,6 @@ open class Session(
             // Binder died here, so close session
             close()
         }
-        clientCallback.asBinder()?.unlinkToDeath(this, 0)
     }
 
     /**
