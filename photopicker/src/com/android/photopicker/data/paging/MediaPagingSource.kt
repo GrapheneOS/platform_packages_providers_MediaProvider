@@ -53,7 +53,7 @@ class MediaPagingSource(
     private val mediaPageKeyCache: List<MediaPageKey> = emptyList(),
     private val mediaPageKeyCacheInterval: Int = 0,
     private val userId: Int,
-) : PagingSource<MediaPageKey, Media>() {
+) : CancellablePagingSource<MediaPageKey, Media>() {
     companion object {
         val TAG: String = "PickerMediaPagingSource"
     }
@@ -80,6 +80,7 @@ class MediaPagingSource(
                             currentDeSelection,
                             // only true for first page or refreshes.
                             /* isFirstPage */ (params.key == null),
+                            cancellationSignal = cancellationSignal,
                             userId = userId,
                         )
                     } else {
@@ -92,6 +93,7 @@ class MediaPagingSource(
                             configuration,
                             shouldEnableItemsBeforeCount = true,
                             shouldEnableItemsAfterCount = shouldEnableJumping,
+                            cancellationSignal = cancellationSignal,
                             userId = userId,
                         )
                     }

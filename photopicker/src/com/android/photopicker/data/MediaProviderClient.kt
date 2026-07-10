@@ -332,6 +332,7 @@ open class MediaProviderClient {
         config: PhotopickerConfiguration,
         shouldEnableItemsBeforeCount: Boolean = false,
         shouldEnableItemsAfterCount: Boolean = false,
+        cancellationSignal: CancellationSignal? = null,
         userId: Int,
     ): LoadResult<MediaPageKey, Media> {
         val input: Bundle =
@@ -354,12 +355,7 @@ open class MediaProviderClient {
 
         try {
             return contentResolver
-                .query(
-                    MEDIA_URI,
-                    /* projection */ null,
-                    input,
-                    /* cancellationSignal */ null, // TODO(b/405340486)
-                )
+                .query(MEDIA_URI, /* projection */ null, input, cancellationSignal)
                 .use { cursor ->
                     cursor?.let {
                         LoadResult.Page(
@@ -452,6 +448,7 @@ open class MediaProviderClient {
         currentSelection: List<String> = emptyList(),
         currentDeSelection: List<String> = emptyList(),
         isFirstPage: Boolean = false,
+        cancellationSignal: CancellationSignal? = null,
         userId: Int,
     ): LoadResult<MediaPageKey, Media> {
         val input: Bundle =
@@ -475,12 +472,7 @@ open class MediaProviderClient {
 
         try {
             return contentResolver
-                .query(
-                    MEDIA_PREVIEW_URI,
-                    /* projection */ null,
-                    input,
-                    /* cancellationSignal */ null, // TODO(b/405340486)
-                )
+                .query(MEDIA_PREVIEW_URI, /* projection */ null, input, cancellationSignal)
                 .use { cursor ->
                     cursor?.let {
                         LoadResult.Page(
@@ -505,6 +497,7 @@ open class MediaProviderClient {
         contentResolver: ContentResolver,
         availableProviders: List<Provider>,
         config: PhotopickerConfiguration,
+        cancellationSignal: CancellationSignal? = null,
     ): LoadResult<MediaPageKey, Group.Album> {
         val input: Bundle =
             @Suppress("DEPRECATION") // bundleOf is deprecated
@@ -522,12 +515,7 @@ open class MediaProviderClient {
             )
         try {
             return contentResolver
-                .query(
-                    ALBUM_URI,
-                    /* projection */ null,
-                    input,
-                    /* cancellationSignal */ null, // TODO(b/405340486)
-                )
+                .query(ALBUM_URI, /* projection */ null, input, cancellationSignal)
                 .use { cursor ->
                     cursor?.let {
                         LoadResult.Page(
@@ -556,6 +544,7 @@ open class MediaProviderClient {
         availableProviders: List<Provider>,
         config: PhotopickerConfiguration,
         shouldEnableItemsBeforeAndAfterCounts: Boolean = false,
+        cancellationSignal: CancellationSignal? = null,
         userId: Int,
     ): LoadResult<MediaPageKey, Media> {
         val input: Bundle =
@@ -579,12 +568,7 @@ open class MediaProviderClient {
 
         try {
             return contentResolver
-                .query(
-                    getAlbumMediaUri(albumId),
-                    /* projection */ null,
-                    input,
-                    /* cancellationSignal */ null, // TODO(b/405340486)
-                )
+                .query(getAlbumMediaUri(albumId), /* projection */ null, input, cancellationSignal)
                 .use { cursor ->
                     cursor?.let {
                         LoadResult.Page(

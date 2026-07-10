@@ -76,7 +76,6 @@ interface SearchDataService {
     fun getSearchResults(
         regularPageSize: Int,
         suggestion: SearchSuggestion,
-        cancellationSignal: CancellationSignal? = null,
     ): PagingSource<MediaPageKey, Media>
 
     /**
@@ -91,7 +90,6 @@ interface SearchDataService {
     fun getSearchResults(
         regularPageSize: Int,
         searchText: String,
-        cancellationSignal: CancellationSignal? = null,
     ): PagingSource<MediaPageKey, Media>
 
     /**
