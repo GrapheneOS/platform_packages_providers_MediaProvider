@@ -3647,7 +3647,9 @@ public class MediaProvider extends ContentProvider {
     private ContentValues getContentValuesForFuseRename(String path, String newMimeType,
             boolean wasHidden, boolean isHidden, boolean isSameMimeType) {
         ContentValues values = new ContentValues();
-        values.put(MediaColumns.MIME_TYPE, newMimeType);
+        if (!isSameMimeType) {
+            values.put(MediaColumns.MIME_TYPE, newMimeType);
+        }
         values.put(MediaColumns.DATA, path);
 
         if (isHidden) {
@@ -4051,7 +4053,10 @@ public class MediaProvider extends ContentProvider {
         try {
             final String newMimeType = MimeUtils.resolveMimeType(new File(newPath));
             final String oldMimeType = MimeUtils.resolveMimeType(new File(oldPath));
-            final boolean isSameMimeType = newMimeType.equalsIgnoreCase(oldMimeType);
+            final String oldExtension = extractFileExtension(oldPath);
+            final String newExtension = extractFileExtension(newPath);
+            final boolean isSameMimeType = newMimeType.equalsIgnoreCase(oldMimeType)
+                    && (oldExtension != null && oldExtension.equalsIgnoreCase(newExtension));
             ContentValues contentValues = getContentValuesForFuseRename(newPath, newMimeType,
                     wasHidden, isHidden, isSameMimeType);
             Bundle extras = new Bundle();

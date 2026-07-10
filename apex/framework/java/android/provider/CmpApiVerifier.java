@@ -155,33 +155,29 @@ final class CmpApiVerifier {
     static void verifyOnGetCapabilities(
             Bundle outputBundle, List<String> verificationResult, List<String> errors) {
 
-        // Only Verify if the flag for capabilities is on.
-        if (Flags.enableCloudMediaProviderCapabilities()) {
+        if (outputBundle != null
+                && outputBundle.containsKey(
+                        CloudMediaProviderContract.EXTRA_PROVIDER_CAPABILITIES)) {
 
-            if (outputBundle != null
-                    && outputBundle.containsKey(
-                            CloudMediaProviderContract.EXTRA_PROVIDER_CAPABILITIES)) {
+            verificationResult.add("Capabilities is present.");
 
-                verificationResult.add("Capabilities is present.");
+            CloudMediaProviderContract.Capabilities capabilities = outputBundle
+                    .getParcelable(CloudMediaProviderContract.EXTRA_PROVIDER_CAPABILITIES);
 
-                CloudMediaProviderContract.Capabilities capabilities = outputBundle
-                        .getParcelable(CloudMediaProviderContract.EXTRA_PROVIDER_CAPABILITIES);
-
-                // Verify CMP search capabilities if the search flag is on.
-                if (Flags.cloudMediaProviderSearch()) {
-                    if (capabilities.isAlbumsAsCategoryEnabled()
-                            && !capabilities.isMediaCategoriesEnabled()) {
-                        errors.add(createIsNotValidLog("Declared capabilities are invalid. "
-                                + "AlbumsAsCategory capability can only be enabled when "
-                                + "MediaCollections is enabled."));
-                    } else {
-                        verificationResult.add("Declared Capabilities are valid.");
-                    }
-
+            // Verify CMP search capabilities if the search flag is on.
+            if (Flags.cloudMediaProviderSearch()) {
+                if (capabilities.isAlbumsAsCategoryEnabled()
+                        && !capabilities.isMediaCategoriesEnabled()) {
+                    errors.add(createIsNotValidLog("Declared capabilities are invalid. "
+                            + "AlbumsAsCategory capability can only be enabled when "
+                            + "MediaCollections is enabled."));
+                } else {
+                    verificationResult.add("Declared Capabilities are valid.");
                 }
-            } else {
-                errors.add(createIsNullLog("Capabilities were not returned by OnGetCapabilities"));
+
             }
+        } else {
+            errors.add(createIsNullLog("Capabilities were not returned by OnGetCapabilities"));
         }
     }
 

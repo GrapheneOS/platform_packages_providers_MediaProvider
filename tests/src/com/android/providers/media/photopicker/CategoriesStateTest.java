@@ -50,8 +50,7 @@ public class CategoriesStateTest {
     }
 
     @Test
-    @EnableFlags({Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
-            Flags.FLAG_ENABLE_CLOUD_MEDIA_PROVIDER_CAPABILITIES})
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     public void testAreMediaCategoriesEnabledWithValidAuthority() {
         final TestConfigStore configStore = new TestConfigStore();
         configStore.setIsModernPickerEnabled(true);
@@ -61,8 +60,7 @@ public class CategoriesStateTest {
     }
 
     @Test
-    @EnableFlags({Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
-            Flags.FLAG_ENABLE_CLOUD_MEDIA_PROVIDER_CAPABILITIES})
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     public void testAreMediaCategoriesEnabledWithInvalidAuthority() {
         final TestConfigStore configStore = new TestConfigStore();
         configStore.setIsModernPickerEnabled(true);
@@ -72,8 +70,7 @@ public class CategoriesStateTest {
     }
 
     @Test
-    @EnableFlags({Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH,
-            Flags.FLAG_ENABLE_CLOUD_MEDIA_PROVIDER_CAPABILITIES})
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     public void testAreMediaCategoriesEnabledWithModernPickerDisabled() {
         final TestConfigStore configStore = new TestConfigStore();
         configStore.setIsModernPickerEnabled(false);
@@ -83,7 +80,6 @@ public class CategoriesStateTest {
     }
 
     @Test
-    @EnableFlags(Flags.FLAG_ENABLE_CLOUD_MEDIA_PROVIDER_CAPABILITIES)
     @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
     public void testAreMediaCategoriesEnabledWithPhotopickerSearchFlagDisabled() {
         final TestConfigStore configStore = new TestConfigStore();
@@ -93,14 +89,4 @@ public class CategoriesStateTest {
         assertFalse(categoriesState.areCategoriesEnabled(mContext, "invalid"));
     }
 
-    @Test
-    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_SEARCH)
-    @DisableFlags(Flags.FLAG_ENABLE_CLOUD_MEDIA_PROVIDER_CAPABILITIES)
-    public void testAreMediaCategoriesEnabledWithCapabilitiesFlagDisabled() {
-        final TestConfigStore configStore = new TestConfigStore();
-        configStore.setIsModernPickerEnabled(true);
-
-        final CategoriesState categoriesState = new CategoriesState(configStore);
-        assertFalse(categoriesState.areCategoriesEnabled(mContext, "invalid"));
-    }
 }

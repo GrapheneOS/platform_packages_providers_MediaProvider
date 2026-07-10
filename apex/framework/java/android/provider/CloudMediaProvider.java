@@ -201,7 +201,6 @@ public abstract class CloudMediaProvider extends ContentProvider {
      *
      */
     @NonNull
-    @FlaggedApi(Flags.FLAG_ENABLE_CLOUD_MEDIA_PROVIDER_CAPABILITIES)
     public CloudMediaProviderContract.Capabilities onGetCapabilities() {
         return new CloudMediaProviderContract.Capabilities.Builder().build();
     }
@@ -754,8 +753,7 @@ public abstract class CloudMediaProvider extends ContentProvider {
             result = onCreateCloudMediaSurfaceController(extras);
         } else if (METHOD_GET_ASYNC_CONTENT_PROVIDER.equals(method)) {
             result = onGetAsyncContentProvider();
-        } else if (Flags.enableCloudMediaProviderCapabilities()
-                    && METHOD_GET_CAPABILITIES.equals(method)) {
+        } else if (METHOD_GET_CAPABILITIES.equals(method)) {
             long startTime = System.currentTimeMillis();
 
             CloudMediaProviderContract.Capabilities capabilities = onGetCapabilities();
