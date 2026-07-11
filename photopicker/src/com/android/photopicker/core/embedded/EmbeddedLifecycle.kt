@@ -149,6 +149,7 @@ class EmbeddedLifecycle(viewModelFactory: ViewModelProvider.Factory) :
     fun onDestroy() {
         savedStateRegistryController.performSave(stateBundle)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+        viewModelStore.clear()
     }
 
     /**

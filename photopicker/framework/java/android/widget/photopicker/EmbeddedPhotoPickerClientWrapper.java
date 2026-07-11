@@ -44,6 +44,11 @@ import java.util.concurrent.Executor;
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class EmbeddedPhotoPickerClientWrapper extends IEmbeddedPhotoPickerClient.Stub {
     private final EmbeddedPhotoPickerProviderFactory mProvider;
+
+    public EmbeddedPhotoPickerClient getClientCallback() {
+        return mClientCallback;
+    }
+
     private final EmbeddedPhotoPickerClient mClientCallback;
     private final Executor mClientExecutor;
 
