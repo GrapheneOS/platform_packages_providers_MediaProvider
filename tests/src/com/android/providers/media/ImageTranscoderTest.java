@@ -18,6 +18,7 @@ package com.android.providers.media;
 
 import static com.android.providers.media.PhotoPickerTranscodeHelper.ImageTranscoder.TRANSCODING_EXPORT_EXCEPTION;
 import static com.android.providers.media.PhotoPickerTranscodeHelper.ImageTranscoder.TRANSCODING_SUCCESS;
+import static com.android.providers.media.PhotoPickerTranscodeHelper.MAX_SAFE_IMAGE_SIDE_PX;
 import static com.android.providers.media.PickerUriResolver.isValidPickerUri;
 import static com.android.providers.media.PickerUriResolver.unwrapProviderUri;
 import static com.android.providers.media.photopicker.PickerSyncController.LOCAL_PICKER_PROVIDER_AUTHORITY;
@@ -32,6 +33,7 @@ import android.content.ContentUris;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.res.AssetFileDescriptor;
+import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Bundle;
@@ -105,11 +107,28 @@ public class ImageTranscoderTest {
 
     // Test Configuration
     private static final int TRANSCODE_TIMEOUT_SECONDS = 10;
+    // Quality of 50 is sufficient for dynamically generating dummy large/boundary JPEG images
+    // to test downscaling logic without excessive temp file sizes.
+    private static final int JPEG_QUALITY = 50;
     private static final String TEST_DIRECTORY_NAME = ".picker_transcoded_test";
     private static final String TEMP_FILE_PREFIX = "photopicker_transcode_input_";
     private static final String HEIC_FILE_EXTENSION = ".heic";
+    private static final String JPEG_FILE_EXTENSION = ".jpg";
     private static final String HIDDEN_FILE_PREFIX = ".";
+    private static final String FILE_MODE_READ_ONLY = "r";
     private static final byte[] DUMMY_DATA_BYTES = "dummy_data".getBytes(UTF_8);
+
+    // Dimension Constants
+    private static final int MIN_IMAGE_DIMENSION_PX = 1;
+
+    // Test File Prefixes for Dynamic Generation
+    private static final String PREFIX_LARGE_IMAGE = "large_";
+    private static final String PREFIX_LARGE_PORTRAIT_IMAGE = "large_portrait_";
+    private static final String PREFIX_BOUNDARY_IMAGE = "boundary_";
+    private static final String PREFIX_EXTREME_THIN_IMAGE = "extreme_thin_";
+    private static final String PREFIX_ULTRA_HIGH_RES_IMAGE = "ultra_high_res_";
+    private static final String PREFIX_EXTREME_RES_IMAGE = "extreme_res_";
+    private static final String PREFIX_STANDARD_RES_IMAGE = "standard_res_";
 
     private ImageTranscoder mImageTranscoder;
     private File mTestDirectory;
@@ -291,6 +310,141 @@ public class ImageTranscoderTest {
                 .isEqualTo(PhotoPickerTranscodeHelper.getSampleSizeForDimensions(4000, 12000));
     }
 
+    @Test
+    public void testTranscode_largeImage_downscalesAndSucceeds() throws Exception {
+        // Verify 2x downscaling for a large image exceeding the safe limit
+        int sampleSize = 2;
+        int sourceWidth = sampleSize * MAX_SAFE_IMAGE_SIDE_PX;
+        int sourceHeight = MAX_SAFE_IMAGE_SIDE_PX;
+        int expectedWidth = sourceWidth / sampleSize;
+        int expectedHeight = sourceHeight / sampleSize;
+
+        runTranscodeTestWithDynamicImage(PREFIX_LARGE_IMAGE, sourceWidth, sourceHeight,
+                (provider) -> {
+                    // Verify downscaled dimensions and single-pass read
+                    assertScaledImageDimensions(mDestinationFile, expectedWidth, expectedHeight);
+                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(1);
+                });
+
+        // Verify no temporary files leaked in the test directory
+        assertDirectoryContainsOnlyExpectedFile(mTestDirectory, mDestinationFile.getName());
+    }
+
+    @Test
+    public void testTranscode_largePortraitImage_downscalesAndSucceeds() throws Exception {
+        // Verify 2x downscaling for a tall portrait image exceeding the safe height limit
+        int sampleSize = 2;
+        int sourceWidth = MAX_SAFE_IMAGE_SIDE_PX / 2;
+        int sourceHeight = sampleSize * MAX_SAFE_IMAGE_SIDE_PX;
+        int expectedWidth = sourceWidth / sampleSize;
+        int expectedHeight = sourceHeight / sampleSize;
+
+        runTranscodeTestWithDynamicImage(PREFIX_LARGE_PORTRAIT_IMAGE, sourceWidth, sourceHeight,
+                (provider) -> {
+                    // Verify downscaled dimensions and single-pass read
+                    assertScaledImageDimensions(mDestinationFile, expectedWidth, expectedHeight);
+                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(1);
+                });
+
+        // Verify no temporary files leaked in the test directory
+        assertDirectoryContainsOnlyExpectedFile(mTestDirectory, mDestinationFile.getName());
+    }
+
+    @Test
+    public void testTranscode_extremelyThinLargeImage_clampsDimensionToOneAndSucceeds()
+            throws Exception {
+        // Verify 1px width clamping when downscaling an extremely thin image
+        int sampleSize = 2;
+        int sourceWidth = MIN_IMAGE_DIMENSION_PX;
+        int sourceHeight = sampleSize * MAX_SAFE_IMAGE_SIDE_PX;
+        int expectedWidth = MIN_IMAGE_DIMENSION_PX; // targetWidth is safely clamped to 1px
+        int expectedHeight = sourceHeight / sampleSize;
+
+        runTranscodeTestWithDynamicImage(PREFIX_EXTREME_THIN_IMAGE, sourceWidth, sourceHeight,
+                (provider) -> {
+                    // Verify clamped width and single-pass read
+                    assertScaledImageDimensions(mDestinationFile, expectedWidth, expectedHeight);
+                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(1);
+                });
+
+        // Verify no temporary files leaked in the test directory
+        assertDirectoryContainsOnlyExpectedFile(mTestDirectory, mDestinationFile.getName());
+    }
+
+    @Test
+    public void testTranscode_imageAtSafeDimensionBoundary_doesNotDownscale() throws Exception {
+        // Verify images at the exact inclusive safe boundary (6000x6000px) are not downscaled
+        int sourceWidth = MAX_SAFE_IMAGE_SIDE_PX;
+        int sourceHeight = MAX_SAFE_IMAGE_SIDE_PX;
+
+        runTranscodeTestWithDynamicImage(PREFIX_BOUNDARY_IMAGE, sourceWidth, sourceHeight,
+                (provider) -> {
+                    // Verify original dimensions and single-pass read
+                    assertScaledImageDimensions(mDestinationFile, sourceWidth, sourceHeight);
+                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(1);
+                });
+
+        // Verify no temporary files leaked in the test directory
+        assertDirectoryContainsOnlyExpectedFile(mTestDirectory, mDestinationFile.getName());
+    }
+
+    @Test
+    public void testTranscode_ultraHighResImage_3xDownscalesAndSucceeds() throws Exception {
+        // Verify 3x downscaling for an ultra-high resolution image (e.g. 18,000 x 6,000px)
+        int sampleSize = 3;
+        int sourceWidth = sampleSize * MAX_SAFE_IMAGE_SIDE_PX;
+        int sourceHeight = MAX_SAFE_IMAGE_SIDE_PX;
+        int expectedWidth = sourceWidth / sampleSize;
+        int expectedHeight = sourceHeight / sampleSize;
+
+        runTranscodeTestWithDynamicImage(PREFIX_ULTRA_HIGH_RES_IMAGE, sourceWidth, sourceHeight,
+                (provider) -> {
+                    // Verify 3x downscaled dimensions and single-pass read
+                    assertScaledImageDimensions(mDestinationFile, expectedWidth, expectedHeight);
+                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(1);
+                });
+
+        // Verify no temporary files leaked in the test directory
+        assertDirectoryContainsOnlyExpectedFile(mTestDirectory, mDestinationFile.getName());
+    }
+
+    @Test
+    public void testTranscode_extremeResolutionImage_4xDownscalesAndSucceeds() throws Exception {
+        // Verify 4x downscaling for an extreme resolution image (e.g. 24,000 x 6,000px)
+        int sampleSize = 4;
+        int sourceWidth = sampleSize * MAX_SAFE_IMAGE_SIDE_PX;
+        int sourceHeight = MAX_SAFE_IMAGE_SIDE_PX;
+        int expectedWidth = sourceWidth / sampleSize;
+        int expectedHeight = sourceHeight / sampleSize;
+
+        runTranscodeTestWithDynamicImage(PREFIX_EXTREME_RES_IMAGE, sourceWidth, sourceHeight,
+                (provider) -> {
+                    // Verify 4x downscaled dimensions and single-pass read
+                    assertScaledImageDimensions(mDestinationFile, expectedWidth, expectedHeight);
+                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(1);
+                });
+
+        // Verify no temporary files leaked in the test directory
+        assertDirectoryContainsOnlyExpectedFile(mTestDirectory, mDestinationFile.getName());
+    }
+
+    @Test
+    public void testTranscode_standardImage_1xNoDownscalingSucceeds() throws Exception {
+        // Verify 1x (no downscaling) for standard images well within the safe limit
+        int sourceWidth = MAX_SAFE_IMAGE_SIDE_PX / 2;
+        int sourceHeight = MAX_SAFE_IMAGE_SIDE_PX / 3;
+
+        runTranscodeTestWithDynamicImage(PREFIX_STANDARD_RES_IMAGE, sourceWidth, sourceHeight,
+                (provider) -> {
+                    // Verify original dimensions are preserved exactly
+                    assertScaledImageDimensions(mDestinationFile, sourceWidth, sourceHeight);
+                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(1);
+                });
+
+        // Verify no temporary files leaked in the test directory
+        assertDirectoryContainsOnlyExpectedFile(mTestDirectory, mDestinationFile.getName());
+    }
+
     /**
      * Creates a mock Context that registers the given TestFileContentProvider for
      * standard MediaStore, picker, and multi-user authorities.
@@ -444,6 +598,18 @@ public class ImageTranscoderTest {
     private static class TestFileContentProvider extends MockContentProvider {
 
         private final File mFile;
+        // Tracks ContentProvider open requests to ensure the transcoder decodes in a single pass.
+        private int mOpenTypedAssetFileCallCount = 0;
+
+        /**
+         * Returns how many times openTypedAssetFile() was invoked by the transcoding engine.
+         * Note: This method only tracks openTypedAssetFile() and does not track openFile() or
+         * openAssetFile().
+         */
+        int getOpenTypedAssetFileCallCount() {
+            return mOpenTypedAssetFileCallCount;
+        }
+
         private final String mMimeType;
         private final Uri mUnwrappedTargetUri;
 
@@ -522,8 +688,9 @@ public class ImageTranscoderTest {
         public AssetFileDescriptor openTypedAssetFile(Uri uri,
                 String modeFilter, Bundle opts) {
             if (matchUri(uri)) {
+                mOpenTypedAssetFileCallCount++;
                 try {
-                    return openAssetFile(uri, "r");
+                    return openAssetFile(uri, FILE_MODE_READ_ONLY);
                 } catch (FileNotFoundException e) {
                     throw new RuntimeException("Mock provider failed to open staged file", e);
                 }
@@ -571,5 +738,82 @@ public class ImageTranscoderTest {
             TranscodeTestRunnable assertions) throws Exception {
         File sourceFile = copyResourceToTempFile(resId);
         runTranscodeTestWithFile(sourceFile, mimeType, assertions);
+    }
+
+    /**
+     * Creates a temporary dummy JPEG file with the specified dimensions.
+     *
+     * <p>Note: We generate a JPEG file instead of a HEIC/HEIF file because JPEG encoding is
+     * software-based and universally supported across all test devices and emulators.
+     * HEIC/HEIF encoding requires hardware codec support which is typically missing in
+     * emulator environments (e.g. Cuttlefish).
+     *
+     * <p>It uses a simple RGB_565 bitmap compressed as JPEG to avoid high memory usage
+     * during generation.
+     *
+     * @param prefix The prefix for the temporary file name.
+     * @param width The width of the dummy image to generate.
+     * @param height The height of the dummy image to generate.
+     * @return The created dummy JPEG file.
+     * @throws IOException If file writing fails.
+     */
+    private File generateDummyJpegFile(String prefix, int width, int height) throws IOException {
+        File file = File.createTempFile(prefix, JPEG_FILE_EXTENSION, mTestDirectory);
+        // Use RGB_565 to reduce memory pressure during test file generation
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565);
+        try (FileOutputStream fileOutputStream = new FileOutputStream(file)) {
+            bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, fileOutputStream);
+        } finally {
+            bitmap.recycle();
+        }
+        return file;
+    }
+
+    /**
+     * Helper to run transcoding tests using a dynamically generated source image.
+     *
+     * @param prefix The prefix for the temporary source file name.
+     * @param width The width of the dynamically generated source image.
+     * @param height The height of the dynamically generated source image.
+     * @param assertions The runnable containing the assertions to verify.
+     */
+    private void runTranscodeTestWithDynamicImage(String prefix, int width, int height,
+            TranscodeTestRunnable assertions) throws Exception {
+        runTranscodeTestWithDynamicImage(prefix, width, height, MIME_TYPE_HEIC, assertions);
+    }
+
+    private void runTranscodeTestWithDynamicImage(String prefix, int width, int height,
+            String mimeType, TranscodeTestRunnable assertions) throws Exception {
+        // We use a dynamically generated JPEG file as the source but report its MIME type
+        // as HEIC/HEIF to the transcoder. This allows us to test different image dimensions
+        // (including very large ones) without needing large HEIC assets in test resources.
+        File sourceFile = generateDummyJpegFile(prefix, width, height);
+        runTranscodeTestWithFile(sourceFile, mimeType, assertions);
+    }
+
+    /**
+     * Asserts that the transcoded output JPEG exists, matches basic JPEG properties,
+     * and has the expected dimensions.
+     *
+     * <p>Note: This helper is specifically designed for testing large image
+     * scenarios where the expected dimensions are calculated dynamically at runtime.
+     *
+     * @param file The transcoded output file to verify.
+     * @param expectedWidth The expected width of the image.
+     * @param expectedHeight The expected height of the image.
+     */
+    private void assertScaledImageDimensions(File file, int expectedWidth,
+            int expectedHeight) throws Exception {
+        assertTranscodeOutputIsValidJpeg(file);
+
+        BitmapFactory.Options bitmapOptions = new BitmapFactory.Options();
+        bitmapOptions.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(file.getAbsolutePath(), bitmapOptions);
+
+        // Verify dimensions
+        assertWithMessage("Transcoded image width for " + file.getName())
+                .that(bitmapOptions.outWidth).isEqualTo(expectedWidth);
+        assertWithMessage("Transcoded image height for " + file.getName())
+                .that(bitmapOptions.outHeight).isEqualTo(expectedHeight);
     }
 }
