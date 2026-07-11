@@ -46,6 +46,7 @@ import android.test.mock.MockContentProvider;
 import android.test.mock.MockContentResolver;
 
 import androidx.annotation.NonNull;
+import androidx.exifinterface.media.ExifInterface;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -163,6 +164,36 @@ public class ImageTranscoderTest {
         runTranscodeTestWithResource(TEST_HEIC_SDR_RES_ID, MIME_TYPE_HEIC, (provider) -> {
             // Verify the transcoded file is a valid JPEG
             assertTranscodeOutputIsValidJpeg(mDestinationFile);
+        });
+        // Verify that only the final output file exists and no temp leaks are left behind
+        assertDirectoryContainsOnlyExpectedFile(mTestDirectory, mDestinationFile.getName());
+    }
+
+    @Test
+    public void testTranscode_validHeic_preservesExifMetadataAndResetsOrientation()
+            throws Exception {
+        runTranscodeTestWithResource(TEST_HEIC_SDR_RES_ID, MIME_TYPE_HEIC, (provider) -> {
+            // Verify the transcoded file is a valid JPEG
+            assertTranscodeOutputIsValidJpeg(mDestinationFile);
+
+            try {
+                File sourceFile = copyResourceToTempFile(TEST_HEIC_SDR_RES_ID);
+                try {
+                    ExifInterface sourceExif = new ExifInterface(sourceFile.getAbsolutePath());
+                    ExifInterface destExif = new ExifInterface(mDestinationFile.getAbsolutePath());
+
+                    // Verify all present whitelisted EXIF tags were copied accurately
+                    assertExifAttributesCopied(sourceExif, destExif);
+
+                    // Verify orientation is reset to NORMAL (1)
+                    assertThat(destExif.getAttribute(ExifInterface.TAG_ORIENTATION))
+                            .isEqualTo(String.valueOf(ExifInterface.ORIENTATION_NORMAL));
+                } finally {
+                    sourceFile.delete();
+                }
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
         });
         // Verify that only the final output file exists and no temp leaks are left behind
         assertDirectoryContainsOnlyExpectedFile(mTestDirectory, mDestinationFile.getName());
@@ -329,9 +360,9 @@ public class ImageTranscoderTest {
 
         runTranscodeTestWithDynamicImage(PREFIX_LARGE_IMAGE, sourceWidth, sourceHeight,
                 (provider) -> {
-                    // Verify downscaled dimensions and single-pass read
+                    // Verify downscaled dimensions and double-pass read (pixels + EXIF metadata)
                     assertScaledImageDimensions(mDestinationFile, expectedWidth, expectedHeight);
-                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(1);
+                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(2);
                 });
 
         // Verify no temporary files leaked in the test directory
@@ -349,9 +380,9 @@ public class ImageTranscoderTest {
 
         runTranscodeTestWithDynamicImage(PREFIX_LARGE_PORTRAIT_IMAGE, sourceWidth, sourceHeight,
                 (provider) -> {
-                    // Verify downscaled dimensions and single-pass read
+                    // Verify downscaled dimensions and double-pass read (pixels + EXIF metadata)
                     assertScaledImageDimensions(mDestinationFile, expectedWidth, expectedHeight);
-                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(1);
+                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(2);
                 });
 
         // Verify no temporary files leaked in the test directory
@@ -370,9 +401,9 @@ public class ImageTranscoderTest {
 
         runTranscodeTestWithDynamicImage(PREFIX_EXTREME_THIN_IMAGE, sourceWidth, sourceHeight,
                 (provider) -> {
-                    // Verify clamped width and single-pass read
+                    // Verify clamped width and double-pass read (pixels + EXIF metadata)
                     assertScaledImageDimensions(mDestinationFile, expectedWidth, expectedHeight);
-                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(1);
+                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(2);
                 });
 
         // Verify no temporary files leaked in the test directory
@@ -387,9 +418,9 @@ public class ImageTranscoderTest {
 
         runTranscodeTestWithDynamicImage(PREFIX_BOUNDARY_IMAGE, sourceWidth, sourceHeight,
                 (provider) -> {
-                    // Verify original dimensions and single-pass read
+                    // Verify original dimensions and double-pass read (pixels + EXIF metadata)
                     assertScaledImageDimensions(mDestinationFile, sourceWidth, sourceHeight);
-                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(1);
+                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(2);
                 });
 
         // Verify no temporary files leaked in the test directory
@@ -407,9 +438,9 @@ public class ImageTranscoderTest {
 
         runTranscodeTestWithDynamicImage(PREFIX_ULTRA_HIGH_RES_IMAGE, sourceWidth, sourceHeight,
                 (provider) -> {
-                    // Verify 3x downscaled dimensions and single-pass read
+                    // Verify 3x downscaled dimensions and double-pass read (pixels + EXIF metadata)
                     assertScaledImageDimensions(mDestinationFile, expectedWidth, expectedHeight);
-                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(1);
+                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(2);
                 });
 
         // Verify no temporary files leaked in the test directory
@@ -427,9 +458,9 @@ public class ImageTranscoderTest {
 
         runTranscodeTestWithDynamicImage(PREFIX_EXTREME_RES_IMAGE, sourceWidth, sourceHeight,
                 (provider) -> {
-                    // Verify 4x downscaled dimensions and single-pass read
+                    // Verify 4x downscaled dimensions and double-pass read (pixels + EXIF metadata)
                     assertScaledImageDimensions(mDestinationFile, expectedWidth, expectedHeight);
-                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(1);
+                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(2);
                 });
 
         // Verify no temporary files leaked in the test directory
@@ -444,9 +475,10 @@ public class ImageTranscoderTest {
 
         runTranscodeTestWithDynamicImage(PREFIX_STANDARD_RES_IMAGE, sourceWidth, sourceHeight,
                 (provider) -> {
-                    // Verify original dimensions are preserved exactly
+                    // Verify original dimensions preserved and double-pass read
+                    // (pixels + EXIF metadata)
                     assertScaledImageDimensions(mDestinationFile, sourceWidth, sourceHeight);
-                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(1);
+                    assertThat(provider.getOpenTypedAssetFileCallCount()).isEqualTo(2);
                 });
 
         // Verify no temporary files leaked in the test directory
@@ -706,6 +738,26 @@ public class ImageTranscoderTest {
                 .that(files).hasLength(1);
         assertWithMessage("Expected file name in directory " + dir.getName())
                 .that(files[0].getName()).isEqualTo(expectedFileName);
+    }
+
+    /**
+     * Asserts that all present EXIF metadata tags in
+     * {@link PhotoPickerTranscodeHelper#EXIF_TAGS_TO_COPY} were accurately copied from the source
+     * EXIF container to the destination EXIF container.
+     *
+     * @param sourceExif The source ExifInterface instance.
+     * @param destExif The destination ExifInterface instance.
+     */
+    private static void assertExifAttributesCopied(
+            @NonNull ExifInterface sourceExif, @NonNull ExifInterface destExif) {
+        for (String tag : ImageTranscoder.EXIF_TAGS_TO_COPY) {
+            String sourceValue = sourceExif.getAttribute(tag);
+            if (sourceValue != null) {
+                assertWithMessage("EXIF Tag: " + tag)
+                        .that(destExif.getAttribute(tag))
+                        .isEqualTo(sourceValue);
+            }
+        }
     }
 
     /**
