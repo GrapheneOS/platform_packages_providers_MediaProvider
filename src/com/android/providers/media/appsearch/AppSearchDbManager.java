@@ -52,6 +52,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.stream.Collectors;
 
@@ -120,11 +121,12 @@ public final class AppSearchDbManager {
 
             Log.d(TAG, "Connecting to AppSearch PlatformStorage for " + DATABASE_NAME);
             mAppSearchSession = PlatformStorage.createSearchSessionAsync(new
-                    PlatformStorage.SearchContext.Builder(mContext, DATABASE_NAME).build()).get();
+                    PlatformStorage.SearchContext.Builder(mContext, DATABASE_NAME).build())
+                    .get(2, TimeUnit.SECONDS);
             ensureRequiredAppSearchFeaturesSupported();
             if (isSchemaUpdateRequired()) {
                 SetSchemaRequest setSchemaRequest = AppSearchSchemaFactory.buildSchema();
-                mAppSearchSession.setSchemaAsync(setSchemaRequest).get();
+                mAppSearchSession.setSchemaAsync(setSchemaRequest).get(2, TimeUnit.SECONDS);
                 updateSchemaVersionToLatest();
                 Log.i(TAG, "Updated appsearch db schema to version " + LATEST_SCHEMA_VERSION);
             }
