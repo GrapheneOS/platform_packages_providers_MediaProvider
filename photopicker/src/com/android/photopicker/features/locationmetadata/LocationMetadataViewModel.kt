@@ -56,8 +56,8 @@ constructor(
         // --- Animation Constants ---
         /** Duration for the location button's expand/shrink animations. */
         const val ANIMATION_DURATION_MS = 300
-        /** The duration the location button remains expanded before shrinking. */
-        const val EXPANDED_STATE_DWELL_MS = 2000
+        /** The default duration the location button remains expanded before shrinking. */
+        const val DEFAULT_EXPANDED_STATE_DWELL_MS = 2000
         /**
          * The duration the button remains in the collapsed state after a click (allowing
          * color/shape transitions to start) before the expansion begins.
