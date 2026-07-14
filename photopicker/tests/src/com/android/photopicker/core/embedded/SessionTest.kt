@@ -1766,8 +1766,8 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
 
             // 1. Session opens -> User Consent Dialog is visible (State is NoState).
             // Click "Include location" natively through the Compose UI
-            val includeString =
-                getTestableContext().resources.getString(R.string.photopicker_location_include)
+            val resources = getTestableContext().resources
+            val includeString = resources.getString(R.string.photopicker_location_include)
             composeTestRule.onNodeWithText(includeString).assertIsDisplayed().performClick()
 
             advanceTimeBy(100)
@@ -1787,10 +1787,7 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
             clearInvocations(mockTextContextWrapper, mockClient)
 
             // 4. User toggles Location Button (Native UI click)
-            val toggleDesc =
-                getTestableContext()
-                    .resources
-                    .getString(R.string.photopicker_location_enabled_description)
+            val toggleDesc = resources.getString(R.string.photopicker_location_included)
             composeTestRule
                 .onNodeWithContentDescription(toggleDesc)
                 .assertIsDisplayed()
@@ -1879,8 +1876,8 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
 
             // 1. Session opens -> User Consent Dialog is visible (State is NoState).
             // Click "Don't include" natively through the Compose UI
-            val dontIncludeString =
-                getTestableContext().resources.getString(R.string.photopicker_location_dont_include)
+            val resources = getTestableContext().resources
+            val dontIncludeString = resources.getString(R.string.photopicker_location_dont_include)
             composeTestRule.onNodeWithText(dontIncludeString).assertIsDisplayed().performClick()
 
             advanceTimeBy(100)
@@ -1900,10 +1897,7 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
             clearInvocations(mockTextContextWrapper, mockClient)
 
             // 4. User toggles Location Button (Native UI click)
-            val toggleDesc =
-                getTestableContext()
-                    .resources
-                    .getString(R.string.photopicker_location_disabled_description)
+            val toggleDesc = resources.getString(R.string.photopicker_location_not_included)
             composeTestRule
                 .onNodeWithContentDescription(toggleDesc)
                 .assertIsDisplayed()

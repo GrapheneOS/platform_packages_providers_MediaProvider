@@ -145,17 +145,11 @@ fun LocationButton(
         if (shouldDisplayAsEnabled) R.drawable.ic_location_enabled
         else R.drawable.ic_location_disabled
 
-    val currentText =
+    val currentLocationButtonText =
         if (shouldDisplayAsEnabled) {
             stringResource(R.string.photopicker_location_included)
         } else {
             stringResource(R.string.photopicker_location_not_included)
-        }
-    val accessibilityDescription =
-        if (shouldDisplayAsEnabled) {
-            stringResource(R.string.photopicker_location_enabled_description)
-        } else {
-            stringResource(R.string.photopicker_location_disabled_description)
         }
 
     // Outer container handling layout and user interaction
@@ -218,7 +212,7 @@ fun LocationButton(
             ) {
                 Image(
                     painter = painterResource(id = currentIcon),
-                    contentDescription = accessibilityDescription,
+                    contentDescription = currentLocationButtonText,
                     colorFilter = ColorFilter.tint(animatedContentColor),
                     modifier = Modifier.size(ICON_SIZE),
                     contentScale = ContentScale.Fit,
@@ -231,7 +225,7 @@ fun LocationButton(
                     exit = shrinkHorizontally(tween(ANIMATION_DURATION_MS)),
                 ) {
                     Text(
-                        text = currentText,
+                        text = currentLocationButtonText,
                         color = animatedContentColor,
                         fontSize = TEXT_FONT_SIZE,
                         fontWeight = FontWeight.SemiBold,
