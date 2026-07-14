@@ -13983,8 +13983,8 @@ public class MediaProvider extends ContentProvider {
 
     @VisibleForTesting
     protected boolean isCallingPackageTargetSdkVersionGreaterThanB() {
-        // If the calling app's target SDK version is greater than Baklava (API 36)
-        return CompatChanges.isChangeEnabled(TRASH_BEHAVIOR_CHANGE);
+        return getCallingPackageTargetSdkVersion() > Build.VERSION_CODES.BAKLAVA
+                && CompatChanges.isChangeEnabled(TRASH_BEHAVIOR_CHANGE);
     }
 
     /**
