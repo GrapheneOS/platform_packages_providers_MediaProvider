@@ -41,7 +41,7 @@ import java.util.List;
  *
  */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-@FlaggedApi("com.android.providers.media.flags.enable_embedded_photopicker")
+@FlaggedApi(com.android.providers.media.flags.Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER)
 public interface EmbeddedPhotoPickerClient {
 
     /**
