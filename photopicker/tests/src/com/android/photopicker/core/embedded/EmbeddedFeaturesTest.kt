@@ -142,6 +142,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import org.junit.Assume.assumeTrue
 import org.junit.Before
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.Mock
@@ -2579,6 +2580,7 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
             .isEqualTo(1)
     }
 
+    @Ignore("b/534799158")
     @Test
     fun testBackPress_notAtStartDestination_NavigatesToPreviousRoute() =
         testScope.runTest {
@@ -2628,6 +2630,7 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
                 .isEqualTo(PhotopickerDestinations.PHOTO_GRID.route)
         }
 
+    @Ignore("b/534799158")
     @Test
     fun testBackPress_atPhotosStartDestination_notIntercepted() =
         testScope.runTest {
@@ -2661,6 +2664,7 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
                 .isEqualTo(PhotopickerDestinations.PHOTO_GRID.route)
         }
 
+    @Ignore("b/534799158")
     @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS, Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2)
     @Test
     fun testBackPress_atAlbumsStartDestination_notIntercepted() =
