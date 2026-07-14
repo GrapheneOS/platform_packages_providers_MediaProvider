@@ -59,7 +59,8 @@ class Annotation {
 
     Type GetType() const { return type_; }
 
-    virtual bool PopulateFromPdfiumInstance(FPDF_ANNOTATION fpdf_annot, FPDF_PAGE page,
+    virtual bool PopulateFromPdfiumInstance(FPDF_DOCUMENT document, FPDF_ANNOTATION fpdf_annot,
+                                            FPDF_PAGE page,
                                             FPDF_FORMHANDLE form_handle = nullptr) = 0;
     virtual ScopedFPDFAnnotation CreatePdfiumInstance(FPDF_DOCUMENT document, FPDF_PAGE page,
                                                       FPDF_FORMHANDLE form_handle = nullptr) = 0;
@@ -95,8 +96,8 @@ class StampAnnotation : public Annotation {
         pageObjects_.erase(it);
     }
 
-    bool PopulateFromPdfiumInstance(FPDF_ANNOTATION fpdf_annot, FPDF_PAGE page,
-                                    FPDF_FORMHANDLE form_handle) override;
+    bool PopulateFromPdfiumInstance(FPDF_DOCUMENT document, FPDF_ANNOTATION fpdf_annot,
+                                    FPDF_PAGE page, FPDF_FORMHANDLE form_handle) override;
     ScopedFPDFAnnotation CreatePdfiumInstance(FPDF_DOCUMENT document, FPDF_PAGE page,
                                               FPDF_FORMHANDLE form_handle) override;
     bool UpdatePdfiumInstance(FPDF_ANNOTATION fpdf_annot, FPDF_DOCUMENT document, FPDF_PAGE page,
@@ -119,8 +120,8 @@ class HighlightAnnotation : public Annotation {
     Color GetColor() const { return color_; }
     void SetColor(Color color) { color_ = color; }
 
-    bool PopulateFromPdfiumInstance(FPDF_ANNOTATION fpdf_annot, FPDF_PAGE page,
-                                    FPDF_FORMHANDLE form_handle) override;
+    bool PopulateFromPdfiumInstance(FPDF_DOCUMENT document, FPDF_ANNOTATION fpdf_annot,
+                                    FPDF_PAGE page, FPDF_FORMHANDLE form_handle) override;
     ScopedFPDFAnnotation CreatePdfiumInstance(FPDF_DOCUMENT document, FPDF_PAGE page,
                                               FPDF_FORMHANDLE form_handle) override;
     bool UpdatePdfiumInstance(FPDF_ANNOTATION fpdf_annot, FPDF_DOCUMENT document, FPDF_PAGE page,
@@ -148,8 +149,8 @@ class FreeTextAnnotation : public Annotation {
     Color GetBackgroundColor() const { return background_color_; }
     void SetBackgroundColor(Color color) { background_color_ = color; }
 
-    bool PopulateFromPdfiumInstance(FPDF_ANNOTATION fpdf_annot, FPDF_PAGE page,
-                                    FPDF_FORMHANDLE form_handle) override;
+    bool PopulateFromPdfiumInstance(FPDF_DOCUMENT document, FPDF_ANNOTATION fpdf_annot,
+                                    FPDF_PAGE page, FPDF_FORMHANDLE form_handle) override;
     ScopedFPDFAnnotation CreatePdfiumInstance(FPDF_DOCUMENT document, FPDF_PAGE page,
                                               FPDF_FORMHANDLE form_handle) override;
     bool UpdatePdfiumInstance(FPDF_ANNOTATION fpdf_annot, FPDF_DOCUMENT document, FPDF_PAGE page,

@@ -941,7 +941,7 @@ void Page::PopulatePageObject(int index) {
 
     // Populate PageObject From Page
     if (page_object_ &&
-        page_object_->PopulateFromFPDFInstance(page_object, page_.get())) {
+        page_object_->PopulateFromFPDFInstance(document_, page_object, page_.get())) {
         page_objects_[index] = std::move(page_object_);
     }
 }
@@ -985,8 +985,8 @@ void Page::PopulateAnnotations() {
                 auto bounds = Rectangle_f{rect.left, rect.top, rect.right, rect.bottom};
                 annotation = std::make_unique<StampAnnotation>(bounds);
 
-                if (!annotation ||
-                    !annotation->PopulateFromPdfiumInstance(scoped_annot.get(), page_.get())) {
+                if (!annotation || !annotation->PopulateFromPdfiumInstance(
+                                           document_, scoped_annot.get(), page_.get())) {
                     LOGE("Failed to create pdfClient's instance of stamp annotation using "
                          "pdfium instance");
                 }
@@ -1013,8 +1013,8 @@ void Page::PopulateAnnotations() {
                 }
                 annotation = std::make_unique<HighlightAnnotation>(bounds);
 
-                if (!annotation ||
-                    !annotation->PopulateFromPdfiumInstance(scoped_annot.get(), page_.get())) {
+                if (!annotation || !annotation->PopulateFromPdfiumInstance(
+                                           document_, scoped_annot.get(), page_.get())) {
                     LOGE("Failed to create pdfClient's instance of highlight annotation using "
                          "pdfium instance");
                 }
@@ -1029,9 +1029,9 @@ void Page::PopulateAnnotations() {
                 auto bounds = Rectangle_f{rect.left, rect.top, rect.right, rect.bottom};
                 annotation = std::make_unique<FreeTextAnnotation>(bounds);
 
-                if (!annotation ||
-                    !annotation->PopulateFromPdfiumInstance(scoped_annot.get(), page_.get(),
-                                                            form_filler_->GetFormHandle())) {
+                if (!annotation || !annotation->PopulateFromPdfiumInstance(
+                                           document_, scoped_annot.get(), page_.get(),
+                                           form_filler_->GetFormHandle())) {
                     LOGE("Failed to create pdfClient's instance of freetext annotation using "
                          "pdfium instance");
                 }

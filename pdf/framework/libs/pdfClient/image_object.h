@@ -40,7 +40,8 @@ class ImageObject : public PageObject {
 
     ScopedFPDFPageObject CreateFPDFInstance(FPDF_DOCUMENT document, FPDF_PAGE page) override;
     bool UpdateFPDFInstance(FPDF_PAGEOBJECT image_object, FPDF_PAGE page) override;
-    bool PopulateFromFPDFInstance(FPDF_PAGEOBJECT image_object, FPDF_PAGE page) override;
+    bool PopulateFromFPDFInstance(FPDF_DOCUMENT document, FPDF_PAGEOBJECT image_object,
+                                  FPDF_PAGE page) override;
 
     void* GetBitmapBuffer() const;
 
@@ -54,6 +55,10 @@ class ImageObject : public PageObject {
   protected:
     bool GetPageToDeviceMatrix(FPDF_PAGEOBJECT image_object, FPDF_PAGE page) override;
     bool SetDeviceToPageMatrix(FPDF_PAGEOBJECT image_object, FPDF_PAGE page) override;
+
+  private:
+    static ScopedFPDFBitmap GetBitmapWithAlpha(FPDF_DOCUMENT document, FPDF_PAGEOBJECT image_object,
+                                               FPDF_PAGE page);
 };
 
 }  // namespace pdfClient

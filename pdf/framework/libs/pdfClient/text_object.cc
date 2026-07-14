@@ -210,7 +210,8 @@ bool TextObject::UpdateFPDFInstance(FPDF_PAGEOBJECT text_object, FPDF_PAGE page)
     return true;
 }
 
-bool TextObject::PopulateFromFPDFInstance(FPDF_PAGEOBJECT text_object, FPDF_PAGE page) {
+bool TextObject::PopulateFromFPDFInstance(FPDF_DOCUMENT document, FPDF_PAGEOBJECT text_object,
+                                          FPDF_PAGE page) {
     // Get font.
     std::optional<Font> fontOpt = GetFont(text_object);
     if (!fontOpt) {

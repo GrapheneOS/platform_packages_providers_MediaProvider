@@ -170,7 +170,8 @@ bool PathObject::UpdateFPDFInstance(FPDF_PAGEOBJECT path_object, FPDF_PAGE page)
     return true;
 }
 
-bool PathObject::PopulateFromFPDFInstance(FPDF_PAGEOBJECT path_object, FPDF_PAGE page) {
+bool PathObject::PopulateFromFPDFInstance(FPDF_DOCUMENT document, FPDF_PAGEOBJECT path_object,
+                                          FPDF_PAGE page) {
     // Count the number of segments in the Path
     int segment_count = FPDFPath_CountSegments(path_object);
     if (segment_count == 0) {
