@@ -59,6 +59,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
@@ -117,6 +118,12 @@ constructor(
 
     val deselectionSnapshot = MutableStateFlow<Set<Media>>(emptySet())
 
+    private val _currentMedia = MutableStateFlow<Media?>(null)
+    val currentMedia: StateFlow<Media?> = _currentMedia
+
+    // Track HEIF/HEIC images the user has opted to transcode to JPEG.
+    val imagesToTranscode: StateFlow<Set<Media>> = selection.imagesToTranscode
+
     init {
         // The snapshot is taken once when the ViewModel is first created
         takeNewSelectionSnapshot()
@@ -128,6 +135,25 @@ constructor(
         scope.launch {
             selectionSnapshot.update { selection.snapshot() }
             deselectionSnapshot.update { selection.getDeselection().toHashSet() }
+        }
+    }
+
+    /**
+     * Updates the currently visible media item in the preview screen pager. This is used to
+     * synchronize the active pager item with slot-based overlay menus.
+     */
+    fun setCurrentMedia(media: Media?) {
+        _currentMedia.value = media
+    }
+
+    /**
+     * Toggles whether to transcode the given media item to a widely supported format.
+     *
+     * @param media The [Media] item whose transcoding preference should be toggled.
+     */
+    fun toggleImageTranscoding(media: Media) {
+        if (configManager.configuration.value.flags.ENABLE_PICKER_HEIF_IMAGE_TRANSCODING) {
+            scope.launch { selection.toggleImageTranscoding(media) }
         }
     }
 

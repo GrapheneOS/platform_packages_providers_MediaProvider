@@ -278,6 +278,8 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
             height = 512,
         )
 
+    private val OVERFLOW_MENU_DESC = R.string.photopicker_preview_overflow_menu_description
+
     val TEST_MEDIA_VIDEO =
         Media.Video(
             mediaId = "video_id",
@@ -1915,7 +1917,7 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
             composeTestRule
                 .onNode(
                     hasContentDescription(
-                        resources.getString(R.string.photopicker_overflow_menu_description)
+                        resources.getString(R.string.photopicker_preview_overflow_menu_description)
                     )
                 )
                 .assertIsDisplayed()
@@ -1923,28 +1925,45 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
-    fun testPreview_HEIF_overflowMenu_showsOptionWithTextAndIcon() =
+    fun testPreview_HEIF_overflowMenu_showsOptionWithTextAndIcon_offState() =
         testScope.runTest {
             setupPreviewTestContent()
             selection.add(TEST_MEDIA_HEIF)
             navigateToPreviewMediaAndWait(TEST_MEDIA_HEIF)
 
             val resources = getTestableContext().resources
-            val overflowMenuDescription =
-                resources.getString(R.string.photopicker_overflow_menu_description)
-            val useSupportedFormatLabel =
-                resources.getString(R.string.photopicker_preview_menu_use_supported_format)
+            val useSupportedFormatOffDescription =
+                resources.getString(R.string.photopicker_preview_menu_use_supported_format_off)
 
             // Click the overflow menu icon
+            openPreviewOverflowMenu()
+
+            // Verify that the overflow menu option with OFF description is displayed
             composeTestRule
-                .onNode(hasContentDescription(overflowMenuDescription))
+                .onNode(hasContentDescription(useSupportedFormatOffDescription))
                 .assertIsDisplayed()
-                .performClick()
+        }
 
-            composeTestRule.waitForIdle()
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testPreview_HEIF_overflowMenu_showsOptionWithTextAndIcon_onState() =
+        testScope.runTest {
+            setupPreviewTestContent()
+            selection.add(TEST_MEDIA_HEIF)
+            selection.toggleImageTranscoding(TEST_MEDIA_HEIF)
+            navigateToPreviewMediaAndWait(TEST_MEDIA_HEIF)
 
-            // Verify that the overflow menu option is displayed
-            composeTestRule.onNode(hasText(useSupportedFormatLabel)).assertIsDisplayed()
+            val resources = getTestableContext().resources
+            val useSupportedFormatOnDescription =
+                resources.getString(R.string.photopicker_preview_menu_use_supported_format_on)
+
+            // Click the overflow menu icon
+            openPreviewOverflowMenu()
+
+            // Verify that the overflow menu option with ON description is displayed
+            composeTestRule
+                .onNode(hasContentDescription(useSupportedFormatOnDescription))
+                .assertIsDisplayed()
         }
 
     @Test
@@ -1958,7 +1977,7 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
             composeTestRule
                 .onNode(
                     hasContentDescription(
-                        resources.getString(R.string.photopicker_overflow_menu_description)
+                        resources.getString(R.string.photopicker_preview_overflow_menu_description)
                     )
                 )
                 .assertDoesNotExist()
@@ -1976,7 +1995,7 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
             composeTestRule
                 .onNode(
                     hasContentDescription(
-                        resources.getString(R.string.photopicker_overflow_menu_description)
+                        resources.getString(R.string.photopicker_preview_overflow_menu_description)
                     )
                 )
                 .assertDoesNotExist()
@@ -1994,7 +2013,7 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
             composeTestRule
                 .onNode(
                     hasContentDescription(
-                        resources.getString(R.string.photopicker_overflow_menu_description)
+                        resources.getString(R.string.photopicker_preview_overflow_menu_description)
                     )
                 )
                 .assertDoesNotExist()
@@ -2018,7 +2037,7 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
             composeTestRule
                 .onNode(
                     hasContentDescription(
-                        resources.getString(R.string.photopicker_overflow_menu_description)
+                        resources.getString(R.string.photopicker_preview_overflow_menu_description)
                     )
                 )
                 .assertDoesNotExist()
@@ -2041,7 +2060,7 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
             composeTestRule
                 .onNode(
                     hasContentDescription(
-                        resources.getString(R.string.photopicker_overflow_menu_description)
+                        resources.getString(R.string.photopicker_preview_overflow_menu_description)
                     )
                 )
                 .assertDoesNotExist()
@@ -2111,6 +2130,146 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
                 .fetchSemanticsNodes()
                 .isNotEmpty()
         }
+        advanceTimeBy(100)
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testPreview_HEIF_overflowMenu_toggleOption_updatesCheckedState() =
+        testScope.runTest {
+            setupPreviewTestContent()
+            selection.add(TEST_MEDIA_HEIF)
+            navigateToPreviewMediaAndWait(TEST_MEDIA_HEIF)
+
+            // 1. Initial check (should be Off by default)
+            openPreviewOverflowMenu()
+            assertUseSupportedFormatCheckedState(isChecked = false)
+
+            // 2. Toggle ON and verify it is checked
+            toggleImageTranscoding()
+            openPreviewOverflowMenu()
+            assertUseSupportedFormatCheckedState(isChecked = true)
+
+            // 3. Toggle OFF and verify it is unchecked again
+            toggleImageTranscoding()
+            openPreviewOverflowMenu()
+            assertUseSupportedFormatCheckedState(isChecked = false)
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testPreview_HEIF_overflowMenu_hiddenOnItemDeselection() =
+        testScope.runTest {
+            setupPreviewTestContent()
+            selection.add(TEST_MEDIA_HEIF)
+            navigateToPreviewMediaAndWait(TEST_MEDIA_HEIF)
+
+            // 1. Overflow menu is initially displayed when item is selected
+            assertPreviewOverflowMenuVisibility(isVisible = true)
+
+            // 2. Deselect the item
+            toggleMediaSelectionAndWait(TEST_MEDIA_HEIF)
+
+            // 3. Overflow menu is now hidden
+            assertPreviewOverflowMenuVisibility(isVisible = false)
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testPreview_HEIF_overflowMenu_transcodingStateResetsOnDeselectionAndReselection() =
+        testScope.runTest {
+            setupPreviewTestContent()
+            selection.add(TEST_MEDIA_HEIF)
+            navigateToPreviewMediaAndWait(TEST_MEDIA_HEIF)
+
+            // 1. Toggle ON transcoding option
+            openPreviewOverflowMenu()
+            toggleImageTranscoding()
+            openPreviewOverflowMenu()
+            assertUseSupportedFormatCheckedState(isChecked = true)
+
+            // 2. Deselect the item
+            toggleMediaSelectionAndWait(TEST_MEDIA_HEIF)
+
+            // 3. Re-select the item
+            toggleMediaSelectionAndWait(TEST_MEDIA_HEIF)
+
+            // 4. Re-open overflow menu and verify transcoding state is reset to unchecked (OFF)
+            openPreviewOverflowMenu()
+            assertUseSupportedFormatCheckedState(isChecked = false)
+        }
+
+    /**
+     * Opens the preview overflow menu.
+     *
+     * @param menuDescRes The resource ID for the overflow menu's content description.
+     */
+    private fun TestScope.openPreviewOverflowMenu(menuDescRes: Int = OVERFLOW_MENU_DESC) {
+        advanceTimeBy(100)
+        composeTestRule.waitForIdle()
+        val menuDesc = getTestableContext().resources.getString(menuDescRes)
+        composeTestRule.onNode(hasContentDescription(menuDesc)).performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    /** Toggles the "Use supported format" option. */
+    private fun TestScope.toggleImageTranscoding() {
+        val resources = getTestableContext().resources
+        val onDesc = resources.getString(R.string.photopicker_preview_menu_use_supported_format_on)
+        val offDesc =
+            resources.getString(R.string.photopicker_preview_menu_use_supported_format_off)
+        composeTestRule
+            .onNode(hasContentDescription(onDesc) or hasContentDescription(offDesc))
+            .performClick()
+        advanceTimeBy(100)
+        composeTestRule.waitForIdle()
+    }
+
+    /**
+     * Asserts the checked/unchecked state of the "Use supported format" option.
+     *
+     * @param isChecked True if the option is expected to be checked (checked state), false
+     *   otherwise.
+     */
+    private fun assertUseSupportedFormatCheckedState(isChecked: Boolean) {
+        val resources = getTestableContext().resources
+        val description =
+            if (isChecked) {
+                resources.getString(R.string.photopicker_preview_menu_use_supported_format_on)
+            } else {
+                resources.getString(R.string.photopicker_preview_menu_use_supported_format_off)
+            }
+        composeTestRule.onNode(hasContentDescription(description)).assertIsDisplayed()
+    }
+
+    /**
+     * Asserts that the preview overflow menu is displayed or does not exist.
+     *
+     * @param isVisible True if the overflow menu is expected to be displayed, false if it should
+     *   not exist.
+     * @param menuDescRes The resource ID for the overflow menu's content description.
+     */
+    private fun assertPreviewOverflowMenuVisibility(
+        isVisible: Boolean,
+        menuDescRes: Int = OVERFLOW_MENU_DESC,
+    ) {
+        val menuDesc = getTestableContext().resources.getString(menuDescRes)
+        val node = composeTestRule.onNode(hasContentDescription(menuDesc))
+        if (isVisible) {
+            node.assertIsDisplayed()
+        } else {
+            node.assertDoesNotExist()
+        }
+    }
+
+    /**
+     * Toggles the selection state for the given media item and waits for the UI to settle.
+     *
+     * @param media The [Media] item to toggle in selection.
+     */
+    private suspend fun TestScope.toggleMediaSelectionAndWait(media: Media) {
+        selection.toggle(media)
         advanceTimeBy(100)
         composeTestRule.waitForIdle()
     }
