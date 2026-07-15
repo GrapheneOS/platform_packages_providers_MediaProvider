@@ -21,12 +21,6 @@
     <!-- Text displayed on location button in expanded state when location metadata sharing is disabled -->
     <string name="photopicker_location_not_included" translation_description="Text displayed on location button in expanded state when location metadata sharing is disabled. [CHAR LIMIT=40]">Location not included</string>
 
-    <!-- Content description for the location button when location metadata sharing is enabled -->
-    <string name="photopicker_location_enabled_description" translation_description="Content description for the location button when location metadata sharing is enabled. [CHAR_LIMIT=NONE]">Location sharing enabled</string>
-
-    <!-- Content description for the location button when location metadata sharing is disabled -->
-    <string name="photopicker_location_disabled_description" translation_description="Content description for the location button when location metadata sharing is disabled. [CHAR_LIMIT=NONE]">Location sharing disabled</string>
-
     <!-- Heading for the location metadata consent dialog -->
     <string name="photopicker_location_consent_dialog_heading" translation_description="Heading for the location metadata consent dialog. [CHAR_LIMIT=38]">Include location info?</string>
 

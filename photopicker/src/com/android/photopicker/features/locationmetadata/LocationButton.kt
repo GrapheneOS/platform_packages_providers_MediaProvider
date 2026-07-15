@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -58,7 +59,7 @@ import com.android.photopicker.core.features.LocationParams
 import com.android.photopicker.core.obtainViewModel
 import com.android.photopicker.features.locationmetadata.LocationMetadataViewModel.Companion.ANIMATION_DURATION_MS
 import com.android.photopicker.features.locationmetadata.LocationMetadataViewModel.Companion.COLLAPSED_STATE_POST_TOGGLE_DURATION_MS
-import com.android.photopicker.features.locationmetadata.LocationMetadataViewModel.Companion.EXPANDED_STATE_DWELL_MS
+import com.android.photopicker.features.locationmetadata.LocationMetadataViewModel.Companion.DEFAULT_EXPANDED_STATE_DWELL_MS
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -78,7 +79,7 @@ private const val CORNER_RADIUS_PERCENT_DISABLED = 50
  * 1. Immediate color/shape transition.
  * 2. Short dwell in collapsed state ([COLLAPSED_STATE_POST_TOGGLE_DURATION_MS]).
  * 3. Expansion to show text label.
- * 4. Dwell in expanded state ([EXPANDED_STATE_DWELL_MS]).
+ * 4. Dwell in expanded state ([DEFAULT_EXPANDED_STATE_DWELL_MS]).
  * 5. Shrink back to icon.
  *
  * @param modifier The [Modifier] to be applied to the button container.
@@ -112,6 +113,7 @@ fun LocationButton(
             else -> true // Fallback for NoState and Crash
         }
     val scope = rememberCoroutineScope()
+    val accessibilityManager = LocalAccessibilityManager.current
 
     // Visual State: Controls the expansion of the button to show the text label
     var isExpanded by remember { mutableStateOf(false) }
@@ -145,17 +147,11 @@ fun LocationButton(
         if (shouldDisplayAsEnabled) R.drawable.ic_location_enabled
         else R.drawable.ic_location_disabled
 
-    val currentText =
+    val currentLocationButtonText =
         if (shouldDisplayAsEnabled) {
             stringResource(R.string.photopicker_location_included)
         } else {
             stringResource(R.string.photopicker_location_not_included)
-        }
-    val accessibilityDescription =
-        if (shouldDisplayAsEnabled) {
-            stringResource(R.string.photopicker_location_enabled_description)
-        } else {
-            stringResource(R.string.photopicker_location_disabled_description)
         }
 
     // Outer container handling layout and user interaction
@@ -188,7 +184,16 @@ fun LocationButton(
                         true
                     ) // Notify parent it expanded
 
-                    delay(EXPANDED_STATE_DWELL_MS.toLong())
+                    // Calculate dwell duration using LocalAccessibilityManager to honor user's
+                    // "Time to take action" accessibility timing setting.
+                    val dwellDuration =
+                        accessibilityManager?.calculateRecommendedTimeoutMillis(
+                            originalTimeoutMillis = DEFAULT_EXPANDED_STATE_DWELL_MS.toLong(),
+                            containsIcons = true,
+                            containsText = true,
+                            containsControls = false,
+                        ) ?: DEFAULT_EXPANDED_STATE_DWELL_MS.toLong()
+                    delay(dwellDuration)
 
                     // Phase 3: Hide the text label and return to icon-only state
                     isExpanded = false
@@ -218,7 +223,7 @@ fun LocationButton(
             ) {
                 Image(
                     painter = painterResource(id = currentIcon),
-                    contentDescription = accessibilityDescription,
+                    contentDescription = currentLocationButtonText,
                     colorFilter = ColorFilter.tint(animatedContentColor),
                     modifier = Modifier.size(ICON_SIZE),
                     contentScale = ContentScale.Fit,
@@ -231,7 +236,7 @@ fun LocationButton(
                     exit = shrinkHorizontally(tween(ANIMATION_DURATION_MS)),
                 ) {
                     Text(
-                        text = currentText,
+                        text = currentLocationButtonText,
                         color = animatedContentColor,
                         fontSize = TEXT_FONT_SIZE,
                         fontWeight = FontWeight.SemiBold,

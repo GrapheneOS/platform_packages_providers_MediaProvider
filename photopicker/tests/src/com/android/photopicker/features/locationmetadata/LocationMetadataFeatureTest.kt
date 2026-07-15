@@ -160,9 +160,8 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
         val resources = getTestableContext().resources
         locationIncludedText = resources.getString(R.string.photopicker_location_included)
         locationNotIncludedText = resources.getString(R.string.photopicker_location_not_included)
-        locationEnabledDesc = resources.getString(R.string.photopicker_location_enabled_description)
-        locationDisabledDesc =
-            resources.getString(R.string.photopicker_location_disabled_description)
+        locationEnabledDesc = locationIncludedText
+        locationDisabledDesc = locationNotIncludedText
         testLocationSharingManager = TestLocationSharingManagerImpl()
     }
 
@@ -588,9 +587,9 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
             // Now "location not included" text should be visibly animating in
             composeTestRule.onNode(hasText(locationNotIncludedText)).assertIsDisplayed()
 
-            // Wait for the full EXPANDED_STATE_DWELL_MS + ANIMATION_DURATION_MS to collapse
+            // Wait for the full DEFAULT_EXPANDED_STATE_DWELL_MS + ANIMATION_DURATION_MS to collapse
             val totalWaitTime =
-                LocationMetadataViewModel.EXPANDED_STATE_DWELL_MS.toLong() +
+                LocationMetadataViewModel.DEFAULT_EXPANDED_STATE_DWELL_MS.toLong() +
                     LocationMetadataViewModel.ANIMATION_DURATION_MS.toLong() +
                     100L
 
@@ -657,7 +656,7 @@ class LocationMetadataFeatureTest : PhotopickerFeatureBaseTest() {
 
             // Wait for sequence to complete
             val totalWaitTime =
-                LocationMetadataViewModel.EXPANDED_STATE_DWELL_MS.toLong() +
+                LocationMetadataViewModel.DEFAULT_EXPANDED_STATE_DWELL_MS.toLong() +
                     LocationMetadataViewModel.ANIMATION_DURATION_MS.toLong() +
                     100L
 

@@ -16,8 +16,6 @@
 
 package android.graphics.pdf.component;
 
-import android.annotation.FlaggedApi;
-import android.graphics.pdf.flags.Flags;
 import android.graphics.pdf.utils.Preconditions;
 
 /**
@@ -26,7 +24,6 @@ import android.graphics.pdf.utils.Preconditions;
  * such as text ({@link FreeTextAnnotation}),
  * highlight ({@link HighlightAnnotation}) etc
  */
-@FlaggedApi(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
 public abstract class PdfAnnotation {
     private final int mType;
 
