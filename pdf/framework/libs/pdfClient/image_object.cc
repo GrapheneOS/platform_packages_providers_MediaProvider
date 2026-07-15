@@ -95,9 +95,10 @@ bool ImageObject::UpdateFPDFInstance(FPDF_PAGEOBJECT image_object, FPDF_PAGE pag
     return true;
 }
 
-bool ImageObject::PopulateFromFPDFInstance(FPDF_PAGEOBJECT image_object, FPDF_PAGE page) {
+bool ImageObject::PopulateFromFPDFInstance(FPDF_DOCUMENT document, FPDF_PAGEOBJECT image_object,
+                                           FPDF_PAGE page) {
     // Get bitmap.
-    bitmap_ = ScopedFPDFBitmap(FPDFImageObj_GetBitmap(image_object));
+    bitmap_ = GetBitmapWithAlpha(document, image_object, page);
     if (bitmap_.get() == nullptr) {
         LOGE("Bitmap not present");
         return false;
@@ -124,6 +125,34 @@ bool ImageObject::PopulateFromFPDFInstance(FPDF_PAGEOBJECT image_object, FPDF_PA
 
 void* ImageObject::GetBitmapBuffer() const {
     return FPDFBitmap_GetBuffer(bitmap_.get());
+}
+
+ScopedFPDFBitmap ImageObject::GetBitmapWithAlpha(FPDF_DOCUMENT document,
+                                                 FPDF_PAGEOBJECT image_object, FPDF_PAGE page) {
+    Matrix image_matrix;
+    if (!FPDFPageObj_GetMatrix(image_object, reinterpret_cast<FS_MATRIX*>(&image_matrix))) {
+        LOGE("GetImageMatrix failed!");
+        return nullptr;
+    }
+
+    // Get original bitmap.
+    ScopedFPDFBitmap originalBitmap = ScopedFPDFBitmap(FPDFImageObj_GetBitmap(image_object));
+
+    // Get original dimensions.
+    float width = static_cast<float>(FPDFBitmap_GetWidth(originalBitmap.get()));
+    float height = static_cast<float>(FPDFBitmap_GetHeight(originalBitmap.get()));
+
+    // Scale to original dimension for high res image.
+    Matrix originalScale = {width, 0, 0, height, 0, 0};
+    FPDFPageObj_SetMatrix(image_object, reinterpret_cast<FS_MATRIX*>(&originalScale));
+
+    ScopedFPDFBitmap bitmap =
+            ScopedFPDFBitmap(FPDFImageObj_GetRenderedBitmap(document, page, image_object));
+
+    // Reset the original page matrix.
+    FPDFPageObj_SetMatrix(image_object, reinterpret_cast<FS_MATRIX*>(&image_matrix));
+
+    return bitmap;
 }
 
 bool ImageObject::GetPageToDeviceMatrix(FPDF_PAGEOBJECT image_object, FPDF_PAGE page) {

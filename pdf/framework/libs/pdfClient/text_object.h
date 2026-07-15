@@ -61,7 +61,8 @@ class TextObject : public PageObject {
 
     ScopedFPDFPageObject CreateFPDFInstance(FPDF_DOCUMENT document, FPDF_PAGE page) override;
     bool UpdateFPDFInstance(FPDF_PAGEOBJECT text_object, FPDF_PAGE page) override;
-    bool PopulateFromFPDFInstance(FPDF_PAGEOBJECT text_object, FPDF_PAGE page) override;
+    bool PopulateFromFPDFInstance(FPDF_DOCUMENT document, FPDF_PAGEOBJECT text_object,
+                                  FPDF_PAGE page) override;
 
     ~TextObject();
 

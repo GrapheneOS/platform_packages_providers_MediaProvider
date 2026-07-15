@@ -81,7 +81,8 @@ class PageObject {
     // Updates the FPDF Instance of PageObject present on Page.
     virtual bool UpdateFPDFInstance(FPDF_PAGEOBJECT page_object, FPDF_PAGE page) = 0;
     // Populates data from FPDFInstance of PageObject present on Page.
-    virtual bool PopulateFromFPDFInstance(FPDF_PAGEOBJECT page_object, FPDF_PAGE page) = 0;
+    virtual bool PopulateFromFPDFInstance(FPDF_DOCUMENT document, FPDF_PAGEOBJECT page_object,
+                                          FPDF_PAGE page) = 0;
 
     virtual ~PageObject();
 

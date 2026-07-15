@@ -49,8 +49,8 @@ bool updateExistingBounds(FPDF_ANNOTATION fpdf_annot, size_t num_bounds,
     return true;
 }
 
-bool StampAnnotation::PopulateFromPdfiumInstance(FPDF_ANNOTATION fpdf_annot, FPDF_PAGE page,
-                                                 FPDF_FORMHANDLE form_handle) {
+bool StampAnnotation::PopulateFromPdfiumInstance(FPDF_DOCUMENT document, FPDF_ANNOTATION fpdf_annot,
+                                                 FPDF_PAGE page, FPDF_FORMHANDLE form_handle) {
     int num_of_objects = FPDFAnnot_GetObjectCount(fpdf_annot);
 
     for (int object_index = 0; object_index < num_of_objects; object_index++) {
@@ -73,7 +73,7 @@ bool StampAnnotation::PopulateFromPdfiumInstance(FPDF_ANNOTATION fpdf_annot, FPD
             }
         }
 
-        if (page_object_ && !page_object_->PopulateFromFPDFInstance(page_object, page)) {
+        if (page_object_ && !page_object_->PopulateFromFPDFInstance(document, page_object, page)) {
             LOGE("Failed to get all the data corresponding to object with index "
                  "%d ",
                  object_index);
@@ -181,7 +181,8 @@ bool StampAnnotation::UpdatePdfiumInstance(FPDF_ANNOTATION fpdf_annot, FPDF_DOCU
     return true;
 }
 
-bool HighlightAnnotation::PopulateFromPdfiumInstance(FPDF_ANNOTATION fpdf_annot, FPDF_PAGE page,
+bool HighlightAnnotation::PopulateFromPdfiumInstance(FPDF_DOCUMENT document,
+                                                     FPDF_ANNOTATION fpdf_annot, FPDF_PAGE page,
                                                      FPDF_FORMHANDLE form_handle) {
     // Get color
     unsigned int R;
@@ -285,7 +286,8 @@ bool FreeTextAnnotation::GetTextContentFromPdfium(FPDF_ANNOTATION fpdf_annot,
     return true;
 }
 
-bool FreeTextAnnotation::PopulateFromPdfiumInstance(FPDF_ANNOTATION fpdf_annot, FPDF_PAGE page,
+bool FreeTextAnnotation::PopulateFromPdfiumInstance(FPDF_DOCUMENT document,
+                                                    FPDF_ANNOTATION fpdf_annot, FPDF_PAGE page,
                                                     FPDF_FORMHANDLE form_handle) {
     // Pass a empty buffer to get the length of the text contents.
     unsigned long text_length = FPDFAnnot_GetStringValue(fpdf_annot, kContents, nullptr, 0);
