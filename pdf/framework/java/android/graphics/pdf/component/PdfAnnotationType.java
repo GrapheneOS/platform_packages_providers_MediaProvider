@@ -27,7 +27,6 @@ import java.lang.annotation.RetentionPolicy;
 /**
  * This class holds the set of constants representing the types of a PDF annotation.
  */
-@FlaggedApi(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
 public final class PdfAnnotationType {
 
     // Private constructor

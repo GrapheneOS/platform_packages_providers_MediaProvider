@@ -635,7 +635,6 @@ public final class PdfRendererPreV implements AutoCloseable {
          *                               {@link PdfRendererPreV.Page} is closed before
          *                               invocation.
          */
-        @FlaggedApi(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
         @NonNull
         public List<Pair<Integer, PdfAnnotation>> getPageAnnotations() {
             throwIfDocumentOrPageClosed();
@@ -660,7 +659,6 @@ public final class PdfRendererPreV implements AutoCloseable {
          * @throws IllegalStateException    if {@link PdfRendererPreV} or
          *                                  {@link PdfRendererPreV.Page} is closed before invocation
          */
-        @FlaggedApi(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
         @IntRange(from = -1)
         public int addPageAnnotation(@NonNull PdfAnnotation annotation) {
             throwIfDocumentOrPageClosed();
@@ -687,7 +685,6 @@ public final class PdfRendererPreV implements AutoCloseable {
          *                                  {@link PdfRendererPreV.Page} is closed before invocation
          *                                  or if annotation is failed to get removed from the page.
          */
-        @FlaggedApi(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
         public void removePageAnnotation(@IntRange(from = 0) int annotationId) {
             throwIfDocumentOrPageClosed();
             Preconditions.checkArgument(annotationId >= 0,
@@ -719,7 +716,6 @@ public final class PdfRendererPreV implements AutoCloseable {
          *                                  {@link PdfRendererPreV.Page}  is closed before
          *                                  invocation
          */
-        @FlaggedApi(Flags.FLAG_ENABLE_EDIT_PDF_ANNOTATIONS)
         public boolean updatePageAnnotation(@IntRange(from = 0) int annotationId,
                 @NonNull PdfAnnotation annotation) {
             throwIfDocumentOrPageClosed();
