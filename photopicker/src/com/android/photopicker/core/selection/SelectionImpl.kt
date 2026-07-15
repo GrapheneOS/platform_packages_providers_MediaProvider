@@ -23,6 +23,7 @@ import com.android.photopicker.core.configuration.PhotopickerConfiguration
 import com.android.photopicker.core.selection.SelectionModifiedResult.FAILURE_SELECTION_BATCH_SIZE_LIMIT_EXCEEDED
 import com.android.photopicker.core.selection.SelectionModifiedResult.FAILURE_SELECTION_LIMIT_EXCEEDED
 import com.android.photopicker.core.selection.SelectionModifiedResult.SUCCESS
+import com.android.photopicker.data.model.Media
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -77,6 +78,9 @@ class SelectionImpl<T>(
     private var _currentSelectionSizeInBytes: Long = 0L
     private val _flow: MutableStateFlow<Set<T>>
     override val flow: StateFlow<Set<T>>
+
+    private val _imagesToTranscode = MutableStateFlow<Set<Media>>(emptySet())
+    override val imagesToTranscode: StateFlow<Set<Media>> = _imagesToTranscode
 
     init {
         _flow = MutableStateFlow(_selection.toSet())
@@ -186,6 +190,7 @@ class SelectionImpl<T>(
         mutex.withLock {
             _selection.clear()
             _currentSelectionSizeInBytes = 0L
+            removeImagesFromTranscodeLocked(_imagesToTranscode.value)
             updateFlow()
         }
     }
@@ -224,6 +229,7 @@ class SelectionImpl<T>(
         mutex.withLock {
             if (_selection.remove(item)) {
                 _currentSelectionSizeInBytes -= getItemSizeInBytes(item)
+                (item as? Media)?.let { removeImagesFromTranscodeLocked(listOf(it)) }
                 updateFlow()
             }
             return SUCCESS
@@ -249,6 +255,8 @@ class SelectionImpl<T>(
                 val sizeToSubtract = itemsToRemove.sumOf { getItemSizeInBytes(it) }
                 _selection.removeAll(itemsToRemove.toSet())
                 _currentSelectionSizeInBytes -= sizeToSubtract
+                val mediaToRemove = itemsToRemove.mapNotNull { it as? Media }
+                removeImagesFromTranscodeLocked(mediaToRemove)
                 updateFlow()
             }
 
@@ -297,6 +305,7 @@ class SelectionImpl<T>(
                 _selection.contains(item) -> {
                     _selection.remove(item)
                     _currentSelectionSizeInBytes -= itemSizeInBytes
+                    (item as? Media)?.let { removeImagesFromTranscodeLocked(listOf(it)) }
                 }
                 configuration.value.selectionLimit == 1 -> {
                     val maxBatchSize =
@@ -306,6 +315,8 @@ class SelectionImpl<T>(
                         maxBatchSize == PhotoPickerSelectionParams.UNSET_PARAM ||
                             itemSizeInBytes <= maxBatchSize
                     ) {
+                        val mediaToRemove = _selection.mapNotNull { it as? Media }
+                        removeImagesFromTranscodeLocked(mediaToRemove)
                         _selection.clear()
                         _selection.add(item)
                         // selection was cleared and then the item was added
@@ -335,12 +346,11 @@ class SelectionImpl<T>(
     }
 
     /**
-     * Toggles all of the requested items in the selection. This is the same as calling toggle(item)
-     * on each item in the set, it will act on each item in the provided list independently.
-     * Afterwards, will emit the new selection into the exposed flow.
-     *
-     * Note: Since this toggle acts on items individually, it may fail part way through if the
-     * selection becomes full.
+     * Toggles all of the requested items in the selection atomically (all-or-nothing transaction).
+     * Temporary copies of the selection state are created to evaluate items independently. If all
+     * item toggles fit within constraints, changes are committed to [_selection] and [_flow]. If
+     * any item fails selection or batch size limits, the operation returns a failure result without
+     * modifying internal state.
      *
      * @param items to toggle in the selection
      * @param onSelectionLimitExceeded optional error handler if the item cannot fit into the
@@ -350,27 +360,65 @@ class SelectionImpl<T>(
     @GuardedBy("mutex")
     override suspend fun toggleAll(items: Collection<T>): SelectionModifiedResult {
         mutex.withLock {
+            // 1. Create temporary copies of the state for atomic simulation
+            val tempSelection = _selection.toMutableSet()
+            var tempSizeInBytes = _currentSelectionSizeInBytes
+            val deselectedMedia = mutableListOf<Media>()
+
+            // 2. Perform all toggles on temporary state without per-item limit checks
             for (item in items) {
                 val itemSizeInBytes = getItemSizeInBytes(item)
-                if (_selection.contains(item)) {
-                    _selection.remove(item)
-                    _currentSelectionSizeInBytes -= itemSizeInBytes
+                if (tempSelection.contains(item)) {
+                    tempSelection.remove(item)
+                    tempSizeInBytes -= itemSizeInBytes
+                    (item as? Media)?.let { deselectedMedia.add(it) }
                 } else {
-                    val itemCanFit = ensureSelectionLimitLocked(/* size= */ 1)
-                    if (itemCanFit) {
-                        if (ensureSelectionBatchSizeBytesLimitLocked(itemSizeInBytes)) {
-                            _selection.add(item)
-                            _currentSelectionSizeInBytes += itemSizeInBytes
-                        } else {
-                            return FAILURE_SELECTION_BATCH_SIZE_LIMIT_EXCEEDED
-                        }
-                    } else {
-                        return FAILURE_SELECTION_LIMIT_EXCEEDED
-                    }
+                    tempSelection.add(item)
+                    tempSizeInBytes += itemSizeInBytes
                 }
             }
+
+            // 3. Apply limit checks on final tempSelection state
+            if (!ensureSelectionLimitLocked(currentSize = tempSelection.size)) {
+                return FAILURE_SELECTION_LIMIT_EXCEEDED
+            }
+
+            if (!ensureSelectionBatchSizeBytesLimitLocked(currentSizeInBytes = tempSizeInBytes)) {
+                return FAILURE_SELECTION_BATCH_SIZE_LIMIT_EXCEEDED
+            }
+
+            // 4. Commit the changes only if the entire batch is valid
+            _selection.clear()
+            _selection.addAll(tempSelection)
+            _currentSelectionSizeInBytes = tempSizeInBytes
+
+            removeImagesFromTranscodeLocked(deselectedMedia)
+
             updateFlow()
             return SUCCESS
+        }
+    }
+
+    /**
+     * Toggles the transcoding preference for the given media item.
+     *
+     * @param media The [Media] item whose transcoding preference should be toggled.
+     */
+    @GuardedBy("mutex")
+    override suspend fun toggleImageTranscoding(media: Media) {
+        if (!configuration.value.flags.ENABLE_PICKER_HEIF_IMAGE_TRANSCODING) return
+
+        mutex.withLock {
+            // Only allow toggling transcoding for items currently in the selection.
+            @Suppress("UNCHECKED_CAST")
+            val isSelected = (media as? T)?.let { _selection.contains(it) } ?: false
+            if (!isSelected) {
+                Log.w(TAG, "Cannot toggle transcoding for an item that is not in the selection.")
+                return
+            }
+            _imagesToTranscode.update { current ->
+                if (media in current) current - media else current + media
+            }
         }
     }
 
@@ -432,8 +480,11 @@ class SelectionImpl<T>(
      *
      * @return true if the item can fit in the selection. false otherwise.
      */
-    private suspend fun ensureSelectionLimitLocked(size: Int): Boolean {
-        return _selection.size + size <= configuration.value.selectionLimit
+    private suspend fun ensureSelectionLimitLocked(
+        size: Int = 0,
+        currentSize: Int = _selection.size,
+    ): Boolean {
+        return currentSize + size <= configuration.value.selectionLimit
     }
 
     /**
@@ -446,13 +497,27 @@ class SelectionImpl<T>(
      * @return true if the item can fit in the selection. false otherwise.
      */
     private suspend fun ensureSelectionBatchSizeBytesLimitLocked(
-        additionalSizeInBytes: Long
+        additionalSizeInBytes: Long = 0L,
+        currentSizeInBytes: Long = _currentSelectionSizeInBytes,
     ): Boolean {
         val maxBatchSize =
             configuration.value.selectionParams?.maxSelectionBatchSizeInBytes
                 ?: PhotoPickerSelectionParams.UNSET_PARAM
         if (maxBatchSize == PhotoPickerSelectionParams.UNSET_PARAM) return true
 
-        return _currentSelectionSizeInBytes + additionalSizeInBytes <= maxBatchSize
+        return currentSizeInBytes + additionalSizeInBytes <= maxBatchSize
+    }
+
+    /**
+     * Removes a collection of media items from the transcoding preference set. Must be called while
+     * holding the selection [Mutex] lock.
+     *
+     * @param mediaItems The collection of media items to remove.
+     */
+    @GuardedBy("mutex")
+    private fun removeImagesFromTranscodeLocked(mediaItems: Collection<Media>) {
+        if (!configuration.value.flags.ENABLE_PICKER_HEIF_IMAGE_TRANSCODING) return
+        if (mediaItems.isEmpty()) return
+        _imagesToTranscode.update { it - mediaItems }
     }
 }

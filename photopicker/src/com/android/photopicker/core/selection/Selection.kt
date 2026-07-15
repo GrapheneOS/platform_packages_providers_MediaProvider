@@ -1,6 +1,7 @@
 package com.android.photopicker.core.selection
 
 import com.android.photopicker.core.configuration.PhotopickerConfiguration
+import com.android.photopicker.data.model.Media
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 
@@ -117,4 +118,14 @@ interface Selection<T> {
 
     /** @return a ReadOnly object contains items which were preGranted but de-selected. */
     suspend fun getDeselection(): Collection<T>
+
+    // TODO(b/538153619): PreviewViewModel operates on the Selection interface, but HEIF image
+    // transcoding is only applicable to standard PhotoPicker sessions (SelectionImpl) and is not
+    // used in Permission Grant / Picker Choice sessions (GrantsAwareSelectionImpl). Refactor the
+    // Selection hierarchy to isolate transcoding state to relevant implementations.
+    /** A [StateFlow] exposing the current set of [Media] items to be transcoded. */
+    val imagesToTranscode: StateFlow<Set<Media>>
+
+    /** Toggles the transcoding preference for the given [media] item. */
+    suspend fun toggleImageTranscoding(media: Media) {}
 }

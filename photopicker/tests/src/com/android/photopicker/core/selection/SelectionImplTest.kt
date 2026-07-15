@@ -16,12 +16,18 @@
 
 package com.android.photopicker.core.selection
 
+import android.platform.test.annotations.DisableFlags
+import android.platform.test.annotations.EnableFlags
+import android.platform.test.flag.junit.SetFlagsRule
 import android.widget.photopicker.PhotoPickerSelectionParams
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.photopicker.core.configuration.TestPhotopickerConfiguration
 import com.android.photopicker.core.configuration.provideTestConfigurationFlow
 import com.android.photopicker.core.selection.SelectionImplTest.Companion.ITEM_SIZE_10
+import com.android.photopicker.data.createMediaImage
+import com.android.photopicker.data.model.Media
+import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertWithMessage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,7 +39,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -42,13 +50,23 @@ import org.junit.runner.RunWith
 @OptIn(ExperimentalCoroutinesApi::class)
 class SelectionImplTest {
 
+    @get:Rule val setFlagsRule = SetFlagsRule()
+
     private companion object {
+        const val DEFAULT_SELECTION_LIMIT = 50
         const val ITEM_SIZE_10 = 10L
         const val ITEM_SIZE_20 = 20L
         const val BATCH_SIZE_LIMIT_15 = 15L
         const val BATCH_SIZE_LIMIT_20 = 20L
         const val BATCH_SIZE_LIMIT_25 = 25L
         const val NO_BATCH_SIZE_LIMIT = -1L
+
+        const val PRIMARY_MEDIA_PICKER_ID = 1L
+        const val SECONDARY_MEDIA_PICKER_ID = 2L
+        const val THIRD_MEDIA_PICKER_ID = 3L
+        const val FOURTH_MEDIA_PICKER_ID = 4L
+
+        const val TEST_MEDIA_MIME_TYPE_HEIF = "image/heif"
     }
 
     /** A sample data class used only for testing. */
@@ -62,6 +80,11 @@ class SelectionImplTest {
         }
 
     private val testPreSelectionMediaData = MutableStateFlow(ArrayList<SelectionData>())
+
+    private val PRIMARY_TEST_MEDIA_HEIF_IMAGE =
+        createMediaImage(PRIMARY_MEDIA_PICKER_ID, mimeType = TEST_MEDIA_MIME_TYPE_HEIF)
+    private val SECONDARY_TEST_MEDIA_HEIF_IMAGE =
+        createMediaImage(SECONDARY_MEDIA_PICKER_ID, mimeType = TEST_MEDIA_MIME_TYPE_HEIF)
 
     /** Ensures the selection is initialized as empty when no items are provided. */
     @Test
@@ -617,9 +640,34 @@ class SelectionImplTest {
             .that(selection.toggleAll(items))
             .isEqualTo(SelectionModifiedResult.FAILURE_SELECTION_BATCH_SIZE_LIMIT_EXCEEDED)
 
-        assertWithMessage("Expected selection size did not match")
+        assertWithMessage("Expected selection size to remain unchanged on batch size limit failure")
             .that(selection.size())
-            .isEqualTo(2)
+            .isEqualTo(0)
+    }
+
+    @Test
+    fun testToggleAll_succeedsWhenFinalSelectionFitsWithinLimits() = runTest {
+        val selectionLimit = 2
+        val selection =
+            createSelectionWithMediaItems(
+                initialSelection =
+                    setOf(PRIMARY_TEST_MEDIA_HEIF_IMAGE, SECONDARY_TEST_MEDIA_HEIF_IMAGE),
+                selectionLimit = selectionLimit,
+            )
+
+        val thirdHeifImage =
+            createMediaImage(THIRD_MEDIA_PICKER_ID, mimeType = TEST_MEDIA_MIME_TYPE_HEIF)
+
+        // Attempt toggleAll where new item is listed BEFORE deselected item ([C, A])
+        val result = selection.toggleAll(listOf(thirdHeifImage, PRIMARY_TEST_MEDIA_HEIF_IMAGE))
+
+        assertWithMessage("toggleAll should return SUCCESS when final selection fits within limits")
+            .that(result)
+            .isEqualTo(SelectionModifiedResult.SUCCESS)
+
+        assertWithMessage("Selection should contain SECONDARY and THIRD items")
+            .that(selection.snapshot())
+            .containsExactly(SECONDARY_TEST_MEDIA_HEIF_IMAGE, thirdHeifImage)
     }
 
     @Test
@@ -884,6 +932,236 @@ class SelectionImplTest {
         assertWithMessage("Selection state mismatch")
             .that(selection.snapshot())
             .containsExactly(SelectionData(1))
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testImagesToTranscode_updatedOnToggle() = runTest {
+        val selection =
+            createSelectionWithMediaItems(initialSelection = setOf(PRIMARY_TEST_MEDIA_HEIF_IMAGE))
+
+        val emissions = mutableListOf<Set<Media>>()
+        backgroundScope.launch { selection.imagesToTranscode.toList(emissions) }
+
+        // 1. Verify initial transcoding selection is empty.
+        assertImagesToTranscodeIsEmpty(selection)
+
+        // 2. Toggle transcoding ON and verify the item is added and emitted.
+        toggleAndAssertImageTranscoding(selection, PRIMARY_TEST_MEDIA_HEIF_IMAGE, expected = true)
+        assertWithMessage("Emitted flow should contain the added item")
+            .that(emissions.last())
+            .containsExactly(PRIMARY_TEST_MEDIA_HEIF_IMAGE)
+
+        // 3. Toggle transcoding OFF and verify the item is removed and emitted.
+        toggleAndAssertImageTranscoding(selection, PRIMARY_TEST_MEDIA_HEIF_IMAGE, expected = false)
+        assertWithMessage("Emitted flow should be empty").that(emissions.last()).isEmpty()
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testImagesToTranscode_flagDisabled_remainsEmptyOnToggle() = runTest {
+        val selection =
+            createSelectionWithMediaItems(initialSelection = setOf(PRIMARY_TEST_MEDIA_HEIF_IMAGE))
+
+        val emissions = mutableListOf<Set<Media>>()
+        backgroundScope.launch { selection.imagesToTranscode.toList(emissions) }
+
+        // 1. Verify initial transcoding selection is empty.
+        assertImagesToTranscodeIsEmpty(selection)
+
+        // 2. Attempt to toggle transcoding when flag is disabled and verify item is not added.
+        toggleAndAssertImageTranscoding(selection, PRIMARY_TEST_MEDIA_HEIF_IMAGE, expected = false)
+
+        // 3. Verify emitted flow remains empty when flag is disabled.
+        assertWithMessage("Emitted flow should remain empty when flag is disabled")
+            .that(emissions.last())
+            .isEmpty()
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testImagesToTranscode_unselectedItemCannotBeToggled() = runTest {
+        val selection = createSelectionWithMediaItems()
+
+        val emissions = mutableListOf<Set<Media>>()
+        backgroundScope.launch { selection.imagesToTranscode.toList(emissions) }
+
+        // 1. Verify initial transcoding selection is empty.
+        assertImagesToTranscodeIsEmpty(selection)
+
+        // 2. Attempt to toggle transcoding for an unselected item and verify item is not added.
+        toggleAndAssertImageTranscoding(selection, PRIMARY_TEST_MEDIA_HEIF_IMAGE, expected = false)
+
+        // 3. Verify emitted flow remains empty when media is not selected.
+        assertWithMessage("Emitted flow should remain empty when media is not selected")
+            .that(emissions.last())
+            .isEmpty()
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testImagesToTranscode_clearedOnDeselection() = runTest {
+        val selection =
+            createSelectionWithMediaItems(initialSelection = setOf(PRIMARY_TEST_MEDIA_HEIF_IMAGE))
+
+        // 1. Toggle transcoding ON for the selected item.
+        toggleAndAssertImageTranscoding(selection, PRIMARY_TEST_MEDIA_HEIF_IMAGE, expected = true)
+
+        // 2. Deselect the item from the main selection.
+        selection.toggle(PRIMARY_TEST_MEDIA_HEIF_IMAGE)
+        runCurrent()
+
+        // 3. Verify transcoding preference is automatically cleared upon deselection.
+        assertImagesToTranscodeIsEmpty(selection)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testImagesToTranscode_preservedOnBatchSelectionFailure() = runTest {
+        val selectionLimit = 2
+        val selection =
+            createSelectionWithMediaItems(
+                initialSelection =
+                    setOf(PRIMARY_TEST_MEDIA_HEIF_IMAGE, SECONDARY_TEST_MEDIA_HEIF_IMAGE),
+                selectionLimit = selectionLimit,
+            )
+
+        // 1. Toggle transcoding ON for the selected item.
+        toggleAndAssertImageTranscoding(selection, PRIMARY_TEST_MEDIA_HEIF_IMAGE, expected = true)
+
+        val thirdHeifImage =
+            createMediaImage(THIRD_MEDIA_PICKER_ID, mimeType = TEST_MEDIA_MIME_TYPE_HEIF)
+        val fourthHeifImage =
+            createMediaImage(FOURTH_MEDIA_PICKER_ID, mimeType = TEST_MEDIA_MIME_TYPE_HEIF)
+
+        // 2. Attempt a batch toggle that exceeds the selection limit.
+        val result =
+            selection.toggleAll(
+                listOf(PRIMARY_TEST_MEDIA_HEIF_IMAGE, thirdHeifImage, fourthHeifImage)
+            )
+
+        // 3. Verify the batch operation fails and transcoding preferences are preserved.
+        assertWithMessage("toggleAll should return FAILURE_SELECTION_LIMIT_EXCEEDED")
+            .that(result)
+            .isEqualTo(SelectionModifiedResult.FAILURE_SELECTION_LIMIT_EXCEEDED)
+
+        assertWithMessage("Transcoding preference should be preserved when atomic toggleAll fails")
+            .that(selection.imagesToTranscode.value)
+            .contains(PRIMARY_TEST_MEDIA_HEIF_IMAGE)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testImagesToTranscode_clearedOnSingleSelectionReplacement() = runTest {
+        val selection =
+            createSelectionWithMediaItems(
+                initialSelection = setOf(PRIMARY_TEST_MEDIA_HEIF_IMAGE),
+                selectionLimit = 1,
+            )
+
+        // 1. Toggle transcoding ON for the initially selected item.
+        toggleAndAssertImageTranscoding(selection, PRIMARY_TEST_MEDIA_HEIF_IMAGE, expected = true)
+
+        // 2. Select a new item in single-select mode (replacing the previous item).
+        selection.toggle(SECONDARY_TEST_MEDIA_HEIF_IMAGE)
+        runCurrent()
+        assertWithMessage("Previously selected item should be replaced")
+            .that(selection.flow.first())
+            .containsExactly(SECONDARY_TEST_MEDIA_HEIF_IMAGE)
+
+        // 3. Verify the previous item's transcoding preference is automatically cleared.
+        assertImagesToTranscodeIsEmpty(selection)
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testImagesToTranscode_clearedOnToggleAllDeselection() = runTest {
+        val selection =
+            createSelectionWithMediaItems(
+                initialSelection =
+                    setOf(PRIMARY_TEST_MEDIA_HEIF_IMAGE, SECONDARY_TEST_MEDIA_HEIF_IMAGE)
+            )
+
+        // 1. Toggle transcoding ON for both selected items.
+        toggleAndAssertImageTranscoding(selection, PRIMARY_TEST_MEDIA_HEIF_IMAGE, expected = true)
+        toggleAndAssertImageTranscoding(selection, SECONDARY_TEST_MEDIA_HEIF_IMAGE, expected = true)
+
+        // 2. Deselect all items via toggleAll.
+        selection.toggleAll(listOf(PRIMARY_TEST_MEDIA_HEIF_IMAGE, SECONDARY_TEST_MEDIA_HEIF_IMAGE))
+        runCurrent()
+
+        // 3. Verify all transcoding preferences are automatically cleared.
+        assertImagesToTranscodeIsEmpty(selection)
+    }
+
+    /**
+     * Asserts that the transcoding preference set in the selection is empty.
+     *
+     * @param selection The [Selection] instance to verify.
+     */
+    private fun assertImagesToTranscodeIsEmpty(selection: Selection<*>) {
+        assertWithMessage("imagesToTranscode should be empty")
+            .that(selection.imagesToTranscode.value)
+            .isEmpty()
+    }
+
+    /**
+     * Toggles the transcoding preference for the given media item and asserts whether it was
+     * successfully added to or removed from the transcoding preference set.
+     *
+     * @param selection The [Selection] instance to test.
+     * @param media The [Media] item to toggle.
+     * @param expected True if the media item is expected to be present in the transcoding set,
+     *   false otherwise.
+     */
+    private suspend fun TestScope.toggleAndAssertImageTranscoding(
+        selection: Selection<*>,
+        media: Media,
+        expected: Boolean,
+    ) {
+        selection.toggleImageTranscoding(media)
+        runCurrent()
+        if (expected) {
+            assertWithMessage("Item should be added to imagesToTranscode")
+                .that(selection.imagesToTranscode.value)
+                .contains(media)
+        } else {
+            assertWithMessage("Item should be removed from imagesToTranscode")
+                .that(selection.imagesToTranscode.value)
+                .doesNotContain(media)
+        }
+    }
+
+    /**
+     * Helper method to create a [SelectionImpl] instance populated with [Media.Image] items.
+     *
+     * @param initialSelection The items to include in the initial selection.
+     * @param selectionLimit The maximum number of items that can be selected.
+     */
+    private fun TestScope.createSelectionWithMediaItems(
+        initialSelection: Collection<Media.Image>? = null,
+        selectionLimit: Int = DEFAULT_SELECTION_LIMIT,
+    ): Selection<Media.Image> {
+        val selection =
+            SelectionImpl<Media.Image>(
+                scope = backgroundScope,
+                initialSelection = initialSelection,
+                configuration =
+                    provideTestConfigurationFlow(
+                        scope = backgroundScope,
+                        defaultConfiguration =
+                            TestPhotopickerConfiguration.build {
+                                action("")
+                                selectionLimit(selectionLimit)
+                            },
+                    ),
+                preSelectedMedia = MutableStateFlow(null),
+                getItemSizeInBytes = { ITEM_SIZE_10 },
+                isItemDisabled = { false },
+            )
+        backgroundScope.launch { selection.flow.collect {} }
+        advanceTimeBy(100)
+        return selection
     }
 
     /**
