@@ -137,10 +137,16 @@ ScopedFPDFBitmap ImageObject::GetBitmapWithAlpha(FPDF_DOCUMENT document,
 
     // Get original bitmap.
     ScopedFPDFBitmap originalBitmap = ScopedFPDFBitmap(FPDFImageObj_GetBitmap(image_object));
+    if (originalBitmap.get() == nullptr) {
+        return nullptr;
+    }
 
     // Get original dimensions.
     float width = static_cast<float>(FPDFBitmap_GetWidth(originalBitmap.get()));
     float height = static_cast<float>(FPDFBitmap_GetHeight(originalBitmap.get()));
+    if (width == 0 || height == 0) {
+        return nullptr;
+    }
 
     // Scale to original dimension for high res image.
     Matrix originalScale = {width, 0, 0, height, 0, 0};
