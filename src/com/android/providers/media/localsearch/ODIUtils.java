@@ -30,6 +30,8 @@ import android.graphics.Bitmap;
 import android.graphics.ImageDecoder;
 import android.net.Uri;
 import android.os.Build;
+import android.provider.MediaStore.Files.FileColumns;
+import android.util.Size;
 
 import androidx.appsearch.app.EmbeddingVector;
 
@@ -39,6 +41,7 @@ import java.util.List;
 
 public final class ODIUtils {
     private static final String TAG = "ODIUtils";
+    private static final Size VIDEO_THUMBNAIL_SIZE = new Size(512, 512);
 
     /**
      * Creates an ondeviceintelligence supported {@link EmbeddingRequest} object for the provided
@@ -143,10 +146,16 @@ public final class ODIUtils {
     @NonNull
     @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
     public static ImageDescriptionRequest createImageDescriptionRequestForMedia(
-            @NonNull Context context, @NonNull Uri uri, @Nullable String prompt)
+            @NonNull Context context, @NonNull Uri uri, int mediaType, @Nullable String prompt)
             throws IOException {
-        Bitmap imageBitmap = ImageDecoder.decodeBitmap(
-                ImageDecoder.createSource(context.getContentResolver(), uri));
+        Bitmap imageBitmap;
+        if (mediaType == FileColumns.MEDIA_TYPE_VIDEO) {
+            imageBitmap = context.getContentResolver().loadThumbnail(uri, VIDEO_THUMBNAIL_SIZE,
+                    /*signal*/ null);
+        } else {
+            imageBitmap = ImageDecoder.decodeBitmap(
+                    ImageDecoder.createSource(context.getContentResolver(), uri));
+        }
         return new ImageDescriptionRequest(imageBitmap, prompt);
     }
 

@@ -44,6 +44,7 @@ import android.os.CancellationSignal;
 import android.os.OutcomeReceiver;
 import android.os.SystemClock;
 import android.provider.mediaprocessingservice.EmbeddingVector;
+import android.provider.mediaprocessingservice.MediaProcessingRequest;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
@@ -621,27 +622,30 @@ public class ODIMWrapper {
      */
     @NonNull
     public Map<Uri, List<String>> generateImageDescriptionForMedia(
-            List<Uri> uris, Map<Uri, Integer> uriToErrorCodeMap, CancellationSignal signal) {
+            List<MediaProcessingRequest> requests, Map<Uri, Integer> uriToErrorCodeMap,
+            CancellationSignal signal) {
         Optional<ImageDescriptionModel> model = getImageDescriptionModel(signal);
         if (model.isEmpty()) {
             return new HashMap<>();
         }
 
-        if (uris == null || uris.isEmpty()) {
+        if (requests == null || requests.isEmpty()) {
             Log.d(TAG, "No media files provided for image description generation");
             return new HashMap<>();
         }
 
-        if (uris.size() > GENERATE_DESCRIPTION_REQUEST_LIMIT) {
+        if (requests.size() > GENERATE_DESCRIPTION_REQUEST_LIMIT) {
             throw new IllegalArgumentException("Requests batch exceeded size limit. Limit: "
-                    + GENERATE_DESCRIPTION_REQUEST_LIMIT + " Actual: " + uris.size());
+                    + GENERATE_DESCRIPTION_REQUEST_LIMIT + " Actual: " + requests.size());
         }
 
         try {
             HashMap<Uri, ImageDescriptionRequest> imageDescriptionRequests = new HashMap<>();
-            for (Uri uri : uris) {
+            for (MediaProcessingRequest request : requests) {
+                Uri uri = request.getUri();
                 imageDescriptionRequests.put(uri,
-                        createImageDescriptionRequestForMedia(mContext, uri, PROMPT));
+                        createImageDescriptionRequestForMedia(mContext, uri,
+                                request.getMediaType(), PROMPT));
             }
 
             ConcurrentHashMap<Uri, List<String>> uriToDescriptionMap = new ConcurrentHashMap<>();

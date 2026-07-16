@@ -103,7 +103,8 @@ public class DefaultMediaLabelResolver {
                         DEFAULT_MEDIA_LABELS_PROCESSING | DEFAULT_LOCATION_PROCESSING
                                 | DEFAULT_METADATA_PROCESSING);
                 sProcessingRequested.put(MEDIA_TYPE_VIDEO,
-                        DEFAULT_LOCATION_PROCESSING | DEFAULT_METADATA_PROCESSING);
+                        DEFAULT_MEDIA_LABELS_PROCESSING | DEFAULT_LOCATION_PROCESSING
+                                | DEFAULT_METADATA_PROCESSING);
                 sProcessingRequested.put(MEDIA_TYPE_AUDIO, DEFAULT_METADATA_PROCESSING);
                 sProcessingRequested.put(MEDIA_TYPE_DOCUMENT, DEFAULT_METADATA_PROCESSING);
                 sProcessingRequested.put(MEDIA_TYPE_NONE, DEFAULT_METADATA_PROCESSING);
@@ -209,12 +210,7 @@ public class DefaultMediaLabelResolver {
             return new HashMap<>();
         }
 
-        List<Uri> requestedUris = new ArrayList<>();
-        for (MediaProcessingRequest request : requests) {
-            requestedUris.add(request.getUri());
-        }
-
-        return mODIManager.generateImageDescriptionForMedia(requestedUris,
+        return mODIManager.generateImageDescriptionForMedia(requests,
                 failedUriToErrorCodeMap, mCancellationSignal);
     }
 
