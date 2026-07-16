@@ -24,6 +24,9 @@ enum class PhotopickerDestinations(val route: String) {
     // The main route which shows a grid of the user's photos.
     PHOTO_GRID("photogrid"),
 
+    // Route to the media editor.
+    EDIT_MEDIA("edit/media"),
+
     // Preview routes that show Full resolution media for the user to preview.
     // See the [NavController] extensions to navigate to these routes, as [PREVIEW_MEDIA] requires
     // data to be provided to the route in order to work correctly.
