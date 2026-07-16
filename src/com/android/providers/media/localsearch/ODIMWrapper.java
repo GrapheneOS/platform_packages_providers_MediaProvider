@@ -335,7 +335,8 @@ public class ODIMWrapper {
                     uriToDescriptionMap.entrySet()) {
                 if (!descriptionResponseEntry.getValue().isEmpty()) {
                     uriToEmbeddingRequestMap.put(descriptionResponseEntry.getKey(),
-                            createEmbeddingRequestForText(descriptionResponseEntry.getValue()));
+                            createEmbeddingRequestForText(descriptionResponseEntry.getValue(),
+                                    /* isProcessingJob */ true));
                 }
             }
 
@@ -436,7 +437,8 @@ public class ODIMWrapper {
         }
 
         try {
-            EmbeddingRequest request = createEmbeddingRequestForText(List.of(text));
+            EmbeddingRequest request = createEmbeddingRequestForText(List.of(text),
+                    isProcessingJob);
             CompletableFuture<EmbeddingResponse> future = new CompletableFuture<>();
 
             model.get().generateEmbeddings(request, signal, mExecutor,

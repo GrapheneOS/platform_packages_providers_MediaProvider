@@ -16,6 +16,8 @@
 
 package com.android.providers.media.localsearch;
 
+import static com.android.providers.media.localsearch.ODIUtils.formatEmbeddingRequestPrompt;
+
 import static com.google.common.truth.Truth.assertThat;
 
 import android.app.ondeviceintelligence.Content;
@@ -37,16 +39,19 @@ import java.util.List;
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
 public class ODIUtilsTest {
     @Test
-    public void testCreateEmbeddingRequestForText() {
+    public void testCreateEmbeddingRequestForText_formattedPrompt() {
         String testText = "search query";
-        EmbeddingRequest request = ODIUtils.createEmbeddingRequestForText(List.of(testText));
+        boolean isProcessingJob = true;
+        EmbeddingRequest request = ODIUtils.createEmbeddingRequestForText(List.of(testText),
+                isProcessingJob);
 
         assertThat(request.getContent()).hasSize(1);
         Content content = request.getContent().get(0);
         assertThat(content.getParts()).hasSize(1);
         Part part = content.getParts().get(0);
         assertThat(part.getType()).isEqualTo(Part.TYPE_TEXT);
-        assertThat(part.getText()).isEqualTo(testText);
+        String formattedText = formatEmbeddingRequestPrompt(testText, isProcessingJob);
+        assertThat(part.getText()).isEqualTo(formattedText);
     }
 
     @Test
