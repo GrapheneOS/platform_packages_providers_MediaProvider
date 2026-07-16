@@ -25,6 +25,7 @@ import com.android.photopicker.core.navigation.PhotopickerDestinations.PREVIEW_S
 import com.android.photopicker.data.model.Group
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.features.categorygrid.CategoryGridFeature
+import com.android.photopicker.features.edit.EditFeature
 import com.android.photopicker.features.preview.PreviewFeature
 
 /**
@@ -184,4 +185,13 @@ fun NavController.navigateToCamera(navOptions: NavOptions? = null) {
         // CAMERA isn't in the backstack, navigate directly.
         this.navigate(PhotopickerDestinations.CAMERA.route, navOptions)
     }
+}
+
+/** Utility method to navigate to Edit screen and pass the media to be edited. */
+fun NavController.navigateToEdit(media: Media, navOptions: NavOptions? = null) {
+    this.navigate(PhotopickerDestinations.EDIT_MEDIA.route, navOptions)
+    // Pass the media to the edit destination's SavedStateHandle
+    this.getBackStackEntry(PhotopickerDestinations.EDIT_MEDIA.route)
+        .savedStateHandle
+        .set(EditFeature.EDIT_MEDIA_KEY, media)
 }

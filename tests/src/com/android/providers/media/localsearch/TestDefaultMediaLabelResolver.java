@@ -32,6 +32,7 @@ import android.net.Uri;
 import android.os.CancellationSignal;
 import android.os.LocaleList;
 import android.provider.mediaprocessingservice.EmbeddingVector;
+import android.provider.mediaprocessingservice.MediaProcessingRequest;
 
 import androidx.annotation.NonNull;
 
@@ -82,11 +83,12 @@ public class TestDefaultMediaLabelResolver extends DefaultMediaLabelResolver {
 
         // Single robust handler for image descriptions and failures
         doAnswer(invocation -> {
-            List<Uri> requestedUris = invocation.getArgument(0);
+            List<MediaProcessingRequest> requestedRequests = invocation.getArgument(0);
             Map<Uri, Integer> failedUriToErrorCodeMap = invocation.getArgument(1);
             Map<Uri, List<String>> result = new HashMap<>();
 
-            for (Uri uri : requestedUris) {
+            for (MediaProcessingRequest request : requestedRequests) {
+                Uri uri = request.getUri();
                 if (mMockedFailures.containsKey(uri)) {
                     failedUriToErrorCodeMap.put(uri, mMockedFailures.get(uri));
                 } else if (mMockedDescriptions.containsKey(uri)) {

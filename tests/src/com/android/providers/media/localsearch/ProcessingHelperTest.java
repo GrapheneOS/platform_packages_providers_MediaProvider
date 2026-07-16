@@ -1065,7 +1065,8 @@ public class ProcessingHelperTest {
             values.put(FileColumns.RELATIVE_PATH, "DCIM/");
             values.put(FileColumns.GENERATION_MODIFIED, genModified);
             values.put(FileColumns.DATE_TAKEN, System.currentTimeMillis());
-            values.put(FileColumns.MIME_TYPE, "image/jpeg");
+            values.put(FileColumns.MIME_TYPE,
+                    mediaType == FileColumns.MEDIA_TYPE_VIDEO ? "video/mp4" : "image/jpeg");
             values.put(FileColumns.VOLUME_NAME, "external_primary");
             values.put(FileColumns.IS_PENDING, 0);
             values.put(FileColumns.IS_TRASHED, 0);
@@ -1079,6 +1080,69 @@ public class ProcessingHelperTest {
         });
     }
 
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    public void testProcessVideoFiles() throws Exception {
+        // 1. Insert test video file
+        long genModified = 100L;
+        String fileName = "video_test_" + System.currentTimeMillis() + ".mp4";
+        long fileId = insertFile(FileColumns.MEDIA_TYPE_VIDEO, fileName,
+                "/storage/emulated/0/DCIM/" + fileName, genModified, null, null);
+        Uri uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY, fileId);
+
+        // 2. Run metadata processing
+        mProcessingHelper.runProcessMetadataLabels();
+
+        // 3. Mock resolver response for video descriptions
+        List<String> testDescriptions = List.of("A dog", "running");
+        mMediaLabelResolver.mockGenerateImageDescriptionForMedia(uri, testDescriptions);
+
+        // 4. Run image description processing
+        mProcessingHelper.runProcessImageDescriptions();
+
+        // 5. Mock resolver response for video embeddings
+        float[] vectorValues = {0.1f, 0.2f, 0.3f};
+        EmbeddingVector testEmbedding = new EmbeddingVector(vectorValues, MODEL_SIG);
+        mMediaLabelResolver.mockGenerateEmbeddingsForMedia(uri, List.of(testEmbedding));
+
+        mockSafetyAnchors();
+
+        // 6. Run embeddings processing
+        mProcessingHelper.runProcessMediaEmbeddings();
+
+        // 7. Verify final DB statuses and AppSearch document
+        mDatabaseHelper.runWithoutTransaction((db) -> {
+            try (Cursor c = db.query(MEDIA_PROCESSING_STATUS_TABLE,
+                    new String[]{METADATA_LABEL_STATUS, MEDIA_LABEL_STATUS, MEDIA_EMBEDDING_STATUS},
+                    FILE_ID_COLUMN + "=?", new String[]{String.valueOf(fileId)},
+                    /*groupBy*/ null, /*having*/ null, /*orderBy*/ null)) {
+                assertThat(c.moveToFirst()).isTrue();
+                assertThat(c.getInt(0)).isEqualTo(STATUS_COMPLETED); // metadata status
+                assertThat(c.getInt(1)).isEqualTo(STATUS_COMPLETED); // media label status
+                assertThat(c.getInt(2)).isEqualTo(STATUS_COMPLETED); // media embedding status
+            }
+            return null;
+        });
+
+        List<GenericDocument> results = mAppSearchDbManager.getDocumentsByFileIds(List.of(fileId));
+        assertThat(results).hasSize(1);
+        GenericDocument doc = results.get(0);
+
+        // Verify Metadata label
+        String extractedMetadata = doc.getPropertyString(MediaItem.PROPERTY_METADATA_EXTRACTED);
+        assertThat(extractedMetadata).contains("video_test");
+
+        // Verify Description
+        String actualDescription = doc.getPropertyString(MediaItem.PROPERTY_MEDIA_DESCRIPTION);
+        assertThat(actualDescription).isEqualTo(String.join(" ", testDescriptions));
+
+        // Verify Embeddings
+        androidx.appsearch.app.EmbeddingVector[] embeddings = doc.getPropertyEmbeddingArray(
+                MediaItem.PROPERTY_EMBEDDINGS);
+        assertThat(embeddings).isNotNull();
+        assertThat(embeddings).hasLength(1);
+        assertThat(embeddings[0].getValues()).isEqualTo(vectorValues);
+    }
 
     private void deleteAllAppSearchDocuments() throws Exception {
         SearchSpec searchSpec = new SearchSpec.Builder()
