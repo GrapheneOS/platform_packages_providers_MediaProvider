@@ -68,7 +68,6 @@ public class IsolatedContext extends ContextWrapper {
 
     private PackageManager mSpyPackageManager;
     private Map<String, ApplicationInfo> mPackageNameToAppInfoMap = new HashMap<>();
-    private boolean mByPassTargetSdkCheckForTrash;
     private boolean mByPassManageExternalStorageCheckForTrash;
     private PhotoPickerProvider mPhotoPickerProvider;
 
@@ -165,13 +164,6 @@ public class IsolatedContext extends ContextWrapper {
                 // Ignore this as test app cannot read device config
             }
 
-            @Override
-            public boolean isCallingPackageTargetSdkVersionGreaterThanB() {
-                if (mByPassTargetSdkCheckForTrash) {
-                    return true;
-                }
-                return super.isCallingPackageTargetSdkVersionGreaterThanB();
-            }
 
             @Override
             public void verifyCallerHasManageExternalStorageAndAccess(@Nullable String path) {
@@ -198,9 +190,6 @@ public class IsolatedContext extends ContextWrapper {
         };
     }
 
-    public void setByPassTargetSdkCheckForTrash(boolean shouldByPass) {
-        mByPassTargetSdkCheckForTrash = shouldByPass;
-    }
 
     public void setByPassManageExternalStorageCheckForTrash(boolean shouldByPass) {
         mByPassManageExternalStorageCheckForTrash = shouldByPass;
