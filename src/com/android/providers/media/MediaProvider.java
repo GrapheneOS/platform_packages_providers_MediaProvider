@@ -9008,7 +9008,14 @@ public class MediaProvider extends ContentProvider {
                         + Binder.getCallingUid());
 
         try {
-            WorkManager workManager =  WorkManager.getInstance(getContext());
+            WorkManager workManager = WorkManagerInitializer.getWorkManager(getContext());
+            if (workManager == null) {
+                Log.w(TAG, "WorkManager is null, user might be locked. "
+                        + "Returning early in getResultForMediaServiceV2Call");
+                Bundle result = new Bundle();
+                result.putString(WORK_INFO_STATE, null);
+                return result;
+            }
             // cancel all existing works so that it does interfere with our test
             workManager.cancelAllWork();
 
