@@ -13978,13 +13978,7 @@ public class MediaProvider extends ContentProvider {
             return false;
         }
 
-        return isCallingPackageTargetSdkVersionGreaterThanB();
-    }
-
-    @VisibleForTesting
-    protected boolean isCallingPackageTargetSdkVersionGreaterThanB() {
-        return getCallingPackageTargetSdkVersion() > Build.VERSION_CODES.BAKLAVA
-                && CompatChanges.isChangeEnabled(TRASH_BEHAVIOR_CHANGE);
+        return CompatChanges.isChangeEnabled(TRASH_BEHAVIOR_CHANGE, mCallingIdentity.get().uid);
     }
 
     /**

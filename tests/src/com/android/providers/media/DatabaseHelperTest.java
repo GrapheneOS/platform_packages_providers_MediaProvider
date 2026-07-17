@@ -95,6 +95,7 @@ public class DatabaseHelperTest {
         InstrumentationRegistry.getInstrumentation().getUiAutomation()
                 .adoptShellPermissionIdentity(
                         Manifest.permission.INTERACT_ACROSS_USERS,
+                        android.Manifest.permission.LOG_COMPAT_CHANGE,
                         android.Manifest.permission.READ_COMPAT_CHANGE_CONFIG,
                         android.Manifest.permission.READ_DEVICE_CONFIG);
         final Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
