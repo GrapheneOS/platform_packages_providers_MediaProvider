@@ -35,6 +35,8 @@ import android.util.Size;
 
 import androidx.appsearch.app.EmbeddingVector;
 
+import com.google.common.annotations.VisibleForTesting;
+
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,17 +55,29 @@ public final class ODIUtils {
      */
     @NonNull
     @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
-    public static EmbeddingRequest createEmbeddingRequestForText(@NonNull List<String> textList) {
+    public static EmbeddingRequest createEmbeddingRequestForText(@NonNull List<String> textList,
+            boolean isProcessingJob) {
         if (textList == null || textList.isEmpty()) {
             throw new IllegalArgumentException("String argument should be non-null");
         }
 
         List<Part> parts = new ArrayList<>();
         for (String text : textList) {
-            parts.add(Part.createText(text));
+            parts.add(Part.createText(formatEmbeddingRequestPrompt(text, isProcessingJob)));
         }
         Content content = new Content(parts);
         return new EmbeddingRequest(List.of(content));
+    }
+
+    @VisibleForTesting
+    static String formatEmbeddingRequestPrompt(String content, boolean isProcessingJob) {
+        if (isProcessingJob) {
+            // task type RETRIEVAL_DOCUMENT
+            return "title: \"none\" | text: " + content;
+        } else {
+            // task type RETRIEVAL_QUERY
+            return "task: search result | query: " + content;
+        }
     }
 
     /**
