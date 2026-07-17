@@ -7,6 +7,7 @@ package {
 android_app {
     name: "MediaProvider",
     manifest: "AndroidManifest.xml",
+    additional_manifests: [":MediaProvider-budget-manifest"],
 
     static_libs: [
         "modules-utils-backgroundthread",
