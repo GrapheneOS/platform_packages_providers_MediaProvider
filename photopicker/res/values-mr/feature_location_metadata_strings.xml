@@ -19,8 +19,6 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="photopicker_location_included" msgid="3883661194757596779">"स्थान समाविष्ट आहे"</string>
     <string name="photopicker_location_not_included" msgid="1092307223034905627">"स्थान समाविष्ट केलेले नाही"</string>
-    <string name="photopicker_location_enabled_description" msgid="1477258638440812978">"स्थान शेअरिंग सुरू केले आहे"</string>
-    <string name="photopicker_location_disabled_description" msgid="8617624526962773044">"स्थान शेअरिंग बंद केलेले आहे"</string>
     <string name="photopicker_location_consent_dialog_heading" msgid="4742218958010380922">"स्थान माहिती समाविष्ट करायची आहे का?"</string>
     <string name="photopicker_location_consent_request_desc" msgid="7382841478433987706">"<xliff:g id="APP_NAME">%1$s</xliff:g> हे तुम्ही निवडलेले फोटो आणि व्हिडिओ यांसह स्थान माहितीची विनंती करत आहे"</string>
     <string name="photopicker_location_dont_include" msgid="6383376008723552388">"समावेश करू नका"</string>
