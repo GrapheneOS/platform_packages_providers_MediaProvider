@@ -22,9 +22,10 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.work.ListenableWorker;
 import androidx.work.OneTimeWorkRequest;
-import androidx.work.WorkManager;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
+
+import com.android.providers.media.WorkManagerInitializer;
 
 import java.util.concurrent.TimeUnit;
 
@@ -48,7 +49,7 @@ public class EndlessWorker extends Worker {
                 new OneTimeWorkRequest.Builder(EndlessWorker.class)
                         .setInitialDelay(365, TimeUnit.DAYS)
                         .build();
-        WorkManager.getInstance().enqueue(request);
+        WorkManagerInitializer.getWorkManager(getApplicationContext()).enqueue(request);
         Log.i(TAG, "successfully enqueued the next worker.");
 
         return ListenableWorker.Result.success();
