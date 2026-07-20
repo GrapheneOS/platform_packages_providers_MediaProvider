@@ -32,8 +32,6 @@ import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo
 import android.widget.photopicker.IEmbeddedPhotoPickerClient
 import android.widget.photopicker.IEmbeddedPhotoPickerSession
 import android.widget.photopicker.ParcelableException
-import android.window.OnBackInvokedDispatcher
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.ComposeFoundationFlags
@@ -48,6 +46,8 @@ import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.OnBackInvokedDefaultInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.android.photopicker.core.Background
@@ -374,8 +374,8 @@ open class Session(
     }
 
     /**
-     * Sets up a View attach state listener to link our local [OnBackPressedDispatcher] to the
-     * system [OnBackInvokedDispatcher] when the view is attached.
+     * Sets up a View attach state listener to attach the onBackInvokedCallback to the latest
+     * [NavigationEventDispatcher] when the view is attached.
      */
     private fun setupViewAttachListenerForBackCallback() {
         // Store the listener so we can remove it on close to prevent memory leaks
@@ -385,8 +385,9 @@ open class Session(
                     Log.d(TAG, "onViewAttachedToWindow")
                     val dispatcher = _view.findOnBackInvokedDispatcher()
                     if (dispatcher != null) {
-                        _embeddedViewLifecycle.onBackPressedDispatcher.setOnBackInvokedDispatcher(
-                            dispatcher
+                        _embeddedViewLifecycle.navigationEventDispatcher.addInput(
+                            OnBackInvokedDefaultInput(dispatcher),
+                            NavigationEventDispatcher.PRIORITY_DEFAULT,
                         )
                     } else {
                         Log.w(TAG, "findOnBackInvokedDispatcher returned null on view attach")
@@ -528,7 +529,6 @@ open class Session(
                             // Embedded photopicker specific providers
                             LocalEmbeddedLifecycle provides _embeddedViewLifecycle,
                             LocalViewModelStoreOwner provides _embeddedViewLifecycle,
-                            LocalOnBackPressedDispatcherOwner provides _embeddedViewLifecycle,
                             LocalNavigationEventDispatcherOwner provides _embeddedViewLifecycle,
                             LocalEmbeddedState provides embeddedState,
                             LocalLocalizationHelper provides rememberLocalizationHelper(),

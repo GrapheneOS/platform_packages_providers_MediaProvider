@@ -108,7 +108,6 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.mockito.Mock
@@ -1698,7 +1697,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
             assertSnackbarIsShown(expectedMessage, composeTestRule)
         }
 
-    @Ignore("b/534799158")
     @Test
     fun testBackPress_searchSuggestions_clearsAndCollapseSearchBar() =
         testScope.runTest {
@@ -1748,7 +1746,6 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
             composeTestRule.onNodeWithText(searchPlaceholder).assertExists()
         }
 
-    @Ignore("b/534799158")
     @Test
     fun testBackPress_searchResults_clearsAndCollapseSearchBar() =
         testScope.runTest {
