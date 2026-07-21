@@ -244,7 +244,6 @@ private val MEASUREMENT_DISABLED_ICON_PADDING = 8.dp
  * @param aspectRatio aspect ratio to be used for the thumbnail of a mediagrid item.
  * @param modifier A [Modifier] to apply to the [LazyVerticalGrid].
  * @param contentPadding [PaddingValues] for the [LazyVerticalGrid].
- * @param userScrollEnabled Whether the user can scroll the grid.
  * @param spanFactory Factory to determine [GridItemSpan] for items.
  * @param contentTypeFactory Factory to determine content type for items.
  * @param contentItemFactory Factory to compose individual [MediaGridItem]s.
@@ -277,7 +276,6 @@ fun mediaGrid(
     aspectRatio: Float = AspectRatio.SQUARE_1_1.ratio,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(bottom = MEASUREMENT_DEFAULT_CONTENT_PADDING),
-    userScrollEnabled: Boolean = true,
     arePlaceholdersEnabled: Boolean = false,
     spanFactory: (item: MediaGridItem?, currentColumns: Int) -> GridItemSpan = ::defaultBuildSpan,
     contentTypeFactory: (item: MediaGridItem?) -> Int = ::defaultBuildContentType,
@@ -408,6 +406,10 @@ fun mediaGrid(
             false
         }
 
+    // Prevent gallery scrolling in collapsed mode so expansion drag gestures don't scroll the grid.
+    val canScrollInCurrentState =
+        !isEmbedded || isExpanded.value || embeddedCollapsedModeScrollingEnabled
+
     // PinchToZoom is handled above the Grid so that it can intercept touch events above the
     // LazyVerticalGrid in the "initial" touch event handling pass so that when handling pinch
     // gestures the pinch gestures themselves don't also scroll the grid.
@@ -459,7 +461,7 @@ fun mediaGrid(
                     ),
             state = state.gridState,
             contentPadding = contentPadding,
-            userScrollEnabled = userScrollEnabled,
+            userScrollEnabled = canScrollInCurrentState,
             horizontalArrangement = Arrangement.spacedBy(gridCellPadding),
             verticalArrangement = Arrangement.spacedBy(gridCellPadding),
         ) {

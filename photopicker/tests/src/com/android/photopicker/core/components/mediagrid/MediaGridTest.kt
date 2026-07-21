@@ -49,6 +49,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.filter
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -1935,6 +1936,132 @@ class MediaGridTest {
         // Verify whether the method to transfer touch events is not invoked during testing
         @Suppress("DEPRECATION")
         verify(mockSurfaceControlViewHost, atLeast(1)).transferTouchGestureToHost()
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS, Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun testGridScrollDisabled_whenEmbeddedCollapsed_andScrollDisabled() = runTest {
+        val selection =
+            SelectionImpl<Media>(
+                scope = backgroundScope,
+                configuration = provideTestConfigurationFlow(scope = backgroundScope),
+                preSelectedMedia = TestDataServiceImpl().preSelectionMediaData,
+            )
+        val photopickerConfiguration: PhotopickerConfiguration =
+            TestPhotopickerConfiguration.build {
+                runtimeEnv(PhotopickerRuntimeEnv.EMBEDDED)
+                embeddedCollapsedModeScrollingEnabled(false)
+            }
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalPhotopickerConfiguration provides photopickerConfiguration,
+                LocalEmbeddedState provides testEmbeddedStateWithHostInCollapsedState,
+            ) {
+                PhotopickerTheme(isDarkTheme = false, config = photopickerConfiguration) {
+                    grid(/* selection= */ selection, /* onItemClick= */ {})
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNode(hasTestTag(MEDIA_GRID_TEST_TAG)).assertIsDisplayed()
+        composeTestRule
+            .onNode(hasTestTag(MEDIA_GRID_TEST_TAG) and hasScrollAction())
+            .assertDoesNotExist()
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS, Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun testGridScrollEnabled_whenEmbeddedCollapsed_andScrollEnabled() = runTest {
+        val selection =
+            SelectionImpl<Media>(
+                scope = backgroundScope,
+                configuration = provideTestConfigurationFlow(scope = backgroundScope),
+                preSelectedMedia = TestDataServiceImpl().preSelectionMediaData,
+            )
+        val photopickerConfiguration: PhotopickerConfiguration =
+            TestPhotopickerConfiguration.build {
+                runtimeEnv(PhotopickerRuntimeEnv.EMBEDDED)
+                embeddedCollapsedModeScrollingEnabled(true)
+            }
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalPhotopickerConfiguration provides photopickerConfiguration,
+                LocalEmbeddedState provides testEmbeddedStateWithHostInCollapsedState,
+            ) {
+                PhotopickerTheme(isDarkTheme = false, config = photopickerConfiguration) {
+                    grid(/* selection= */ selection, /* onItemClick= */ {})
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNode(hasTestTag(MEDIA_GRID_TEST_TAG)).assertIsDisplayed()
+        composeTestRule.onNode(hasTestTag(MEDIA_GRID_TEST_TAG) and hasScrollAction()).assertExists()
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS, Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun testGridScrollEnabled_whenEmbeddedExpanded() = runTest {
+        val selection =
+            SelectionImpl<Media>(
+                scope = backgroundScope,
+                configuration = provideTestConfigurationFlow(scope = backgroundScope),
+                preSelectedMedia = TestDataServiceImpl().preSelectionMediaData,
+            )
+        val photopickerConfiguration: PhotopickerConfiguration =
+            TestPhotopickerConfiguration.build {
+                runtimeEnv(PhotopickerRuntimeEnv.EMBEDDED)
+                embeddedCollapsedModeScrollingEnabled(false)
+            }
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalPhotopickerConfiguration provides photopickerConfiguration,
+                LocalEmbeddedState provides testEmbeddedStateWithHostInExpandedState,
+            ) {
+                PhotopickerTheme(isDarkTheme = false, config = photopickerConfiguration) {
+                    grid(/* selection= */ selection, /* onItemClick= */ {})
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNode(hasTestTag(MEDIA_GRID_TEST_TAG)).assertIsDisplayed()
+        composeTestRule.onNode(hasTestTag(MEDIA_GRID_TEST_TAG) and hasScrollAction()).assertExists()
+    }
+
+    @Test
+    fun testGridScrollEnabled_whenNotEmbedded() = runTest {
+        val selection =
+            SelectionImpl<Media>(
+                scope = backgroundScope,
+                configuration = provideTestConfigurationFlow(scope = backgroundScope),
+                preSelectedMedia = TestDataServiceImpl().preSelectionMediaData,
+            )
+        val photopickerConfiguration: PhotopickerConfiguration =
+            TestPhotopickerConfiguration.build {
+                runtimeEnv(PhotopickerRuntimeEnv.ACTIVITY)
+            }
+
+        composeTestRule.setContent {
+            CompositionLocalProvider(
+                LocalPhotopickerConfiguration provides photopickerConfiguration,
+            ) {
+                PhotopickerTheme(isDarkTheme = false, config = photopickerConfiguration) {
+                    grid(/* selection= */ selection, /* onItemClick= */ {})
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+        composeTestRule.onNode(hasTestTag(MEDIA_GRID_TEST_TAG)).assertIsDisplayed()
+        composeTestRule.onNode(hasTestTag(MEDIA_GRID_TEST_TAG) and hasScrollAction()).assertExists()
     }
 
     @Test
