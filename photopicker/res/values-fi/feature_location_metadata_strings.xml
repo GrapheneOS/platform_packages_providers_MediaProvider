@@ -19,8 +19,6 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="photopicker_location_included" msgid="3883661194757596779">"Sijainti sisällytetään"</string>
     <string name="photopicker_location_not_included" msgid="1092307223034905627">"Sijaintia ei sisällytetä"</string>
-    <string name="photopicker_location_enabled_description" msgid="1477258638440812978">"Sijainnin jakaminen käytössä"</string>
-    <string name="photopicker_location_disabled_description" msgid="8617624526962773044">"Sijainnin jakaminen pois käytöstä"</string>
     <string name="photopicker_location_consent_dialog_heading" msgid="4742218958010380922">"Sisällytetäänkö sijaintitiedot?"</string>
     <string name="photopicker_location_consent_request_desc" msgid="7382841478433987706">"<xliff:g id="APP_NAME">%1$s</xliff:g> pyytää sijaintitietoja valitsemiesi kuvien ja videoiden yhteydessä"</string>
     <string name="photopicker_location_dont_include" msgid="6383376008723552388">"Älä sisällytä"</string>

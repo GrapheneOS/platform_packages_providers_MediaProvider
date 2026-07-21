@@ -1971,7 +1971,11 @@ static void pf_release(fuse_req_t req,
 
     fuse->fadviser.Close(h->fd);
     if (node) {
-        node->DestroyHandle(h);
+        int backing_id = node->GetBackingId();
+        bool deleted = node->DestroyHandle(h);
+        if (deleted && backing_id) {
+            fuse_passthrough_close(req, backing_id);
+        }
     }
 
     fuse_reply_err(req, 0);
@@ -2241,7 +2245,11 @@ static void pf_releasedir(fuse_req_t req,
     dirhandle* h = reinterpret_cast<dirhandle*>(fi->fh);
     TRACE_NODE(node, req);
     if (node) {
-        node->DestroyDirHandle(h);
+        int backing_id = node->GetBackingId();
+        bool deleted = node->DestroyDirHandle(h);
+        if (deleted && backing_id) {
+            fuse_passthrough_close(req, backing_id);
+        }
     }
 
     fuse_reply_err(req, 0);

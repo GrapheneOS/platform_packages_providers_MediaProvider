@@ -19,8 +19,6 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="photopicker_location_included" msgid="3883661194757596779">"অৱস্থান অন্তৰ্ভুক্ত কৰা হৈছে"</string>
     <string name="photopicker_location_not_included" msgid="1092307223034905627">"অৱস্থান অন্তৰ্ভুক্ত কৰা হোৱা নাই"</string>
-    <string name="photopicker_location_enabled_description" msgid="1477258638440812978">"অৱস্থান শ্বেয়াৰ কৰাৰ সুবিধাটো সক্ষম কৰা হৈছে"</string>
-    <string name="photopicker_location_disabled_description" msgid="8617624526962773044">"অৱস্থান শ্বেয়াৰ কৰাৰ সুবিধাটো অক্ষম কৰা আছে"</string>
     <string name="photopicker_location_consent_dialog_heading" msgid="4742218958010380922">"অৱস্থানৰ তথ্য অন্তৰ্ভুক্ত কৰিবনে?"</string>
     <string name="photopicker_location_consent_request_desc" msgid="7382841478433987706">"<xliff:g id="APP_NAME">%1$s</xliff:g>এ আপুনি বাছনি কৰা ফট’ আৰু ভিডিঅ’ৰ সৈতে অৱস্থানৰ তথ্য বিচাৰি অনুৰোধ কৰিছে"</string>
     <string name="photopicker_location_dont_include" msgid="6383376008723552388">"অন্তৰ্ভুক্ত নকৰিব"</string>
