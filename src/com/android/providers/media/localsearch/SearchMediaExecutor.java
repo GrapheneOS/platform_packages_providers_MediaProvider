@@ -364,11 +364,8 @@ public class SearchMediaExecutor {
     }
 
     private boolean isCancelled(String searchId) {
-        if (mCancellationSignalMap.containsKey(searchId)) {
-            return mCancellationSignalMap.get(searchId).isCanceled();
-        }
-
-        return true;
+        CancellationSignal signal = mCancellationSignalMap.get(searchId);
+        return signal == null || signal.isCanceled();
     }
 
     @VisibleForTesting
