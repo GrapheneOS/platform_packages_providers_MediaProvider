@@ -19,8 +19,6 @@
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
     <string name="photopicker_location_included" msgid="3883661194757596779">"已包含位置信息"</string>
     <string name="photopicker_location_not_included" msgid="1092307223034905627">"未包含位置信息"</string>
-    <string name="photopicker_location_enabled_description" msgid="1477258638440812978">"已启用位置信息共享功能"</string>
-    <string name="photopicker_location_disabled_description" msgid="8617624526962773044">"已停用位置信息共享功能"</string>
     <string name="photopicker_location_consent_dialog_heading" msgid="4742218958010380922">"要包含位置信息吗？"</string>
     <string name="photopicker_location_consent_request_desc" msgid="7382841478433987706">"“<xliff:g id="APP_NAME">%1$s</xliff:g>”正在请求获取您所选照片和视频的位置信息"</string>
     <string name="photopicker_location_dont_include" msgid="6383376008723552388">"不包含"</string>
