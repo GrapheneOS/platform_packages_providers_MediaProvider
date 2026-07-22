@@ -172,6 +172,7 @@ public final class RenderParams {
      * @see RenderPageObjectFlags
      */
     @FlaggedApi(Flags.FLAG_ENABLE_RENDER_PAGE_OBJECT_FLAGS)
+    @RenderPageObjectFlags
     public int getRenderPageObjectFlags() {
         return mRenderPageObjectFlags;
     }
