@@ -1,0 +1,6 @@
+# Glide references android.net.ConnectivityManager and related classes that
+# are not available in the module SDK stubs used at R8 optimization time.
+# These classes are present on the device at runtime.
+-dontwarn android.net.ConnectivityManager
+-dontwarn android.net.ConnectivityManager$NetworkCallback
+-dontwarn android.net.Network
