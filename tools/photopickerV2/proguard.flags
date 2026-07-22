@@ -1,0 +1,8 @@
+# Glide references these optional AndroidX dependencies that are not included
+# as static_libs in this module. They are available at runtime if present,
+# and Glide handles their absence gracefully.
+-dontwarn androidx.appcompat.content.res.AppCompatResources
+-dontwarn androidx.appcompat.view.ContextThemeWrapper
+-dontwarn androidx.exifinterface.media.ExifInterface
+-dontwarn androidx.vectordrawable.graphics.drawable.Animatable2Compat
+-dontwarn androidx.vectordrawable.graphics.drawable.Animatable2Compat$AnimationCallback

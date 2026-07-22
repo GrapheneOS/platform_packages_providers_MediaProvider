@@ -24,4 +24,7 @@ android_app {
     srcs: ["src/**/*.java"],
     target_sdk_version: "30",
     min_sdk_version: "30",
+    optimize: {
+        proguard_flags_files: ["proguard.pgcfg"],
+    },
 }
