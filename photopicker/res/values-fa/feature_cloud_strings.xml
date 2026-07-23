@@ -34,7 +34,7 @@
     <string name="photopicker_banner_cloud_choose_account_message" msgid="5173210485511611652">"برای افزودن عکس‌های <xliff:g id="APP_NAME">%1$s</xliff:g> در اینجا، یکی از حساب‌ها را در برنامه انتخاب کنید"</string>
     <string name="photopicker_banner_cloud_choose_account_button" msgid="3407910358624445230">"انتخاب حساب"</string>
     <string name="photopicker_banner_cloud_choose_provider_title" msgid="992613053341538886">"برنامه رسانه ابری انتخاب کنید"</string>
-    <string name="photopicker_banner_cloud_choose_media_app_title" msgid="4617404743357701854">"برنامه رسانه ابری انتخاب کنید"</string>
+    <string name="photopicker_banner_cloud_choose_media_app_title" msgid="4617404743357701854">"انتخاب کردن برنامه رسانه ابری"</string>
     <string name="photopicker_banner_cloud_choose_provider_message" msgid="1102889303996108506">"برای افزودن عکس‌های پشتیبان‌گیری‌شده در اینجا، یکی از برنامه‌های رسانه ابری را در «تنظیمات» انتخاب کنید"</string>
     <string name="photopicker_banner_cloud_choose_media_app_message" msgid="1120660377934674227">"برای دیدن عکس‌ها و ویدیوهای پشتیبان‌گیری‌شده‌تان، برنامه رسانه ابری را انتخاب کنید"</string>
     <string name="photopicker_banner_cloud_choose_app_button" msgid="8228365266860220123">"انتخاب برنامه"</string>
