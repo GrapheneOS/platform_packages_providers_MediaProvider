@@ -149,7 +149,6 @@ public final class CloudMediaProviderContract {
             return mAlbumsAsCategory;
         }
 
-        @Hide
         @Override
         public String toString() {
             return " isSearchEnabled=" + this.mSearchEnabled
