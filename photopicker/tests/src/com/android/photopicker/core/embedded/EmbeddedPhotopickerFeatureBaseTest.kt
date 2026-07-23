@@ -16,10 +16,10 @@
 
 package com.android.photopicker.core.embedded
 
-import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.android.photopicker.core.PhotopickerApp
 import com.android.photopicker.core.events.Events
 import com.android.photopicker.core.features.FeatureManager
@@ -47,10 +47,22 @@ abstract class EmbeddedPhotopickerFeatureBaseTest : PhotopickerFeatureBaseTest()
         selection: Selection<Media>,
         events: Events,
     ) {
+        val view = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.DisposableEffect(view, embeddedLifecycle) {
+            val dispatcher = view.findOnBackInvokedDispatcher()
+            if (dispatcher != null) {
+                embeddedLifecycle.navigationEventDispatcher.addInput(
+                    androidx.navigationevent.OnBackInvokedDefaultInput(dispatcher),
+                    androidx.navigationevent.NavigationEventDispatcher.PRIORITY_DEFAULT,
+                )
+            }
+            onDispose {}
+        }
+
         CompositionLocalProvider(
             LocalEmbeddedLifecycle provides embeddedLifecycle,
             LocalViewModelStoreOwner provides embeddedLifecycle,
-            LocalOnBackPressedDispatcherOwner provides embeddedLifecycle,
+            LocalNavigationEventDispatcherOwner provides embeddedLifecycle,
         ) {
             callPhotopickerApp(featureManager, selection, events)
         }
