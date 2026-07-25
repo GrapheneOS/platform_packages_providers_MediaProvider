@@ -22,6 +22,7 @@ import static com.android.providers.media.localsearch.MediaProcessingStatus.STAT
 import static com.android.providers.media.localsearch.MediaProcessingStatus.deleteMediaIdFromStatusTable;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.insertMetadataProcessedRowInStatusTable;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.updateLocationLabelStatus;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.updateRowInStatusTable;
 
 import static com.google.common.truth.Truth.assertThat;
 
@@ -208,6 +209,68 @@ public class MediaProcessingStatusTest {
         mHelper.runWithoutTransaction((db) -> {
             try (Cursor c = queryForMediaId(db, 5L)) {
                 assertThat(c.getCount()).isEqualTo(0);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    public void testUpdateMediaEmbeddingStatus_success() {
+        mHelper.runWithTransaction((db) -> {
+            insertMetadataProcessedRowInStatusTable(db, /* fileId */ 10L,
+                    /* mediaType */ MEDIA_TYPE_IMAGE, /* generationModified */ 100L);
+
+            // Verifies that a successful update sets the status to STATUS_COMPLETED
+            boolean updated = updateRowInStatusTable(db, /* fileId */ 10L,
+                    MediaProcessingStatus.MEDIA_EMBEDDING_STATUS, /* isSuccess */ true);
+
+            assertThat(updated).isTrue();
+            try (Cursor c = queryForMediaId(db, 10L)) {
+                assertThat(c.getCount()).isEqualTo(1);
+                c.moveToFirst();
+                assertLabelProcessingStatus(c,
+                        /* mediaLabelStatus */ 0,
+                        /* locationLabelStatus */ 0,
+                        /* metadataLabelStatus */ STATUS_COMPLETED,
+                        /* mediaEmbeddingStatus */ STATUS_COMPLETED);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    public void testUpdateMediaEmbeddingStatus_failure() {
+        mHelper.runWithTransaction((db) -> {
+            insertMetadataProcessedRowInStatusTable(db, /* fileId */ 11L,
+                    /* mediaType */ MEDIA_TYPE_IMAGE, /* generationModified */ 100L);
+
+            // Verifies that a failed update increments the retry count
+            boolean updated = updateRowInStatusTable(db, /* fileId */ 11L,
+                    MediaProcessingStatus.MEDIA_EMBEDDING_STATUS, /* isSuccess */ false);
+
+            assertThat(updated).isTrue();
+            try (Cursor c = queryForMediaId(db, 11L)) {
+                assertThat(c.getCount()).isEqualTo(1);
+                c.moveToFirst();
+                assertLabelProcessingStatus(c,
+                        /* mediaLabelStatus */ 0,
+                        /* locationLabelStatus */ 0,
+                        /* metadataLabelStatus */ STATUS_COMPLETED,
+                        /* mediaEmbeddingStatus */ 1);
+            }
+
+            // Verifies that a subsequent failed update increments the retry count again
+            updateRowInStatusTable(db, /* fileId */ 11L,
+                    MediaProcessingStatus.MEDIA_EMBEDDING_STATUS, /* isSuccess */ false);
+
+            try (Cursor c = queryForMediaId(db, 11L)) {
+                assertThat(c.getCount()).isEqualTo(1);
+                c.moveToFirst();
+                assertLabelProcessingStatus(c,
+                        /* mediaLabelStatus */ 0,
+                        /* locationLabelStatus */ 0,
+                        /* metadataLabelStatus */ STATUS_COMPLETED,
+                        /* mediaEmbeddingStatus */ 2);
             }
             return null;
         });
