@@ -35,6 +35,7 @@ import android.platform.test.flag.junit.SetFlagsRule
 import android.provider.MediaStore
 import android.test.mock.MockContentResolver
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ActivityScenario.launchActivityForResult
 import androidx.test.platform.app.InstrumentationRegistry
@@ -117,6 +118,7 @@ class MainActivityTest {
     val testDispatcher = StandardTestDispatcher()
     /** Overrides for ActivityModule */
     val testScope: TestScope = TestScope(testDispatcher)
+    // TODO(b/535788228)
     @BindValue @Main val mainScope: CoroutineScope = testScope
     @BindValue @Background var testBackgroundScope: CoroutineScope = testScope.backgroundScope
 
@@ -302,7 +304,7 @@ class MainActivityTest {
         with(launchActivityForResult<MainActivity>(intent)) {
             testScope.runTest {
                 onActivity { activity ->
-                    mainScope.launch {
+                    activity.lifecycleScope.launch {
                         selection.add(testImage)
                         activity.onMediaSelectionConfirmed()
                     }
@@ -341,7 +343,7 @@ class MainActivityTest {
         with(launchActivityForResult<MainActivity>(intent)) {
             testScope.runTest {
                 onActivity { activity ->
-                    mainScope.launch {
+                    activity.lifecycleScope.launch {
                         selection.add(testImage)
                         events
                             .get()
@@ -391,7 +393,7 @@ class MainActivityTest {
         with(launchActivityForResult<MainActivity>(intent)) {
             testScope.runTest {
                 onActivity { activity ->
-                    mainScope.launch {
+                    activity.lifecycleScope.launch {
                         selection.add(testImage)
                         activity.onMediaSelectionConfirmed()
                     }
@@ -435,7 +437,7 @@ class MainActivityTest {
         with(launchActivityForResult<MainActivity>(intent)) {
             testScope.runTest {
                 onActivity { activity ->
-                    mainScope.launch {
+                    activity.lifecycleScope.launch {
                         selection.addAll(selectedItems)
                         activity.onMediaSelectionConfirmed()
                     }
@@ -589,7 +591,7 @@ class MainActivityTest {
                 with(launchActivityForResult<MainActivity>(intent)) {
                     onActivity { activity ->
                         activity.locationMetadataViewModel.updateLocationSharingState(state)
-                        mainScope.launch {
+                        activity.lifecycleScope.launch {
                             selection.add(testMedia)
                             activity.onMediaSelectionConfirmed()
                         }
@@ -637,7 +639,7 @@ class MainActivityTest {
                     activity.locationMetadataViewModel.updateLocationSharingState(
                         LocationSharingState.Loaded(true)
                     )
-                    mainScope.launch {
+                    activity.lifecycleScope.launch {
                         selection.add(testMedia)
                         activity.onMediaSelectionConfirmed()
                     }
@@ -679,7 +681,7 @@ class MainActivityTest {
                     activity.locationMetadataViewModel.updateLocationSharingState(
                         LocationSharingState.Loaded(false)
                     )
-                    mainScope.launch {
+                    activity.lifecycleScope.launch {
                         selection.add(testMedia)
                         activity.onMediaSelectionConfirmed()
                     }
@@ -718,7 +720,7 @@ class MainActivityTest {
 
             with(launchActivityForResult<MainActivity>(intent)) {
                 onActivity { activity ->
-                    mainScope.launch {
+                    activity.lifecycleScope.launch {
                         selection.add(testMedia)
                         activity.onMediaSelectionConfirmed()
                     }
@@ -766,7 +768,7 @@ class MainActivityTest {
                     activity.locationMetadataViewModel.updateLocationSharingState(
                         LocationSharingState.Loaded(true)
                     )
-                    mainScope.launch {
+                    activity.lifecycleScope.launch {
                         selection.add(testMedia)
                         activity.onMediaSelectionConfirmed()
                     }
@@ -811,7 +813,7 @@ class MainActivityTest {
                     activity.locationMetadataViewModel.updateLocationSharingState(
                         LocationSharingState.Loaded(false)
                     )
-                    mainScope.launch {
+                    activity.lifecycleScope.launch {
                         selection.add(testMedia)
                         activity.onMediaSelectionConfirmed()
                     }
@@ -853,7 +855,7 @@ class MainActivityTest {
 
             with(launchActivityForResult<MainActivity>(intent)) {
                 onActivity { activity ->
-                    mainScope.launch {
+                    activity.lifecycleScope.launch {
                         selection.add(testMedia)
                         activity.onMediaSelectionConfirmed()
                     }
@@ -894,7 +896,7 @@ class MainActivityTest {
 
             with(launchActivityForResult<MainActivity>(intent)) {
                 onActivity { activity ->
-                    mainScope.launch {
+                    activity.lifecycleScope.launch {
                         selection.add(testMedia)
                         activity.onMediaSelectionConfirmed()
                     }
@@ -931,7 +933,7 @@ class MainActivityTest {
 
             with(launchActivityForResult<MainActivity>(intent)) {
                 onActivity { activity ->
-                    mainScope.launch {
+                    activity.lifecycleScope.launch {
                         selection.add(testMedia)
                         activity.onMediaSelectionConfirmed()
                     }
@@ -968,7 +970,7 @@ class MainActivityTest {
 
             with(launchActivityForResult<MainActivity>(intent)) {
                 onActivity { activity ->
-                    mainScope.launch {
+                    activity.lifecycleScope.launch {
                         selection.add(testMedia)
                         activity.onMediaSelectionConfirmed()
                     }

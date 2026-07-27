@@ -16,8 +16,13 @@
 
 package com.android.photopicker.features.overflowmenu
 
+import android.util.Log
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
@@ -25,16 +30,21 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.photopicker.R
 import com.android.photopicker.core.components.ElevationTokens
@@ -48,6 +58,14 @@ import com.android.photopicker.core.features.Location
 import com.android.photopicker.core.features.LocationParams
 import kotlinx.coroutines.launch
 
+private const val TAG = "OverflowMenu"
+
+private val OVERFLOW_MENU_ITEM_WITH_ICON_MIN_WIDTH = 238.dp
+private val OVERFLOW_MENU_ITEM_WITH_ICON_PADDING =
+    PaddingValues(horizontal = 12.dp, vertical = 12.dp)
+private val OVERFLOW_MENU_ITEM_WITH_ICON_ICON_SIZE = 20.dp
+private val OVERFLOW_MENU_ITEM_WITH_ICON_ICON_SPACING = 8.dp
+
 /**
  * Top of the OverflowMenu feature.
  *
@@ -57,18 +75,32 @@ import kotlinx.coroutines.launch
  * it is required.
  *
  * Features wishing to add items to the overflow menu should declare content at the
- * [Location.OVERFLOW_MENU_ITEMS] when they are enabled to receive a call from the [FeatureManager]
- * to create an item in the menu.
+ * [Location.OVERFLOW_MENU_ITEMS] or [Location.OVERFLOW_MENU_ITEMS_WITH_ICON] when they are enabled
+ * to receive a call from the [FeatureManager] to create an item in the menu.
  *
  * Additionally, features are responsible for their own click handlers on these menu items, and
  * should use the base composable [OverflowMenuItem] which wraps [DropdownMenuItem], rather than
  * trying to implement their own composable.
+ *
+ * @param modifier The [Modifier] applied to the overflow menu anchor icon button.
+ * @param location The [Location] inside the registry that features declare menu items under (e.g.
+ *   [Location.OVERFLOW_MENU_ITEMS] or [Location.OVERFLOW_MENU_ITEMS_WITH_ICON]).
  */
 @Composable
-fun OverflowMenu(modifier: Modifier = Modifier) {
-
+fun OverflowMenu(modifier: Modifier = Modifier, location: Location = Location.OVERFLOW_MENU_ITEMS) {
+    if (
+        location != Location.OVERFLOW_MENU_ITEMS &&
+            location != Location.OVERFLOW_MENU_ITEMS_WITH_ICON
+    ) {
+        Log.e(
+            TAG,
+            "OverflowMenu only supports OVERFLOW_MENU_ITEMS or " +
+                "OVERFLOW_MENU_ITEMS_WITH_ICON locations. Received: $location",
+        )
+        return
+    }
     // Only show the overflow menu anchor if there will actually be items to select.
-    if (LocalFeatureManager.current.getSizeOfLocationInRegistry(Location.OVERFLOW_MENU_ITEMS) > 0) {
+    if (LocalFeatureManager.current.getSizeOfLocationInRegistry(location) > 0) {
         var expanded by remember { mutableStateOf(false) }
         val events = LocalEvents.current
         val scope = rememberCoroutineScope()
@@ -87,7 +119,7 @@ fun OverflowMenu(modifier: Modifier = Modifier) {
                                     FeatureToken.OVERFLOW_MENU.token,
                                     configuration.sessionId,
                                     configuration.callingPackageUid ?: -1,
-                                    Telemetry.UiEvent.PICKER_MENU_CLICK
+                                    Telemetry.UiEvent.PICKER_MENU_CLICK,
                                 )
                             )
                         }
@@ -97,7 +129,7 @@ fun OverflowMenu(modifier: Modifier = Modifier) {
                 Icon(
                     Icons.Filled.MoreVert,
                     contentDescription =
-                        stringResource(R.string.photopicker_overflow_menu_description)
+                        stringResource(R.string.photopicker_overflow_menu_description),
                 )
             }
 
@@ -110,14 +142,14 @@ fun OverflowMenu(modifier: Modifier = Modifier) {
                 shadowElevation = ElevationTokens.Level2,
             ) {
                 LocalFeatureManager.current.composeLocation(
-                    Location.OVERFLOW_MENU_ITEMS,
+                    location,
                     modifier = Modifier,
                     params = LocationParams.WithClickAction { expanded = !expanded },
                 )
             }
         }
     } else {
-        // FeatureManager reported a size of 0 for [Location.OVERFLOW_MENU_ITEMS], thus there is no
+        // FeatureManager reported a size of 0 for [location], thus there is no
         // need to show the overflow anchor. In order to keep the layout stable, consume the
         // incoming modifier with a spacer element.
         Spacer(modifier)
@@ -134,12 +166,73 @@ fun OverflowMenu(modifier: Modifier = Modifier) {
 fun OverflowMenuItem(label: String, onClick: () -> Unit) {
     DropdownMenuItem(
         onClick = onClick,
+        text = { Text(text = label, style = MaterialTheme.typography.bodyLarge) },
+        modifier = Modifier.widthIn(min = 200.dp),
+    )
+}
+
+/**
+ * Composable that features should use when adding options to the overflow menu that require custom
+ * leading/trailing Composable blocks (e.g. icons, checkboxes) and custom typography styles.
+ *
+ * @param label The display text of the menu item.
+ * @param onClick Handler for when the menu option is clicked.
+ * @param modifier Optional [Modifier] applied to the menu item container.
+ * @param leadingIcon Optional composable to display at the beginning of the menu item.
+ * @param trailingIcon Optional composable to display at the end of the menu item.
+ */
+@Composable
+fun OverflowMenuItemWithIcon(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: @Composable (() -> Unit)? = null,
+    trailingIcon: @Composable (() -> Unit)? = null,
+) {
+    DropdownMenuItem(
+        onClick = onClick,
+        modifier = modifier.widthIn(min = OVERFLOW_MENU_ITEM_WITH_ICON_MIN_WIDTH),
+        contentPadding = OVERFLOW_MENU_ITEM_WITH_ICON_PADDING,
         text = {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
-            )
+            CompositionLocalProvider(
+                LocalContentColor provides MaterialTheme.colorScheme.primaryFixed
+            ) {
+                Row(
+                    horizontalArrangement =
+                        Arrangement.spacedBy(
+                            OVERFLOW_MENU_ITEM_WITH_ICON_ICON_SPACING,
+                            Alignment.Start,
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (leadingIcon != null) {
+                        Box(
+                            modifier = Modifier.size(OVERFLOW_MENU_ITEM_WITH_ICON_ICON_SIZE),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            leadingIcon()
+                        }
+                    }
+                    Text(
+                        text = label,
+                        style =
+                            MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.Medium
+                            ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (trailingIcon != null) {
+                        Box(
+                            modifier = Modifier.size(OVERFLOW_MENU_ITEM_WITH_ICON_ICON_SIZE),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            trailingIcon()
+                        }
+                    }
+                }
+            }
         },
-        modifier = Modifier.widthIn(min = 200.dp)
     )
 }

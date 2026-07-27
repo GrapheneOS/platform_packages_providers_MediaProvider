@@ -137,6 +137,16 @@ sealed interface Media : GlideLoadable, Grantable, Parcelable, Selectable {
 
             return null
         }
+
+        const val MIME_TYPE_HEIF = "image/heif"
+        const val MIME_TYPE_HEIC = "image/heic"
+
+        /** Returns true if the given MIME type is a HEIF/HEIC image format. */
+        fun isHeifOrHeicMimeType(mimeType: String?): Boolean {
+            if (mimeType == null) return false
+            return mimeType.equals(MIME_TYPE_HEIF, ignoreCase = true) ||
+                mimeType.equals(MIME_TYPE_HEIC, ignoreCase = true)
+        }
     }
 
     /** Provide a timestamp for ordering this Media item within a list of other Media items. */

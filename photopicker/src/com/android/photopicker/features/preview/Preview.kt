@@ -16,6 +16,7 @@
 
 package com.android.photopicker.features.preview
 
+import android.provider.MediaStore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -43,10 +44,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material.icons.outlined.Compare
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -54,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,6 +80,7 @@ import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavController
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.android.photopicker.R
@@ -93,6 +98,7 @@ import com.android.photopicker.core.events.LocalEvents
 import com.android.photopicker.core.events.Telemetry
 import com.android.photopicker.core.features.FeatureToken
 import com.android.photopicker.core.features.Location
+import com.android.photopicker.core.features.LocationParams
 import com.android.photopicker.core.glide.RESOLUTION_REQUESTED
 import com.android.photopicker.core.glide.Resolution
 import com.android.photopicker.core.glide.loadMedia
@@ -108,6 +114,8 @@ import com.android.photopicker.data.model.Media
 import com.android.photopicker.data.model.SelectionDisabledReason
 import com.android.photopicker.extensions.getOrNull
 import com.android.photopicker.extensions.navigateToPreviewSelection
+import com.android.photopicker.features.overflowmenu.OverflowMenu
+import com.android.photopicker.features.overflowmenu.OverflowMenuItemWithIcon
 import com.android.photopicker.util.HierarchicalFocusCoordinator
 import com.android.photopicker.util.LocalLocalizationHelper
 import com.android.photopicker.util.MEASUREMENT_DISABLED_GRADIENT_ALPHA
@@ -219,25 +227,13 @@ fun PreviewSelection(
                         )
                     }
             ) {
-                Row(
-                    modifier =
-                        Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp, start = 8.dp)
-                ) {
-                    // back button
-                    IconButton(
-                        onClick = {
-                            snackbarHostState.currentSnackbarData?.dismiss()
-                            navController.popBackStack()
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            // For accessibility
-                            contentDescription = stringResource(R.string.photopicker_back_option),
-                            tint = Color.White,
-                        )
-                    }
-                }
+                PreviewTopBar(
+                    navController = navController,
+                    snackbarHostState = snackbarHostState,
+                    config = config,
+                    currentMedia = selection.getOrNull(index = state.currentPage),
+                    currentSelection = currentSelection,
+                )
 
                 Box(
                     modifier =
@@ -700,4 +696,122 @@ private suspend fun logPreviewSelectionButtonClicked(
             Telemetry.UiEvent.PICKER_CLICK_VIEW_SELECTED,
         )
     )
+}
+
+/**
+ * Composable that renders the preview overflow menu options (e.g. "Use supported format" option)
+ * for a specific media item.
+ *
+ * @param params The [LocationParams] provided to the location composable, such as click actions.
+ */
+@Composable
+fun PreviewOverflowMenuItems(params: LocationParams) {
+    val clickAction = params as? LocationParams.WithClickAction
+
+    OverflowMenuItemWithIcon(
+        label = stringResource(R.string.photopicker_preview_menu_use_supported_format),
+        onClick = { clickAction?.onClick() },
+        // TODO(b/535120826)
+        leadingIcon = { Icon(imageVector = Icons.Outlined.Compare, contentDescription = null) },
+    )
+}
+
+/**
+ * Renders the top-bar overflow menu for the preview screen. The menu is conditionally shown when
+ * viewing a HEIF/HEIC image and the HEIF image transcoding feature is enabled.
+ */
+@Composable
+private fun PreviewOverflowMenu() {
+    MaterialTheme(
+        colorScheme =
+            MaterialTheme.colorScheme.copy(surfaceContainerHigh = Color.Black.copy(alpha = 0.6f)),
+        shapes = MaterialTheme.shapes.copy(extraSmall = RoundedCornerShape(16.dp)),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides Color.White) {
+            OverflowMenu(location = Location.OVERFLOW_MENU_ITEMS_WITH_ICON, modifier = Modifier)
+        }
+    }
+}
+
+/**
+ * Renders the back button for the preview screen.
+ *
+ * @param navController The [NavController] used to navigate back.
+ * @param snackbarHostState The [SnackbarHostState] used to dismiss any active snackbars before
+ *   navigating.
+ */
+@Composable
+private fun PreviewBackButton(navController: NavController, snackbarHostState: SnackbarHostState) {
+    IconButton(
+        onClick = {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            navController.popBackStack()
+        }
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+            // For accessibility
+            contentDescription = stringResource(R.string.photopicker_back_option),
+            tint = Color.White,
+        )
+    }
+}
+
+/** Checks if the overflow menu is available for the given configuration. */
+private fun isOverflowMenuAvailable(config: PhotopickerConfiguration): Boolean {
+    if (config.runtimeEnv != PhotopickerRuntimeEnv.ACTIVITY) {
+        return false
+    }
+
+    // Media Prepare is not available in permission mode.
+    if (config.action == MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP) {
+        return false
+    }
+
+    return true
+}
+
+/**
+ * Renders the top-bar for the preview screen. The bar includes a back button and conditionally
+ * shows an overflow menu if the currently viewed item is a HEIF/HEIC image and transcoding is
+ * enabled.
+ *
+ * @param navController The [NavController] used to navigate back.
+ * @param snackbarHostState The [SnackbarHostState] to manage snackbars.
+ * @param config The [PhotopickerConfiguration] of the session.
+ * @param currentMedia The [Media] item currently active in the preview.
+ */
+@Composable
+fun PreviewTopBar(
+    navController: NavController,
+    snackbarHostState: SnackbarHostState,
+    config: PhotopickerConfiguration,
+    currentMedia: Media?,
+    currentSelection: Set<Media>,
+) {
+    val isHeifAndHeicTranscodingEnabled = config.flags.ENABLE_PICKER_HEIF_IMAGE_TRANSCODING
+    val isSelected = currentMedia != null && currentSelection.contains(currentMedia)
+    val showOverflowMenu =
+        isOverflowMenuAvailable(config) &&
+            isSelected &&
+            isHeifAndHeicTranscodingEnabled &&
+            currentMedia is Media.Image &&
+            Media.isHeifOrHeicMimeType(currentMedia.mimeType)
+
+    if (showOverflowMenu) {
+        Row(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .padding(top = 16.dp, bottom = 4.dp, start = 8.dp, end = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PreviewBackButton(navController, snackbarHostState)
+            PreviewOverflowMenu()
+        }
+    } else {
+        Row(modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp, start = 8.dp)) {
+            PreviewBackButton(navController, snackbarHostState)
+        }
+    }
 }

@@ -435,4 +435,12 @@ class GrantsAwareSelectionImpl<T : Grantable>(
     private suspend fun ensureSelectionLimitLocked(size: Int): Boolean {
         return _selection.size + size <= configuration.value.selectionLimit
     }
+
+    // TODO(b/538153619): PreviewViewModel operates on the Selection interface, but HEIF image
+    // transcoding is only applicable to standard PhotoPicker sessions (SelectionImpl) and is not
+    // used in Permission Grant / Picker Choice sessions (GrantsAwareSelectionImpl). Refactor the
+    // Selection hierarchy to isolate transcoding state to relevant implementations.
+    override val imagesToTranscode: StateFlow<Set<Media>> = MutableStateFlow(emptySet())
+
+    override suspend fun toggleImageTranscoding(media: Media) {}
 }

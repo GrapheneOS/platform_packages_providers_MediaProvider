@@ -47,6 +47,7 @@ import android.view.Surface
 import android.widget.photopicker.PhotoPickerSelectionParams
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -83,6 +84,8 @@ import com.android.photopicker.core.PhotopickerMain
 import com.android.photopicker.core.ViewModelModule
 import com.android.photopicker.core.configuration.ConfigurationManager
 import com.android.photopicker.core.configuration.LocalPhotopickerConfiguration
+import com.android.photopicker.core.configuration.PhotopickerConfiguration
+import com.android.photopicker.core.configuration.PhotopickerRuntimeEnv
 import com.android.photopicker.core.configuration.TestPhotopickerConfiguration
 import com.android.photopicker.core.events.Event
 import com.android.photopicker.core.events.Events
@@ -237,6 +240,39 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
             dateTakenMillisLong = LocalDateTime.now().toEpochSecond(ZoneOffset.UTC) * 1000,
             sizeInBytes = 1000L,
             mimeType = "image/png",
+            standardMimeTypeExtension = 0,
+            width = 512,
+            height = 512,
+        )
+
+    val TEST_MEDIA_HEIF =
+        Media.Image(
+            mediaId = "heif_id",
+            pickerId = 111222333L,
+            authority = MockContentProviderWrapper.AUTHORITY,
+            userId = 1,
+            mediaSource = MediaSource.LOCAL,
+            mediaUri =
+                Uri.EMPTY.buildUpon()
+                    .apply {
+                        scheme("content")
+                        authority("media")
+                        path("picker")
+                        path("a")
+                        path("heif_id")
+                    }
+                    .build(),
+            glideLoadableUri =
+                Uri.EMPTY.buildUpon()
+                    .apply {
+                        scheme("content")
+                        authority("a")
+                        path("heif_id")
+                    }
+                    .build(),
+            dateTakenMillisLong = LocalDateTime.now().toEpochSecond(ZoneOffset.UTC) * 1000,
+            sizeInBytes = 1000L,
+            mimeType = "image/heif",
             standardMimeTypeExtension = 0,
             width = 512,
             height = 512,
@@ -1865,5 +1901,217 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
                 useUnmergedTree = true,
             )
             .assertIsDisplayed()
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testPreview_HEIF_overflowMenu_visibleWhenFlagEnabled() =
+        testScope.runTest {
+            setupPreviewTestContent()
+            selection.add(TEST_MEDIA_HEIF)
+            navigateToPreviewMediaAndWait(TEST_MEDIA_HEIF)
+
+            val resources = getTestableContext().resources
+            composeTestRule
+                .onNode(
+                    hasContentDescription(
+                        resources.getString(R.string.photopicker_overflow_menu_description)
+                    )
+                )
+                .assertIsDisplayed()
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testPreview_HEIF_overflowMenu_showsOptionWithTextAndIcon() =
+        testScope.runTest {
+            setupPreviewTestContent()
+            selection.add(TEST_MEDIA_HEIF)
+            navigateToPreviewMediaAndWait(TEST_MEDIA_HEIF)
+
+            val resources = getTestableContext().resources
+            val overflowMenuDescription =
+                resources.getString(R.string.photopicker_overflow_menu_description)
+            val useSupportedFormatLabel =
+                resources.getString(R.string.photopicker_preview_menu_use_supported_format)
+
+            // Click the overflow menu icon
+            composeTestRule
+                .onNode(hasContentDescription(overflowMenuDescription))
+                .assertIsDisplayed()
+                .performClick()
+
+            composeTestRule.waitForIdle()
+
+            // Verify that the overflow menu option is displayed
+            composeTestRule.onNode(hasText(useSupportedFormatLabel)).assertIsDisplayed()
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testPreview_HEIF_overflowMenu_hiddenWhenNotSelected() =
+        testScope.runTest {
+            setupPreviewTestContent()
+            navigateToPreviewMediaAndWait(TEST_MEDIA_HEIF)
+
+            val resources = getTestableContext().resources
+            composeTestRule
+                .onNode(
+                    hasContentDescription(
+                        resources.getString(R.string.photopicker_overflow_menu_description)
+                    )
+                )
+                .assertDoesNotExist()
+        }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testPreview_HEIF_overflowMenu_hiddenWhenFlagDisabled() =
+        testScope.runTest {
+            setupPreviewTestContent()
+            selection.add(TEST_MEDIA_HEIF)
+            navigateToPreviewMediaAndWait(TEST_MEDIA_HEIF)
+
+            val resources = getTestableContext().resources
+            composeTestRule
+                .onNode(
+                    hasContentDescription(
+                        resources.getString(R.string.photopicker_overflow_menu_description)
+                    )
+                )
+                .assertDoesNotExist()
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testPreview_nonHEIF_overflowMenu_hiddenWhenFlagEnabled() =
+        testScope.runTest {
+            setupPreviewTestContent()
+            selection.add(TEST_MEDIA_IMAGE)
+            navigateToPreviewMediaAndWait(TEST_MEDIA_IMAGE)
+
+            val resources = getTestableContext().resources
+            composeTestRule
+                .onNode(
+                    hasContentDescription(
+                        resources.getString(R.string.photopicker_overflow_menu_description)
+                    )
+                )
+                .assertDoesNotExist()
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testPreview_HEIF_overflowMenu_hiddenInPermissionMode() =
+        testScope.runTest {
+            val callingPackage = "com.android.test"
+            val callingPackageUid = 123
+            val intent = Intent(MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP)
+            configurationManager.get().setIntent(intent)
+            configurationManager.get().setCaller(callingPackage, callingPackageUid, TEST_APP_LABEL)
+
+            setupPreviewTestContent()
+            selection.add(TEST_MEDIA_HEIF)
+            navigateToPreviewMediaAndWait(TEST_MEDIA_HEIF)
+
+            val resources = getTestableContext().resources
+            composeTestRule
+                .onNode(
+                    hasContentDescription(
+                        resources.getString(R.string.photopicker_overflow_menu_description)
+                    )
+                )
+                .assertDoesNotExist()
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testPreview_HEIF_overflowMenu_hiddenWhenRuntimeEnvNotActivity() =
+        testScope.runTest {
+            val embeddedConfig =
+                TestPhotopickerConfiguration.build {
+                    runtimeEnv(PhotopickerRuntimeEnv.EMBEDDED)
+                    action(MediaStore.ACTION_PICK_IMAGES)
+                    intent(Intent(MediaStore.ACTION_PICK_IMAGES))
+                }
+
+            setupPreviewTopBarTestContent(config = embeddedConfig)
+
+            val resources = getTestableContext().resources
+            composeTestRule
+                .onNode(
+                    hasContentDescription(
+                        resources.getString(R.string.photopicker_overflow_menu_description)
+                    )
+                )
+                .assertDoesNotExist()
+        }
+
+    /** Sets up the Compose content for testing the Preview feature. */
+    private fun setupPreviewTestContent() {
+        composeTestRule.setContent {
+            Column(modifier = Modifier.defaultMinSize(minHeight = 100.dp, minWidth = 100.dp)) {
+                callPhotopickerMain(
+                    featureManager = featureManager,
+                    selection = selection,
+                    events = events,
+                )
+            }
+        }
+    }
+
+    /**
+     * Sets up the Compose content specifically for testing the [PreviewTopBar] composable in
+     * isolation with a custom [PhotopickerConfiguration].
+     *
+     * @param config The [PhotopickerConfiguration] to provide to the UI tree.
+     * @param currentMedia The [Media] item currently active in the preview.
+     * @param currentSelection The set of currently selected [Media] items.
+     */
+    private fun setupPreviewTopBarTestContent(
+        config: PhotopickerConfiguration,
+        currentMedia: Media? = TEST_MEDIA_HEIF,
+        currentSelection: Set<Media> = setOf(TEST_MEDIA_HEIF),
+    ) {
+        composeTestRule.setContent {
+            val navController = createNavController()
+            val snackbarHostState = SnackbarHostState()
+            CompositionLocalProvider(
+                LocalFeatureManager provides featureManager,
+                LocalSelection provides selection,
+                LocalPhotopickerConfiguration provides config,
+                LocalNavController provides navController,
+                LocalEvents provides events,
+            ) {
+                PreviewTopBar(
+                    navController = navController,
+                    snackbarHostState = snackbarHostState,
+                    config = config,
+                    currentMedia = currentMedia,
+                    currentSelection = currentSelection,
+                )
+            }
+        }
+    }
+
+    /** Navigates to the preview media screen for the given item and waits for the UI to settle. */
+    private suspend fun TestScope.navigateToPreviewMediaAndWait(media: Media) {
+        composeTestRule.runOnUiThread { navController.navigateToPreviewMedia(media) }
+        val backOptionDescription =
+            getTestableContext().resources.getString(R.string.photopicker_back_option)
+
+        // Await the top-bar Back button (`photopicker_back_option`) rather than media item content
+        // descriptions (e.g. "taken on...") because media items are already present on the initial
+        // picker grid screen. Waiting for the Preview-specific Back button guarantees that the
+        // navigation transition to the Preview screen has actually completed.
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            advanceTimeBy(100)
+            composeTestRule
+                .onAllNodes(hasContentDescription(backOptionDescription))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        advanceTimeBy(100)
+        composeTestRule.waitForIdle()
     }
 }

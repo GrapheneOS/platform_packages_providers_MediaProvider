@@ -74,7 +74,10 @@ class PreviewFeature : PhotopickerUiFeature {
         )
 
     override fun registerLocations(): List<Pair<Location, Int>> {
-        return listOf(Pair(Location.SELECTION_BAR_SECONDARY_ACTION, Priority.HIGH.priority))
+        return listOf(
+            Pair(Location.SELECTION_BAR_SECONDARY_ACTION, Priority.HIGH.priority),
+            Pair(Location.OVERFLOW_MENU_ITEMS_WITH_ICON, Priority.HIGH.priority),
+        )
     }
 
     override fun registerNavigationRoutes(): Set<Route> {
@@ -148,6 +151,7 @@ class PreviewFeature : PhotopickerUiFeature {
     override fun compose(location: Location, modifier: Modifier, params: LocationParams) {
         when (location) {
             Location.SELECTION_BAR_SECONDARY_ACTION -> PreviewSelectionButton(modifier)
+            Location.OVERFLOW_MENU_ITEMS_WITH_ICON -> PreviewOverflowMenuItems(params)
             else -> {}
         }
     }

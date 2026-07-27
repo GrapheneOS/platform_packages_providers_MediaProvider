@@ -147,7 +147,11 @@ val DEFAULT_MEDIA_SETS: List<Group.MediaSet> =
 val DEFAULT_MEDIA_ITEM_WIDTH = "1920"
 val DEFAULT_MEDIA_ITEM_HEIGHT = "1080"
 
-fun createMediaImage(pickerId: Long, dateTakenMillisLong: Long = Long.MAX_VALUE): Media {
+fun createMediaImage(
+    pickerId: Long,
+    dateTakenMillisLong: Long = Long.MAX_VALUE,
+    mimeType: String = "image/*",
+): Media.Image {
     return Media.Image(
         mediaId = UUID.randomUUID().toString(),
         pickerId = pickerId,
@@ -158,7 +162,7 @@ fun createMediaImage(pickerId: Long, dateTakenMillisLong: Long = Long.MAX_VALUE)
         glideLoadableUri = Uri.parse("content://authority/media/$pickerId"),
         dateTakenMillisLong = dateTakenMillisLong,
         sizeInBytes = 10,
-        mimeType = "image/*",
+        mimeType = mimeType,
         standardMimeTypeExtension = 0,
         width = 512,
         height = 512,
