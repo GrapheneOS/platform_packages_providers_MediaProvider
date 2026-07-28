@@ -7484,7 +7484,8 @@ public class MediaProvider extends ContentProvider {
                             mCallingIdentity.get().setOwned(id, false);
 
                             deleteIfAllowed(uri, extras, data);
-                            int res = qb.delete(helper, BaseColumns._ID + "=" + id, null);
+                            int res = qb.delete(helper, BaseColumns._ID + "=?",
+                                    new String[] { Long.toString(id) });
                             count += res;
                             // Avoid ArrayIndexOutOfBounds if more mediaTypes are added,
                             // but mediaTypeSize is not updated
