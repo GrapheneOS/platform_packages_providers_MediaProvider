@@ -1053,6 +1053,28 @@ public class ModernMediaScanner implements MediaScanner {
                 Trace.endSection();
             }
             if (op != null) {
+                if (Flags.scanStabilityCheck()) {
+                    try {
+                        BasicFileAttributes currentAttrs =
+                                Files.readAttributes(file, BasicFileAttributes.class);
+                        if (currentAttrs.size() != attrs.size()
+                                || currentAttrs.isRegularFile() != attrs.isRegularFile()
+                                || !Objects.equals(currentAttrs.lastModifiedTime(),
+                                        attrs.lastModifiedTime())) {
+                            if (LOGV) {
+                                Log.v(TAG, "Skipping " + file + " because it changed during scan");
+                            }
+                            return FileVisitResult.CONTINUE;
+                        }
+                    } catch (IOException e) {
+                        if (LOGV) {
+                            Log.v(TAG, "Skipping " + file
+                                    + " because it no longer exists at this path");
+                        }
+                        return FileVisitResult.CONTINUE;
+                    }
+                }
+
                 op.withValue(FileColumns._MODIFIER, FileColumns._MODIFIER_MEDIA_SCAN);
 
                 // Flag we do not want generation modified if it's an idle scan update
