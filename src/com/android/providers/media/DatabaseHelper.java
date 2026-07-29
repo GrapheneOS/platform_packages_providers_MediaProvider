@@ -831,12 +831,17 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
     public void beginTransaction() {
         Trace.beginSection(traceSectionName("transaction"));
         Trace.beginSection(traceSectionName("beginTransaction"));
+        boolean success = false;
         try {
             beginTransactionInternal();
+            success = true;
         } finally {
             // Only end the "beginTransaction" section. We'll end the "transaction" section in
             // endTransaction().
             Trace.endSection();
+            if (!success) {
+                Trace.endSection();
+            }
         }
     }
 
@@ -846,10 +851,32 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
         }
         mTransactionState.set(new TransactionState());
 
-        final SQLiteDatabase db = super.getWritableDatabase();
-        mSchemaLock.readLock().lock();
-        db.beginTransaction();
-        db.execSQL("UPDATE local_metadata SET generation=generation+1;");
+        boolean success = false;
+        SQLiteDatabase db = null;
+        boolean isSchemaLocked = false;
+        boolean beganDbTransaction = false;
+        try {
+            db = super.getWritableDatabase();
+            mSchemaLock.readLock().lock();
+            isSchemaLocked = true;
+            db.beginTransaction();
+            beganDbTransaction = true;
+            db.execSQL("UPDATE local_metadata SET generation=generation+1;");
+            success = true;
+        } finally {
+            if (!success) {
+                try {
+                    if (beganDbTransaction && db != null) {
+                        db.endTransaction();
+                    }
+                } finally {
+                    if (isSchemaLocked) {
+                        mSchemaLock.readLock().unlock();
+                    }
+                    mTransactionState.remove();
+                }
+            }
+        }
     }
 
     /**
@@ -867,10 +894,15 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
     public void beginTransactionReadOnly() {
         Trace.beginSection(traceSectionName("transaction"));
         Trace.beginSection(traceSectionName("beginTransactionReadOnly"));
+        boolean success = false;
         try {
             beginTransactionReadOnlyInternal();
+            success = true;
         } finally {
             Trace.endSection();
+            if (!success) {
+                Trace.endSection();
+            }
         }
     }
 
@@ -881,9 +913,23 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
         }
         mTransactionState.set(new TransactionState());
 
-        final SQLiteDatabase db = super.getWritableDatabase();
-        mSchemaLock.readLock().lock();
-        db.beginTransactionReadOnly();
+        boolean success = false;
+        SQLiteDatabase db = null;
+        boolean isSchemaLocked = false;
+        try {
+            db = super.getWritableDatabase();
+            mSchemaLock.readLock().lock();
+            isSchemaLocked = true;
+            db.beginTransactionReadOnly();
+            success = true;
+        } finally {
+            if (!success) {
+                if (isSchemaLocked) {
+                    mSchemaLock.readLock().unlock();
+                }
+                mTransactionState.remove();
+            }
+        }
     }
 
     public void setTransactionSuccessful() {
@@ -915,9 +961,12 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
         }
         mTransactionState.remove();
 
-        final SQLiteDatabase db = super.getWritableDatabase();
-        db.endTransaction();
-        mSchemaLock.readLock().unlock();
+        try {
+            final SQLiteDatabase db = super.getWritableDatabase();
+            db.endTransaction();
+        } finally {
+            mSchemaLock.readLock().unlock();
+        }
 
         if (state.successful) {
             for (int i = 0; i < state.blockingTasks.size(); i++) {
