@@ -42,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +66,7 @@ private val OVERFLOW_MENU_ITEM_WITH_ICON_PADDING =
     PaddingValues(horizontal = 12.dp, vertical = 12.dp)
 private val OVERFLOW_MENU_ITEM_WITH_ICON_ICON_SIZE = 20.dp
 private val OVERFLOW_MENU_ITEM_WITH_ICON_ICON_SPACING = 8.dp
+private val OVERFLOW_MENU_ITEM_WITH_ICON_CONTENT_COLOR = Color.White
 
 /**
  * Top of the OverflowMenu feature.
@@ -75,8 +77,8 @@ private val OVERFLOW_MENU_ITEM_WITH_ICON_ICON_SPACING = 8.dp
  * it is required.
  *
  * Features wishing to add items to the overflow menu should declare content at the
- * [Location.OVERFLOW_MENU_ITEMS] or [Location.OVERFLOW_MENU_ITEMS_WITH_ICON] when they are enabled
- * to receive a call from the [FeatureManager] to create an item in the menu.
+ * [Location.OVERFLOW_MENU_ITEMS] or [Location.PREVIEW_OVERFLOW_MENU_ITEMS] when they are enabled to
+ * receive a call from the [FeatureManager] to create an item in the menu.
  *
  * Additionally, features are responsible for their own click handlers on these menu items, and
  * should use the base composable [OverflowMenuItem] which wraps [DropdownMenuItem], rather than
@@ -84,18 +86,21 @@ private val OVERFLOW_MENU_ITEM_WITH_ICON_ICON_SPACING = 8.dp
  *
  * @param modifier The [Modifier] applied to the overflow menu anchor icon button.
  * @param location The [Location] inside the registry that features declare menu items under (e.g.
- *   [Location.OVERFLOW_MENU_ITEMS] or [Location.OVERFLOW_MENU_ITEMS_WITH_ICON]).
+ *   [Location.OVERFLOW_MENU_ITEMS] or [Location.PREVIEW_OVERFLOW_MENU_ITEMS]).
  */
 @Composable
-fun OverflowMenu(modifier: Modifier = Modifier, location: Location = Location.OVERFLOW_MENU_ITEMS) {
+fun OverflowMenu(
+    modifier: Modifier = Modifier,
+    location: Location = Location.OVERFLOW_MENU_ITEMS,
+) {
     if (
         location != Location.OVERFLOW_MENU_ITEMS &&
-            location != Location.OVERFLOW_MENU_ITEMS_WITH_ICON
+            location != Location.PREVIEW_OVERFLOW_MENU_ITEMS
     ) {
         Log.e(
             TAG,
             "OverflowMenu only supports OVERFLOW_MENU_ITEMS or " +
-                "OVERFLOW_MENU_ITEMS_WITH_ICON locations. Received: $location",
+                "PREVIEW_OVERFLOW_MENU_ITEMS locations. Received: $location",
         )
         return
     }
@@ -149,6 +154,7 @@ fun OverflowMenu(modifier: Modifier = Modifier, location: Location = Location.OV
             }
         }
     } else {
+
         // FeatureManager reported a size of 0 for [location], thus there is no
         // need to show the overflow anchor. In order to keep the layout stable, consume the
         // incoming modifier with a spacer element.
@@ -195,7 +201,7 @@ fun OverflowMenuItemWithIcon(
         contentPadding = OVERFLOW_MENU_ITEM_WITH_ICON_PADDING,
         text = {
             CompositionLocalProvider(
-                LocalContentColor provides MaterialTheme.colorScheme.primaryFixed
+                LocalContentColor provides OVERFLOW_MENU_ITEM_WITH_ICON_CONTENT_COLOR
             ) {
                 Row(
                     horizontalArrangement =
