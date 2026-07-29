@@ -71,4 +71,10 @@
     <!-- Configuration to set the batch size for media embedding generation when using
     DefaultMediaLabelResolver. -->
     <integer name="config_default_media_embedding_processing_batch_size">20</integer>
+
+    <!-- Bundled configurations for on-device embedding models. Format:
+    "signature, searchThreshold, safetyThresholdForSearch, safetyThresholdForProcessing" -->
+    <string-array name="config_embedding_models" translatable="false">
+        <item>embedding_gemma_v1, 0.4, 0.28, 0.38</item>
+    </string-array>
 </resources>
