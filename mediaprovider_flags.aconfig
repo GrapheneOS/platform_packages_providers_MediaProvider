@@ -632,3 +632,19 @@ flag {
     description: "This flag controls whether to enable multi-box XMP location redaction"
     bug: "524486315"
 }
+
+flag {
+    name: "enable_embedded_picker_programmatic_navigation_apis"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag exposes the apis for embedded picker v2.1 programmatic navigation."
+    bug: "540203619"
+}
+
+flag {
+    name: "enable_embedded_picker_programmatic_navigation"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag controls whether to enable embedded picker programmatic navigation."
+    bug: "540203619"
+}
