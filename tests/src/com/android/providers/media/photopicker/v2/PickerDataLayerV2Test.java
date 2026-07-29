@@ -279,7 +279,7 @@ public class PickerDataLayerV2Test {
         Resources resources = androidx.test.platform.app.InstrumentationRegistry
                 .getInstrumentation().getTargetContext().getResources();
         doReturn(resources).when(mMockContext).getResources();
-
+        doReturn(mMockContext).when(mMockContext).getApplicationContext();
         doReturn(Process.myUserHandle()).when(mMockContext).getUser();
         doReturn(Context.USER_SERVICE).when(mMockContext).getSystemServiceName(UserManager.class);
         doReturn(mMockUserManager).when(mMockContext).getSystemService(Context.USER_SERVICE);

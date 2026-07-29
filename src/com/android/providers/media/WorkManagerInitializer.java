@@ -51,7 +51,8 @@ public class WorkManagerInitializer {
      */
     @Nullable
     public static WorkManager getWorkManager(Context context) {
-        UserManager userManager = context.getSystemService(UserManager.class);
+        Context appContext = context.getApplicationContext();
+        UserManager userManager = appContext.getSystemService(UserManager.class);
         if (userManager == null || !userManager.isUserUnlocked()) {
             Log.e(TAG, "User is locked. Cannot retrieve WorkManager.");
             return null;
@@ -60,10 +61,10 @@ public class WorkManagerInitializer {
         synchronized (WorkManagerInitializer.class) {
             if (!WorkManager.isInitialized()) {
                 Log.i(TAG, "Work manager not initialised. Attempting to initialise.");
-                WorkManager.initialize(context, getWorkManagerConfiguration());
+                WorkManager.initialize(appContext, getWorkManagerConfiguration());
             }
         }
-        return WorkManager.getInstance(context);
+        return WorkManager.getInstance(appContext);
     }
 
     @NonNull
