@@ -17,7 +17,7 @@
 
 <resources xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
-    <string name="photopicker_location_included" msgid="3883661194757596779">"Данные о местоположении включены"</string>
+    <string name="photopicker_location_included" msgid="3883661194757596779">"Геоданные включены"</string>
     <string name="photopicker_location_not_included" msgid="1092307223034905627">"Геоданные не включены"</string>
     <string name="photopicker_location_consent_dialog_heading" msgid="4742218958010380922">"Включить данные о местоположении?"</string>
     <string name="photopicker_location_consent_request_desc" msgid="7382841478433987706">"Приложение \"<xliff:g id="APP_NAME">%1$s</xliff:g>\" запрашивает доступ к геоданным выбранных вами фотографий и видео."</string>
