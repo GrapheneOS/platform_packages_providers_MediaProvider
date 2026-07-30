@@ -58,4 +58,13 @@
   <!-- Label for the Use supported format menu item in preview -->
   <string name="photopicker_preview_menu_use_supported_format" translation_description="Label for use supported format option in preview">Use supported format</string>
 
+  <!-- Accessibility description for Use supported format option when enabled -->
+  <string name="photopicker_preview_menu_use_supported_format_on" translation_description="Accessibility description for Use supported format option when enabled">Use supported format on</string>
+
+  <!-- Accessibility description for Use supported format option when disabled -->
+  <string name="photopicker_preview_menu_use_supported_format_off" translation_description="Accessibility description for Use supported format option when disabled">Use supported format off</string>
+
+  <!-- Accessibility description for the preview overflow menu button -->
+  <string name="photopicker_preview_overflow_menu_description" translation_description="Accessibility description for the preview overflow menu button">More options</string>
+
 </resources>

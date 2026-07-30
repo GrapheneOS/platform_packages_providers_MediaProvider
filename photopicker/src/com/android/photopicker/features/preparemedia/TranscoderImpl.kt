@@ -39,7 +39,7 @@ class TranscoderImpl : Transcoder {
 
     private var needsTranscodingVideoInfo: Transcoder.VideoInfo? = null
 
-    override fun isTranscodeRequired(
+    override fun isVideoTranscodeRequired(
         context: Context,
         mediaCapabilities: ApplicationMediaCapabilities?,
         video: Media.Video,
@@ -56,7 +56,7 @@ class TranscoderImpl : Transcoder {
         // Check if any video tracks need to be transcoded.
         val videoTrackMediaFormats = getVideoTrackMediaFormats(context, video)
         for (mediaFormat in videoTrackMediaFormats) {
-            if (isTranscodeRequired(mediaFormat, mediaCapabilities, video.duration)) {
+            if (isVideoTranscodeRequired(mediaFormat, mediaCapabilities, video.duration)) {
                 return true
             }
         }
@@ -98,7 +98,7 @@ class TranscoderImpl : Transcoder {
      * @return True if a transcode is required for the given [MediaFormat], false otherwise.
      */
     @VisibleForTesting
-    fun isTranscodeRequired(
+    fun isVideoTranscodeRequired(
         mediaFormat: MediaFormat,
         mediaCapabilities: ApplicationMediaCapabilities,
         duration: Int = 0,
@@ -158,6 +158,33 @@ class TranscoderImpl : Transcoder {
         return false
     }
 
+    /**
+     * Checks if transcoding is required for the given image by enforcing the following rules:
+     * 1. The image MIME type must be HEIF or HEIC format ([Media.isHeifOrHeicMimeType]).
+     * 2. The image file size must not exceed the safety limit ([MAX_TRANSCODING_IMAGE_SIZE_BYTES]).
+     * 3. The user explicitly requested transcoding for this image item ([isUserRequested]).
+     *
+     * @param image The image item to evaluate for transcoding.
+     * @param isUserRequested Whether the user explicitly opted into transcoding for this image.
+     * @return `true` if transcoding is required and safe for the image, `false` otherwise.
+     */
+    override fun isImageTranscodeRequired(image: Media.Image, isUserRequested: Boolean): Boolean {
+        if (!Media.isHeifOrHeicMimeType(image.mimeType)) {
+            return false
+        }
+
+        if (image.sizeInBytes > MAX_TRANSCODING_IMAGE_SIZE_BYTES) {
+            Log.w(
+                TAG,
+                "Skipping image transcode due to file size safety limit " +
+                    "(${image.sizeInBytes} bytes > $MAX_TRANSCODING_IMAGE_SIZE_BYTES): $image",
+            )
+            return false
+        }
+
+        return isUserRequested
+    }
+
     /** Returns details of the video that needs transcoding */
     override fun getTranscodingVideoInfo(): Transcoder.VideoInfo? {
         return needsTranscodingVideoInfo
@@ -166,6 +193,11 @@ class TranscoderImpl : Transcoder {
     companion object {
         private const val TAG = "Transcoder"
         @VisibleForTesting const val DURATION_LIMIT_MS = 60_000L // 1 min
+
+        // Maximum file size limit (30 MB) allowed for HEIF image transcoding. Safely accommodates
+        // high-resolution mobile photos (which can reach up to ~28 MB) while protecting against
+        // OutOfMemory (OOM) crashes and skipping excessively large or corrupted files.
+        @VisibleForTesting const val MAX_TRANSCODING_IMAGE_SIZE_BYTES = 30 * 1024 * 1024L // 30 MB
 
         /**
          * Checks if the mime type is HEVC.

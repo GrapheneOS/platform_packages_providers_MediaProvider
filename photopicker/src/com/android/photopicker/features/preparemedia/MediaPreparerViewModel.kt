@@ -17,6 +17,7 @@
 package com.android.photopicker.features.preparemedia
 
 import android.content.Context
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import androidx.annotation.GuardedBy
@@ -364,8 +365,14 @@ constructor(
                     }
 
                 // Check if media need to be transcoded.
+                val isImageTranscodingEnabled =
+                    configurationManager.configuration.value.flags
+                        .ENABLE_PICKER_HEIF_IMAGE_TRANSCODING
                 val transcodeStatus =
-                    if (mediaCapabilities != null && item is Media.Video) {
+                    if (
+                        (mediaCapabilities != null && item is Media.Video) ||
+                            (isImageTranscodingEnabled && item is Media.Image)
+                    ) {
                         TranscodeStatus.QUEUED
                     } else {
                         TranscodeStatus.NOT_APPLIED
@@ -381,6 +388,24 @@ constructor(
                 }
             }
         }
+    }
+
+    /**
+     * Sends a request to transcode the media file at the given [Uri] via [ContentResolver.call].
+     *
+     * @param uri The URI of the media item to transcode.
+     * @return true if the transcoding call was successful, false otherwise.
+     */
+    private fun transcodeMedia(uri: Uri): Boolean {
+        val contentResolver = userMonitor.userStatus.value.activeContentResolver
+        val resultBundle =
+            contentResolver.call(
+                uri,
+                PICKER_TRANSCODE_CALL,
+                null,
+                Bundle().apply { putParcelable(EXTRA_URI, uri) },
+            )
+        return resultBundle?.getBoolean(PICKER_TRANSCODE_RESULT, false) == true
     }
 
     /**
@@ -451,7 +476,7 @@ constructor(
     }
 
     /**
-     * Entrypoint for transcoding a single [Media.Video] item.
+     * Entrypoint for transcoding a single [Media] item.
      *
      * This begins transcoding the file by triggering the call method of the current user's
      * [ContentResolver], and updates the dialog data and incompatible items statuses when a
@@ -473,13 +498,12 @@ constructor(
         Log.v(PrepareMediaFeature.TAG, "Beginning transcode of: $item")
         if (!deferred.isCompleted) {
             if (item is Media.Video) {
-                val contentResolver = userMonitor.userStatus.value.activeContentResolver
                 val mediaCapabilities =
                     configurationManager.configuration.value.callingPackageMediaCapabilities
 
                 // Trigger transcoding.
                 val transcodeStatus =
-                    if (transcoder.isTranscodeRequired(context, mediaCapabilities, item)) {
+                    if (transcoder.isVideoTranscodeRequired(context, mediaCapabilities, item)) {
                         val transcodingVideoInfo: Transcoder.VideoInfo? =
                             transcoder.getTranscodingVideoInfo()
                         scope.launch {
@@ -505,16 +529,8 @@ constructor(
                                 )
                             )
                         }
-                        val uri = item.mediaUri
-                        val resultBundle =
-                            contentResolver.call(
-                                uri,
-                                PICKER_TRANSCODE_CALL,
-                                null,
-                                Bundle().apply { putParcelable(EXTRA_URI, uri) },
-                            )
 
-                        if (resultBundle?.getBoolean(PICKER_TRANSCODE_RESULT, false) == true) {
+                        if (transcodeMedia(item.mediaUri)) {
                             Log.v(PrepareMediaFeature.TAG, "Transcode successful: $item")
                             scope.launch {
                                 val configuration = configurationManager.configuration.value
@@ -550,10 +566,27 @@ constructor(
 
                 // Mark the item as complete in the result status.
                 updatePrepareStatus(item, transcodeStatus = transcodeStatus)
+            } else if (item is Media.Image) {
+                val isUserRequested = selection.imagesToTranscode.value.contains(item)
+                val transcodeStatus =
+                    if (transcoder.isImageTranscodeRequired(item, isUserRequested)) {
+                        if (transcodeMedia(item.mediaUri)) {
+                            Log.v(PrepareMediaFeature.TAG, "Image transcode successful: $item")
+                            TranscodeStatus.SUCCEED
+                        } else {
+                            Log.w(PrepareMediaFeature.TAG, "Not able to transcode image: $item")
+                            TranscodeStatus.NOT_APPLIED
+                        }
+                    } else {
+                        Log.v(PrepareMediaFeature.TAG, "No need to transcode: $item")
+                        TranscodeStatus.NOT_APPLIED
+                    }
+                updatePrepareStatus(item, transcodeStatus = transcodeStatus)
             } else {
-                // Should not go here. Currently, only video can be transcoded.
-                Log.e(PrepareMediaFeature.TAG, "Expected media object was not a video")
-
+                Log.e(
+                    PrepareMediaFeature.TAG,
+                    "Skipping transcoding for unsupported media type: $item",
+                )
                 // Mark the item as failed in the result status.
                 updatePrepareStatus(item, transcodeStatus = TranscodeStatus.FAILED)
             }
@@ -710,15 +743,14 @@ constructor(
                 .asSequence()
                 .map { (media, status) ->
                     if (status.transcodeStatus == TranscodeStatus.SUCCEED) {
-                        if (media is Media.Video) {
-                            // Replace media uri with transcoded uri if the media is transcoded.
-                            return@map media.copy(mediaUri = toTranscodedUri(media.mediaUri))
-                        } else {
-                            // Should not go here. Currently, only video can be transcoded.
-                            Log.e(PrepareMediaFeature.TAG, "Expected media object was not a video")
+                        val transcodedUri = toTranscodedUri(media.mediaUri)
+                        when (media) {
+                            is Media.Image -> media.copy(mediaUri = transcodedUri)
+                            is Media.Video -> media.copy(mediaUri = transcodedUri)
                         }
+                    } else {
+                        media
                     }
-                    media
                 }
                 .toSet()
         }
