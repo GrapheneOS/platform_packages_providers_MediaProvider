@@ -65,6 +65,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -580,11 +581,7 @@ class DataServiceImpl(
                     notificationService.unregisterContentObserverCallback(resolver, observer)
                 }
             }
-            // Add a delay here to throttle emissions, and combined with the conflate above
-            // means that this flow will only emit a maximum of once per delay period.
-            // This prevents "spammy" notifications from MP which may delay queries or
-            // constantly invalidating the grid.
-            .throttleTakeLatest(UPDATE_FLOW_THROTTLE_MILLIS)
+            .conflate()
 
     /**
      * Creates a callback flow that emits the album ID when an update in the album's media is
@@ -848,8 +845,9 @@ class DataServiceImpl(
         }
 
         val providers = availableProviders.value
-        val isAlbumProviderAvailable =
-            providers.any { provider -> provider.authority == album.authority }
+        val isAlbumProviderAvailable = providers.any { provider ->
+            provider.authority == album.authority
+        }
 
         if (isAlbumProviderAvailable) {
             mediaProviderClient.refreshAlbumMedia(

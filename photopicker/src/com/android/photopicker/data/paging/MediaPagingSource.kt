@@ -138,13 +138,21 @@ class MediaPagingSource(
             //  in some cases, cause the grid to crash.
             val validRefreshPosition =
                 currentAnchorPosition - currentAnchorPosition % mediaPageKeyCacheInterval
+
+            // TODO(b/463800772): Avoid using mediaPageKeyCache where possible to avoid the
+            //  grid crash mentioned above due to stale cache.
+            if (validRefreshPosition == 0) {
+                return null
+            }
+
             val indexInMediaPageKeyCache = validRefreshPosition / mediaPageKeyCacheInterval
             if (indexInMediaPageKeyCache < mediaPageKeyCache.size) {
                 return mediaPageKeyCache[indexInMediaPageKeyCache]
             } else {
                 Log.e(
                     TAG,
-                    "Index $indexInMediaPageKeyCache out of bounds for MediaPageKeyCache of size ${mediaPageKeyCache.size}",
+                    "Index $indexInMediaPageKeyCache out of bounds for MediaPageKeyCache " +
+                        "of size ${mediaPageKeyCache.size}",
                 )
             }
         }
