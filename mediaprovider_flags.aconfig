@@ -664,3 +664,19 @@ flag {
     description: "This flag controls whether to enable C2PA provenance manifest support in photopicker."
     bug: "540755769"
 }
+
+flag {
+    name: "enable_photopicker_location_metadata_get_content_api"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag exposes the api changes for photopicker location metadata feature in ACTION_GET_CONTENT."
+    bug: "540759131"
+}
+
+flag {
+    name: "enable_photopicker_location_metadata_get_content"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag controls whether to enable location metadata feature in photopicker when launched via ACTION_GET_CONTENT."
+    bug: "540759131"
+}
