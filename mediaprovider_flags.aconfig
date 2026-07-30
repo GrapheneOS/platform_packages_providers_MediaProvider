@@ -657,3 +657,10 @@ flag {
     bug: "540281832"
 }
 
+flag {
+    name: "enable_photopicker_c2pa"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag controls whether to enable C2PA provenance manifest support in photopicker."
+    bug: "540755769"
+}
