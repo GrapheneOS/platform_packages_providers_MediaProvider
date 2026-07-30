@@ -19,13 +19,16 @@ package com.android.photopicker
 import android.app.Activity.RESULT_CANCELED
 import android.app.Activity.RESULT_OK
 import android.content.ComponentName
+import android.content.ContentProvider
 import android.content.ContentResolver
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.UserProperties
 import android.net.ConnectivityManager
 import android.net.Uri
+import android.os.Bundle
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
@@ -33,6 +36,8 @@ import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.SetFlagsRule
 import android.provider.MediaStore
+import android.provider.MediaStore.PICKER_TRANSCODE_CALL
+import android.provider.MediaStore.PICKER_TRANSCODE_RESULT
 import android.test.mock.MockContentResolver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -59,6 +64,7 @@ import com.android.photopicker.data.model.MediaSource
 import com.android.photopicker.features.locationmetadata.LocationSharingManager
 import com.android.photopicker.features.locationmetadata.LocationSharingState
 import com.android.photopicker.features.locationmetadata.TestLocationSharingManagerImpl
+import com.android.photopicker.features.preparemedia.TranscoderImpl
 import com.android.photopicker.inject.PhotopickerTestModule
 import com.android.photopicker.util.test.StubProvider
 import com.android.photopicker.util.test.mockSystemService
@@ -111,6 +117,23 @@ class MainActivityTest {
 
     val UI_TIMEOUT = 5000L
 
+    companion object {
+        private const val TEST_USER_ID = 1
+        private const val PRIMARY_MEDIA_ID = "1"
+        private const val SECONDARY_MEDIA_ID = "2"
+        private const val MIME_TYPE_IMAGE_ALL = "image/*"
+        private const val MIME_TYPE_JPEG = "image/jpeg"
+    }
+
+    private val BASE_PICKER_URI_STRING =
+        "content://${StubProvider.AUTHORITY}/picker/$TEST_USER_ID/com.android.providers.media.photopicker/media/$PRIMARY_MEDIA_ID"
+    private val BASE_TRANSCODED_URI_STRING =
+        "content://${StubProvider.AUTHORITY}/picker_transcoded/$TEST_USER_ID/com.android.providers.media.photopicker/media/$PRIMARY_MEDIA_ID"
+    private val SECONDARY_PICKER_URI_STRING =
+        "content://${StubProvider.AUTHORITY}/picker/$TEST_USER_ID/com.android.providers.media.photopicker/media/$SECONDARY_MEDIA_ID"
+    private val IMAGE_SIZE_EXCEEDING_LIMIT_BYTES =
+        TranscoderImpl.MAX_TRANSCODING_IMAGE_SIZE_BYTES + 1L
+
     /** Hilt's rule needs to come first to ensure the DI container is setup for the test. */
     @get:Rule(order = 0) var hiltRule = HiltAndroidRule(this)
     @get:Rule(order = 1) var setFlagsRule = SetFlagsRule()
@@ -135,6 +158,7 @@ class MainActivityTest {
     @Inject lateinit var locationSharingManager: LocationSharingManager
 
     @BindValue @ApplicationOwned val contentResolver: ContentResolver = MockContentResolver()
+    private var shouldTranscodeFail = false
 
     @Before
     fun setup() {
@@ -171,28 +195,67 @@ class MainActivityTest {
         ) {
             mockContext
         }
+        // A mock ContentProvider used to stub out the MediaProvider database.
+        val stubProvider =
+            object : ContentProvider() {
+                override fun onCreate() = true
+
+                override fun query(
+                    uri: Uri,
+                    p: Array<String>?,
+                    s: String?,
+                    sa: Array<String>?,
+                    sortOrder: String?,
+                ) = null
+
+                override fun getType(uri: Uri) = null
+
+                override fun insert(uri: Uri, v: ContentValues?) = null
+
+                override fun delete(uri: Uri, s: String?, sa: Array<String>?) = 0
+
+                override fun update(uri: Uri, v: ContentValues?, s: String?, sa: Array<String>?) = 0
+
+                override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+                    if (method == PICKER_TRANSCODE_CALL) {
+                        return Bundle().apply {
+                            putBoolean(PICKER_TRANSCODE_RESULT, !shouldTranscodeFail)
+                        }
+                    }
+                    return null
+                }
+            }
+        val info = android.content.pm.ProviderInfo().apply { authority = StubProvider.AUTHORITY }
+        stubProvider.attachInfo(mockContext, info)
+        (contentResolver as MockContentResolver).addProvider(StubProvider.AUTHORITY, stubProvider)
     }
 
     @After
     fun teardown() {
+        shouldTranscodeFail = false
         // Forcefully wipe the shared Selection memory after every test finishes
         // so that the next test starts with a completely empty state.
         runBlocking { selection.clear() }
     }
 
     /** Helper to create a [Media.Image] item with a specific 5-segment URI string for testing. */
-    private fun createTestMediaWithUri(id: String, uriString: String): Media {
+    private fun createTestMediaWithUri(
+        id: String,
+        uriString: String,
+        mimeType: String = "image/png",
+        sizeInBytes: Long = 1000L,
+    ): Media {
         return Media.Image(
             mediaId = id,
             pickerId = id.toLongOrNull() ?: 1L,
             authority = StubProvider.AUTHORITY,
-            userId = 1,
+            userId = TEST_USER_ID,
             mediaSource = MediaSource.LOCAL,
             mediaUri = Uri.parse(uriString),
             glideLoadableUri = Uri.parse(uriString),
             dateTakenMillisLong = 123456789L,
-            sizeInBytes = 1000L,
-            mimeType = "image/png",
+            sizeInBytes = sizeInBytes,
+            mimeType = mimeType,
             standardMimeTypeExtension = 1,
             width = 512,
             height = 512,
@@ -588,23 +651,20 @@ class MainActivityTest {
                         )
                     }
 
-                with(launchActivityForResult<MainActivity>(intent)) {
-                    onActivity { activity ->
+                runActivityAndAssertResult(
+                    intent = intent,
+                    onActivityBlock = { activity ->
                         activity.locationMetadataViewModel.updateLocationSharingState(state)
-                        activity.lifecycleScope.launch {
-                            selection.add(testMedia)
-                            activity.onMediaSelectionConfirmed()
-                        }
-                    }
-                    advanceTimeBy(100)
-
-                    val resultData = this.result?.resultData
-                    assertWithMessage(
-                            "Expected activity to return unmodified uri for state: $state"
-                        )
-                        .that(resultData?.data)
-                        .isEqualTo(expectedUri)
-                }
+                    },
+                    selectionBlock = { selection.add(testMedia) },
+                    assertBlock = { resultData ->
+                        assertWithMessage(
+                                "Expected activity to return unmodified uri for state: $state"
+                            )
+                            .that(resultData?.data)
+                            .isEqualTo(expectedUri)
+                    },
+                )
             }
         }
 
@@ -634,23 +694,20 @@ class MainActivityTest {
                     )
                 }
 
-            with(launchActivityForResult<MainActivity>(intent)) {
-                onActivity { activity ->
+            runActivityAndAssertResult(
+                intent = intent,
+                onActivityBlock = { activity ->
                     activity.locationMetadataViewModel.updateLocationSharingState(
                         LocationSharingState.Loaded(true)
                     )
-                    activity.lifecycleScope.launch {
-                        selection.add(testMedia)
-                        activity.onMediaSelectionConfirmed()
-                    }
-                }
-                advanceTimeBy(100)
-
-                val resultData = this.result?.resultData
-                assertWithMessage("Expected activity to return modified .location-true uri")
-                    .that(resultData?.data)
-                    .isEqualTo(expectedUri)
-            }
+                },
+                selectionBlock = { selection.add(testMedia) },
+                assertBlock = { resultData ->
+                    assertWithMessage("Expected activity to return modified .location-true uri")
+                        .that(resultData?.data)
+                        .isEqualTo(expectedUri)
+                },
+            )
         }
 
     @Test
@@ -676,23 +733,20 @@ class MainActivityTest {
                     )
                 }
 
-            with(launchActivityForResult<MainActivity>(intent)) {
-                onActivity { activity ->
+            runActivityAndAssertResult(
+                intent = intent,
+                onActivityBlock = { activity ->
                     activity.locationMetadataViewModel.updateLocationSharingState(
                         LocationSharingState.Loaded(false)
                     )
-                    activity.lifecycleScope.launch {
-                        selection.add(testMedia)
-                        activity.onMediaSelectionConfirmed()
-                    }
-                }
-                advanceTimeBy(100)
-
-                val resultData = this.result?.resultData
-                assertWithMessage("Expected activity to return unmodified uri when denied")
-                    .that(resultData?.data)
-                    .isEqualTo(expectedUri)
-            }
+                },
+                selectionBlock = { selection.add(testMedia) },
+                assertBlock = { resultData ->
+                    assertWithMessage("Expected activity to return unmodified uri when denied")
+                        .that(resultData?.data)
+                        .isEqualTo(expectedUri)
+                },
+            )
         }
 
     @Test
@@ -718,20 +772,17 @@ class MainActivityTest {
                     )
                 }
 
-            with(launchActivityForResult<MainActivity>(intent)) {
-                onActivity { activity ->
-                    activity.lifecycleScope.launch {
-                        selection.add(testMedia)
-                        activity.onMediaSelectionConfirmed()
-                    }
-                }
-                advanceTimeBy(100)
-
-                val resultData = this.result?.resultData
-                assertWithMessage("Expected activity to return unmodified uri when not requested")
-                    .that(resultData?.data)
-                    .isEqualTo(expectedUri)
-            }
+            runActivityAndAssertResult(
+                intent = intent,
+                selectionBlock = { selection.add(testMedia) },
+                assertBlock = { resultData ->
+                    assertWithMessage(
+                            "Expected activity to return unmodified uri when not requested"
+                        )
+                        .that(resultData?.data)
+                        .isEqualTo(expectedUri)
+                },
+            )
         }
 
     // TRANSCODED Tests
@@ -763,25 +814,22 @@ class MainActivityTest {
                     )
                 }
 
-            with(launchActivityForResult<MainActivity>(intent)) {
-                onActivity { activity ->
+            runActivityAndAssertResult(
+                intent = intent,
+                onActivityBlock = { activity ->
                     activity.locationMetadataViewModel.updateLocationSharingState(
                         LocationSharingState.Loaded(true)
                     )
-                    activity.lifecycleScope.launch {
-                        selection.add(testMedia)
-                        activity.onMediaSelectionConfirmed()
-                    }
-                }
-                advanceTimeBy(100)
-
-                val resultData = this.result?.resultData
-                assertWithMessage(
-                        "Expected activity to return modified .location-true transcoded uri"
-                    )
-                    .that(resultData?.data)
-                    .isEqualTo(expectedUri)
-            }
+                },
+                selectionBlock = { selection.add(testMedia) },
+                assertBlock = { resultData ->
+                    assertWithMessage(
+                            "Expected activity to return modified .location-true transcoded uri"
+                        )
+                        .that(resultData?.data)
+                        .isEqualTo(expectedUri)
+                },
+            )
         }
 
     @Test
@@ -808,25 +856,22 @@ class MainActivityTest {
                     )
                 }
 
-            with(launchActivityForResult<MainActivity>(intent)) {
-                onActivity { activity ->
+            runActivityAndAssertResult(
+                intent = intent,
+                onActivityBlock = { activity ->
                     activity.locationMetadataViewModel.updateLocationSharingState(
                         LocationSharingState.Loaded(false)
                     )
-                    activity.lifecycleScope.launch {
-                        selection.add(testMedia)
-                        activity.onMediaSelectionConfirmed()
-                    }
-                }
-                advanceTimeBy(100)
-
-                val resultData = this.result?.resultData
-                assertWithMessage(
-                        "Expected activity to return unmodified transcoded uri when denied"
-                    )
-                    .that(resultData?.data)
-                    .isEqualTo(expectedUri)
-            }
+                },
+                selectionBlock = { selection.add(testMedia) },
+                assertBlock = { resultData ->
+                    assertWithMessage(
+                            "Expected activity to return unmodified transcoded uri when denied"
+                        )
+                        .that(resultData?.data)
+                        .isEqualTo(expectedUri)
+                },
+            )
         }
 
     @Test
@@ -853,22 +898,194 @@ class MainActivityTest {
                     )
                 }
 
-            with(launchActivityForResult<MainActivity>(intent)) {
-                onActivity { activity ->
-                    activity.lifecycleScope.launch {
-                        selection.add(testMedia)
-                        activity.onMediaSelectionConfirmed()
-                    }
-                }
-                advanceTimeBy(100)
+            runActivityAndAssertResult(
+                intent = intent,
+                selectionBlock = { selection.add(testMedia) },
+                assertBlock = { resultData ->
+                    assertWithMessage(
+                            "Expected activity to return unmodified transcoded uri when not requested"
+                        )
+                        .that(resultData?.data)
+                        .isEqualTo(expectedUri)
+                },
+            )
+        }
 
-                val resultData = this.result?.resultData
-                assertWithMessage(
-                        "Expected activity to return unmodified transcoded uri when not requested"
-                    )
-                    .that(resultData?.data)
-                    .isEqualTo(expectedUri)
-            }
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testMainActivity_ReturnsTranscodedUri_HEIF_OptIn() =
+        testScope.runTest {
+            // 1. Setup test HEIF media and expected transcoded URI.
+            val testMedia =
+                createTestMediaWithUri(
+                    PRIMARY_MEDIA_ID,
+                    BASE_PICKER_URI_STRING,
+                    Media.MIME_TYPE_HEIF,
+                )
+            val expectedUri = Uri.parse(BASE_TRANSCODED_URI_STRING)
+
+            // 2. Create PhotoPicker activity launch intent.
+            val intent = getMainActivityIntent().apply { type = MIME_TYPE_IMAGE_ALL }
+
+            // 3. Launch activity, select HEIF media with transcoding opt-in, and assert transcoded
+            // URI is returned.
+            runActivityAndAssertResult(
+                intent = intent,
+                selectionBlock = {
+                    selection.add(testMedia)
+                    selection.toggleImageTranscoding(testMedia)
+                },
+                assertBlock = { resultData ->
+                    assertWithMessage("Expected activity to return transcoded uri when opted in")
+                        .that(resultData?.data)
+                        .isEqualTo(expectedUri)
+                },
+            )
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testMainActivity_ReturnsOriginalUri_HEIF_NoOptIn() =
+        testScope.runTest {
+            // 1. Setup test HEIF media and expected original URI.
+            val testMedia =
+                createTestMediaWithUri(
+                    PRIMARY_MEDIA_ID,
+                    BASE_PICKER_URI_STRING,
+                    Media.MIME_TYPE_HEIF,
+                )
+            val expectedUri = Uri.parse(BASE_PICKER_URI_STRING)
+
+            // 2. Create PhotoPicker activity launch intent.
+            val intent = getMainActivityIntent().apply { type = MIME_TYPE_IMAGE_ALL }
+
+            // 3. Launch activity, select HEIF media without opting in to transcoding, and assert
+            // original URI is returned.
+            runActivityAndAssertResult(
+                intent = intent,
+                selectionBlock = { selection.add(testMedia) },
+                assertBlock = { resultData ->
+                    assertWithMessage("Expected activity to return original uri when not opted in")
+                        .that(resultData?.data)
+                        .isEqualTo(expectedUri)
+                },
+            )
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testMainActivity_ReturnsMixedUris_HEIF_OptIn_And_JPEG() =
+        testScope.runTest {
+            // 1. Setup test HEIF and JPEG media items with their expected URIs.
+            val heifMedia =
+                createTestMediaWithUri(
+                    PRIMARY_MEDIA_ID,
+                    BASE_PICKER_URI_STRING,
+                    Media.MIME_TYPE_HEIF,
+                )
+            val jpegMedia =
+                createTestMediaWithUri(
+                    SECONDARY_MEDIA_ID,
+                    SECONDARY_PICKER_URI_STRING,
+                    MIME_TYPE_JPEG,
+                )
+
+            val expectedHeifUri = Uri.parse(BASE_TRANSCODED_URI_STRING)
+            val expectedJpegUri = Uri.parse(SECONDARY_PICKER_URI_STRING)
+
+            // 2. Create multi-select PhotoPicker activity launch intent.
+            val intent =
+                getMainActivityIntent().apply {
+                    type = MIME_TYPE_IMAGE_ALL
+                    putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, MediaStore.getPickImagesMaxLimit())
+                }
+
+            // 3. Launch activity, select both items with HEIF transcoding opted in, and assert
+            // returned URIs.
+            runActivityAndAssertResult(
+                intent = intent,
+                selectionBlock = {
+                    selection.add(heifMedia)
+                    selection.add(jpegMedia)
+                    selection.toggleImageTranscoding(heifMedia)
+                },
+                assertBlock = { resultData ->
+                    val results = resultData?.getClipDataUris()
+                    assertWithMessage("Expected returned URIs to match selection")
+                        .that(results)
+                        .containsExactly(expectedHeifUri, expectedJpegUri)
+                },
+            )
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testMainActivity_ReturnsOriginalUri_HEIF_ExceedingSizeLimit_OptIn() =
+        testScope.runTest {
+            // 1. Setup test HEIF media with size exceeding safety limit and expected original URI.
+            val testMedia =
+                createTestMediaWithUri(
+                    id = PRIMARY_MEDIA_ID,
+                    uriString = BASE_PICKER_URI_STRING,
+                    mimeType = Media.MIME_TYPE_HEIF,
+                    sizeInBytes = IMAGE_SIZE_EXCEEDING_LIMIT_BYTES,
+                )
+            val expectedUri = Uri.parse(BASE_PICKER_URI_STRING)
+
+            // 2. Create PhotoPicker activity launch intent.
+            val intent = getMainActivityIntent().apply { type = MIME_TYPE_IMAGE_ALL }
+
+            // 3. Launch activity, select HEIF media with transcoding opt-in, and assert original
+            // URI is returned because file size exceeds safety limit.
+            runActivityAndAssertResult(
+                intent = intent,
+                selectionBlock = {
+                    selection.add(testMedia)
+                    selection.toggleImageTranscoding(testMedia)
+                },
+                assertBlock = { resultData ->
+                    assertWithMessage(
+                            "Expected activity to return original uri when file size exceeds safety limit"
+                        )
+                        .that(resultData?.data)
+                        .isEqualTo(expectedUri)
+                },
+            )
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testMainActivity_ReturnsOriginalUri_HEIF_TranscodeFailed_OptIn() =
+        testScope.runTest {
+            // 1. Setup test HEIF media configured to fail transcoding and expected original URI.
+            val testMedia =
+                createTestMediaWithUri(
+                    id = PRIMARY_MEDIA_ID,
+                    uriString = BASE_PICKER_URI_STRING,
+                    mimeType = Media.MIME_TYPE_HEIF,
+                )
+            val expectedUri = Uri.parse(BASE_PICKER_URI_STRING)
+            shouldTranscodeFail = true
+
+            // 2. Create PhotoPicker activity launch intent.
+            val intent = getMainActivityIntent().apply { type = MIME_TYPE_IMAGE_ALL }
+
+            // 3. Launch activity, select HEIF media with transcoding opt-in, and assert original
+            // URI is returned when transcoding call fails.
+            runActivityAndAssertResult(
+                intent = intent,
+                selectionBlock = {
+                    selection.add(testMedia)
+                    selection.toggleImageTranscoding(testMedia)
+                },
+                assertBlock = { resultData ->
+                    assertWithMessage(
+                            "Expected activity to return original uri when transcoding fails"
+                        )
+                        .that(resultData?.data)
+                        .isEqualTo(expectedUri)
+                },
+            )
         }
 
     // 4. Feature Disabled Tests (API Enabled, Feature Disabled)
@@ -894,19 +1111,15 @@ class MainActivityTest {
                     )
                 }
 
-            with(launchActivityForResult<MainActivity>(intent)) {
-                onActivity { activity ->
-                    activity.lifecycleScope.launch {
-                        selection.add(testMedia)
-                        activity.onMediaSelectionConfirmed()
-                    }
-                }
-                advanceTimeBy(100)
-                val resultData = this.result?.resultData
-                assertWithMessage("Expected unmodified uri when feature is disabled")
-                    .that(resultData?.data)
-                    .isEqualTo(expectedUri)
-            }
+            runActivityAndAssertResult(
+                intent = intent,
+                selectionBlock = { selection.add(testMedia) },
+                assertBlock = { resultData ->
+                    assertWithMessage("Expected unmodified uri when feature is disabled")
+                        .that(resultData?.data)
+                        .isEqualTo(expectedUri)
+                },
+            )
         }
 
     @Test
@@ -931,19 +1144,15 @@ class MainActivityTest {
                     )
                 }
 
-            with(launchActivityForResult<MainActivity>(intent)) {
-                onActivity { activity ->
-                    activity.lifecycleScope.launch {
-                        selection.add(testMedia)
-                        activity.onMediaSelectionConfirmed()
-                    }
-                }
-                advanceTimeBy(100)
-                val resultData = this.result?.resultData
-                assertWithMessage("Expected unmodified uri when feature is disabled")
-                    .that(resultData?.data)
-                    .isEqualTo(expectedUri)
-            }
+            runActivityAndAssertResult(
+                intent = intent,
+                selectionBlock = { selection.add(testMedia) },
+                assertBlock = { resultData ->
+                    assertWithMessage("Expected unmodified uri when feature is disabled")
+                        .that(resultData?.data)
+                        .isEqualTo(expectedUri)
+                },
+            )
         }
 
     @Test
@@ -968,20 +1177,48 @@ class MainActivityTest {
                     )
                 }
 
-            with(launchActivityForResult<MainActivity>(intent)) {
-                onActivity { activity ->
-                    activity.lifecycleScope.launch {
-                        selection.add(testMedia)
-                        activity.onMediaSelectionConfirmed()
-                    }
-                }
-                advanceTimeBy(100)
-                val resultData = this.result?.resultData
-                assertWithMessage("Expected unmodified uri when feature is disabled")
-                    .that(resultData?.data)
-                    .isEqualTo(expectedUri)
-            }
+            runActivityAndAssertResult(
+                intent = intent,
+                selectionBlock = { selection.add(testMedia) },
+                assertBlock = { resultData ->
+                    assertWithMessage("Expected unmodified uri when feature is disabled")
+                        .that(resultData?.data)
+                        .isEqualTo(expectedUri)
+                },
+            )
         }
+
+    /**
+     * Helper method to launch [MainActivity] and await the media confirmation flow, executing
+     * custom selection actions inside the activity's lifecycle scope and asserting on the returned
+     * activity result data.
+     *
+     * @param intent The intent used to launch MainActivity.
+     * @param selectionBlock The lambda execution block for selection modifications before
+     *   confirming.
+     * @param assertBlock The lambda execution block for assertions on the resulting activity data.
+     */
+    private fun TestScope.runActivityAndAssertResult(
+        intent: Intent,
+        onActivityBlock: (MainActivity) -> Unit = {},
+        selectionBlock: suspend () -> Unit,
+        assertBlock: (Intent?) -> Unit,
+    ) {
+        with(launchActivityForResult<MainActivity>(intent)) {
+            onActivity { activity ->
+                onActivityBlock(activity)
+                activity.lifecycleScope.launch {
+                    selectionBlock()
+                    activity.onMediaSelectionConfirmed()
+                }
+            }
+            advanceTimeBy(100)
+            assertWithMessage("Expected activity result code to be RESULT_OK")
+                .that(this.result?.resultCode)
+                .isEqualTo(RESULT_OK)
+            assertBlock(this.result?.resultData)
+        }
+    }
 }
 
 /** Helper function to extract the list of Uris from a [ClipData] object found in an intent. */

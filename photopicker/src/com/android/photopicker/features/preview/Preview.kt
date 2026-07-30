@@ -42,6 +42,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Compare
@@ -58,6 +59,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,6 +76,8 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
@@ -227,11 +231,14 @@ fun PreviewSelection(
                         )
                     }
             ) {
+                val currentMedia = selection.getOrNull(index = state.currentPage)
+                LaunchedEffect(currentMedia) { viewModel.setCurrentMedia(currentMedia) }
+
                 PreviewTopBar(
                     navController = navController,
                     snackbarHostState = snackbarHostState,
                     config = config,
-                    currentMedia = selection.getOrNull(index = state.currentPage),
+                    currentMedia = currentMedia,
                     currentSelection = currentSelection,
                 )
 
@@ -705,15 +712,42 @@ private suspend fun logPreviewSelectionButtonClicked(
  * @param params The [LocationParams] provided to the location composable, such as click actions.
  */
 @Composable
-fun PreviewOverflowMenuItems(params: LocationParams) {
+fun PreviewOverflowMenuItems(
+    params: LocationParams,
+    viewModel: PreviewViewModel = obtainViewModel(),
+) {
+    val currentMedia by viewModel.currentMedia.collectAsStateWithLifecycle()
+    val imagesToTranscode by viewModel.imagesToTranscode.collectAsStateWithLifecycle()
     val clickAction = params as? LocationParams.WithClickAction
 
-    OverflowMenuItemWithIcon(
-        label = stringResource(R.string.photopicker_preview_menu_use_supported_format),
-        onClick = { clickAction?.onClick() },
-        // TODO(b/535120826)
-        leadingIcon = { Icon(imageVector = Icons.Outlined.Compare, contentDescription = null) },
-    )
+    val media = currentMedia
+    if (media is Media.Image && Media.isHeifOrHeicMimeType(media.mimeType)) {
+        val useSupportedFormatChecked =
+            remember(imagesToTranscode, media) { imagesToTranscode.contains(media) }
+
+        val accessibilityDescription =
+            stringResource(
+                if (useSupportedFormatChecked)
+                    R.string.photopicker_preview_menu_use_supported_format_on
+                else R.string.photopicker_preview_menu_use_supported_format_off
+            )
+
+        OverflowMenuItemWithIcon(
+            label = stringResource(R.string.photopicker_preview_menu_use_supported_format),
+            onClick = {
+                viewModel.toggleImageTranscoding(media)
+                clickAction?.onClick()
+            },
+            modifier =
+                Modifier.clearAndSetSemantics { contentDescription = accessibilityDescription },
+            leadingIcon = { Icon(imageVector = Icons.Outlined.Compare, contentDescription = null) },
+            trailingIcon = {
+                if (useSupportedFormatChecked) {
+                    Icon(imageVector = Icons.Default.Check, contentDescription = null)
+                }
+            },
+        )
+    }
 }
 
 /**
@@ -722,13 +756,18 @@ fun PreviewOverflowMenuItems(params: LocationParams) {
  */
 @Composable
 private fun PreviewOverflowMenu() {
+    val overflowMenuDescription =
+        stringResource(R.string.photopicker_preview_overflow_menu_description)
     MaterialTheme(
         colorScheme =
             MaterialTheme.colorScheme.copy(surfaceContainerHigh = Color.Black.copy(alpha = 0.6f)),
         shapes = MaterialTheme.shapes.copy(extraSmall = RoundedCornerShape(16.dp)),
     ) {
         CompositionLocalProvider(LocalContentColor provides Color.White) {
-            OverflowMenu(location = Location.OVERFLOW_MENU_ITEMS_WITH_ICON, modifier = Modifier)
+            OverflowMenu(
+                location = Location.OVERFLOW_MENU_ITEMS_WITH_ICON,
+                modifier = Modifier.semantics { contentDescription = overflowMenuDescription },
+            )
         }
     }
 }
@@ -780,6 +819,7 @@ private fun isOverflowMenuAvailable(config: PhotopickerConfiguration): Boolean {
  * @param snackbarHostState The [SnackbarHostState] to manage snackbars.
  * @param config The [PhotopickerConfiguration] of the session.
  * @param currentMedia The [Media] item currently active in the preview.
+ * @param currentSelection The set of [Media] items currently selected in the session.
  */
 @Composable
 fun PreviewTopBar(
@@ -789,14 +829,17 @@ fun PreviewTopBar(
     currentMedia: Media?,
     currentSelection: Set<Media>,
 ) {
-    val isHeifAndHeicTranscodingEnabled = config.flags.ENABLE_PICKER_HEIF_IMAGE_TRANSCODING
-    val isSelected = currentMedia != null && currentSelection.contains(currentMedia)
     val showOverflowMenu =
-        isOverflowMenuAvailable(config) &&
-            isSelected &&
-            isHeifAndHeicTranscodingEnabled &&
-            currentMedia is Media.Image &&
-            Media.isHeifOrHeicMimeType(currentMedia.mimeType)
+        remember(config, currentMedia, currentSelection) {
+            val isSelected = currentMedia != null && currentSelection.contains(currentMedia)
+            val isHeifAndHeicTranscodingEnabled = config.flags.ENABLE_PICKER_HEIF_IMAGE_TRANSCODING
+
+            isOverflowMenuAvailable(config) &&
+                isSelected &&
+                isHeifAndHeicTranscodingEnabled &&
+                currentMedia is Media.Image &&
+                Media.isHeifOrHeicMimeType(currentMedia.mimeType)
+        }
 
     if (showOverflowMenu) {
         Row(
