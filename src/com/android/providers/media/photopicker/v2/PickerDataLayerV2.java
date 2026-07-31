@@ -524,6 +524,10 @@ public class PickerDataLayerV2 {
             @NonNull Bundle queryArgs,
             @Nullable CancellationSignal cancellationSignal,
             @NonNull ConfigStore configStore) {
+        if (Flags.photopickerLatencyImprovementsPhaseOne()) {
+            return queryCategoriesAndAlbumsFromCache(appContext, queryArgs, cancellationSignal);
+        }
+
         final MediaQuery query = new MediaQuery(queryArgs);
         final PickerSyncController syncController = PickerSyncController.getInstanceOrThrow();
         final String localAuthority = syncController.getLocalProvider();
