@@ -39,6 +39,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
+import androidx.exifinterface.media.ExifInterface;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.transformer.Composition;
@@ -56,6 +57,7 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -495,6 +497,66 @@ public class PhotoPickerTranscodeHelper {
         private static final String THREAD_NAME_PREFIX = "ImageTranscoder-Thread-";
         private static final String UNKNOWN_SEGMENT = "unknown";
 
+        /**
+         * An allowlist of essential EXIF metadata tags to copy from the original HEIF image to the
+         * transcoded JPEG output. Intentionally restricted to important attributes (date/time,
+         * location, camera/lens hardware, capture settings, and copyright) to preserve critical
+         * photo metadata.
+         */
+        @VisibleForTesting
+        static final String[] EXIF_TAGS_TO_COPY = {
+                // Date and Time info
+                ExifInterface.TAG_DATETIME,
+                ExifInterface.TAG_DATETIME_ORIGINAL,
+                ExifInterface.TAG_DATETIME_DIGITIZED,
+                ExifInterface.TAG_OFFSET_TIME,
+                ExifInterface.TAG_OFFSET_TIME_ORIGINAL,
+                ExifInterface.TAG_OFFSET_TIME_DIGITIZED,
+                ExifInterface.TAG_SUBSEC_TIME,
+                ExifInterface.TAG_SUBSEC_TIME_ORIGINAL,
+                ExifInterface.TAG_SUBSEC_TIME_DIGITIZED,
+
+                // Note: Location/GPS tags stored in the transcoded file are not exposed
+                // directly to caller apps. MediaProvider's PickerUriResolver enforces location
+                // redaction via isPickerFileRedactionNeeded() before serving file descriptors
+                // to external applications without location permissions.
+                // TODO(b/540622391): Preserve EXIF location metadata during transcoding
+                // when caller identity has media location access.
+                // Location / GPS info
+                ExifInterface.TAG_GPS_LATITUDE,
+                ExifInterface.TAG_GPS_LATITUDE_REF,
+                ExifInterface.TAG_GPS_LONGITUDE,
+                ExifInterface.TAG_GPS_LONGITUDE_REF,
+                ExifInterface.TAG_GPS_ALTITUDE,
+                ExifInterface.TAG_GPS_ALTITUDE_REF,
+                ExifInterface.TAG_GPS_TIMESTAMP,
+                ExifInterface.TAG_GPS_DATESTAMP,
+                ExifInterface.TAG_GPS_PROCESSING_METHOD,
+
+                // Camera Hardware & Lens info
+                ExifInterface.TAG_MAKE,
+                ExifInterface.TAG_MODEL,
+                ExifInterface.TAG_LENS_MAKE,
+                ExifInterface.TAG_LENS_MODEL,
+                ExifInterface.TAG_LENS_SPECIFICATION,
+                ExifInterface.TAG_SOFTWARE,
+
+                // Capture Settings
+                ExifInterface.TAG_EXPOSURE_TIME,
+                ExifInterface.TAG_F_NUMBER,
+                ExifInterface.TAG_ISO_SPEED_RATINGS,
+                ExifInterface.TAG_FOCAL_LENGTH,
+                ExifInterface.TAG_FOCAL_LENGTH_IN_35MM_FILM,
+                ExifInterface.TAG_FLASH,
+                ExifInterface.TAG_WHITE_BALANCE,
+                ExifInterface.TAG_EXPOSURE_BIAS_VALUE,
+                ExifInterface.TAG_METERING_MODE,
+                ExifInterface.TAG_EXPOSURE_PROGRAM,
+                ExifInterface.TAG_SCENE_CAPTURE_TYPE,
+
+                // Creator info
+                ExifInterface.TAG_COPYRIGHT,
+        };
 
         @Nullable
         private volatile Thread mTranscodeThread = null;
@@ -653,6 +715,15 @@ public class PhotoPickerTranscodeHelper {
                     compressBitmapToFile(decodedBitmap, destinationFile);
                     Log.d(TAG, "ImageTranscoder-Thread: Compressed successfully. "
                             + "Output file size=" + destinationFile.length());
+
+                    try {
+                        copyEssentialExif(context, sourceUri, destinationFile);
+                        Log.d(TAG, "ImageTranscoder-Thread: "
+                                + "EXIF metadata copied successfully.");
+                    } catch (IOException e) {
+                        Log.w(TAG, "ImageTranscoder-Thread: Failed to copy EXIF metadata for "
+                                + sourceUri, e);
+                    }
 
                     checkInterrupted();
                     future.complete(null);
@@ -817,6 +888,47 @@ public class PhotoPickerTranscodeHelper {
         private static void checkInterrupted() throws InterruptedException {
             if (Thread.interrupted()) {
                 throw new InterruptedException();
+            }
+        }
+
+        /**
+         * Copies essential EXIF metadata (Date/Time, Camera specs) from source URI
+         * to destination JPEG file using an InputStream.
+         *
+         * @param context The context for content resolution.
+         * @param sourceUri The source image URI.
+         * @param destinationFile The destination JPEG file.
+         * @throws IOException If reading or writing EXIF metadata fails.
+         */
+        @VisibleForTesting
+        static void copyEssentialExif(
+                @NonNull Context context,
+                @NonNull Uri sourceUri,
+                @NonNull File destinationFile) throws IOException {
+            try (InputStream inputStream =
+                    context.getContentResolver().openInputStream(sourceUri)) {
+                if (inputStream == null) {
+                    throw new IOException("Failed to open InputStream for source URI: "
+                            + sourceUri);
+                }
+
+                final ExifInterface sourceExif = new ExifInterface(inputStream);
+                final ExifInterface destExif = new ExifInterface(destinationFile);
+
+                // Copy essential metadata tags (Date, Camera, Capture settings)
+                for (String tag : EXIF_TAGS_TO_COPY) {
+                    final String value = sourceExif.getAttribute(tag);
+                    if (value != null) {
+                        destExif.setAttribute(tag, value);
+                    }
+                }
+
+                // Reset orientation to NORMAL (pixels are already decoded/rotated)
+                destExif.setAttribute(
+                        ExifInterface.TAG_ORIENTATION,
+                        String.valueOf(ExifInterface.ORIENTATION_NORMAL));
+
+                destExif.saveAttributes();
             }
         }
     }
