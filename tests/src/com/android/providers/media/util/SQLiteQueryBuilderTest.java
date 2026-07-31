@@ -944,6 +944,37 @@ public class SQLiteQueryBuilderTest {
         }
     }
 
+    @Test
+    public void testAppendWhereWithBindArgs() {
+        SQLiteQueryBuilder qb = new SQLiteQueryBuilder();
+        qb.setTables("employee");
+        qb.appendWhere("name=?", "Mike");
+        qb.appendWhereStandalone("salary>?", 1500);
+
+        try (Cursor cursor = qb.query(mDatabase, new String[]{"name", "salary"},
+                null, null, null, null, null, null, null)) {
+            assertThat(cursor.getCount()).isEqualTo(1);
+            assertTrue(cursor.moveToFirst());
+            assertThat(cursor.getString(0)).isEqualTo("Mike");
+            assertThat(cursor.getInt(1)).isEqualTo(3000);
+        }
+    }
+
+    @Test
+    public void testAppendWhereWithBindArgsAndSelectionArgs() {
+        SQLiteQueryBuilder qb = new SQLiteQueryBuilder();
+        qb.setTables("employee");
+        qb.appendWhere("name=?", "Mike");
+
+        try (Cursor cursor = qb.query(mDatabase, new String[]{"name", "salary"},
+                "salary>?", new String[]{"1500"}, null, null, null, null, null)) {
+            assertThat(cursor.getCount()).isEqualTo(1);
+            assertTrue(cursor.moveToFirst());
+            assertThat(cursor.getString(0)).isEqualTo("Mike");
+            assertThat(cursor.getInt(1)).isEqualTo(3000);
+        }
+    }
+
     private void createEmployeeTable() {
         mDatabase.execSQL("DROP TABLE IF EXISTS employee;");
         mDatabase.execSQL("CREATE TABLE employee (_id INTEGER PRIMARY KEY, " +
