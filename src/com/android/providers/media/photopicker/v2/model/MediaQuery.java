@@ -271,17 +271,19 @@ public class MediaQuery {
         if (reverseOrder) {
             queryBuilder.appendWhereStandalone(
                     String.format(Locale.ROOT,
-                            "%s > %s OR (%s = %s AND %s > %s)",
-                            prependTableName(table, KEY_DATE_TAKEN_MS), mDateTakenMs,
-                            prependTableName(table, KEY_DATE_TAKEN_MS), mDateTakenMs,
-                            prependTableName(table, KEY_ID), mPickerId));
+                            "%s > ? OR (%s = ? AND %s > ?)",
+                            prependTableName(table, KEY_DATE_TAKEN_MS),
+                            prependTableName(table, KEY_DATE_TAKEN_MS),
+                            prependTableName(table, KEY_ID)),
+                    mDateTakenMs, mDateTakenMs, mPickerId);
         } else {
             queryBuilder.appendWhereStandalone(
                     String.format(Locale.ROOT,
-                            "%s < %s OR (%s = %s AND %s <= %s)",
-                            prependTableName(table, KEY_DATE_TAKEN_MS), mDateTakenMs,
-                            prependTableName(table, KEY_DATE_TAKEN_MS), mDateTakenMs,
-                            prependTableName(table, KEY_ID), mPickerId));
+                            "%s < ? OR (%s = ? AND %s <= ?)",
+                            prependTableName(table, KEY_DATE_TAKEN_MS),
+                            prependTableName(table, KEY_DATE_TAKEN_MS),
+                            prependTableName(table, KEY_ID)),
+                    mDateTakenMs, mDateTakenMs, mPickerId);
         }
     }
 
@@ -298,16 +300,17 @@ public class MediaQuery {
         }
 
         List<String> whereClauses = new ArrayList<>();
+        List<Object> bindArgs = new ArrayList<>();
         for (String mimeType : mMimeTypes) {
             if (!TextUtils.isEmpty(mimeType)) {
                 whereClauses.add(
                         String.format(
                                 Locale.ROOT,
-                                "%s LIKE '%s'",
-                                prependTableName(table, KEY_MIME_TYPE),
-                                mimeType.replace(/* oldChar */ '*', /* newChar */ '%')
+                                "%s LIKE ?",
+                                prependTableName(table, KEY_MIME_TYPE)
                         )
                 );
+                bindArgs.add(mimeType.replace(/* oldChar */ '*', /* newChar */ '%'));
             }
         }
         queryBuilder.appendWhereStandalone(
@@ -315,7 +318,8 @@ public class MediaQuery {
                         Locale.ROOT,
                         " ( %s ) ",
                         TextUtils.join(" OR ", whereClauses)
-                )
+                ),
+                bindArgs.toArray()
         );
     }
 }

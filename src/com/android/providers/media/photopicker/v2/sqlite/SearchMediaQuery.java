@@ -18,6 +18,7 @@ package com.android.providers.media.photopicker.v2.sqlite;
 
 import android.database.sqlite.SQLiteDatabase;
 import android.os.Bundle;
+import android.util.Pair;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -69,7 +70,7 @@ public class SearchMediaQuery {
      * @return A string that contains the table clause of the sql query after joining the
      * media table and search_result_media.
      */
-    public String getTableWithRequiredJoins(@NonNull SQLiteDatabase database,
+    public ParameterizedQuery getTableWithRequiredJoins(@NonNull SQLiteDatabase database,
                                             @Nullable String localAuthority,
                                             @Nullable String cloudAuthority,
                                             boolean reverseOrder) {
@@ -81,7 +82,7 @@ public class SearchMediaQuery {
                 PickerSQLConstants.Table.MEDIA
         );
 
-        final String localMediaRawQuery = getSubQuery(
+        final ParameterizedQuery localMediaRawQuery = getSubQuery(
                 database,
                 mLocalMediaSubQuery,
                 localAuthority,
@@ -89,7 +90,7 @@ public class SearchMediaQuery {
                 mediaProjection,
                 reverseOrder
         );
-        final String cloudMediaRawQuery = getSubQuery(
+        final ParameterizedQuery cloudMediaRawQuery = getSubQuery(
                 database,
                 mCloudMediaSubquery,
                 localAuthority,
@@ -97,14 +98,20 @@ public class SearchMediaQuery {
                 mediaProjection,
                 reverseOrder
         );
-        return String.format(
+
+        List<Object> combinedArgs = new ArrayList<>();
+        combinedArgs.addAll(localMediaRawQuery.getBindArgs());
+        combinedArgs.addAll(cloudMediaRawQuery.getBindArgs());
+
+        String sql = String.format(
                 Locale.ROOT,
                 "( %s UNION ALL %s )",
-                localMediaRawQuery,
-                cloudMediaRawQuery);
+                localMediaRawQuery.getSql(),
+                cloudMediaRawQuery.getSql());
+        return new ParameterizedQuery(sql, combinedArgs);
     }
 
-    private String getSubQuery(
+    private ParameterizedQuery getSubQuery(
             @NonNull SQLiteDatabase database,
             @NonNull SearchMediaSubQuery searchMediaSubquery,
             @Nullable String localAuthority,
@@ -123,7 +130,10 @@ public class SearchMediaQuery {
                 cloudAuthority,
                 reverseOrder
         );
-        return subQueryBuilder.buildQuery();
+        return new ParameterizedQuery(
+                subQueryBuilder.buildQuery(),
+                subQueryBuilder.getBindArguments()
+        );
     }
 
     @Nullable

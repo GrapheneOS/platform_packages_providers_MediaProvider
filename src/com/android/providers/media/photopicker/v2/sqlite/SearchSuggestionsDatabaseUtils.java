@@ -123,17 +123,24 @@ public class SearchSuggestionsDatabaseUtils {
                 - TimeUnit.DAYS.toMillis(TTL_HISTORY_SUGGESTIONS_IN_DAYS);
         queryBuilder.appendWhereStandalone(String.format(
                 Locale.ROOT,
-                " %s >= %d ",
-                PickerSQLConstants.SearchHistoryTableColumns.CREATION_TIME_MS,
-                creationThreshold));
+                " %s >= ? ",
+                PickerSQLConstants.SearchHistoryTableColumns.CREATION_TIME_MS),
+                creationThreshold);
 
         if (query.getProviderAuthorities() != null && !query.getProviderAuthorities().isEmpty()) {
+            List<String> placeholders = new ArrayList<>();
+            List<Object> currentBindArgs = new ArrayList<>();
+            for (String auth : query.getProviderAuthorities()) {
+                placeholders.add("?");
+                currentBindArgs.add(auth);
+            }
             queryBuilder.appendWhereStandalone(String.format(
                     Locale.ROOT,
-                    "(%s IS NULL) OR (%s IN ('%s'))",
+                    "(%s IS NULL) OR (%s IN (%s))",
                     PickerSQLConstants.SearchHistoryTableColumns.AUTHORITY,
                     PickerSQLConstants.SearchHistoryTableColumns.AUTHORITY,
-                    String.join("','", query.getProviderAuthorities())));
+                    String.join(",", placeholders)),
+                    currentBindArgs.toArray());
         } else {
             queryBuilder.appendWhereStandalone(String.format(
                     Locale.ROOT,
@@ -144,7 +151,7 @@ public class SearchSuggestionsDatabaseUtils {
 
         final List<SearchSuggestion> historySuggestions = new ArrayList<>();
         try (Cursor cursor = database.rawQuery(
-                queryBuilder.buildQuery(), /* selectionArgs */ null)) {
+                queryBuilder.buildQuery(), queryBuilder.getSelectionArgs())) {
             if (cursor.moveToFirst()) {
                 do {
                     final SearchSuggestion historySuggestion = getHistorySuggestion(cursor);
@@ -208,19 +215,26 @@ public class SearchSuggestionsDatabaseUtils {
                 - TimeUnit.DAYS.toMillis(TTL_CACHED_SUGGESTIONS_IN_DAYS);
         queryBuilder.appendWhereStandalone(String.format(
                 Locale.ROOT,
-                " %s >= %d ",
-                PickerSQLConstants.SearchSuggestionsTableColumns.CREATION_TIME_MS,
-                creationThreshold));
+                " %s >= ? ",
+                PickerSQLConstants.SearchSuggestionsTableColumns.CREATION_TIME_MS),
+                creationThreshold);
 
+        List<String> placeholders = new ArrayList<>();
+        List<Object> currentBindArgs = new ArrayList<>();
+        for (String auth : query.getProviderAuthorities()) {
+            placeholders.add("?");
+            currentBindArgs.add(auth);
+        }
         queryBuilder.appendWhereStandalone(String.format(
                 Locale.ROOT,
-                "%s IN ('%s')",
+                "%s IN (%s)",
                 PickerSQLConstants.SearchSuggestionsTableColumns.AUTHORITY,
-                String.join("','", query.getProviderAuthorities())));
+                String.join(",", placeholders)),
+                currentBindArgs.toArray());
 
         final List<SearchSuggestion> suggestions = new ArrayList<>();
         try (Cursor cursor = database.rawQuery(
-                queryBuilder.buildQuery(), /* selectionArgs */ null)) {
+                queryBuilder.buildQuery(), queryBuilder.getSelectionArgs())) {
             if (cursor.moveToFirst()) {
                 do {
                     final SearchSuggestion suggestion = getSuggestion(cursor);
