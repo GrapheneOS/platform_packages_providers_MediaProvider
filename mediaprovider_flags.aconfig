@@ -680,3 +680,19 @@ flag {
     description: "This flag controls whether to enable location metadata feature in photopicker when launched via ACTION_GET_CONTENT."
     bug: "540759131"
 }
+
+flag {
+    name: "enable_safety_core_in_photopicker_api"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "This flag exposes the APIs for SafetyCore integration in PhotoPicker."
+    bug: "541073333"
+}
+
+flag {
+    name: "enable_safety_core_in_photopicker"
+    is_exported: false
+    namespace: "mediaprovider"
+    description: "Enables usage of SafetyCore integration in PhotoPicker."
+    bug: "541073333"
+}
