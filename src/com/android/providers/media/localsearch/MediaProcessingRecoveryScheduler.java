@@ -18,7 +18,6 @@ package com.android.providers.media.localsearch;
 
 import static com.android.providers.media.DatabaseHelper.EXTERNAL_DATABASE_NAME;
 import static com.android.providers.media.localsearch.ProcessingConstants.WORKER_LOCK;
-import static com.android.providers.media.localsearch.ProcessingHelper.isNetworkAvailable;
 import static com.android.providers.media.localsearch.ProcessingUtils.isMediaProcessingRequired;
 
 import android.content.ContentProviderClient;
@@ -145,13 +144,6 @@ public class MediaProcessingRecoveryScheduler extends Worker {
 
                 processingHelper.enforceAppSearchDocumentLimit(
                         AppSearchDbManager.MAX_DOCUMENT_COUNT);
-
-                if (Flags.enableLocationProcessingForSearch() && isNetworkAvailable(mContext)) {
-                    processingHelper.runRetryLocationLabels();
-                } else {
-                    Log.v(TAG, "Location processing disabled or no network connection. "
-                            + "Skip location label processing");
-                }
 
                 if (Flags.enableMediaLabelProcessing()) {
                     processingHelper.runRetryImageDescriptions();
