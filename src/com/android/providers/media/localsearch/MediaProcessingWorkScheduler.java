@@ -19,7 +19,6 @@ package com.android.providers.media.localsearch;
 import static com.android.providers.media.DatabaseHelper.EXTERNAL_DATABASE_NAME;
 import static com.android.providers.media.MediaProvider.MEDIAPROVIDER_PREFS;
 import static com.android.providers.media.localsearch.ProcessingConstants.WORKER_LOCK;
-import static com.android.providers.media.localsearch.ProcessingHelper.isNetworkAvailable;
 import static com.android.providers.media.localsearch.ProcessingUtils.isMediaProcessingRequired;
 
 import android.content.ContentProviderClient;
@@ -182,13 +181,6 @@ public class MediaProcessingWorkScheduler extends Worker {
                 }
 
                 processingHelper.runProcessMetadataLabels();
-
-                if (Flags.enableLocationProcessingForSearch() && isNetworkAvailable(mContext)) {
-                    processingHelper.runProcessLocationLabels();
-                } else {
-                    Log.v(TAG, "Location processing disabled or no network connection. "
-                            + "Skip location label processing");
-                }
 
                 if (Flags.enableMediaLabelProcessing()) {
                     processingHelper.runProcessImageDescriptions();
