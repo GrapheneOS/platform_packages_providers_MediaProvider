@@ -85,108 +85,15 @@ public class PickerMediaDatabaseUtil {
             @Nullable String localAuthority,
             @Nullable String cloudAuthority
     ) {
-        try {
-            final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
-
-            try {
-                if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
-                    database.beginTransactionReadOnly();
-                } else {
-                    database.beginTransactionNonExclusive();
-                }
-
-                Cursor pageData = database.rawQuery(
-                        getMediaPageQuery(
-                                appContext,
-                                query,
-                                database,
-                                PickerSQLConstants.Table.MEDIA,
-                                localAuthority,
-                                cloudAuthority
-                        ),
-                        /* selectionArgs */ null
-                );
-                Bundle extraArgs = new Bundle();
-                final String nextPageKeyQuery = getMediaNextPageKeyQuery(
-                        appContext,
-                        query,
-                        database,
-                        PickerSQLConstants.Table.MEDIA,
-                        localAuthority,
-                        cloudAuthority
-                );
-                if (nextPageKeyQuery != null) {
-                    try (Cursor nextPageKeyCursor = database.rawQuery(
-                            nextPageKeyQuery,
-                            /* selectionArgs */ null
-                    )) {
-                        addNextPageKey(extraArgs, nextPageKeyCursor);
-                    }
-                }
-
-                final String prevPageQuery = getMediaPreviousPageQuery(
-                        appContext,
-                        query,
-                        database,
-                        PickerSQLConstants.Table.MEDIA,
-                        localAuthority,
-                        cloudAuthority
-                );
-                if (prevPageQuery != null) {
-                    try (Cursor prevPageKeyCursor = database.rawQuery(
-                            prevPageQuery,
-                            /* selectionArgs */ null
-                    )) {
-                        addPrevPageKey(extraArgs, prevPageKeyCursor);
-                    }
-                }
-
-                if (query.shouldPopulateItemsBeforeCount()) {
-                    try (Cursor itemsBeforeCountCursor = database.rawQuery(
-                            getMediaItemsBeforeCountQuery(
-                                    appContext,
-                                    query,
-                                    database,
-                                    PickerSQLConstants.Table.MEDIA,
-                                    localAuthority,
-                                    cloudAuthority
-                            ),
-                            /* selectionArgs */ null
-                    )) {
-                        addItemsBeforeCountKey(extraArgs, itemsBeforeCountCursor);
-                    }
-                }
-
-                if (query.shouldPopulateItemsAfterCount()) {
-                    try (Cursor itemsAfterCountCursor = database.rawQuery(
-                            getMediaItemsAfterCountIncludingCurrentPageQuery(
-                                    appContext,
-                                    query,
-                                    database,
-                                    PickerSQLConstants.Table.MEDIA,
-                                    localAuthority,
-                                    cloudAuthority
-                            ),
-                            /* selectionArgs */ null
-                    )) {
-                        addItemsAfterCountKey(extraArgs, itemsAfterCountCursor, query);
-                    }
-                }
-
-                if (database.inTransaction()) {
-                    database.setTransactionSuccessful();
-                }
-                pageData.setExtras(extraArgs);
-                Log.i(TAG, "Returning " + pageData.getCount() + " media metadata");
-                return pageData;
-            } finally {
-                if (database.inTransaction()) {
-                    database.endTransaction();
-                }
-            }
-        } catch (Exception e) {
-            throw new RuntimeException("Could not fetch media", e);
-        }
+        final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
+        return queryMediaInternal(
+                appContext,
+                database,
+                query,
+                localAuthority,
+                cloudAuthority,
+                "media metadata"
+        );
     }
 
 
@@ -211,112 +118,15 @@ public class PickerMediaDatabaseUtil {
             @Nullable String localAuthority,
             @Nullable String cloudAuthority
     ) {
-        try {
-            final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
-
-            try {
-                if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
-                    database.beginTransactionReadOnly();
-                } else {
-                    database.beginTransactionNonExclusive();
-                }
-                Cursor pageData = database.rawQuery(
-                        getMediaPageQuery(
-                                appContext,
-                                query,
-                                database,
-                                PickerSQLConstants.Table.MEDIA,
-                                localAuthority,
-                                cloudAuthority
-                        ),
-                        /* selectionArgs */ null
-                );
-
-                Bundle extraArgs = new Bundle();
-                final String nextPageKeyQuery = getMediaNextPageKeyQuery(
-                        appContext,
-                        query,
-                        database,
-                        PickerSQLConstants.Table.MEDIA,
-                        localAuthority,
-                        cloudAuthority
-                );
-                if (nextPageKeyQuery != null) {
-                    try (Cursor nextPageKeyCursor = database.rawQuery(
-                            nextPageKeyQuery,
-                            /* selectionArgs */ null
-                    )) {
-                        addNextPageKey(extraArgs, nextPageKeyCursor);
-                    }
-                }
-
-                final String prevPageQuery = getMediaPreviousPageQuery(
-                        appContext,
-                        query,
-                        database,
-                        PickerSQLConstants.Table.MEDIA,
-                        localAuthority,
-                        cloudAuthority
-                );
-                if (prevPageQuery != null) {
-                    try (Cursor prevPageKeyCursor = database.rawQuery(
-                            prevPageQuery,
-                            /* selectionArgs */ null
-                    )) {
-                        addPrevPageKey(extraArgs, prevPageKeyCursor);
-                    }
-                }
-
-                if (query.shouldPopulateItemsBeforeCount()) {
-                    try (Cursor itemsBeforeCountCursor = database.rawQuery(
-                            getMediaItemsBeforeCountQuery(
-                                    appContext,
-                                    query,
-                                    database,
-                                    PickerSQLConstants.Table.MEDIA,
-                                    localAuthority,
-                                    cloudAuthority
-                            ),
-                            /* selectionArgs */ null
-                    )) {
-                        addItemsBeforeCountKey(extraArgs, itemsBeforeCountCursor);
-                    }
-                }
-
-                if (query.shouldPopulateItemsAfterCount()) {
-                    try (Cursor itemsAfterCountCursor = database.rawQuery(
-                            getMediaItemsAfterCountIncludingCurrentPageQuery(
-                                    appContext,
-                                    query,
-                                    database,
-                                    PickerSQLConstants.Table.MEDIA,
-                                    localAuthority,
-                                    cloudAuthority
-                            ),
-                            /* selectionArgs */ null
-                    )) {
-                        addItemsAfterCountKey(extraArgs, itemsAfterCountCursor, query);
-                    }
-                }
-
-                if (database.inTransaction()) {
-                    database.setTransactionSuccessful();
-                }
-
-                pageData.setExtras(extraArgs);
-                Log.i(TAG, "Returning " + pageData.getCount() + " album media items for album "
-                        + query.getAlbumId());
-                return pageData;
-            } finally {
-                if (database.inTransaction()) {
-                    database.endTransaction();
-                }
-            }
-
-
-        } catch (Exception e) {
-            throw new RuntimeException("Could not fetch media", e);
-        }
+        final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
+        return queryMediaInternal(
+                appContext,
+                database,
+                query,
+                localAuthority,
+                cloudAuthority,
+                "album media items for album " + query.getAlbumId()
+        );
     }
 
     /**
@@ -389,128 +199,33 @@ public class PickerMediaDatabaseUtil {
             @Nullable String localAuthority,
             @Nullable String cloudAuthority
     ) {
-        try {
-            MediaQuery query;
-            switch (albumId) {
-                case CloudMediaProviderContract.AlbumColumns.ALBUM_ID_FAVORITES:
-                    query = new FavoritesMediaQuery(queryArgs);
-                    break;
-                case CloudMediaProviderContract.AlbumColumns.ALBUM_ID_VIDEOS:
-                    query = new VideoMediaQuery(queryArgs);
-                    if (!((VideoMediaQuery) query).shouldDisplayVideosAlbum()) {
-                        // Return cursor with zero item count if after applying the input MIME type
-                        // filters videos cannot be displayed
-                        return new MatrixCursor(
-                                CloudMediaProviderContract.AlbumColumns.ALL_PROJECTION);
-                    }
-                    break;
-                default:
+        final MediaQuery query = switch (albumId) {
+            case CloudMediaProviderContract.AlbumColumns.ALBUM_ID_FAVORITES ->
+                    new FavoritesMediaQuery(queryArgs);
+            case CloudMediaProviderContract.AlbumColumns.ALBUM_ID_VIDEOS -> {
+                final VideoMediaQuery videoQuery = new VideoMediaQuery(queryArgs);
+                yield videoQuery.shouldDisplayVideosAlbum() ? videoQuery : null;
+            }
+            default ->
                     throw new IllegalArgumentException("Cannot recognize album " + albumId);
-            }
+        };
 
-            final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
-
-            try {
-                if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
-                    database.beginTransactionReadOnly();
-                } else {
-                    database.beginTransactionNonExclusive();
-                }
-                Cursor pageData = database.rawQuery(
-                        getMediaPageQuery(
-                                appContext,
-                                query,
-                                database,
-                                PickerSQLConstants.Table.MEDIA,
-                                localAuthority,
-                                cloudAuthority
-                        ),
-                        /* selectionArgs */ null
-                );
-
-                Bundle extraArgs = new Bundle();
-                final String nextPageKeyQuery = getMediaNextPageKeyQuery(
-                        appContext,
-                        query,
-                        database,
-                        PickerSQLConstants.Table.MEDIA,
-                        localAuthority,
-                        cloudAuthority
-                );
-                if (nextPageKeyQuery != null) {
-                    try (Cursor nextPageKeyCursor = database.rawQuery(
-                            nextPageKeyQuery,
-                            /* selectionArgs */ null
-                    )) {
-                        addNextPageKey(extraArgs, nextPageKeyCursor);
-                    }
-                }
-
-                final String prevPageQuery = getMediaPreviousPageQuery(
-                        appContext,
-                        query,
-                        database,
-                        PickerSQLConstants.Table.MEDIA,
-                        localAuthority,
-                        cloudAuthority
-                );
-                if (prevPageQuery != null) {
-                    try (Cursor prevPageKeyCursor = database.rawQuery(
-                            prevPageQuery,
-                            /* selectionArgs */ null
-                    )) {
-                        addPrevPageKey(extraArgs, prevPageKeyCursor);
-                    }
-                }
-
-                if (query.shouldPopulateItemsBeforeCount()) {
-                    try (Cursor itemsBeforeCountCursor = database.rawQuery(
-                            getMediaItemsBeforeCountQuery(
-                                    appContext,
-                                    query,
-                                    database,
-                                    PickerSQLConstants.Table.MEDIA,
-                                    localAuthority,
-                                    cloudAuthority
-                            ),
-                            /* selectionArgs */ null
-                    )) {
-                        addItemsBeforeCountKey(extraArgs, itemsBeforeCountCursor);
-                    }
-                }
-
-                if (query.shouldPopulateItemsAfterCount()) {
-                    try (Cursor itemsAfterCountCursor = database.rawQuery(
-                            getMediaItemsAfterCountIncludingCurrentPageQuery(
-                                    appContext,
-                                    query,
-                                    database,
-                                    PickerSQLConstants.Table.MEDIA,
-                                    localAuthority,
-                                    cloudAuthority
-                            ),
-                            /* selectionArgs */ null
-                    )) {
-                        addItemsAfterCountKey(extraArgs, itemsAfterCountCursor, query);
-                    }
-                }
-
-                if (database.inTransaction()) {
-                    database.setTransactionSuccessful();
-                }
-
-                pageData.setExtras(extraArgs);
-                Log.i(TAG, "Returning " + pageData.getCount() + " album media items for album "
-                        + albumId);
-                return pageData;
-            } finally {
-                if (database.inTransaction()) {
-                    database.endTransaction();
-                }
-            }
-        } catch (Exception e) {
-            throw new RuntimeException("Could not fetch media", e);
+        if (query == null) {
+            // Return cursor with zero item count if after applying the input MIME type
+            // filters videos cannot be displayed
+            return new MatrixCursor(
+                    CloudMediaProviderContract.AlbumColumns.ALL_PROJECTION);
         }
+
+        final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
+        return queryMediaInternal(
+                appContext,
+                database,
+                query,
+                localAuthority,
+                cloudAuthority,
+                "album media items for album " + albumId
+        );
     }
 
 
@@ -1282,6 +997,116 @@ public class PickerMediaDatabaseUtil {
         }
     }
 
+    private static Cursor queryMediaInternal(
+            @NonNull Context appContext,
+            @NonNull SQLiteDatabase database,
+            @NonNull MediaQuery query,
+            @Nullable String localAuthority,
+            @Nullable String cloudAuthority,
+            @NonNull String logSuffix
+    ) {
+        try {
+            try {
+                if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
+                    database.beginTransactionReadOnly();
+                } else {
+                    database.beginTransactionNonExclusive();
+                }
+
+                Cursor pageData = database.rawQuery(
+                        getMediaPageQuery(
+                                appContext,
+                                query,
+                                database,
+                                PickerSQLConstants.Table.MEDIA,
+                                localAuthority,
+                                cloudAuthority
+                        ),
+                        /* selectionArgs */ null
+                );
+                Bundle extraArgs = new Bundle();
+                final String nextPageKeyQuery = getMediaNextPageKeyQuery(
+                        appContext,
+                        query,
+                        database,
+                        PickerSQLConstants.Table.MEDIA,
+                        localAuthority,
+                        cloudAuthority
+                );
+                if (nextPageKeyQuery != null) {
+                    try (Cursor nextPageKeyCursor = database.rawQuery(
+                            nextPageKeyQuery,
+                            /* selectionArgs */ null
+                    )) {
+                        addNextPageKey(extraArgs, nextPageKeyCursor);
+                    }
+                }
+
+                final String prevPageQuery = getMediaPreviousPageQuery(
+                        appContext,
+                        query,
+                        database,
+                        PickerSQLConstants.Table.MEDIA,
+                        localAuthority,
+                        cloudAuthority
+                );
+                if (prevPageQuery != null) {
+                    try (Cursor prevPageKeyCursor = database.rawQuery(
+                            prevPageQuery,
+                            /* selectionArgs */ null
+                    )) {
+                        addPrevPageKey(extraArgs, prevPageKeyCursor);
+                    }
+                }
+
+                if (query.shouldPopulateItemsBeforeCount()) {
+                    try (Cursor itemsBeforeCountCursor = database.rawQuery(
+                            getMediaItemsBeforeCountQuery(
+                                    appContext,
+                                    query,
+                                    database,
+                                    PickerSQLConstants.Table.MEDIA,
+                                    localAuthority,
+                                    cloudAuthority
+                            ),
+                            /* selectionArgs */ null
+                    )) {
+                        addItemsBeforeCountKey(extraArgs, itemsBeforeCountCursor);
+                    }
+                }
+
+                if (query.shouldPopulateItemsAfterCount()) {
+                    try (Cursor itemsAfterCountCursor = database.rawQuery(
+                            getMediaItemsAfterCountIncludingCurrentPageQuery(
+                                    appContext,
+                                    query,
+                                    database,
+                                    PickerSQLConstants.Table.MEDIA,
+                                    localAuthority,
+                                    cloudAuthority
+                            ),
+                            /* selectionArgs */ null
+                    )) {
+                        addItemsAfterCountKey(extraArgs, itemsAfterCountCursor, query);
+                    }
+                }
+
+                if (database.inTransaction()) {
+                    database.setTransactionSuccessful();
+                }
+                pageData.setExtras(extraArgs);
+                Log.i(TAG, "Returning " + pageData.getCount() + " " + logSuffix);
+                return pageData;
+            } finally {
+                if (database.inTransaction()) {
+                    database.endTransaction();
+                }
+            }
+        } catch (Exception e) {
+            throw new RuntimeException("Could not fetch media", e);
+        }
+    }
+
     @NonNull
     private static String getSortOrder(
             @NonNull PickerSQLConstants.Table table,
@@ -1311,3 +1136,4 @@ public class PickerMediaDatabaseUtil {
         }
     }
 }
+

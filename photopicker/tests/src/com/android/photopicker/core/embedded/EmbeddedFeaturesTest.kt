@@ -1319,11 +1319,6 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
                     useUnmergedTree = true,
                 )
                 .assertIsNotDisplayed()
-            // Verify the lazy grid is displayed, there should be only one scrollable component
-            // which is the photo grid
-            composeTestRule
-                .onAllNodes(hasScrollAction(), useUnmergedTree = true)
-                .assertCountEquals(1)
         }
 
     @Test
@@ -1530,11 +1525,6 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
             composeTestRule
                 .onNode(hasText(testQuery), useUnmergedTree = true)
                 .assertIsNotDisplayed()
-            // Verify the lazy grid is displayed, there should be only one scrollable component
-            // which is the photo grid
-            composeTestRule
-                .onAllNodes(hasScrollAction(), useUnmergedTree = true)
-                .assertCountEquals(1)
         }
 
     @Test
@@ -1934,6 +1924,89 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
                     )
                 )
                 .assertIsNotDisplayed()
+        }
+
+    @Test
+    @EnableFlags( Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER)
+    fun testPhotoGridIsScrollableInEmbeddedExpandedMode() =
+        testScope.runTest {
+            composeTestRule.setContent {
+                CompositionLocalProvider(LocalEmbeddedState provides testEmbeddedStateExpanded) {
+                    callEmbeddedPhotopickerApp(
+                        embeddedLifecycle = embeddedLifecycle.get(),
+                        featureManager = featureManager.get(),
+                        selection = selection.get(),
+                        events = events.get(),
+                    )
+                }
+            }
+            // Wait for the PhotoGridViewModel to load data and for the UI to update.
+            advanceTimeBy(100)
+            composeTestRule.waitForIdle()
+
+            // Verify the photo grid is displayed and is scrollable in expanded mode.
+            assertMediaGridIsDisplayed()
+            composeTestRule
+                .onAllNodes(hasScrollAction(), useUnmergedTree = true)
+                .assertCountEquals(1)
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER)
+    fun testPhotoGridIsNotScrollableInEmbeddedCollapsedMode() =
+        testScope.runTest {
+            composeTestRule.setContent {
+                CompositionLocalProvider(LocalEmbeddedState provides testEmbeddedStateCollapsed) {
+                    callEmbeddedPhotopickerApp(
+                        embeddedLifecycle = embeddedLifecycle.get(),
+                        featureManager = featureManager.get(),
+                        selection = selection.get(),
+                        events = events.get(),
+                    )
+                }
+            }
+            // Wait for the PhotoGridViewModel to load data and for the UI to update.
+            advanceTimeBy(100)
+            composeTestRule.waitForIdle()
+
+            // Verify the photo grid is displayed, but there are no scrollable components
+            // in collapsed mode.
+            assertMediaGridIsDisplayed()
+            composeTestRule
+                .onAllNodes(hasScrollAction(), useUnmergedTree = true)
+                .assertCountEquals(0)
+        }
+
+    @Test
+    @EnableFlags(
+        Flags.FLAG_ENABLE_EMBEDDED_PHOTOPICKER,
+        Flags.FLAG_ENABLE_PHOTOPICKER_UI_CUSTOMIZATION_PARAMS_API,
+        Flags.FLAG_ENABLE_PHOTOPICKER_UI_CUSTOMIZATION_PARAMS_USAGE,
+    )
+    fun testPhotoGridIsScrollableInEmbeddedCollapsedMode_whenEnabledByCallingApp() =
+        testScope.runTest {
+            val info = EmbeddedPhotoPickerFeatureInfo.Builder().setCollapsedModeScrollingEnabled(true).build()
+
+            configurationManager.get().setEmbeddedPhotopickerFeatureInfo(info)
+            composeTestRule.setContent {
+                CompositionLocalProvider(LocalEmbeddedState provides testEmbeddedStateCollapsed) {
+                    callEmbeddedPhotopickerApp(
+                        embeddedLifecycle = embeddedLifecycle.get(),
+                        featureManager = featureManager.get(),
+                        selection = selection.get(),
+                        events = events.get(),
+                    )
+                }
+            }
+            // Wait for the PhotoGridViewModel to load data and for the UI to update.
+            advanceTimeBy(100)
+            composeTestRule.waitForIdle()
+
+            // Verify the photo grid is displayed and is scrollable in collapsed mode.
+            assertMediaGridIsDisplayed()
+            composeTestRule
+                .onAllNodes(hasScrollAction(), useUnmergedTree = true)
+                .assertCountEquals(1)
         }
 
     @Test
@@ -2697,4 +2770,19 @@ class EmbeddedFeaturesTest : EmbeddedPhotopickerFeatureBaseTest() {
                 .that(navController.currentBackStackEntry?.destination?.route)
                 .isEqualTo(PhotopickerDestinations.CATEGORY_GRID.route)
         }
+
+    /**
+     * Asserts that at least one media item in the photo grid is loaded and displayed.
+     */
+    private fun assertMediaGridIsDisplayed() {
+        composeTestRule
+            .onAllNodes(
+                hasContentDescription(
+                    value = MEDIA_ITEM_CONTENT_DESCRIPTION_SUBSTRING,
+                    substring = true,
+                )
+            )
+            .onFirst()
+            .assertIsDisplayed()
+    }
 }
