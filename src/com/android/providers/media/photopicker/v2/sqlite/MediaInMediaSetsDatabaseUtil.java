@@ -19,9 +19,6 @@ package com.android.providers.media.photopicker.v2.sqlite;
 import static android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE;
 import static android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE;
 
-import static com.android.providers.media.photopicker.v2.sqlite.PickerMediaDatabaseUtil.addNextPageKey;
-import static com.android.providers.media.photopicker.v2.sqlite.PickerMediaDatabaseUtil.addPrevPageKey;
-
 import static java.util.Objects.requireNonNull;
 
 import android.content.ContentUris;
@@ -33,6 +30,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.CloudMediaProviderContract;
 import android.util.Log;
+import android.util.Pair;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -42,6 +40,7 @@ import com.android.providers.media.flags.Flags;
 import com.android.providers.media.photopicker.PickerSyncController;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -148,50 +147,56 @@ public class MediaInMediaSetsDatabaseUtil {
             } else {
                 database.beginTransactionNonExclusive();
             }
-            Cursor pageData = database.rawQuery(
-                    getSearchMediaInMediaSetsPageQuery(
-                            mediaInMediaSetQuery,
+            final ParameterizedQuery pageQueryAndArgs =
+                    PickerMediaDatabaseUtil.getMediaPageQuery(
+                            mediaInMediaSetQuery.getCurrentPageSize(),
                             database,
                             mediaInMediaSetQuery.getTableWithRequiredJoins(
                                     database, localAuthority, cloudAuthority,
                                     /* reverseOrder */ false)
-                    ),
-                    /* selectionArgs */ null
+                    );
+            Cursor pageData = database.rawQuery(
+                    pageQueryAndArgs.getSql(),
+                    pageQueryAndArgs.getSelectionArgs()
             );
+
 
             Bundle extraArgs = new Bundle();
 
-            final String nextPageKeyQuery = getMediaInMediaSetsNextPageKeyQuery(
-                    mediaInMediaSetQuery,
-                    database,
-                    mediaInMediaSetQuery.getTableWithRequiredJoins(
-                            database, localAuthority, cloudAuthority,
-                            /* reverseOrder */ false)
-            );
-            if (nextPageKeyQuery != null) {
+            final ParameterizedQuery nextPageKeyQueryAndArgs =
+                    PickerMediaDatabaseUtil.getMediaNextPageKeyQuery(
+                            mediaInMediaSetQuery.getCurrentPageSize(),
+                            database,
+                            mediaInMediaSetQuery.getTableWithRequiredJoins(
+                                    database, localAuthority, cloudAuthority,
+                                    /* reverseOrder */ false)
+                    );
+            if (nextPageKeyQueryAndArgs != null && nextPageKeyQueryAndArgs.getSql() != null) {
                 try (Cursor nextPageKeyCursor = database.rawQuery(
-                        nextPageKeyQuery,
-                        /* selectionArgs */ null
+                        nextPageKeyQueryAndArgs.getSql(),
+                        nextPageKeyQueryAndArgs.getSelectionArgs()
                 )) {
-                    addNextPageKey(extraArgs, nextPageKeyCursor);
+                    PickerMediaDatabaseUtil.addNextPageKey(extraArgs, nextPageKeyCursor);
                 }
             }
 
-            final String prevPageQuery = getMediaInMediaSetsPreviousPageQuery(
-                    mediaInMediaSetQuery,
-                    database,
-                    mediaInMediaSetQuery.getTableWithRequiredJoins(
-                            database, localAuthority, cloudAuthority,
-                            /* reverseOrder */ true)
-            );
-            if (prevPageQuery != null) {
+            final ParameterizedQuery prevPageQueryAndArgs =
+                    PickerMediaDatabaseUtil.getMediaPreviousPageQuery(
+                            mediaInMediaSetQuery.getNextPageSize(),
+                            database,
+                            mediaInMediaSetQuery.getTableWithRequiredJoins(
+                                    database, localAuthority, cloudAuthority,
+                                    /* reverseOrder */ true)
+                    );
+            if (prevPageQueryAndArgs != null && prevPageQueryAndArgs.getSql() != null) {
                 try (Cursor prevPageKeyCursor = database.rawQuery(
-                        prevPageQuery,
-                        /* selectionArgs */ null
+                        prevPageQueryAndArgs.getSql(),
+                        prevPageQueryAndArgs.getSelectionArgs()
                 )) {
-                    addPrevPageKey(extraArgs, prevPageKeyCursor);
+                    PickerMediaDatabaseUtil.addPrevPageKey(extraArgs, prevPageKeyCursor);
                 }
             }
+
 
             if (database.inTransaction()) {
                 database.setTransactionSuccessful();
@@ -215,102 +220,7 @@ public class MediaInMediaSetsDatabaseUtil {
      * the given mediaSet. These are then further combined to give all the results filtered by
      * other arguments provided.
      */
-    private static String getSearchMediaInMediaSetsPageQuery(
-            @NonNull MediaInMediaSetsQuery query,
-            @NonNull SQLiteDatabase database,
-            @NonNull String table) {
-        SelectSQLiteQueryBuilder queryBuilder = new SelectSQLiteQueryBuilder(database)
-                .setTables(table)
-                .setProjection(List.of(
-                        PickerSQLConstants.MediaResponse.MEDIA_ID.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName(),
-                        PickerSQLConstants.MediaResponse
-                                .AUTHORITY.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.MEDIA_SOURCE.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.WRAPPED_URI.getProjectedName(),
-                        PickerSQLConstants.MediaResponse
-                                .UNWRAPPED_URI.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.SIZE_IN_BYTES.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.MIME_TYPE.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.STANDARD_MIME_TYPE.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.DURATION_MS.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.WIDTH.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.HEIGHT.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.IS_PRE_GRANTED.getProjectedName()
-                ))
-                .setSortOrder(
-                        String.format(
-                                Locale.ROOT,
-                                "%s DESC, %s DESC",
-                                PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName(),
-                                PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName()
-                        )
-                )
-                .setLimit(query.getCurrentPageSize());
 
-        return queryBuilder.buildQuery();
-    }
-
-    /**
-     * Builds and returns the sql query to fetch the first item of the next page.
-     */
-    @Nullable
-    private static String getMediaInMediaSetsNextPageKeyQuery(
-            @NonNull MediaInMediaSetsQuery query,
-            @NonNull SQLiteDatabase database,
-            @NonNull String table) {
-        if (query.getCurrentPageSize() == Integer.MAX_VALUE) {
-            return null;
-        }
-
-        SelectSQLiteQueryBuilder queryBuilder = new SelectSQLiteQueryBuilder(database)
-                .setTables(table)
-                .setProjection(List.of(
-                        PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName()
-                ))
-                .setSortOrder(
-                        String.format(
-                                Locale.ROOT,
-                                "%s DESC, %s DESC",
-                                PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName(),
-                                PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName()
-                        )
-                )
-                .setLimit(1)
-                .setOffset(query.getCurrentPageSize());
-
-        return queryBuilder.buildQuery();
-    }
-
-    /**
-     * Builds and returns the sql query to fetch all the media items of the previous page.
-     */
-    @Nullable
-    private static String getMediaInMediaSetsPreviousPageQuery(
-            @NonNull MediaInMediaSetsQuery query,
-            @NonNull SQLiteDatabase database,
-            @NonNull String table) {
-        if (query.getNextPageSize() == Integer.MAX_VALUE) {
-            return null;
-        }
-        SelectSQLiteQueryBuilder queryBuilder = new SelectSQLiteQueryBuilder(database)
-                .setTables(table)
-                .setProjection(List.of(
-                        PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName()
-                )).setSortOrder(
-                        String.format(
-                                Locale.ROOT,
-                                "%s ASC, %s ASC",
-                                PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName(),
-                                PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName()
-                        )
-                ).setLimit(query.getNextPageSize());
-
-        return queryBuilder.buildQuery();
-    }
 
     /**
      * Extracts the metadata from the provided cursor and creates a list of content values to

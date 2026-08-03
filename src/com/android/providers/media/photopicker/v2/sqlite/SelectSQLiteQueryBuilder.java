@@ -21,6 +21,8 @@ import android.database.sqlite.SQLiteDatabase;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -33,6 +35,8 @@ import java.util.Locale;
 public class SelectSQLiteQueryBuilder extends SQLiteQueryBuilder<SelectSQLiteQueryBuilder> {
     @NonNull
     private String mTables;
+    @NonNull
+    private final List<Object> mWhereArgs = new ArrayList<>();
     @Nullable
     private String[] mProjection;
     @Nullable
@@ -128,8 +132,59 @@ public class SelectSQLiteQueryBuilder extends SQLiteQueryBuilder<SelectSQLiteQue
      * appending the given standalone expression wrapped in parentheses.
      */
     public SelectSQLiteQueryBuilder appendWhereStandalone(@NonNull String whereClause) {
+        return appendWhereStandalone(whereClause, (Object[]) null);
+    }
+
+    /**
+     * Add a standalone chunk to the WHERE clause of this query with bind arguments.
+     */
+    public SelectSQLiteQueryBuilder appendWhereStandalone(@NonNull String whereClause,
+            @Nullable Object... bindArgs) {
         mSQLiteQueryBuilder.appendWhereStandalone(whereClause);
+        if (bindArgs != null && bindArgs.length > 0) {
+            mWhereArgs.addAll(Arrays.asList(bindArgs));
+        }
         return this;
+    }
+
+    /**
+     * @return the raw bind arguments for the query.
+     */
+    @NonNull
+    public List<Object> getBindArguments() {
+        return mWhereArgs;
+    }
+
+    /**
+     * Add raw bind arguments to the query.
+     */
+    public SelectSQLiteQueryBuilder addBindArguments(@Nullable List<Object> bindArgs) {
+        if (bindArgs != null && !bindArgs.isEmpty()) {
+            mWhereArgs.addAll(bindArgs);
+        }
+        return this;
+    }
+
+    /**
+     * @return the selection arguments for the query.
+     */
+    @Nullable
+    public String[] getSelectionArgs() {
+        if (mWhereArgs.isEmpty()) {
+            return null;
+        }
+        String[] args = new String[mWhereArgs.size()];
+        for (int i = 0; i < mWhereArgs.size(); i++) {
+            Object arg = mWhereArgs.get(i);
+            if (arg == null) {
+                args[i] = null;
+            } else if (arg instanceof Boolean) {
+                args[i] = ((Boolean) arg) ? "1" : "0";
+            } else {
+                args[i] = String.valueOf(arg);
+            }
+        }
+        return args;
     }
 
     /**
