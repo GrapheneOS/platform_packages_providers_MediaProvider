@@ -92,6 +92,7 @@ public class SQLiteQueryBuilder {
 
     private String mTables = "";
     private StringBuilder mWhereClause = null;  // lazily created
+    private ArrayList<String> mWhereArgs = null;
     private boolean mDistinct;
 
     private static final int STRICT_PARENTHESES = 1 << 0;
@@ -141,6 +142,10 @@ public class SQLiteQueryBuilder {
 
             if (qb.mWhereClause != null) {
                 this.mWhereClause = new StringBuilder(qb.mWhereClause);
+            }
+
+            if (qb.mWhereArgs != null) {
+                this.mWhereArgs = new ArrayList<>(qb.mWhereArgs);
             }
 
             this.mTables = qb.mTables;
@@ -197,11 +202,24 @@ public class SQLiteQueryBuilder {
      *
      * @param inWhere the chunk of text to append to the {@code WHERE} clause.
      */
-    public void appendWhere(@NonNull CharSequence inWhere) {
+    private void appendWhereInternal(@NonNull CharSequence inWhere) {
         if (mWhereClause == null) {
             mWhereClause = new StringBuilder(inWhere.length() + 16);
         }
         mWhereClause.append(inWhere);
+    }
+
+    /**
+     * Append a chunk to the {@code WHERE} clause of the query. All chunks appended are surrounded
+     * by parenthesis and {@code AND}ed with the selection passed to {@link #query}. The final
+     * {@code WHERE} clause looks like:
+     * <p>
+     * WHERE (&lt;append chunk 1>&lt;append chunk2>) AND (&lt;query() selection parameter>)
+     *
+     * @param inWhere the chunk of text to append to the {@code WHERE} clause.
+     */
+    public void appendWhere(@NonNull CharSequence inWhere) {
+        appendWhereInternal(inWhere);
     }
 
     /**
@@ -221,6 +239,16 @@ public class SQLiteQueryBuilder {
         DatabaseUtils.appendEscapedSQLString(mWhereClause, inWhere);
     }
 
+    private void appendWhereStandaloneInternal(@NonNull CharSequence inWhere) {
+        if (mWhereClause == null) {
+            mWhereClause = new StringBuilder(inWhere.length() + 16);
+        }
+        if (mWhereClause.length() > 0) {
+            mWhereClause.append(" AND ");
+        }
+        mWhereClause.append('(').append(inWhere).append(')');
+    }
+
     /**
      * Add a standalone chunk to the {@code WHERE} clause of this query.
      * <p>
@@ -233,13 +261,54 @@ public class SQLiteQueryBuilder {
      *            clause. It will be wrapped in parentheses when it's appended.
      */
     public void appendWhereStandalone(@NonNull CharSequence inWhere) {
-        if (mWhereClause == null) {
-            mWhereClause = new StringBuilder(inWhere.length() + 16);
+        appendWhereStandaloneInternal(inWhere);
+    }
+
+    /**
+     * Add a standalone chunk to the {@code WHERE} clause of this query.
+     *
+     * @param inWhere the standalone expression to append to the {@code WHERE}
+     *            clause. It will be wrapped in parentheses when it's appended.
+     * @param bindArgs arguments to bind to the placeholders in {@code inWhere}
+     */
+    public void appendWhereStandalone(@NonNull CharSequence inWhere, @Nullable Object... bindArgs) {
+        appendWhereStandaloneInternal(inWhere);
+        if (bindArgs != null && bindArgs.length > 0) {
+            if (mWhereArgs == null) {
+                mWhereArgs = new ArrayList<>();
+            }
+            for (Object arg : bindArgs) {
+                mWhereArgs.add(convertBindArg(arg));
+            }
         }
-        if (mWhereClause.length() > 0) {
-            mWhereClause.append(" AND ");
+    }
+
+    /**
+     * Append a chunk to the {@code WHERE} clause of the query.
+     *
+     * @param inWhere the chunk of text to append to the {@code WHERE} clause.
+     * @param bindArgs arguments to bind to the placeholders in {@code inWhere}
+     */
+    public void appendWhere(@NonNull CharSequence inWhere, @Nullable Object... bindArgs) {
+        appendWhereInternal(inWhere);
+        if (bindArgs != null && bindArgs.length > 0) {
+            if (mWhereArgs == null) {
+                mWhereArgs = new ArrayList<>();
+            }
+            for (Object arg : bindArgs) {
+                mWhereArgs.add(convertBindArg(arg));
+            }
         }
-        mWhereClause.append('(').append(inWhere).append(')');
+    }
+
+    private static @Nullable String convertBindArg(@Nullable Object arg) {
+        if (arg == null) {
+            return null;
+        } else if (arg instanceof Boolean) {
+            return ((Boolean) arg) ? "1" : "0";
+        } else {
+            return String.valueOf(arg);
+        }
     }
 
     /**
@@ -584,7 +653,7 @@ public class SQLiteQueryBuilder {
             sql = unwrappedSql;
         }
 
-        final String[] sqlArgs = selectionArgs;
+        final String[] sqlArgs = combineBindArgs(selectionArgs);
         if (Log.isLoggable(TAG, Log.DEBUG)) {
             if (Logging.IS_DEBUGGABLE) {
                 Log.d(TAG, sql + " with args " + Arrays.toString(sqlArgs));
@@ -706,15 +775,16 @@ public class SQLiteQueryBuilder {
         if (selectionArgs == null) {
             selectionArgs = new String[0];
         }
+        final String[] bindArgs = combineBindArgs(selectionArgs);
         final ArrayMap<String, Object> rawValues = com.android.providers.media.util.DatabaseUtils
                 .getValues(values);
         final int valuesLength = rawValues.size();
-        final Object[] sqlArgs = new Object[valuesLength + selectionArgs.length];
+        final Object[] sqlArgs = new Object[valuesLength + bindArgs.length];
         for (int i = 0; i < sqlArgs.length; i++) {
             if (i < valuesLength) {
                 sqlArgs[i] = rawValues.valueAt(i);
             } else {
-                sqlArgs[i] = selectionArgs[i - valuesLength];
+                sqlArgs[i] = bindArgs[i - valuesLength];
             }
         }
         if (Log.isLoggable(TAG, Log.DEBUG)) {
@@ -785,7 +855,7 @@ public class SQLiteQueryBuilder {
             sql = unwrappedSql;
         }
 
-        final String[] sqlArgs = selectionArgs;
+        final String[] sqlArgs = combineBindArgs(selectionArgs);
         if (Log.isLoggable(TAG, Log.DEBUG)) {
             if (Logging.IS_DEBUGGABLE) {
                 Log.d(TAG, sql + " with args " + Arrays.toString(sqlArgs));
@@ -1183,14 +1253,14 @@ public class SQLiteQueryBuilder {
 
         if (hasInternal || hasExternal) {
             final StringBuilder where = new StringBuilder();
-            if (hasInternal) {
-                where.append('(').append(mWhereClause).append(')');
+            if (hasExternal) {
+                where.append('(').append(selection).append(')');
             }
             if (hasInternal && hasExternal) {
                 where.append(" AND ");
             }
-            if (hasExternal) {
-                where.append('(').append(selection).append(')');
+            if (hasInternal) {
+                where.append('(').append(mWhereClause).append(')');
             }
             return where.toString();
         } else {
@@ -1218,5 +1288,12 @@ public class SQLiteQueryBuilder {
                 MediaColumns._ID);
         return !values.containsKey(MediaColumns._ID) && values.containsKey(MediaColumns.DATA)
                 && hasIdInProjectionMap;
+    }
+
+    private String[] combineBindArgs(String[] selectionArgs) {
+        if (mWhereArgs == null || mWhereArgs.isEmpty()) {
+            return selectionArgs;
+        }
+        return DatabaseUtils.appendSelectionArgs(selectionArgs, mWhereArgs.toArray(new String[0]));
     }
 }

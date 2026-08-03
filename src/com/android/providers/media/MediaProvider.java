@@ -159,7 +159,7 @@ import static com.android.providers.media.photopicker.data.ItemsProvider.EXTRA_M
 import static com.android.providers.media.scan.MediaScanner.REASON_DEMAND;
 import static com.android.providers.media.scan.MediaScanner.REASON_IDLE;
 import static com.android.providers.media.scan.MediaScanner.REASON_UNKNOWN;
-import static com.android.providers.media.util.DatabaseUtils.bindList;
+
 import static com.android.providers.media.util.FileUtils.DEFAULT_FOLDER_NAMES;
 import static com.android.providers.media.util.FileUtils.PATTERN_PENDING_FILEPATH_FOR_SQL;
 import static com.android.providers.media.util.FileUtils.buildPrimaryVolumeFile;
@@ -6050,7 +6050,7 @@ public class MediaProvider extends ContentProvider {
             try {
                 return qb.insert(helper, values);
             } catch (SQLiteConstraintException e) {
-                final String packages = getAllowedPackagesForUpsert(
+                final String[] packages = getAllowedPackagesForUpsert(
                         values.getAsString(MediaColumns.OWNER_PACKAGE_NAME));
                 SQLiteQueryBuilder qbForUpsert = getQueryBuilderForUpsert(path);
                 final long rowId = getIdIfPathOwnedByPackages(qbForUpsert, helper, path, packages);
@@ -6072,19 +6072,36 @@ public class MediaProvider extends ContentProvider {
      * @return row id of the entry with path {@code path} if the owner is one of {@code packages}.
      */
     private long getIdIfPathOwnedByPackages(@NonNull SQLiteQueryBuilder qb,
-            @NonNull DatabaseHelper helper, String path, String packages) {
+            @NonNull DatabaseHelper helper, String path, String[] packages) {
         final String[] projection = new String[] {FileColumns._ID};
-        final  String ownerPackageMatchClause = DatabaseUtils.bindSelection(
-                MediaColumns.OWNER_PACKAGE_NAME + " IN " + packages);
-        final String selection = FileColumns.DATA + " =? AND " + ownerPackageMatchClause;
+        final String placeholders = makePlaceholders(packages.length);
+        final String selection = FileColumns.DATA + " =? AND "
+                + MediaColumns.OWNER_PACKAGE_NAME + " IN " + placeholders;
+        final String[] selectionArgs = new String[1 + packages.length];
+        selectionArgs[0] = path;
+        System.arraycopy(packages, 0, selectionArgs, 1, packages.length);
 
-        try (Cursor c = qb.query(helper, projection, selection, new String[] {path}, null, null,
+        try (Cursor c = qb.query(helper, projection, selection, selectionArgs, null, null,
                 null, null, null)) {
             if (c.moveToFirst()) {
                 return c.getLong(0);
             }
         }
         return -1;
+    }
+
+    private static String makePlaceholders(int len) {
+        if (len < 1) {
+            return "(NULL)";
+        } else {
+            StringBuilder sb = new StringBuilder(len * 2 + 1);
+            sb.append("(?");
+            for (int i = 1; i < len; i++) {
+                sb.append(",?");
+            }
+            sb.append(")");
+            return sb.toString();
+        }
     }
 
     /**
@@ -6097,7 +6114,7 @@ public class MediaProvider extends ContentProvider {
      * requests upsert on behalf of another app
      * </ul>
      */
-    private String getAllowedPackagesForUpsert(@Nullable String givenOwnerPackage) {
+    private String[] getAllowedPackagesForUpsert(@Nullable String givenOwnerPackage) {
         ArrayList<String> packages = new ArrayList<>(
                 Arrays.asList(mCallingIdentity.get().getSharedPackageNamesArray()));
 
@@ -6110,7 +6127,7 @@ public class MediaProvider extends ContentProvider {
             // Allow DownloadProvider to Upsert if givenOwnerPackage is owner of the db row.
             packages.addAll(Arrays.asList(getSharedPackagesForPackage(givenOwnerPackage)));
         }
-        return bindList((Object[]) packages.toArray());
+        return packages.toArray(new String[0]);
     }
 
     /**
@@ -6599,7 +6616,7 @@ public class MediaProvider extends ContentProvider {
 
     private static void appendWhereStandalone(@NonNull SQLiteQueryBuilder qb,
             @Nullable String selection, @Nullable Object... selectionArgs) {
-        qb.appendWhereStandalone(DatabaseUtils.bindSelection(selection, selectionArgs));
+        qb.appendWhereStandalone(selection, selectionArgs);
     }
 
     private static void appendWhereStandaloneFilter(@NonNull SQLiteQueryBuilder qb,
@@ -6718,12 +6735,13 @@ public class MediaProvider extends ContentProvider {
 
         // TODO: throw when requesting a currently unmounted volume
         final String volumeName = MediaStore.getVolumeName(uri);
-        final String includeVolumes;
+        final String[] volumes;
         if (MediaStore.VOLUME_EXTERNAL.equals(volumeName)) {
-            includeVolumes = bindList(mVolumeCache.getExternalVolumeNames().toArray());
+            volumes = mVolumeCache.getExternalVolumeNames().toArray(new String[0]);
         } else {
-            includeVolumes = bindList(volumeName);
+            volumes = new String[] { volumeName };
         }
+        final String includeVolumesPlaceholders = makePlaceholders(volumes.length);
 
         int matchPending = extras.getInt(QUERY_ARG_MATCH_PENDING, MATCH_DEFAULT);
         int matchTrashed = extras.getInt(QUERY_ARG_MATCH_TRASHED, MATCH_DEFAULT);
@@ -6784,7 +6802,9 @@ public class MediaProvider extends ContentProvider {
                     honored.accept(QUERY_ARG_MATCH_FAVORITE);
                 }
                 if (!includeAllVolumes) {
-                    appendWhereStandalone(qb, FileColumns.VOLUME_NAME + " IN " + includeVolumes);
+                    appendWhereStandalone(qb,
+                            FileColumns.VOLUME_NAME + " IN " + includeVolumesPlaceholders,
+                            (Object[]) volumes);
                 }
                 break;
             }
@@ -6831,7 +6851,9 @@ public class MediaProvider extends ContentProvider {
                     honored.accept(QUERY_ARG_MATCH_FAVORITE);
                 }
                 if (!includeAllVolumes) {
-                    appendWhereStandalone(qb, FileColumns.VOLUME_NAME + " IN " + includeVolumes);
+                    appendWhereStandalone(qb,
+                            FileColumns.VOLUME_NAME + " IN " + includeVolumesPlaceholders,
+                            (Object[]) volumes);
                 }
                 break;
             }
@@ -6884,7 +6906,9 @@ public class MediaProvider extends ContentProvider {
                     honored.accept(QUERY_ARG_MATCH_FAVORITE);
                 }
                 if (!includeAllVolumes) {
-                    appendWhereStandalone(qb, FileColumns.VOLUME_NAME + " IN " + includeVolumes);
+                    appendWhereStandalone(qb,
+                            FileColumns.VOLUME_NAME + " IN " + includeVolumesPlaceholders,
+                            (Object[]) volumes);
                 }
                 break;
             }
@@ -6914,7 +6938,9 @@ public class MediaProvider extends ContentProvider {
                     honored.accept(QUERY_ARG_MATCH_FAVORITE);
                 }
                 if (!includeAllVolumes) {
-                    appendWhereStandalone(qb, FileColumns.VOLUME_NAME + " IN " + includeVolumes);
+                    appendWhereStandalone(qb,
+                            FileColumns.VOLUME_NAME + " IN " + includeVolumesPlaceholders,
+                            (Object[]) volumes);
                 }
                 break;
             }
@@ -6938,8 +6964,9 @@ public class MediaProvider extends ContentProvider {
                     // for querying, we should only include database rows of
                     // the attached volumes.
                     if (!includeAllVolumes) {
-                        appendWhereStandalone(qb, FileColumns.VOLUME_NAME + " IN "
-                             + includeVolumes);
+                        appendWhereStandalone(qb,
+                                FileColumns.VOLUME_NAME + " IN " + includeVolumesPlaceholders,
+                                (Object[]) volumes);
                     }
                 } else {
                     qb.setTables("audio_playlists_map");
@@ -7035,7 +7062,9 @@ public class MediaProvider extends ContentProvider {
                     honored.accept(QUERY_ARG_MATCH_FAVORITE);
                 }
                 if (!includeAllVolumes) {
-                    appendWhereStandalone(qb, FileColumns.VOLUME_NAME + " IN " + includeVolumes);
+                    appendWhereStandalone(qb,
+                            FileColumns.VOLUME_NAME + " IN " + includeVolumesPlaceholders,
+                            (Object[]) volumes);
                 }
                 break;
             }
@@ -7068,7 +7097,9 @@ public class MediaProvider extends ContentProvider {
                     honored.accept(QUERY_ARG_MATCH_FAVORITE);
                 }
                 if (!includeAllVolumes) {
-                    appendWhereStandalone(qb, FileColumns.VOLUME_NAME + " IN " + includeVolumes);
+                    appendWhereStandalone(qb,
+                            FileColumns.VOLUME_NAME + " IN " + includeVolumesPlaceholders,
+                            (Object[]) volumes);
                 }
                 break;
             }
@@ -7098,7 +7129,9 @@ public class MediaProvider extends ContentProvider {
                     honored.accept(QUERY_ARG_MATCH_FAVORITE);
                 }
                 if (!includeAllVolumes) {
-                    appendWhereStandalone(qb, FileColumns.VOLUME_NAME + " IN " + includeVolumes);
+                    appendWhereStandalone(qb,
+                            FileColumns.VOLUME_NAME + " IN " + includeVolumesPlaceholders,
+                            (Object[]) volumes);
                 }
                 break;
             }
@@ -10543,7 +10576,7 @@ public class MediaProvider extends ContentProvider {
                         matchUri(uri, allowHidden), uri, extras, null,
                         /* includedDefaultDirectoriesOptional */ Optional.empty());
                 final long rowId = getIdIfPathOwnedByPackages(qbForReplace, helper, path,
-                        mCallingIdentity.get().getSharedPackagesAsString());
+                        mCallingIdentity.get().getSharedPackageNamesArray());
 
                 if (rowId != -1 && qbForReplace.delete(helper, "_id=?",
                         new String[] {Long.toString(rowId)}) == 1) {
