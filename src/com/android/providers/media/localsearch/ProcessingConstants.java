@@ -34,9 +34,6 @@ public class ProcessingConstants {
     /** Timeout (in seconds) for fetching the processing batch size from the service. */
     public static final int GET_PROCESSING_LIMIT_TIMEOUT_SECONDS = 1;
 
-    /** Timeout (in minutes) for location label processing task. */
-    public static final int LOCATION_LABEL_PROCESSING_TIMEOUT_MINUTES = 1;
-
     /** Maximum number of media files allowed in one metadata processing batch. */
     public static final int MAX_BATCH_SIZE_FOR_METADATA_PROCESSING = 500;
 
