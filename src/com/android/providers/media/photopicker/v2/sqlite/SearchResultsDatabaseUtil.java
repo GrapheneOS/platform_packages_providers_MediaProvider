@@ -19,9 +19,6 @@ package com.android.providers.media.photopicker.v2.sqlite;
 import static android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE;
 import static android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE;
 
-import static com.android.providers.media.photopicker.v2.sqlite.PickerMediaDatabaseUtil.addNextPageKey;
-import static com.android.providers.media.photopicker.v2.sqlite.PickerMediaDatabaseUtil.addPrevPageKey;
-
 import static java.util.Objects.requireNonNull;
 
 import android.content.ContentUris;
@@ -34,6 +31,7 @@ import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.provider.CloudMediaProviderContract;
 import android.util.Log;
+import android.util.Pair;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -44,6 +42,7 @@ import com.android.providers.media.photopicker.PickerSyncController;
 import com.android.providers.media.photopicker.util.exceptions.RequestObsoleteException;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
@@ -239,47 +238,52 @@ public class SearchResultsDatabaseUtil {
             } else {
                 database.beginTransactionNonExclusive();
             }
-            Cursor pageData = database.rawQuery(
-                    getSearchMediaPageQuery(
-                            query,
+            final ParameterizedQuery pageQueryAndArgs =
+                    PickerMediaDatabaseUtil.getMediaPageQuery(
+                            query.getCurrentPageSize(),
                             database,
                             query.getTableWithRequiredJoins(
                                     database, localAuthority, cloudAuthority,
                                     /* reverseOrder */ false)
-                    ),
-                    /* selectionArgs */ null
+                    );
+            Cursor pageData = database.rawQuery(
+                    pageQueryAndArgs.getSql(),
+                    pageQueryAndArgs.getSelectionArgs()
             );
 
+
             Bundle extraArgs = new Bundle();
-            final String nextPageKeyQuery = getSearchMediaNextPageKeyQuery(
-                    query,
-                    database,
-                    query.getTableWithRequiredJoins(
-                            database, localAuthority, cloudAuthority,
-                            /* reverseOrder */ false)
-            );
-            if (nextPageKeyQuery != null) {
+            final ParameterizedQuery nextPageKeyQueryAndArgs =
+                    PickerMediaDatabaseUtil.getMediaNextPageKeyQuery(
+                            query.getCurrentPageSize(),
+                            database,
+                            query.getTableWithRequiredJoins(
+                                    database, localAuthority, cloudAuthority,
+                                    /* reverseOrder */ false)
+                    );
+            if (nextPageKeyQueryAndArgs != null && nextPageKeyQueryAndArgs.getSql() != null) {
                 try (Cursor nextPageKeyCursor = database.rawQuery(
-                        nextPageKeyQuery,
-                        /* selectionArgs */ null
+                        nextPageKeyQueryAndArgs.getSql(),
+                        nextPageKeyQueryAndArgs.getSelectionArgs()
                 )) {
-                    addNextPageKey(extraArgs, nextPageKeyCursor);
+                    PickerMediaDatabaseUtil.addNextPageKey(extraArgs, nextPageKeyCursor);
                 }
             }
 
-            final String prevPageQuery = getSearchMediaPreviousPageQuery(
-                    query,
-                    database,
-                    query.getTableWithRequiredJoins(
-                            database, localAuthority, cloudAuthority,
-                            /* reverseOrder */ true)
-            );
-            if (prevPageQuery != null) {
+            final ParameterizedQuery prevPageQueryAndArgs =
+                    PickerMediaDatabaseUtil.getMediaPreviousPageQuery(
+                            query.getNextPageSize(),
+                            database,
+                            query.getTableWithRequiredJoins(
+                                    database, localAuthority, cloudAuthority,
+                                    /* reverseOrder */ true)
+                    );
+            if (prevPageQueryAndArgs != null && prevPageQueryAndArgs.getSql() != null) {
                 try (Cursor prevPageKeyCursor = database.rawQuery(
-                        prevPageQuery,
-                        /* selectionArgs */ null
+                        prevPageQueryAndArgs.getSql(),
+                        prevPageQueryAndArgs.getSelectionArgs()
                 )) {
-                    addPrevPageKey(extraArgs, prevPageKeyCursor);
+                    PickerMediaDatabaseUtil.addPrevPageKey(extraArgs, prevPageKeyCursor);
                 }
             }
 
@@ -299,113 +303,7 @@ public class SearchResultsDatabaseUtil {
         }
     }
 
-    /**
-     * Builds and returns the SQL query to get the page contents for the search results from
-     * Picker DB. To get the media items, we need to query the search_result_media table
-     * and join with media table.
-     */
-    public static String getSearchMediaPageQuery(
-            @NonNull SearchMediaQuery query,
-            @NonNull SQLiteDatabase database,
-            @NonNull String table) {
-        SelectSQLiteQueryBuilder queryBuilder = new SelectSQLiteQueryBuilder(database)
-                .setTables(table)
-                .setProjection(List.of(
-                        PickerSQLConstants.MediaResponse.MEDIA_ID.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName(),
-                        PickerSQLConstants.MediaResponse
-                                .AUTHORITY.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.MEDIA_SOURCE.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.WRAPPED_URI.getProjectedName(),
-                        PickerSQLConstants.MediaResponse
-                                .UNWRAPPED_URI.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.SIZE_IN_BYTES.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.MIME_TYPE.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.STANDARD_MIME_TYPE.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.DURATION_MS.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.WIDTH.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.HEIGHT.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.IS_PRE_GRANTED.getProjectedName()
-                ))
-                .setSortOrder(
-                        String.format(
-                                Locale.ROOT,
-                                "%s DESC, %s DESC",
-                                PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName(),
-                                PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName()
-                        )
-                )
-                .setLimit(query.getCurrentPageSize());
 
-        return queryBuilder.buildQuery();
-    }
-
-    /**
-     * Builds and returns the SQL query to get the next page's first row for the search results
-     * query.
-     */
-    @Nullable
-    public static String getSearchMediaNextPageKeyQuery(
-            @NonNull SearchMediaQuery query,
-            @NonNull SQLiteDatabase database,
-            @NonNull String table) {
-        if (query.getCurrentPageSize() == Integer.MAX_VALUE) {
-            return null;
-        }
-
-        SelectSQLiteQueryBuilder queryBuilder = new SelectSQLiteQueryBuilder(database)
-                .setTables(table)
-                .setProjection(List.of(
-                        PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName()
-                ))
-                .setSortOrder(
-                        String.format(
-                                Locale.ROOT,
-                                "%s DESC, %s DESC",
-                                PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName(),
-                                PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName()
-                        )
-                )
-                .setLimit(1)
-                .setOffset(query.getCurrentPageSize());
-
-        return queryBuilder.buildQuery();
-    }
-
-    /**
-     * Builds and returns the SQL query to get the previous page contents for the search results
-     * from the previous page.
-     *
-     * We fetch the whole page and not just one key because it is possible that the previous page
-     * is smaller than the page size. So, we get the whole page and only use the last row item to
-     * get the previous page key.
-     */
-    @Nullable
-    public static String getSearchMediaPreviousPageQuery(
-            @NonNull SearchMediaQuery query,
-            @NonNull SQLiteDatabase database,
-            @NonNull String table) {
-        if (query.getNextPageSize() == Integer.MAX_VALUE) {
-            return null;
-        }
-        SelectSQLiteQueryBuilder queryBuilder = new SelectSQLiteQueryBuilder(database)
-                .setTables(table)
-                .setProjection(List.of(
-                        PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName(),
-                        PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName()
-                )).setSortOrder(
-                        String.format(
-                                Locale.ROOT,
-                                "%s ASC, %s ASC",
-                                PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName(),
-                                PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName()
-                        )
-                ).setLimit(query.getNextPageSize());
-
-        return queryBuilder.buildQuery();
-    }
 
     /**
      * Deletes all the obsolete search results from the database.

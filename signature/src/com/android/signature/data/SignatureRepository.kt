@@ -35,7 +35,8 @@ import kotlinx.coroutines.flow.map
  */
 class SignatureRepository(
     val signatureDao: SignatureDao,
-    private val eventLogger: SignatureEventLogger
+    private val eventLogger: SignatureEventLogger,
+    private val ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO
 ) {
 
     /**
@@ -60,7 +61,7 @@ class SignatureRepository(
                     }
                 }.awaitAll()
             }
-        }.flowOn(Dispatchers.IO)
+        }.flowOn(ioDispatcher)
 
     /**
      * Returns the number of signatures in the database.

@@ -76,5 +76,9 @@ filegroup {
         "java/**/*.java",
     ],
     path: "java",
-    visibility: ["//packages/providers/MediaProvider/tests"],
+    visibility: [
+        // To help detect AIDL stub calls -> API impls call in xTS tests.
+        "//cts/tools/shell-api-extractor",
+        "//packages/providers/MediaProvider/tests",
+    ],
 }

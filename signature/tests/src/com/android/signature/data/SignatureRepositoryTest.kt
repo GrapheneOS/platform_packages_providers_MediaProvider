@@ -19,6 +19,7 @@ package com.android.signature.data
 import com.android.signature.logging.SignatureEventLogger
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -40,13 +41,28 @@ class SignatureRepositoryTest {
         repository = SignatureRepository(signatureDao, eventLogger)
     }
 
+    /**
+     * Verifies that [SignatureRepository.getAllSignatures] correctly delegates to [SignatureDao]
+     * when using an injected [CoroutineDispatcher].
+     *
+     * Injected test dispatchers ensure background operations in the flow execute synchronously
+     * within the test scope, preventing flakiness caused by cross-thread
+     * cancellation during tearDown.
+     */
     @Test
     fun getAllSignatures_delegatesToDao() = runTest {
+        val testDispatcher = UnconfinedTestDispatcher(testScheduler)
+        val repositoryWithDispatcher = SignatureRepository(
+            signatureDao = signatureDao,
+            eventLogger = eventLogger,
+            ioDispatcher = testDispatcher
+        )
+
         val signature = Signature(id = "1", type = Signature.TYPE_TYPED, textData = "Test")
         whenever(signatureDao.getAllSignatureIds()).thenReturn(flowOf(listOf("1")))
         whenever(signatureDao.getSignatureById("1")).thenReturn(signature)
 
-        val result = repository.getAllSignatures().toList()
+        val result = repositoryWithDispatcher.getAllSignatures().toList()
 
         assertEquals(1, result.size)
         assertEquals(listOf(signature), result[0])

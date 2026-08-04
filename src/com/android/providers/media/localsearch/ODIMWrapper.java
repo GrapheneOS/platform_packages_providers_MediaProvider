@@ -41,6 +41,7 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.CancellationSignal;
+import android.os.OperationCanceledException;
 import android.os.OutcomeReceiver;
 import android.os.SystemClock;
 import android.provider.mediaprocessingservice.EmbeddingVector;
@@ -63,9 +64,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 
@@ -252,7 +250,7 @@ public class ODIMWrapper {
      *
      * @param model  the embedding model to be downloaded.
      * @param signal a cancellation signal to stop the download.
-     * @return a {@link CompletableFuture} that resolves to {@code true} if the download was
+     * @return a {@link ListenableFuture} that resolves to {@code true} if the download was
      * successful, {@code false} otherwise.
      */
     private ListenableFuture<Boolean> downloadEmbeddingModel(EmbeddingModel model,
@@ -331,81 +329,78 @@ public class ODIMWrapper {
         }
 
         try {
-            HashMap<Uri, EmbeddingRequest> uriToEmbeddingRequestMap = new HashMap<>();
+            HashMap<Uri, ListenableFuture<EmbeddingResponse>> uriToEmbeddingFutureMap =
+                    new HashMap<>();
+
             for (Map.Entry<Uri, List<String>> descriptionResponseEntry :
                     uriToDescriptionMap.entrySet()) {
-                if (!descriptionResponseEntry.getValue().isEmpty()) {
-                    uriToEmbeddingRequestMap.put(descriptionResponseEntry.getKey(),
-                            createEmbeddingRequestForText(descriptionResponseEntry.getValue(),
-                                    /* isProcessingJob */ true));
-                }
-            }
+                signal.throwIfCanceled();
+                List<String> descriptionResponse = descriptionResponseEntry.getValue();
+                if (descriptionResponse != null && !descriptionResponse.isEmpty()) {
+                    Uri uri = descriptionResponseEntry.getKey();
+                    EmbeddingRequest request = createEmbeddingRequestForText(
+                            descriptionResponse, /*isProcessingJob*/ true);
 
-            ConcurrentHashMap<Uri, EmbeddingResponse> uriToEmbeddingResponseMap =
-                    new ConcurrentHashMap<>();
-            CountDownLatch responseLatch = new CountDownLatch(uriToEmbeddingRequestMap.size());
+                    ListenableFuture<EmbeddingResponse> future =
+                            CallbackToFutureAdapter.getFuture(completer -> {
+                                try {
+                                    model.get().generateEmbeddings(request, signal, mExecutor,
+                                            new OutcomeReceiver<EmbeddingResponse,
+                                                    OnDeviceIntelligenceException>() {
+                                                @Override
+                                                public void onResult(EmbeddingResponse result) {
+                                                    completer.set(result);
+                                                }
 
-            for (Map.Entry<Uri, EmbeddingRequest> requestEntry :
-                    uriToEmbeddingRequestMap.entrySet()) {
-                if (signal.isCanceled()) {
-                    Log.d(TAG, "Processing cancelled. Skipping remaining request for uri: "
-                            + requestEntry.getKey());
-                    responseLatch.countDown();
-                    continue;
-                }
-
-                Uri uri = requestEntry.getKey();
-                EmbeddingRequest request = requestEntry.getValue();
-                if (request == null) {
-                    responseLatch.countDown();
-                    continue;
-                }
-
-                try {
-                    model.get().generateEmbeddings(request, signal, mExecutor,
-                            new OutcomeReceiver<EmbeddingResponse,
-                                    OnDeviceIntelligenceException>() {
-                                @Override
-                                public void onResult(EmbeddingResponse result) {
-                                    uriToEmbeddingResponseMap.put(uri, result);
-                                    responseLatch.countDown();
+                                                @Override
+                                                public void onError(
+                                                        OnDeviceIntelligenceException error) {
+                                                    uriToErrorCodeMap.put(
+                                                            uri, error.getErrorCode());
+                                                    completer.setException(error);
+                                                }
+                                            });
+                                } catch (RuntimeException e) {
+                                    completer.setException(e);
                                 }
-
-                                @Override
-                                public void onError(@NonNull OnDeviceIntelligenceException error) {
-                                    Log.e(TAG, "Error generating embeddings for uri: " + uri,
-                                            error);
-                                    uriToErrorCodeMap.put(uri, error.getErrorCode());
-                                    responseLatch.countDown();
-                                }
+                                return "generateEmbeddingsForMedia uri: " + uri;
                             });
-                } catch (RuntimeException e) {
-                    // Catch synchronous failures (e.g., IPC failures, invalid arguments,
-                    // executor rejections)
-                    Log.e(TAG, "generateEmbeddingsForMedia: Synchronous failure dispatching "
-                            + "embedding request for uri: " + uri, e);
-                    responseLatch.countDown();
+
+                    uriToEmbeddingFutureMap.put(uri, future);
                 }
             }
 
-            if (!responseLatch.await(GENERATE_EMBEDDINGS_FOR_MEDIA_TIMEOUT_SECONDS,
-                    TimeUnit.SECONDS)) {
-                Log.w(TAG, "generateEmbeddingsForMedia: Timed out waiting for embeddings. "
-                        + "Returning partial results: " + uriToEmbeddingResponseMap.size()
-                        + " out of " + uriToEmbeddingRequestMap.size() + " completed.");
+            ListenableFuture<List<EmbeddingResponse>> combinedFuture =
+                    Futures.successfulAsList(uriToEmbeddingFutureMap.values());
+
+            try {
+                combinedFuture.get(GENERATE_EMBEDDINGS_FOR_MEDIA_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to get embedding results", e);
             }
 
             HashMap<Uri, List<EmbeddingVector>> uriToEmbeddingsMap = new HashMap<>();
-
-            for (Map.Entry<Uri, EmbeddingResponse> response :
-                    uriToEmbeddingResponseMap.entrySet()) {
-                uriToEmbeddingsMap.put(response.getKey(),
-                        createEmbeddingVectorListFromResponse(response.getValue(),
-                                model.get().getModelSignature()));
+            for (Map.Entry<Uri, ListenableFuture<EmbeddingResponse>> response :
+                    uriToEmbeddingFutureMap.entrySet()) {
+                ListenableFuture<EmbeddingResponse> future = response.getValue();
+                if (future.isDone() && !future.isCancelled()) {
+                    try {
+                        EmbeddingResponse embeddingResponse = future.get();
+                        if (embeddingResponse != null) {
+                            uriToEmbeddingsMap.put(response.getKey(),
+                                    createEmbeddingVectorListFromResponse(embeddingResponse,
+                                            model.get().getModelSignature()));
+                        }
+                    } catch (Exception e) {
+                        Log.e(TAG, "Failed to generate embedding for uri : "
+                                + response.getKey(), e);
+                    }
+                }
             }
 
-
             return uriToEmbeddingsMap;
+        } catch (OperationCanceledException e) {
+            throw e;
         } catch (Exception e) {
             Log.e(TAG, "generateEmbeddingsForMedia: Error generating embeddings", e);
             throw new IllegalStateException(e);
@@ -438,21 +433,25 @@ public class ODIMWrapper {
         }
 
         try {
-            EmbeddingRequest request = createEmbeddingRequestForText(List.of(text),
-                    isProcessingJob);
-            CompletableFuture<EmbeddingResponse> future = new CompletableFuture<>();
+            EmbeddingRequest request =
+                    createEmbeddingRequestForText(List.of(text), isProcessingJob);
+            ListenableFuture<EmbeddingResponse> future =
+                    CallbackToFutureAdapter.getFuture(completer -> {
+                        model.get().generateEmbeddings(request, signal, mExecutor,
+                                new OutcomeReceiver<EmbeddingResponse,
+                                        OnDeviceIntelligenceException>() {
+                                    @Override
+                                    public void onResult(EmbeddingResponse result) {
+                                        completer.set(result);
+                                    }
 
-            model.get().generateEmbeddings(request, signal, mExecutor,
-                    new OutcomeReceiver<EmbeddingResponse, OnDeviceIntelligenceException>() {
-                        @Override
-                        public void onResult(EmbeddingResponse result) {
-                            future.complete(result);
-                        }
-
-                        @Override
-                        public void onError(@NonNull OnDeviceIntelligenceException error) {
-                            future.completeExceptionally(error);
-                        }
+                                    @Override
+                                    public void onError(
+                                            @NonNull OnDeviceIntelligenceException error) {
+                                        completer.setException(error);
+                                    }
+                                });
+                        return "generateEmbeddingForSearchText";
                     });
 
             EmbeddingResponse response = future.get(GENERATE_EMBEDDING_FOR_TEXT_TIMEOUT_MILLIS,
@@ -612,6 +611,41 @@ public class ODIMWrapper {
         });
     }
 
+    private ListenableFuture<List<String>> generateImageDescriptionAsync(
+            @NonNull ImageDescriptionModel model, @NonNull ImageDescriptionRequest request,
+            @NonNull CancellationSignal signal, @NonNull Uri uri,
+            Map<Uri, Integer> uriToErrorCodeMap) {
+        return CallbackToFutureAdapter.getFuture(completer -> {
+            try {
+                model.generateImageDescription(request, signal, mExecutor,
+                        new ImageDescriptionCallback() {
+                            @Override
+                            public void onNewText(@NonNull String text) {
+                                // Do nothing. Wait for complete result.
+                            }
+
+                            @Override
+                            public void onResult(@NonNull ImageDescriptionResponse result) {
+                                if (result != null && !result.getImageDescriptions().isEmpty()) {
+                                    completer.set(createImageDescriptionFromResponse(result));
+                                } else {
+                                    completer.set(new ArrayList<>());
+                                }
+                            }
+
+                            @Override
+                            public void onError(@NonNull OnDeviceIntelligenceException error) {
+                                uriToErrorCodeMap.put(uri, error.getErrorCode());
+                                completer.setException(error);
+                            }
+                        });
+            } catch (RuntimeException e) {
+                completer.setException(e);
+            }
+            return "generateImageDescription_" + uri;
+        });
+    }
+
     /**
      * Synchronously generates image descriptions for a list of media files identified by their
      * URIs.
@@ -642,87 +676,56 @@ public class ODIMWrapper {
         }
 
         try {
-            HashMap<Uri, ImageDescriptionRequest> imageDescriptionRequests = new HashMap<>();
+            HashMap<Uri, ListenableFuture<List<String>>> uriToDescriptionFutureMap =
+                    new HashMap<>();
+
             for (MediaProcessingRequest request : requests) {
                 Uri uri = request.getUri();
-                imageDescriptionRequests.put(uri,
-                        createImageDescriptionRequestForMedia(mContext, uri,
-                                request.getMediaType(), PROMPT));
-            }
-
-            ConcurrentHashMap<Uri, List<String>> uriToDescriptionMap = new ConcurrentHashMap<>();
-            CountDownLatch responseLatch = new CountDownLatch(imageDescriptionRequests.size());
-
-            for (Map.Entry<Uri, ImageDescriptionRequest> requestEntry :
-                    imageDescriptionRequests.entrySet()) {
-                if (signal.isCanceled()) {
-                    Log.d(TAG, "Processing cancelled. Skipping remaining request for uri: "
-                            + requestEntry.getKey());
-                    responseLatch.countDown();
-                    continue;
-                }
-
-                Uri uri = requestEntry.getKey();
-                ImageDescriptionRequest request = requestEntry.getValue();
-                if (request == null) {
-                    responseLatch.countDown();
-                    continue;
-                }
-
                 try {
-                    model.get().generateImageDescription(request, signal, mExecutor,
-                            new ImageDescriptionCallback() {
-                                @Override
-                                public void onNewText(@NonNull String text) {
-                                    // Do nothing. Wait for complete result.
-                                }
-
-                                /**
-                                 * Called when the image description generation is complete.
-                                 *
-                                 * <p> After the streaming is complete, this method will be invoked
-                                 * with the cumulative output. If the total output is too large to
-                                 * send via binder, the {@link ImageDescriptionResponse}
-                                 * may be populated with an empty description to indicate that the
-                                 * streaming is complete, as the content has already been
-                                 * streamed via {@link #onNewText(String)}.
-                                 */
-                                @Override
-                                public void onResult(@NonNull ImageDescriptionResponse result) {
-                                    if (result != null
-                                            && !result.getImageDescriptions().isEmpty()) {
-                                        uriToDescriptionMap.put(uri,
-                                                createImageDescriptionFromResponse(result));
-                                    }
-                                    responseLatch.countDown();
-                                }
-
-                                @Override
-                                public void onError(@NonNull OnDeviceIntelligenceException error) {
-                                    Log.e(TAG, "Error generating image description for uri: " + uri,
-                                            error);
-                                    uriToErrorCodeMap.put(uri, error.getErrorCode());
-                                    responseLatch.countDown();
-                                }
-                            });
-                } catch (RuntimeException e) {
-                    // Catch synchronous failures (e.g., IPC failures, invalid arguments,
-                    // executor rejections)
-                    Log.e(TAG, "generateImageDescriptionForMedia: Synchronous failure "
-                            + "dispatching image description request for uri: " + uri, e);
-                    responseLatch.countDown();
+                    ImageDescriptionRequest descRequest =
+                            createImageDescriptionRequestForMedia(mContext, uri,
+                                    request.getMediaType(), PROMPT);
+                    if (descRequest != null) {
+                        ListenableFuture<List<String>> future = generateImageDescriptionAsync(
+                                model.get(), descRequest, signal, uri, uriToErrorCodeMap);
+                        uriToDescriptionFutureMap.put(uri, future);
+                    }
+                } catch (Exception e) {
+                    Log.e(TAG, "Failed to create image description request for " + uri
+                                    + ". Skipping.", e);
                 }
             }
 
-            if (!responseLatch.await(GENERATE_DESCRIPTION_FOR_MEDIA_TIMEOUT_SECONDS,
-                    TimeUnit.SECONDS)) {
-                Log.w(TAG, "generateImageDescriptionForMedia: "
-                        + "Timed out waiting for image descriptions. "
-                        + "Returning partial results: " + uriToDescriptionMap.size() + " out of "
-                        + imageDescriptionRequests.size() + " completed.");
+            ListenableFuture<List<List<String>>> combinedFuture = Futures.successfulAsList(
+                    uriToDescriptionFutureMap.values());
+
+            try {
+                combinedFuture.get(GENERATE_DESCRIPTION_FOR_MEDIA_TIMEOUT_SECONDS,
+                        TimeUnit.SECONDS);
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to get image description results", e);
+            }
+
+            HashMap<Uri, List<String>> uriToDescriptionMap = new HashMap<>();
+            for (Map.Entry<Uri, ListenableFuture<List<String>>> entry :
+                    uriToDescriptionFutureMap.entrySet()) {
+                Uri uri = entry.getKey();
+                ListenableFuture<List<String>> future = entry.getValue();
+                if (future.isDone() && !future.isCancelled()) {
+                    try {
+                        List<String> descriptions = future.get();
+                        if (descriptions != null && !descriptions.isEmpty()) {
+                            uriToDescriptionMap.put(uri, descriptions);
+                        }
+                    } catch (Exception e) {
+                        Log.e(TAG, "Failed to generate image description for uri : " + uri, e);
+                    }
+                }
             }
 
             return uriToDescriptionMap;
+        } catch (OperationCanceledException e) {
+            throw e;
         } catch (Exception e) {
             Log.e(TAG, "generateImageDescriptionForMedia: Error generating image descriptions", e);
             throw new IllegalStateException(e);

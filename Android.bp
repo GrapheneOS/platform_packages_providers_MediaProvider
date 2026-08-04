@@ -60,7 +60,6 @@ android_app {
         "framework-media.stubs.module_lib",
         "framework-statsd.stubs.module_lib",
         "keepanno-annotations",
-        "framework-location.stubs.module_lib",
         "framework-connectivity.stubs.module_lib",
         "framework-ondeviceintelligence-platform.stubs.module_lib",
     ],

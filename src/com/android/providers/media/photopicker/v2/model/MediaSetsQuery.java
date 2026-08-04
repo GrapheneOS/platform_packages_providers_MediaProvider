@@ -99,20 +99,20 @@ public class MediaSetsQuery {
 
         queryBuilder
                 .appendWhereStandalone(
-                        String.format(Locale.ROOT, " %s = '%s' ",
+                        String.format(Locale.ROOT, " %s = ? ",
                                 PickerSQLConstants.MediaSetsTableColumns.CATEGORY_ID
-                                        .getColumnName(),
-                                categoryId))
+                                        .getColumnName()),
+                        categoryId)
                 .appendWhereStandalone(
-                        String.format(Locale.ROOT, " %s = '%s' ",
+                        String.format(Locale.ROOT, " %s = ? ",
                                 PickerSQLConstants.MediaSetsTableColumns.MEDIA_SET_AUTHORITY
-                                        .getColumnName(),
-                                authority))
+                                        .getColumnName()),
+                        authority)
                 .appendWhereStandalone(
-                        String.format(Locale.ROOT, " %s = '%s' ",
+                        String.format(Locale.ROOT, " %s = ? ",
                                 PickerSQLConstants.MediaSetsTableColumns.MIME_TYPE_FILTER
-                                        .getColumnName(),
-                                getMimeTypeFilterString(mimeTypes)));
+                                        .getColumnName()),
+                        getMimeTypeFilterString(mimeTypes));
     }
 
     /**
@@ -134,13 +134,13 @@ public class MediaSetsQuery {
         requireNonNull(queryBuilder);
 
         if (isSortOrderAsc) {
-            queryBuilder.appendWhereStandalone(String.format(Locale.ROOT, "%s < %d ",
-                    PickerSQLConstants.MediaSetsTableColumns.PICKER_ID.getColumnName(),
-                    query.getPickerId()));
+            queryBuilder.appendWhereStandalone(String.format(Locale.ROOT, "%s < ? ",
+                    PickerSQLConstants.MediaSetsTableColumns.PICKER_ID.getColumnName()),
+                    query.getPickerId());
         } else {
-            queryBuilder.appendWhereStandalone(String.format(Locale.ROOT, "%s >= %d ",
-                    PickerSQLConstants.MediaSetsTableColumns.PICKER_ID.getColumnName(),
-                    query.getPickerId()));
+            queryBuilder.appendWhereStandalone(String.format(Locale.ROOT, "%s >= ? ",
+                    PickerSQLConstants.MediaSetsTableColumns.PICKER_ID.getColumnName()),
+                    query.getPickerId());
         }
 
     }

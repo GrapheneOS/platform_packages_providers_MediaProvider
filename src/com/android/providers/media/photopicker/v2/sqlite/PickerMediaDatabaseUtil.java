@@ -31,6 +31,7 @@ import android.database.sqlite.SQLiteDatabase;
 import android.os.Bundle;
 import android.provider.CloudMediaProviderContract;
 import android.util.Log;
+import android.util.Pair;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -156,23 +157,17 @@ public class PickerMediaDatabaseUtil {
 
         final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
 
-        try {
-            Cursor pageData = database.rawQuery(
-                    getMediaPageQuery(
-                            appContext,
-                            query,
-                            database,
-                            PickerSQLConstants.Table.MEDIA,
-                            localAuthority,
-                            cloudAuthority
-                    ),
-                    /* selectionArgs */ null
-            );
-            Log.i(TAG, "Returning " + pageData.getCount() + " media metadata");
-            return pageData;
-        } catch (Exception e) {
-            throw new RuntimeException("Could not fetch media", e);
-        }
+        final ParameterizedQuery pageQuery = getMediaPageQuery(
+                appContext,
+                query,
+                database,
+                PickerSQLConstants.Table.MEDIA,
+                localAuthority,
+                cloudAuthority
+        );
+        Cursor pageData = querySimpleInternal(database, pageQuery, "Could not fetch media");
+        Log.i(TAG, "Returning " + pageData.getCount() + " media metadata");
+        return pageData;
     }
 
 
@@ -228,6 +223,151 @@ public class PickerMediaDatabaseUtil {
         );
     }
 
+    private static Cursor queryMediaInternal(
+            @NonNull Context appContext,
+            @NonNull SQLiteDatabase database,
+            @NonNull MediaQuery query,
+            @Nullable String localAuthority,
+            @Nullable String cloudAuthority,
+            @NonNull String logSuffix
+    ) {
+        try {
+            try {
+                if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
+                    database.beginTransactionReadOnly();
+                } else {
+                    database.beginTransactionNonExclusive();
+                }
+
+                final ParameterizedQuery pageQuery = getMediaPageQuery(
+                        appContext,
+                        query,
+                        database,
+                        PickerSQLConstants.Table.MEDIA,
+                        localAuthority,
+                        cloudAuthority
+                );
+                Cursor pageData = database.rawQuery(
+                        pageQuery.getSql(),
+                        pageQuery.getSelectionArgs()
+                );
+                Bundle extraArgs = new Bundle();
+                final ParameterizedQuery nextPageKeyQuery = getMediaNextPageKeyQuery(
+                        appContext,
+                        query,
+                        database,
+                        PickerSQLConstants.Table.MEDIA,
+                        localAuthority,
+                        cloudAuthority
+                );
+                if (nextPageKeyQuery != null && nextPageKeyQuery.getSql() != null) {
+                    try (Cursor nextPageKeyCursor = database.rawQuery(
+                            nextPageKeyQuery.getSql(),
+                            nextPageKeyQuery.getSelectionArgs()
+                    )) {
+                        addNextPageKey(extraArgs, nextPageKeyCursor);
+                    }
+                }
+
+                final ParameterizedQuery prevPageQuery = getMediaPreviousPageQuery(
+                        appContext,
+                        query,
+                        database,
+                        PickerSQLConstants.Table.MEDIA,
+                        localAuthority,
+                        cloudAuthority
+                );
+                if (prevPageQuery != null && prevPageQuery.getSql() != null) {
+                    try (Cursor prevPageKeyCursor = database.rawQuery(
+                            prevPageQuery.getSql(),
+                            prevPageQuery.getSelectionArgs()
+                    )) {
+                        addPrevPageKey(extraArgs, prevPageKeyCursor);
+                    }
+                }
+
+                if (query.shouldPopulateItemsBeforeCount()) {
+                    final ParameterizedQuery itemsBeforeCountQuery =
+                            getMediaItemsBeforeCountQuery(
+                            appContext,
+                            query,
+                            database,
+                            PickerSQLConstants.Table.MEDIA,
+                            localAuthority,
+                            cloudAuthority
+                    );
+                    if (itemsBeforeCountQuery != null && itemsBeforeCountQuery.getSql() != null) {
+                        try (Cursor itemsBeforeCountCursor = database.rawQuery(
+                                itemsBeforeCountQuery.getSql(),
+                                itemsBeforeCountQuery.getSelectionArgs()
+                        )) {
+                            addItemsBeforeCountKey(extraArgs, itemsBeforeCountCursor);
+                        }
+                    }
+                }
+
+                if (query.shouldPopulateItemsAfterCount()) {
+                    final ParameterizedQuery itemsAfterCountQuery =
+                            getMediaItemsAfterCountIncludingCurrentPageQuery(
+                                    appContext,
+                                    query,
+                                    database,
+                                    PickerSQLConstants.Table.MEDIA,
+                                    localAuthority,
+                                    cloudAuthority
+                            );
+                    if (itemsAfterCountQuery != null && itemsAfterCountQuery.getSql() != null) {
+                        try (Cursor itemsAfterCountCursor = database.rawQuery(
+                                itemsAfterCountQuery.getSql(),
+                                itemsAfterCountQuery.getSelectionArgs()
+                        )) {
+                            addItemsAfterCountKey(extraArgs, itemsAfterCountCursor, query);
+                        }
+                    }
+                }
+
+                if (database.inTransaction()) {
+                    database.setTransactionSuccessful();
+                }
+                pageData.setExtras(extraArgs);
+                Log.i(TAG, "Returning " + pageData.getCount() + " " + logSuffix);
+                return pageData;
+            } finally {
+                if (database.inTransaction()) {
+                    database.endTransaction();
+                }
+            }
+        } catch (Exception e) {
+            throw new RuntimeException("Could not fetch " + logSuffix, e);
+        }
+    }
+
+    private static Cursor querySimpleInternal(
+            @NonNull SQLiteDatabase database,
+            @NonNull ParameterizedQuery query,
+            @NonNull String errorMessage
+    ) {
+        try {
+            try {
+                if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
+                    database.beginTransactionReadOnly();
+                } else {
+                    database.beginTransactionNonExclusive();
+                }
+                Cursor data = database.rawQuery(
+                        Objects.requireNonNull(query.getSql()),
+                        query.getSelectionArgs()
+                );
+                database.setTransactionSuccessful();
+                return data;
+            } finally {
+                database.endTransaction();
+            }
+        } catch (RuntimeException e) {
+            throw new RuntimeException(errorMessage, e);
+        }
+    }
+
 
     /**
      * Return merged albums cursor for the given merged album id.
@@ -273,16 +413,17 @@ public class PickerMediaDatabaseUtil {
             } else {
                 database.beginTransactionNonExclusive();
             }
+            final ParameterizedQuery pageQuery = getMediaPageQuery(
+                    appContext,
+                    query,
+                    database,
+                    PickerSQLConstants.Table.MEDIA,
+                    localAuthority,
+                    cloudAuthority
+            );
             try (Cursor pickerDBResponse = database.rawQuery(
-                    getMediaPageQuery(
-                            appContext,
-                            query,
-                            database,
-                            PickerSQLConstants.Table.MEDIA,
-                            localAuthority,
-                            cloudAuthority
-                    ),
-                    /* selectionArgs */ null
+                    pageQuery.getSql(),
+                    pageQuery.getSelectionArgs()
             )) {
                 if (pickerDBResponse.moveToFirst()) {
                     // Conform to the album response projection. Temporary code, this will
@@ -401,39 +542,23 @@ public class PickerMediaDatabaseUtil {
             @Nullable String localAuthority,
             @Nullable String cloudAuthority
     ) {
-        try {
-            final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
-
-            try {
-                if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
-                    database.beginTransactionReadOnly();
-                } else {
-                    database.beginTransactionNonExclusive();
-                }
-
-                String queryString = getItemsPerMonthQuery(
-                        appContext,
-                        query,
-                        database,
-                        PickerSQLConstants.Table.MEDIA,
-                        localAuthority,
-                        cloudAuthority
-                );
-                Log.d(TAG, "Items per month query: " + queryString);
-
-                Cursor itemsPerMonthData = database.rawQuery(
-                        Objects.requireNonNull(queryString), /* selectionArgs= */ null);
-
-                database.setTransactionSuccessful();
-                Log.i(TAG, "Items per month query: Returning " + itemsPerMonthData.getCount()
-                        + " dates");
-                return itemsPerMonthData;
-            } finally {
-                database.endTransaction();
-            }
-        } catch (RuntimeException e) {
-            throw new RuntimeException("Photo grid error querying items per month.", e);
-        }
+        final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
+        final ParameterizedQuery itemsPerMonthQuery = getItemsPerMonthQuery(
+                appContext,
+                query,
+                database,
+                PickerSQLConstants.Table.MEDIA,
+                localAuthority,
+                cloudAuthority
+        );
+        Log.d(TAG, "Items per month query: " + itemsPerMonthQuery.getSql());
+        Cursor data = querySimpleInternal(
+                database,
+                itemsPerMonthQuery,
+                "Photo grid error querying items per month."
+        );
+        Log.i(TAG, "Items per month query: Returning " + data.getCount() + " dates");
+        return data;
     }
 
     /**
@@ -441,7 +566,7 @@ public class PickerMediaDatabaseUtil {
      * table in Picker DB.
      */
     @NonNull
-    private static String getItemsPerMonthQuery(
+    private static ParameterizedQuery getItemsPerMonthQuery(
             @Nullable Context appContext,
             @NonNull MediaQuery query,
             @NonNull SQLiteDatabase database,
@@ -480,14 +605,14 @@ public class PickerMediaDatabaseUtil {
                 /* reverseOrder */ false
         );
 
-        return queryBuilder.buildQuery();
+        return new ParameterizedQuery(queryBuilder.buildQuery(), queryBuilder.getBindArguments());
     }
 
     /**
      * Builds and returns the SQL query to get the page contents from the Media table in Picker DB.
      */
     @NonNull
-    private static String getMediaPageQuery(
+    private static ParameterizedQuery getMediaPageQuery(
             @Nullable Context appContext,
             @NonNull MediaQuery query,
             @NonNull SQLiteDatabase database,
@@ -526,7 +651,7 @@ public class PickerMediaDatabaseUtil {
                 /* reverseOrder */ false
         );
 
-        return queryBuilder.buildQuery();
+        return new ParameterizedQuery(queryBuilder.buildQuery(), queryBuilder.getBindArguments());
     }
 
 
@@ -556,34 +681,16 @@ public class PickerMediaDatabaseUtil {
             @Nullable String localAuthority,
             @Nullable String cloudAuthority
     ) {
-        try {
-            final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
-
-            try {
-                if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
-                    database.beginTransactionReadOnly();
-                } else {
-                    database.beginTransactionNonExclusive();
-                }
-                Cursor pageData = database.rawQuery(
-                        Objects.requireNonNull(getMediaPageKeyQuery(
-                                appContext,
-                                query,
-                                database,
-                                PickerSQLConstants.Table.MEDIA,
-                                localAuthority,
-                                cloudAuthority
-                        )),
-                        /* selectionArgs */ null
-                );
-                database.setTransactionSuccessful();
-                return pageData;
-            } finally {
-                database.endTransaction();
-            }
-        } catch (RuntimeException e) {
-            throw new RuntimeException("Error querying media page key.", e);
-        }
+        final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
+        final ParameterizedQuery pageKeyQuery = getMediaPageKeyQuery(
+                appContext,
+                query,
+                database,
+                PickerSQLConstants.Table.MEDIA,
+                localAuthority,
+                cloudAuthority
+        );
+        return querySimpleInternal(database, pageKeyQuery, "Error querying media page key.");
     }
 
     /**
@@ -591,7 +698,7 @@ public class PickerMediaDatabaseUtil {
      * position in Media table in Picker DB.
      */
     @NonNull
-    private static String getMediaPageKeyQuery(
+    private static ParameterizedQuery getMediaPageKeyQuery(
             @Nullable Context appContext,
             @NonNull MediaPageKeyQuery query,
             @NonNull SQLiteDatabase database,
@@ -624,7 +731,7 @@ public class PickerMediaDatabaseUtil {
                 cloudAuthority,
                 /* reverseOrder */ false
         );
-        return queryBuilder.buildQuery();
+        return new ParameterizedQuery(queryBuilder.buildQuery(), queryBuilder.getBindArguments());
     }
 
     /**
@@ -653,34 +760,20 @@ public class PickerMediaDatabaseUtil {
             @Nullable String localAuthority,
             @Nullable String cloudAuthority
     ) {
-        try {
-            final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
-
-            try {
-                if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
-                    database.beginTransactionReadOnly();
-                } else {
-                    database.beginTransactionNonExclusive();
-                }
-                Cursor pageData = database.rawQuery(
-                        Objects.requireNonNull(getMediaPageKeyQueryList(
-                                appContext,
-                                query,
-                                database,
-                                PickerSQLConstants.Table.MEDIA,
-                                localAuthority,
-                                cloudAuthority
-                        )),
-                        /* selectionArgs */ null
-                );
-                database.setTransactionSuccessful();
-                return pageData;
-            } finally {
-                database.endTransaction();
-            }
-        } catch (RuntimeException e) {
-            throw new RuntimeException("Error querying media page key list.", e);
-        }
+        final SQLiteDatabase database = syncController.getDbFacade().getDatabase();
+        final ParameterizedQuery pageKeyQueryList = getMediaPageKeyQueryList(
+                appContext,
+                query,
+                database,
+                PickerSQLConstants.Table.MEDIA,
+                localAuthority,
+                cloudAuthority
+        );
+        return querySimpleInternal(
+                database,
+                pageKeyQueryList,
+                "Error querying media page key list."
+        );
     }
 
     /**
@@ -688,7 +781,7 @@ public class PickerMediaDatabaseUtil {
      * interval in Media table in Picker DB.
      */
     @NonNull
-    private static String getMediaPageKeyQueryList(
+    private static ParameterizedQuery getMediaPageKeyQueryList(
             @Nullable Context appContext,
             @NonNull MediaPageKeyListQuery query,
             @NonNull SQLiteDatabase database,
@@ -725,23 +818,24 @@ public class PickerMediaDatabaseUtil {
         String subQuery = subQueryBuilder.buildQuery();
 
         // Wrap the subquery to select rows at the specified interval.
-        return String.format(
+        String sql = String.format(
                 Locale.ROOT,
-                "SELECT %s, %s FROM (%s) WHERE (%s - 1) %% %d = 0 ORDER BY %s ASC",
+                "SELECT %s, %s FROM (%s) WHERE (%s - 1) %% ? = 0 ORDER BY %s ASC",
                 PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName(),
                 PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName(),
                 subQuery,
                 PickerSQLConstants.ROW_NUM_ALIAS,
-                query.getItemIndexInterval(),
                 PickerSQLConstants.ROW_NUM_ALIAS
         );
+        subQueryBuilder.addBindArguments(List.of(query.getItemIndexInterval()));
+        return new ParameterizedQuery(sql, subQueryBuilder.getBindArguments());
     }
 
     /**
      * Builds and returns the SQL query to get the next page key from the Media table in Picker DB.
      */
     @Nullable
-    private static String getMediaNextPageKeyQuery(
+    private static ParameterizedQuery getMediaNextPageKeyQuery(
             @Nullable Context appContext,
             @NonNull MediaQuery query,
             @NonNull SQLiteDatabase database,
@@ -779,7 +873,7 @@ public class PickerMediaDatabaseUtil {
                 /* reverseOrder */ false
         );
 
-        return queryBuilder.buildQuery();
+        return new ParameterizedQuery(queryBuilder.buildQuery(), queryBuilder.getBindArguments());
     }
 
     /**
@@ -791,7 +885,7 @@ public class PickerMediaDatabaseUtil {
      * get the previous page key.
      */
     @Nullable
-    private static String getMediaPreviousPageQuery(
+    private static ParameterizedQuery getMediaPreviousPageQuery(
             @Nullable Context appContext,
             @NonNull MediaQuery query,
             @NonNull SQLiteDatabase database,
@@ -827,7 +921,7 @@ public class PickerMediaDatabaseUtil {
                 /* reverseOrder */ true
         );
 
-        return queryBuilder.buildQuery();
+        return new ParameterizedQuery(queryBuilder.buildQuery(), queryBuilder.getBindArguments());
     }
 
     /**
@@ -837,7 +931,7 @@ public class PickerMediaDatabaseUtil {
      * The result only contains one row with one column that will hold the count of the items.
      */
     @NonNull
-    private static String getMediaItemsBeforeCountQuery(
+    private static ParameterizedQuery getMediaItemsBeforeCountQuery(
             @Nullable Context appContext,
             @NonNull MediaQuery query,
             @NonNull SQLiteDatabase database,
@@ -859,7 +953,7 @@ public class PickerMediaDatabaseUtil {
                 /* reverseOrder */ true
         );
 
-        return queryBuilder.buildQuery();
+        return new ParameterizedQuery(queryBuilder.buildQuery(), queryBuilder.getBindArguments());
     }
 
     /**
@@ -870,7 +964,7 @@ public class PickerMediaDatabaseUtil {
      * items in given page + No of items after the given page) .
      */
     @NonNull
-    private static String getMediaItemsAfterCountIncludingCurrentPageQuery(
+    private static ParameterizedQuery getMediaItemsAfterCountIncludingCurrentPageQuery(
             @Nullable Context appContext,
             @NonNull MediaQuery query,
             @NonNull SQLiteDatabase database,
@@ -891,7 +985,7 @@ public class PickerMediaDatabaseUtil {
                 /* reverseOrder */ false
         );
 
-        return queryBuilder.buildQuery();
+        return new ParameterizedQuery(queryBuilder.buildQuery(), queryBuilder.getBindArguments());
     }
 
 
@@ -997,116 +1091,6 @@ public class PickerMediaDatabaseUtil {
         }
     }
 
-    private static Cursor queryMediaInternal(
-            @NonNull Context appContext,
-            @NonNull SQLiteDatabase database,
-            @NonNull MediaQuery query,
-            @Nullable String localAuthority,
-            @Nullable String cloudAuthority,
-            @NonNull String logSuffix
-    ) {
-        try {
-            try {
-                if (Flags.photopickerLatencyImprovementsPhaseOne() && SdkLevel.isAtLeastV()) {
-                    database.beginTransactionReadOnly();
-                } else {
-                    database.beginTransactionNonExclusive();
-                }
-
-                Cursor pageData = database.rawQuery(
-                        getMediaPageQuery(
-                                appContext,
-                                query,
-                                database,
-                                PickerSQLConstants.Table.MEDIA,
-                                localAuthority,
-                                cloudAuthority
-                        ),
-                        /* selectionArgs */ null
-                );
-                Bundle extraArgs = new Bundle();
-                final String nextPageKeyQuery = getMediaNextPageKeyQuery(
-                        appContext,
-                        query,
-                        database,
-                        PickerSQLConstants.Table.MEDIA,
-                        localAuthority,
-                        cloudAuthority
-                );
-                if (nextPageKeyQuery != null) {
-                    try (Cursor nextPageKeyCursor = database.rawQuery(
-                            nextPageKeyQuery,
-                            /* selectionArgs */ null
-                    )) {
-                        addNextPageKey(extraArgs, nextPageKeyCursor);
-                    }
-                }
-
-                final String prevPageQuery = getMediaPreviousPageQuery(
-                        appContext,
-                        query,
-                        database,
-                        PickerSQLConstants.Table.MEDIA,
-                        localAuthority,
-                        cloudAuthority
-                );
-                if (prevPageQuery != null) {
-                    try (Cursor prevPageKeyCursor = database.rawQuery(
-                            prevPageQuery,
-                            /* selectionArgs */ null
-                    )) {
-                        addPrevPageKey(extraArgs, prevPageKeyCursor);
-                    }
-                }
-
-                if (query.shouldPopulateItemsBeforeCount()) {
-                    try (Cursor itemsBeforeCountCursor = database.rawQuery(
-                            getMediaItemsBeforeCountQuery(
-                                    appContext,
-                                    query,
-                                    database,
-                                    PickerSQLConstants.Table.MEDIA,
-                                    localAuthority,
-                                    cloudAuthority
-                            ),
-                            /* selectionArgs */ null
-                    )) {
-                        addItemsBeforeCountKey(extraArgs, itemsBeforeCountCursor);
-                    }
-                }
-
-                if (query.shouldPopulateItemsAfterCount()) {
-                    try (Cursor itemsAfterCountCursor = database.rawQuery(
-                            getMediaItemsAfterCountIncludingCurrentPageQuery(
-                                    appContext,
-                                    query,
-                                    database,
-                                    PickerSQLConstants.Table.MEDIA,
-                                    localAuthority,
-                                    cloudAuthority
-                            ),
-                            /* selectionArgs */ null
-                    )) {
-                        addItemsAfterCountKey(extraArgs, itemsAfterCountCursor, query);
-                    }
-                }
-
-                if (database.inTransaction()) {
-                    database.setTransactionSuccessful();
-                }
-                pageData.setExtras(extraArgs);
-                Log.i(TAG, "Returning " + pageData.getCount() + " " + logSuffix);
-                return pageData;
-            } finally {
-                if (database.inTransaction()) {
-                    database.endTransaction();
-                }
-            }
-        } catch (Exception e) {
-            throw new RuntimeException("Could not fetch media", e);
-        }
-    }
-
     @NonNull
     private static String getSortOrder(
             @NonNull PickerSQLConstants.Table table,
@@ -1135,5 +1119,105 @@ public class PickerMediaDatabaseUtil {
             );
         }
     }
-}
 
+    /**
+     * Builds and returns the SQL query to get the page contents for the media items from Picker DB.
+     */
+    public static ParameterizedQuery getMediaPageQuery(
+            int currentPageSize,
+            @NonNull SQLiteDatabase database,
+            @NonNull ParameterizedQuery tableAndArgs) {
+        SelectSQLiteQueryBuilder queryBuilder = new SelectSQLiteQueryBuilder(database)
+                .setTables(tableAndArgs.getSql())
+                .addBindArguments(tableAndArgs.getBindArgs())
+                .setProjection(List.of(
+                        PickerSQLConstants.MediaResponse.MEDIA_ID.getProjectedName(),
+                        PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName(),
+                        PickerSQLConstants.MediaResponse.AUTHORITY.getProjectedName(),
+                        PickerSQLConstants.MediaResponse.MEDIA_SOURCE.getProjectedName(),
+                        PickerSQLConstants.MediaResponse.WRAPPED_URI.getProjectedName(),
+                        PickerSQLConstants.MediaResponse.UNWRAPPED_URI.getProjectedName(),
+                        PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName(),
+                        PickerSQLConstants.MediaResponse.SIZE_IN_BYTES.getProjectedName(),
+                        PickerSQLConstants.MediaResponse.MIME_TYPE.getProjectedName(),
+                        PickerSQLConstants.MediaResponse.STANDARD_MIME_TYPE.getProjectedName(),
+                        PickerSQLConstants.MediaResponse.DURATION_MS.getProjectedName(),
+                        PickerSQLConstants.MediaResponse.WIDTH.getProjectedName(),
+                        PickerSQLConstants.MediaResponse.HEIGHT.getProjectedName(),
+                        PickerSQLConstants.MediaResponse.IS_PRE_GRANTED.getProjectedName()
+                ))
+                .setSortOrder(
+                        String.format(
+                                Locale.ROOT,
+                                "%s DESC, %s DESC",
+                                PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName(),
+                                PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName()
+                        )
+                )
+                .setLimit(currentPageSize);
+
+        return new ParameterizedQuery(queryBuilder.buildQuery(), queryBuilder.getBindArguments());
+    }
+
+    /**
+     * Builds and returns the SQL query to get the next page's first row.
+     */
+    @Nullable
+    public static ParameterizedQuery getMediaNextPageKeyQuery(
+            int currentPageSize,
+            @NonNull SQLiteDatabase database,
+            @NonNull ParameterizedQuery tableAndArgs) {
+        if (currentPageSize == Integer.MAX_VALUE) {
+            return null;
+        }
+
+        SelectSQLiteQueryBuilder queryBuilder = new SelectSQLiteQueryBuilder(database)
+                .setTables(tableAndArgs.getSql())
+                .addBindArguments(tableAndArgs.getBindArgs())
+                .setProjection(List.of(
+                        PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName(),
+                        PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName()
+                ))
+                .setSortOrder(
+                        String.format(
+                                Locale.ROOT,
+                                "%s DESC, %s DESC",
+                                PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName(),
+                                PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName()
+                        )
+                )
+                .setLimit(1)
+                .setOffset(currentPageSize);
+
+        return new ParameterizedQuery(queryBuilder.buildQuery(), queryBuilder.getBindArguments());
+    }
+
+    /**
+     * Builds and returns the SQL query to get the previous page contents.
+     */
+    @Nullable
+    public static ParameterizedQuery getMediaPreviousPageQuery(
+            int nextPageSize,
+            @NonNull SQLiteDatabase database,
+            @NonNull ParameterizedQuery tableAndArgs) {
+        if (nextPageSize == Integer.MAX_VALUE) {
+            return null;
+        }
+        SelectSQLiteQueryBuilder queryBuilder = new SelectSQLiteQueryBuilder(database)
+                .setTables(tableAndArgs.getSql())
+                .addBindArguments(tableAndArgs.getBindArgs())
+                .setProjection(List.of(
+                        PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName(),
+                        PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName()
+                )).setSortOrder(
+                        String.format(
+                                Locale.ROOT,
+                                "%s ASC, %s ASC",
+                                PickerSQLConstants.MediaResponse.DATE_TAKEN_MS.getProjectedName(),
+                                PickerSQLConstants.MediaResponse.PICKER_ID.getProjectedName()
+                        )
+                ).setLimit(nextPageSize);
+
+        return new ParameterizedQuery(queryBuilder.buildQuery(), queryBuilder.getBindArguments());
+    }
+}

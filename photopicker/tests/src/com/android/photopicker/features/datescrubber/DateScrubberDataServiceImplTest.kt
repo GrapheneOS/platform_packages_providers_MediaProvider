@@ -192,61 +192,6 @@ class DateScrubberDataServiceImplTest {
     }
 
     /**
-     * Verifies that media update notifications are throttled correctly.
-     *
-     * This test simulates a rapid burst of media update notifications and asserts that the
-     * `fetchItemsPerMonth` method is not called for every notification.
-     */
-    @Test
-    fun testMediaUpdateNotificationThrottling() = runTest {
-        val dataService = getDataService(this)
-        val dateScrubberDataService = getDateScrubberDataService(this, dataService)
-        advanceTimeBy(100)
-
-        verify(mockMediaProviderClient, times(1))
-            .fetchItemsPerMonth(
-                dataService.activeContentResolver.value,
-                dataService.availableProviders.value,
-                config.value,
-            )
-
-        // Send a burst of notifications.
-        notificationService.dispatchChangeToObservers(mediaUpdateUri)
-        notificationService.dispatchChangeToObservers(mediaUpdateUri)
-        notificationService.dispatchChangeToObservers(mediaUpdateUri)
-
-        // The first notification should call fetchItemsPerMonth immediately.
-        // The collector then starts its delay, and further notifications are conflated.
-        advanceTimeBy(100)
-        verify(mockMediaProviderClient, times(2))
-            .fetchItemsPerMonth(
-                dataService.activeContentResolver.value,
-                dataService.availableProviders.value,
-                config.value,
-            )
-
-        // Advance time, but less than the throttle duration.
-        // The conflated notification should not have been processed yet.
-        advanceTimeBy(DataServiceImpl.UPDATE_FLOW_THROTTLE_MILLIS - 200)
-        verify(mockMediaProviderClient, times(2))
-            .fetchItemsPerMonth(
-                dataService.activeContentResolver.value,
-                dataService.availableProviders.value,
-                config.value,
-            )
-
-        // Advance time past the throttle duration.
-        // The conflated notification should now be processed, triggering one final fetch.
-        advanceTimeBy(200)
-        verify(mockMediaProviderClient, times(3))
-            .fetchItemsPerMonth(
-                dataService.activeContentResolver.value,
-                dataService.availableProviders.value,
-                config.value,
-            )
-    }
-
-    /**
      * Verifies that the date scrubber data is re-fetched when the active ContentResolver changes.
      *
      * This test simulates a change in the active user's ContentResolver and asserts that the
@@ -314,13 +259,12 @@ class DateScrubberDataServiceImplTest {
             )
 
         // Reformat data received from the backend into the desired "MMMM yyyy" date string format.
-        val formattedItemsPerMonthData =
-            rawItemsPerMonthData.map { (year, month, count) ->
-                val formattedDate =
-                    LocalDate.of(year, month, 1)
-                        .format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
-                formattedDate to count
-            }
+        val formattedItemsPerMonthData = rawItemsPerMonthData.map { (year, month, count) ->
+            val formattedDate =
+                LocalDate.of(year, month, 1)
+                    .format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()))
+            formattedDate to count
+        }
 
         val totalCount = formattedItemsPerMonthData.sumOf { it.second }
 

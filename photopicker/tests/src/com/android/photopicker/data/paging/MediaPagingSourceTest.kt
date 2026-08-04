@@ -388,6 +388,62 @@ class MediaPagingSourceTest {
         assertThat(mediaPagingSource.getRefreshKey(pagingState)).isEqualTo(null)
     }
 
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    fun testGetRefreshKey_returnsNull_whenValidRefreshPositionIsZero() = runTest {
+        val testPhotopickerConfiguration =
+            PhotopickerConfiguration(
+                action = MediaStore.ACTION_PICK_IMAGES,
+                intent = Intent(MediaStore.ACTION_PICK_IMAGES),
+                sessionId = testSessionId,
+            )
+        val featureManager =
+            FeatureManager(
+                provideTestConfigurationFlow(this.backgroundScope, testPhotopickerConfiguration),
+                this.backgroundScope,
+                TestPrefetchDataService(),
+            )
+        val events =
+            Events(
+                scope = this.backgroundScope,
+                provideTestConfigurationFlow(this.backgroundScope, testPhotopickerConfiguration),
+                featureManager,
+            )
+
+        val pageSize = 10
+        val isDateScrubberEnabled = true
+        val mediaPageKeyCacheInterval = 150
+        val mockMediaPageKeyCache =
+            listOf(
+                MediaPageKey(pickerId = 105L, dateTakenMillis = 1759165800000L),
+                MediaPageKey(pickerId = 104L, dateTakenMillis = 1759165700000L),
+                MediaPageKey(pickerId = 103L, dateTakenMillis = 1759165700000L),
+                MediaPageKey(pickerId = 102L, dateTakenMillis = 1759165600000L),
+                MediaPageKey(pickerId = 101L, dateTakenMillis = 1759165500000L),
+            )
+        val mediaPagingSource =
+            MediaPagingSource(
+                contentResolver = contentResolver,
+                availableProviders = availableProviders,
+                mediaProviderClient = mockMediaProviderClient,
+                dispatcher = StandardTestDispatcher(this.testScheduler),
+                testPhotopickerConfiguration,
+                isDateScrubberEnabled,
+                events,
+                pageSize,
+                mediaPageKeyCacheInterval = mediaPageKeyCacheInterval,
+                mediaPageKeyCache = mockMediaPageKeyCache,
+                userId = 0,
+            )
+
+        val anchorPosition = 50
+        val pagingState =
+            createFakePagingState(anchorPosition = anchorPosition, pageSize = pageSize)
+
+        // Since validRefreshPosition is 0, getRefreshKey should return null
+        assertThat(mediaPagingSource.getRefreshKey(pagingState)).isEqualTo(null)
+    }
+
     /**
      * Creates a fake [PagingState] instance for testing purposes.
      *

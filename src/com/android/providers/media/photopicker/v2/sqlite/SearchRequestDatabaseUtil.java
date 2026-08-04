@@ -129,13 +129,12 @@ public class SearchRequestDatabaseUtil {
                 contentValues,
                 String.format(
                         Locale.ROOT,
-                        "%s.%s = %d",
+                        "%s.%s = ?",
                         table,
                         PickerSQLConstants.SearchRequestTableColumns
-                                .SEARCH_REQUEST_ID.getColumnName(),
-                        searchRequestId
+                                .SEARCH_REQUEST_ID.getColumnName()
                 ),
-                /* whereArgs */ null
+                new String[] { String.valueOf(searchRequestId) }
         );
     }
 
@@ -157,11 +156,10 @@ public class SearchRequestDatabaseUtil {
                         PickerSQLConstants.SearchRequestTableColumns
                                 .SEARCH_REQUEST_ID.getColumnName()));
 
-        List<String> selectionArgs = new ArrayList<>();
-        addSearchRequestIDWhereClause(queryBuilder, searchRequest, selectionArgs);
+        addSearchRequestIDWhereClause(queryBuilder, searchRequest);
 
         try (Cursor cursor = database.rawQuery(
-                queryBuilder.buildQuery(), selectionArgs.toArray(new String[0]))) {
+                queryBuilder.buildQuery(), queryBuilder.getSelectionArgs())) {
             if (cursor.moveToFirst()) {
                 if (cursor.getCount() > 1) {
                     Log.e(TAG, "Cursor cannot have more than one search request match "
@@ -216,7 +214,7 @@ public class SearchRequestDatabaseUtil {
         addSearchRequestDetailsWhereClause(queryBuilder, searchRequestID);
 
         try (Cursor cursor = database.rawQuery(
-                queryBuilder.buildQuery(), /* selectionArgs */ null)) {
+                queryBuilder.buildQuery(), queryBuilder.getSelectionArgs())) {
             if (cursor.moveToFirst()) {
                 if (cursor.getCount() > 1) {
                     Log.e(TAG, "Cursor cannot have more than one search request match "
@@ -390,14 +388,17 @@ public class SearchRequestDatabaseUtil {
             return 0;
         }
 
+        List<String> placeholders = new ArrayList<>();
+        String[] whereArgs = new String[searchRequestIds.size()];
+        for (int i = 0; i < searchRequestIds.size(); i++) {
+            placeholders.add("?");
+            whereArgs[i] = String.valueOf(searchRequestIds.get(i));
+        }
         final String whereClause = String.format(
                 Locale.ROOT,
-                "%s IN ('%s')",
+                "%s IN (%s)",
                 PickerSQLConstants.SearchRequestTableColumns.SEARCH_REQUEST_ID.getColumnName(),
-                searchRequestIds
-                        .stream()
-                        .map(Object::toString)
-                        .collect(Collectors.joining("','")));
+                String.join(",", placeholders));
 
         final ContentValues updatedValues = new ContentValues();
         if (isLocal) {
@@ -426,7 +427,7 @@ public class SearchRequestDatabaseUtil {
                 PickerSQLConstants.Table.SEARCH_REQUEST.name(),
                 updatedValues,
                 whereClause,
-                /* whereArgs */ null);
+                whereArgs);
         Log.d(TAG, "Updated number of search results: " + updatedSearchRequestsCount);
         return updatedSearchRequestsCount;
     }
@@ -539,8 +540,7 @@ public class SearchRequestDatabaseUtil {
      */
     private static void addSearchRequestIDWhereClause(
             @NonNull SelectSQLiteQueryBuilder queryBuilder,
-            @NonNull SearchRequest searchRequest,
-            @NonNull List<String> selectionArgs) {
+            @NonNull SearchRequest searchRequest) {
         String searchText;
         String mediaSetId = null;
         String authority = null;
@@ -564,29 +564,27 @@ public class SearchRequestDatabaseUtil {
         addWhereClause(
                 queryBuilder,
                 PickerSQLConstants.SearchRequestTableColumns.MIME_TYPES.getColumnName(),
-                MimeFilterUtils.getMimeTypeFilterString(searchRequest.getMimeTypes()),
-                selectionArgs
+                MimeFilterUtils.getMimeTypeFilterString(searchRequest.getMimeTypes())
         );
         addWhereClause(
                 queryBuilder,
                 PickerSQLConstants.SearchRequestTableColumns.SEARCH_TEXT.getColumnName(),
-                searchText,
-                selectionArgs
+                searchText
         );
         addWhereClause(
                 queryBuilder,
                 PickerSQLConstants.SearchRequestTableColumns.MEDIA_SET_ID.getColumnName(),
-                mediaSetId, selectionArgs
+                mediaSetId
         );
         addWhereClause(
                 queryBuilder,
                 PickerSQLConstants.SearchRequestTableColumns.SUGGESTION_AUTHORITY.getColumnName(),
-                authority, selectionArgs
+                authority
         );
         addWhereClause(
                 queryBuilder,
                 PickerSQLConstants.SearchRequestTableColumns.SUGGESTION_TYPE.getColumnName(),
-                suggestionType, selectionArgs
+                suggestionType
         );
     }
 
@@ -596,10 +594,10 @@ public class SearchRequestDatabaseUtil {
     ) {
         queryBuilder.appendWhereStandalone(
                 String.format(Locale.ROOT,
-                        " %s = '%s' ",
+                        " %s = ? ",
                         PickerSQLConstants.SearchRequestTableColumns
-                                .SEARCH_REQUEST_ID.getColumnName(),
-                        searchRequestID));
+                                .SEARCH_REQUEST_ID.getColumnName()),
+                searchRequestID);
     }
 
     /**
@@ -613,12 +611,10 @@ public class SearchRequestDatabaseUtil {
     private static void addWhereClause(
             @NonNull SelectSQLiteQueryBuilder queryBuilder,
             @NonNull String columnName,
-            @Nullable String value,
-            @NonNull List<String> selectionArgs) {
+            @Nullable String value) {
         value = getValueOrPlaceholder(value);
         queryBuilder.appendWhereStandalone(String.format(Locale.ROOT,
-                " %s = ? ", columnName));
-        selectionArgs.add(value);
+                " %s = ? ", columnName), value);
     }
 
     /**
