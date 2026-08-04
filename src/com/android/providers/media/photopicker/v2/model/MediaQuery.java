@@ -56,6 +56,13 @@ import java.util.Objects;
  * Encapsulates all query arguments of a Media query i.e. query to fetch Media Items from Picker DB.
  */
 public class MediaQuery {
+    private static final long DEFAULT_PICKER_ID = Long.MAX_VALUE;
+    private static final long DEFAULT_DATE_TAKEN_MILLIS = Long.MAX_VALUE;
+    private static final int DEFAULT_CURRENT_PAGE_SIZE = Integer.MAX_VALUE;
+    private static final int DEFAULT_NEXT_PAGE_SIZE = Integer.MAX_VALUE;
+    private static final boolean DEFAULT_ENABLE_ITEMS_BEFORE_COUNT = false;
+    private static final boolean DEFAULT_ENABLE_ITEMS_AFTER_COUNT = false;
+    private static final int DEFAULT_CALLING_UID = -1;
     private final long mDateTakenMs;
     private final long mPickerId;
     @Nullable
@@ -70,36 +77,71 @@ public class MediaQuery {
     protected int mCurrentPageSize;
     protected int mNextPageSize;
     // If this is true, only fetch the rows from Picker Database where the IS_VISIBLE flag is on.
-    protected boolean mShouldDedupe;
+    protected boolean mShouldDedupe = true;
     protected boolean mShouldPopulateItemsBeforeCount;
     protected boolean mShouldPopulateItemsAfterCount;
 
     public MediaQuery(Bundle queryArgs) {
-        mPickerId = queryArgs.getLong("picker_id", Long.MAX_VALUE);
-        mDateTakenMs = queryArgs.getLong("date_taken_millis", Long.MAX_VALUE);
-        mCurrentPageSize = queryArgs.getInt("current_page_size", Integer.MAX_VALUE);
-        mNextPageSize = queryArgs.getInt("next_page_size", Integer.MAX_VALUE);
-        mIntentAction = queryArgs.getString("intent_action");
+        this (
+                queryArgs.getLong("picker_id", DEFAULT_PICKER_ID),
+                queryArgs.getLong("date_taken_millis", DEFAULT_DATE_TAKEN_MILLIS),
+                queryArgs.getInt("current_page_size", DEFAULT_CURRENT_PAGE_SIZE),
+                queryArgs.getInt("next_page_size", DEFAULT_NEXT_PAGE_SIZE),
+                queryArgs.getString("intent_action"),
+                queryArgs.getBoolean(
+                        "enable_items_before_count", DEFAULT_ENABLE_ITEMS_BEFORE_COUNT),
+                queryArgs.getBoolean("enable_items_after_count", DEFAULT_ENABLE_ITEMS_AFTER_COUNT),
+                // Make deep copies of the arrays to avoid leaking changes made to the arrays.
+                new ArrayList<>(Objects.requireNonNull(
+                        queryArgs.getStringArrayList("providers"))),
+                queryArgs.getStringArrayList("mime_types") != null
+                    ? new ArrayList<>(queryArgs.getStringArrayList("mime_types")) : null,
+                queryArgs.getInt(Intent.EXTRA_UID, DEFAULT_CALLING_UID)
+        );
+    }
 
-        // If the items-before count needs to be included in the resulting query cursor extras
-        // when the data is being served from the Picker DB cache
-        mShouldPopulateItemsBeforeCount = queryArgs.getBoolean(
-                "enable_items_before_count", false);
+    public MediaQuery(
+            @NonNull List<String> providers,
+            @Nullable List<String> mimeTypes,
+            @Nullable String intentAction,
+            int callingPackageUid) {
+        this (
+                DEFAULT_PICKER_ID,
+                DEFAULT_DATE_TAKEN_MILLIS,
+                DEFAULT_CURRENT_PAGE_SIZE,
+                DEFAULT_NEXT_PAGE_SIZE,
+                intentAction,
+                DEFAULT_ENABLE_ITEMS_BEFORE_COUNT,
+                DEFAULT_ENABLE_ITEMS_AFTER_COUNT,
+                // Make deep copies of the arrays to avoid leaking changes made to the arrays.
+                new ArrayList<>(Objects.requireNonNull(providers)),
+                mimeTypes == null ? null : new ArrayList<>(mimeTypes),
+                callingPackageUid
+        );
+    }
 
-        // If the items-after count needs to be included in the resulting query cursor extras
-        // when the data is being served from the Picker DB cache
-        mShouldPopulateItemsAfterCount = queryArgs.getBoolean(
-                "enable_items_after_count", false);
+    public MediaQuery(
+            long pickerId,
+            long dateTakenMs,
+            int currentPageSize,
+            int nextPageSize,
+            @Nullable String intentAction,
+            boolean shouldPopulateItemsBeforeCount,
+            boolean shouldPopulateItemsAfterCount,
+            @NonNull List<String> providers,
+            @Nullable List<String> mimeTypes,
+            int callingPackageUid) {
+        mPickerId = pickerId;
+        mDateTakenMs = dateTakenMs;
+        mCurrentPageSize = currentPageSize;
+        mNextPageSize = nextPageSize;
+        mIntentAction = intentAction;
+        mShouldPopulateItemsBeforeCount = shouldPopulateItemsBeforeCount;
+        mShouldPopulateItemsAfterCount = shouldPopulateItemsAfterCount;
+        mProviders = new ArrayList<>(Objects.requireNonNull(providers));
+        mMimeTypes = mimeTypes == null ? null : new ArrayList<>(mimeTypes);
+        mCallingPackageUid = callingPackageUid;
 
-        // Make deep copies of the arrays to avoid leaking changes made to the arrays.
-        mProviders = new ArrayList<>(
-                Objects.requireNonNull(queryArgs.getStringArrayList("providers")));
-        mMimeTypes = queryArgs.getStringArrayList("mime_types") != null
-                ? new ArrayList<>(queryArgs.getStringArrayList("mime_types")) : null;
-
-        // This is true by default.
-        mShouldDedupe = true;
-        mCallingPackageUid = queryArgs.getInt(Intent.EXTRA_UID, -1);
     }
 
     @NonNull
