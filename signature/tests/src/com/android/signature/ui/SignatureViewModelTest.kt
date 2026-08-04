@@ -78,7 +78,7 @@ class SignatureViewModelTest {
     fun setup() {
         Dispatchers.setMain(testDispatcher)
         whenever(signatureDao.getAllSignatureIds()).thenReturn(signatureIdsFlow)
-        repository = SignatureRepository(signatureDao, eventLogger)
+        repository = SignatureRepository(signatureDao, eventLogger, testDispatcher)
         viewModel = SignatureViewModel(repository, eventLogger)
         // Create a real bitmap (1x1 pixel)
         bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
