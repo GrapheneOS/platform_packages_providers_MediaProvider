@@ -41,14 +41,13 @@ import static com.android.providers.media.localsearch.MediaProcessingStatus.upda
 import static com.android.providers.media.localsearch.MediaProcessingStatus.updateLocationLabelStatus;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.updateMediaEmbeddingStatus;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.updateMediaLabelStatus;
-import static com.android.providers.media.localsearch.MediaProcessingStatus.updateRowInStatusTable;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.updateMediaStatusUnsafe;
+import static com.android.providers.media.localsearch.MediaProcessingStatus.updateRowInStatusTable;
 import static com.android.providers.media.localsearch.ProcessingConstants.DEFAULT_LOCATION_LABEL_PROCESSING_LIMIT;
 import static com.android.providers.media.localsearch.ProcessingConstants.DEFAULT_METADATA_LABEL_PROCESSING_LIMIT;
 import static com.android.providers.media.localsearch.ProcessingConstants.DELETE_STALE_ROWS_FROM_APPSEARCH_LIMIT;
 import static com.android.providers.media.localsearch.ProcessingConstants.GET_PROCESSING_LIMIT_TIMEOUT_SECONDS;
 import static com.android.providers.media.localsearch.ProcessingConstants.GET_PROCESSING_REQUESTED_TIMEOUT_SECONDS;
-import static com.android.providers.media.localsearch.ProcessingConstants.LOCATION_LABEL_PROCESSING_TIMEOUT_MINUTES;
 import static com.android.providers.media.localsearch.ProcessingConstants.MAX_BATCH_SIZE_FOR_LOCATION_PROCESSING;
 import static com.android.providers.media.localsearch.ProcessingConstants.MAX_BATCH_SIZE_FOR_MEDIA_LABEL_PROCESSING;
 import static com.android.providers.media.localsearch.ProcessingConstants.MAX_BATCH_SIZE_FOR_METADATA_PROCESSING;
@@ -107,7 +106,6 @@ import com.android.providers.media.appsearch.AppSearchDbManager;
 import com.android.providers.media.appsearch.MediaItem;
 import com.android.providers.media.flags.Flags;
 import com.android.providers.media.localsearch.MediaLocationResolver.LocationLabelInfo;
-import com.android.providers.media.localsearch.MediaLocationResolver.LocationLabelsCallback;
 import com.android.providers.media.localsearch.MediaLocationResolver.MediaLocationInfo;
 import com.android.providers.media.localsearch.MetadataLabelResolver.MetadataInfo;
 
@@ -199,7 +197,7 @@ public class ProcessingHelper implements AutoCloseable {
         mMediaProcessingServicePackage = getMediaProcessingServicePackage(context);
         mProcessingRequestedPerMediaType = getProcessingRequestedPerMediaType();
         mExternalDatabase = helper;
-        mLocationResolver = MediaLocationResolver.getMediaLocationResolver(context, executor)
+        mLocationResolver = MediaLocationResolver.getMediaLocationResolver(context)
                 .orElse(null);
         mMetadataLabelResolver = new MetadataLabelResolver(context);
         mAppSearchDbManager = new AppSearchDbManager(context);
@@ -695,7 +693,7 @@ public class ProcessingHelper implements AutoCloseable {
      * time using system trace markers.
      */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    public void runProcessLocationLabels() throws InterruptedException {
+    public void runProcessLocationLabels() throws Exception {
         Trace.beginSection("MediaProcessing.processLocationLabels");
         try {
             processLocationLabels();
@@ -716,7 +714,7 @@ public class ProcessingHelper implements AutoCloseable {
      * updates the database transactionally.
      */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private void processLocationLabels() throws InterruptedException {
+    private void processLocationLabels() throws Exception {
         if (mCancellationSignal.isCanceled()) {
             return;
         }
@@ -788,95 +786,73 @@ public class ProcessingHelper implements AutoCloseable {
                 return;
             }
 
-            CountDownLatch latch = new CountDownLatch(1);
-            mLocationResolver.generateLocationLabels(mediaInfos.subList(startIndex, toIndex),
-                    (result) -> {
-                        try {
-                            mLocationLabelsCallback.onLabelsResult(result);
-                        } finally {
-                            latch.countDown();
-                        }
-                    });
+            Map<Long, LocationLabelInfo> results =
+                    mLocationResolver.generateLocationLabels(
+                            mediaInfos.subList(startIndex, toIndex));
+            storeLocationLabelInfo(results);
             startIndex += limit;
-
-            // Block the worker thread until the async callback completes work, or the process
-            // times out
-            if (!latch.await(LOCATION_LABEL_PROCESSING_TIMEOUT_MINUTES, TimeUnit.MINUTES)) {
-                Log.e(TAG, "Timed out waiting for location processing batch to complete");
-            }
         }
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private final LocationLabelsCallback mLocationLabelsCallback = new LocationLabelsCallback() {
-        @Override
-        public void onLabelsResult(
-                @NonNull Map<Long, LocationLabelInfo> fileIdToLocationLabelInfoMap) {
-            if (mCancellationSignal.isCanceled()) {
-                return;
-            }
-
-            if (fileIdToLocationLabelInfoMap.isEmpty()) {
-                return;
-            }
-
-            try {
-                if (mExternalDatabase == null) {
-                    Log.e(TAG, "DatabaseHelper instance is null");
-                    return;
-                }
-
-                long lastProcessedGenModifiedForLocation = mExternalDatabase.runWithTransaction(
-                        (db) -> {
-                            long updatedGenModified = 0;
-                            List<MediaItem> mediaItemsToUpsert = new ArrayList<>();
-
-                            for (Long fileId : fileIdToLocationLabelInfoMap.keySet()) {
-                                LocationLabelInfo locationLabel =
-                                        fileIdToLocationLabelInfoMap.get(fileId);
-                                if (locationLabel.label.isEmpty()) {
-                                    updateLocationLabelStatus(db, fileId, /* isSuccess */ false);
-                                    continue;
-                                }
-
-                                if (updateLocationLabelStatus(db, fileId, /* isSuccess */ true)) {
-                                    MediaItem item = new MediaItem(fileId);
-                                    item.setLocationExtracted(locationLabel.label.get());
-                                    mediaItemsToUpsert.add(item);
-                                    updatedGenModified = Math.max(updatedGenModified,
-                                            locationLabel.genModified);
-                                }
-                            }
-
-                            if (mCancellationSignal.isCanceled()) {
-                                throw new CancellationException();
-                            }
-
-                            try {
-                                if (mAppSearchDbManager == null) {
-                                    Log.v(TAG, "AppSearchDbManager instance is null");
-                                    return 0L;
-                                }
-
-                                mAppSearchDbManager.upsertDocuments(mediaItemsToUpsert,
-                                        /* updateOnly */ true);
-                            } catch (Exception e) {
-                                Log.e(TAG, "Failed to update documents in AppSearchDb", e);
-                                throw new RuntimeException(e);
-                            }
-
-                            Log.v(TAG, "Processed location labels for "
-                                    + mediaItemsToUpsert.size() + " files");
-                            return updatedGenModified;
-                        });
-
-                updateRowTrackerInSharedPreferences(LAST_GEN_MODIFIED_WITH_LOCATION_LABEL,
-                        lastProcessedGenModifiedForLocation);
-            } catch (CancellationException | OperationCanceledException e) {
-                Log.v(TAG, "Location processing cancelled");
-            }
+    private void storeLocationLabelInfo(Map<Long, LocationLabelInfo> fileIdToLocationLabelInfoMap)
+            throws Exception {
+        if (fileIdToLocationLabelInfoMap.isEmpty()) {
+            return;
         }
-    };
+
+        if (mExternalDatabase == null) {
+            Log.e(TAG, "DatabaseHelper instance is null");
+            return;
+        }
+
+        long lastProcessedGenModifiedForLocation = mExternalDatabase.runWithTransaction(
+                (db) -> {
+                    long updatedGenModified = 0;
+                    List<MediaItem> mediaItemsToUpsert = new ArrayList<>();
+
+                    for (Long fileId : fileIdToLocationLabelInfoMap.keySet()) {
+                        LocationLabelInfo locationLabel =
+                                fileIdToLocationLabelInfoMap.get(fileId);
+                        if (locationLabel.label.isEmpty()) {
+                            updateLocationLabelStatus(db, fileId, /* isSuccess */ false);
+                            continue;
+                        }
+
+                        if (updateLocationLabelStatus(db, fileId, /* isSuccess */ true)) {
+                            MediaItem item = new MediaItem(fileId);
+                            item.setLocationExtracted(locationLabel.label.get());
+                            mediaItemsToUpsert.add(item);
+                            updatedGenModified = Math.max(updatedGenModified,
+                                    locationLabel.genModified);
+                        }
+                    }
+
+                    if (mCancellationSignal.isCanceled()) {
+                        throw new CancellationException();
+                    }
+
+                    try {
+                        if (mAppSearchDbManager == null) {
+                            Log.v(TAG, "AppSearchDbManager instance is null");
+                            return 0L;
+                        }
+
+                        mAppSearchDbManager.upsertDocuments(mediaItemsToUpsert,
+                                /* updateOnly */ true);
+                    } catch (Exception e) {
+                        Log.e(TAG, "Failed to update documents in AppSearchDb", e);
+                        throw new RuntimeException(e);
+                    }
+
+                    Log.v(TAG, "Processed location labels for "
+                            + mediaItemsToUpsert.size() + " files");
+                    return updatedGenModified;
+                });
+
+        updateRowTrackerInSharedPreferences(LAST_GEN_MODIFIED_WITH_LOCATION_LABEL,
+                lastProcessedGenModifiedForLocation);
+    }
 
     /**
      * Executes the {@link #processImageDescriptions()} method within and measures its execution
@@ -1862,7 +1838,7 @@ public class ProcessingHelper implements AutoCloseable {
      * time using system trace markers.
      */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    public void runRetryLocationLabels() throws InterruptedException {
+    public void runRetryLocationLabels() throws Exception {
         Trace.beginSection("MediaProcessing.retryLocationLabels");
         try {
             retryLocationLabels();
@@ -1886,7 +1862,7 @@ public class ProcessingHelper implements AutoCloseable {
      * </ul>
      */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private void retryLocationLabels() throws InterruptedException {
+    private void retryLocationLabels() throws Exception {
         if (mCancellationSignal.isCanceled()) {
             return;
         }
@@ -1948,22 +1924,10 @@ public class ProcessingHelper implements AutoCloseable {
                 return;
             }
 
-            CountDownLatch latch = new CountDownLatch(1);
-            mLocationResolver.generateLocationLabels(mediaInfos.subList(startIndex, toIndex),
-                    (result) -> {
-                        try {
-                            mLocationLabelsCallback.onLabelsResult(result);
-                        } finally {
-                            latch.countDown();
-                        }
-                    });
+            Map<Long, LocationLabelInfo> results = mLocationResolver.generateLocationLabels(
+                    mediaInfos.subList(startIndex, toIndex));
+            storeLocationLabelInfo(results);
             startIndex += limit;
-
-            // Block the worker thread until the async callback completes work, or the process
-            // times out
-            if (!latch.await(LOCATION_LABEL_PROCESSING_TIMEOUT_MINUTES, TimeUnit.MINUTES)) {
-                Log.e(TAG, "Timed out waiting for location processing batch to complete");
-            }
         }
     }
 

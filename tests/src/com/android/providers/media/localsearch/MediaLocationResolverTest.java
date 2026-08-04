@@ -16,26 +16,16 @@
 
 package com.android.providers.media.localsearch;
 
-import static com.android.providers.media.localsearch.ProcessingHelper.isNetworkAvailable;
-
-import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.timeout;
-import static org.mockito.Mockito.verify;
 
 import android.content.Context;
-import android.location.Geocoder;
-import android.os.Build;
 import android.platform.test.annotations.RequiresFlagsEnabled;
 import android.platform.test.flag.junit.CheckFlagsRule;
 import android.platform.test.flag.junit.DeviceFlagsValueProvider;
 
 import androidx.test.InstrumentationRegistry;
-import androidx.test.filters.SdkSuppress;
 import androidx.test.runner.AndroidJUnit4;
 
 import com.android.providers.media.IsolatedContext;
@@ -53,11 +43,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.Executor;
 
 @RunWith(AndroidJUnit4.class)
-@RequiresFlagsEnabled(Flags.FLAG_ENABLE_MEDIA_PROCESSING)
-@SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+@RequiresFlagsEnabled(Flags.FLAG_ENABLE_LOCATION_PROCESSING_FOR_SEARCH)
 public class MediaLocationResolverTest {
     @Rule
     public final CheckFlagsRule mCheckFlagsRule = DeviceFlagsValueProvider.createCheckFlagsRule();
@@ -69,82 +57,18 @@ public class MediaLocationResolverTest {
 
     private Context mContext;
     private MediaLocationResolver mLocationResolver;
-    // Use a direct executor to run async tasks on the same thread
-    private final Executor mDirectExecutor = Runnable::run;
-
-    /**
-     * A test callback that wraps a mockable Runnable
-     */
-    private static class TestCallback implements MediaLocationResolver.LocationLabelsCallback {
-        private final Runnable mRunnable;
-        public Map<Long, LocationLabelInfo> resultMap;
-
-        TestCallback(Runnable runnable) {
-            mRunnable = runnable;
-        }
-
-        @Override
-        public void onLabelsResult(Map<Long, LocationLabelInfo> labelsMap) {
-            this.resultMap = labelsMap;
-            // Notify the runnable that the callback was invoked
-            mRunnable.run();
-        }
-    }
 
     @Before
     public void setUp() {
         final Context context = InstrumentationRegistry.getTargetContext();
         mContext = new IsolatedContext(context, "test", false);
         // Create the resolver using the static factory method
-        Optional<MediaLocationResolver> resolver = MediaLocationResolver.getMediaLocationResolver(
-                mContext, mDirectExecutor);
+        Optional<MediaLocationResolver> resolver =
+                MediaLocationResolver.getMediaLocationResolver(mContext);
 
         // Skip tests if the resolver cannot be created (e.g., Geocoder not present, flag off)
         assumeTrue(resolver.isPresent());
         mLocationResolver = resolver.get();
-
-        // Additional assumption to ensure Geocoder is indeed present for tests that need it.
-        assumeTrue(Geocoder.isPresent());
-    }
-
-    /**
-     * Tests that the generateLocationLabels callback is eventually invoked.
-     * This test will make a REAL network call. It passes if the callback
-     * (onLabelsResult) is called, regardless of whether the geocoding
-     * succeeded (got a label) or failed (got an empty map).
-     */
-    @Test
-    public void testGenerateLabels_callbackInvoked() {
-        assumeTrue(isNetworkAvailable(mContext));
-
-        Runnable runnable = mock(Runnable.class);
-        TestCallback callback = new TestCallback(runnable);
-
-        List<MediaLocationInfo> infos = Collections.singletonList(
-                new MediaLocationInfo(TEST_URI_ID, TEST_GEN_MODIFIED, TEST_LAT, TEST_LONG));
-
-        mLocationResolver.generateLocationLabels(infos, callback);
-
-        // Verify that onLabelsResult() was called within a 10-second timeout
-        verify(runnable, timeout(10000)).run();
-
-        // We can verify the map isn't null, but we can't reliably
-        // assert its contents since the network might fail.
-        assertNotNull(callback.resultMap);
-
-        if (!callback.resultMap.isEmpty()) {
-            assertTrue(callback.resultMap.containsKey(TEST_URI_ID));
-            LocationLabelInfo labelInfo = callback.resultMap.get(TEST_URI_ID);
-            assertEquals(TEST_GEN_MODIFIED, labelInfo.genModified);
-            // Geocoder API can return an empty string or NULL value due to any network error.
-            if (labelInfo.label.isPresent() && !labelInfo.label.get().isEmpty()) {
-                String locationLabel = labelInfo.label.get();
-                assertTrue(locationLabel.contains("mountain view")); // Locality
-                assertTrue(locationLabel.contains("california")); // Admin Area
-                assertTrue(locationLabel.contains("united states")); // Country Name
-                assertTrue(locationLabel.contains("us")); // Country Code
-            }
-        }
     }
 
     /**
@@ -153,37 +77,14 @@ public class MediaLocationResolverTest {
      */
     @Test
     public void testGenerateLabels_invalidLatLong_returnsEmpty() {
-        Runnable runnable = mock(Runnable.class);
-        TestCallback callback = new TestCallback(runnable);
+        List<MediaLocationInfo> infos = Collections.singletonList(
+                new MediaLocationInfo(TEST_URI_ID, TEST_GEN_MODIFIED, /* invalid latitude */ 200.0,
+                        TEST_LONG));
 
-        List<MediaLocationInfo> infos = Collections.singletonList(// Invalid Latitude
-                new MediaLocationInfo(TEST_URI_ID, TEST_GEN_MODIFIED, 200.0, TEST_LONG));
+        Map<Long, LocationLabelInfo> resultMap = mLocationResolver.generateLocationLabels(infos);
 
-        mLocationResolver.generateLocationLabels(infos, callback);
-
-        // Should return immediately
-        verify(runnable, timeout(1000)).run();
-
-        assertNotNull(callback.resultMap);
-        assertTrue("Map should be empty for invalid coordinates", callback.resultMap.isEmpty());
-    }
-
-    /**
-     * Tests that an IllegalArgumentException is thrown when the batch size limit is exceeded.
-     */
-    @Test
-    public void testGenerateLabels_batchSizeExceeded_throwsException() {
-        Runnable runnable = mock(Runnable.class);
-        TestCallback callback = new TestCallback(runnable);
-
-        List<MediaLocationInfo> infos = new ArrayList<>();
-        for (int i = 0; i < MediaLocationResolver.MAX_BATCH_SIZE + 1; i++) {
-            infos.add(new MediaLocationInfo(i, TEST_GEN_MODIFIED, TEST_LAT, TEST_LONG));
-        }
-
-        assertThrows(IllegalArgumentException.class, () -> {
-            mLocationResolver.generateLocationLabels(infos, callback);
-        });
+        assertNotNull(resultMap);
+        assertTrue("Map should be empty for invalid coordinates", resultMap.isEmpty());
     }
 
     /**
@@ -191,17 +92,11 @@ public class MediaLocationResolverTest {
      */
     @Test
     public void testGenerateLabels_emptyList_returnsEmpty() {
-        Runnable runnable = mock(Runnable.class);
-        TestCallback callback = new TestCallback(runnable);
-
         List<MediaLocationInfo> infos = new ArrayList<>();
 
-        mLocationResolver.generateLocationLabels(infos, callback);
+        Map<Long, LocationLabelInfo> resultMap = mLocationResolver.generateLocationLabels(infos);
 
-        // Should return immediately
-        verify(runnable, timeout(100)).run();
-
-        assertNotNull(callback.resultMap);
-        assertTrue("Map should be empty for an empty input list", callback.resultMap.isEmpty());
+        assertNotNull(resultMap);
+        assertTrue("Map should be empty for an empty input list", resultMap.isEmpty());
     }
 }

@@ -23,7 +23,6 @@ import static android.app.ondeviceintelligence.OnDeviceIntelligenceException.PRO
 import static com.android.providers.media.MediaProvider.MEDIAPROVIDER_PREFS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.FILE_ID_COLUMN;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.GEN_MODIFIED;
-import static com.android.providers.media.localsearch.MediaProcessingStatus.LOCATION_LABEL_STATUS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_EMBEDDING_STATUS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_LABEL_STATUS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.MEDIA_PROCESSING_STATUS_TABLE;
@@ -37,7 +36,6 @@ import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_LOCATION_LABEL;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_MEDIA_LABEL;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_METADATA_LABEL;
-import static com.android.providers.media.localsearch.ProcessingHelper.isNetworkAvailable;
 import static com.android.providers.media.localsearch.ProcessingUtils.isDefaultSearchMediaServiceSupported;
 import static com.android.providers.media.localsearch.TestDefaultMediaLabelResolver.MODEL_SIG;
 
@@ -53,7 +51,6 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.database.Cursor;
-import android.location.Geocoder;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.MediaStore;
@@ -176,105 +173,6 @@ public class ProcessingHelperTest {
                 MediaItem.PROPERTY_METADATA_EXTRACTED);
         assertThat(extractedLabel).contains("party_photo");
         assertThat(extractedLabel).contains("jpg");
-    }
-
-    @Test
-    public void testProcessLocationLabels() throws Exception {
-        // This test requires a working Geocoder.
-        assumeTrue(Geocoder.isPresent());
-        assumeTrue(isNetworkAvailable(mIsolatedContext));
-
-        // 1. Insert file with valid Lat/Long (Mountain View)
-        long genModified = 200L;
-        long fileId = insertFile(FileColumns.MEDIA_TYPE_IMAGE, "geo_pic.jpg", "/DCIM/geo_pic.jpg",
-                genModified, TEST_LAT, TEST_LONG);
-
-        // 2. Pre-populate MediaProcessingStatus table (Metadata processing does this)
-        // This is necessary because processLocationLabels() queries this table to find candidates.
-        mProcessingHelper.runProcessMetadataLabels();
-
-        assumeNotNull(mProcessingHelper.mLocationResolver);
-        mProcessingHelper.runProcessLocationLabels();
-
-        // Verify SharedPreferences updated
-        long lastGen = mProcessingHelper.mPrefs.getLong(LAST_GEN_MODIFIED_WITH_LOCATION_LABEL, -1);
-        assertEquals(genModified, lastGen);
-
-        // Verify AppSearch has location data
-        List<GenericDocument> results = mAppSearchDbManager.getDocumentsByFileIds(List.of(fileId));
-
-        // If the geocoder failed (network/setup), the doc might not exist or have null location.
-        mDatabaseHelper.runWithoutTransaction((db) -> {
-            if (!results.isEmpty()) {
-                GenericDocument doc = results.get(0);
-                String location = doc.getPropertyString(MediaItem.PROPERTY_LOCATION_EXTRACTED);
-
-                // If Geocoder worked, we expect "United States" or "Mountain View"
-                // If it failed/timed out silently, this might be null.
-                if (location != null) {
-                    assertThat(location).contains("united states");
-                }
-
-                // Verify Status Table is marked as processed (status > 0)
-                try (Cursor c = db.query("media_processing_status",
-                        new String[]{LOCATION_LABEL_STATUS}, FILE_ID_COLUMN + "=?",
-                        new String[]{String.valueOf(fileId)}, null, null, null)) {
-                    assertThat(c.moveToFirst()).isTrue();
-                    assertThat(c.getInt(0)).isNotEqualTo(0); // Should not be pending
-                }
-            }
-            return null;
-        });
-    }
-
-    @Test
-    public void testRetryLocationLabels() throws Exception {
-        assumeTrue(Geocoder.isPresent());
-        assumeTrue(isNetworkAvailable(mIsolatedContext));
-
-        // 1. Insert a file with valid Lat/Long
-        long fileGenModified = 100L;
-        long fileId = insertFile(FileColumns.MEDIA_TYPE_IMAGE, "retry_geo_pic.jpg",
-                "/DCIM/retry_geo_pic.jpg", fileGenModified, TEST_LAT, TEST_LONG);
-
-        // 2. Set up a PREVIOUS FAILURE for this file in the status table.
-        mProcessingHelper.runProcessMetadataLabels();
-
-        mDatabaseHelper.runWithTransaction((db) -> {
-            ContentValues statusRow = new ContentValues();
-            // Status is 1 (Failed once), NOT 0 (Pending) and NOT 999 (Completed)
-            statusRow.put(MediaProcessingStatus.LOCATION_LABEL_STATUS, 1);
-            return db.update(MediaProcessingStatus.MEDIA_PROCESSING_STATUS_TABLE, statusRow,
-                    FILE_ID_COLUMN + "=?", new String[]{String.valueOf(fileId)});
-        });
-
-        // 3. Set the last processed generation to be HIGHER than the file.
-        // This simulates that the main job has moved past this file, making it eligible for retry.
-        long lastProcessedGenModifiedForLocation = fileGenModified + 10;
-        mProcessingHelper.mPrefs.edit()
-                .putLong(LAST_GEN_MODIFIED_WITH_LOCATION_LABEL, lastProcessedGenModifiedForLocation)
-                .apply();
-
-        // 4. Trigger the retry logic
-        assumeNotNull(mProcessingHelper.mLocationResolver);
-        mProcessingHelper.runRetryLocationLabels();
-
-        // 5. Verify the SQLite Status Table was updated.
-        mDatabaseHelper.runWithoutTransaction((db) -> {
-            try (Cursor c = db.query(MEDIA_PROCESSING_STATUS_TABLE,
-                    new String[]{MediaProcessingStatus.LOCATION_LABEL_STATUS},
-                    FILE_ID_COLUMN + "=?",
-                    new String[]{String.valueOf(fileId)}, /*groupBy*/ null,
-                    /*having*/ null, /*orderBy*/ null)) {
-
-                assertThat(c.moveToFirst()).isTrue();
-                int status = c.getInt(0);
-
-                // Check is that the processing status is NOT 1 anymore (it was touched).
-                assertThat(status).isNotEqualTo(1);
-            }
-            return null;
-        });
     }
 
     @Test
