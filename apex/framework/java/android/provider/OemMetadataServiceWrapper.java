@@ -20,7 +20,6 @@ import static android.provider.OemMetadataService.EXTRA_OEM_DATA_KEYS;
 import static android.provider.OemMetadataService.EXTRA_OEM_DATA_VALUES;
 import static android.provider.OemMetadataService.EXTRA_OEM_SUPPORTED_MIME_TYPES;
 
-import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.os.Bundle;
@@ -77,10 +76,6 @@ public final class OemMetadataServiceWrapper {
      */
     public Set<String> getSupportedMimeTypes()
             throws ExecutionException, InterruptedException, TimeoutException {
-        if (!Flags.enableOemMetadata()) {
-            return new HashSet<>();
-        }
-
         return mExecutorService.submit(() -> {
             CompletableFuture<Set<String>> future = new CompletableFuture<>();
             RemoteCallback callback = new RemoteCallback(
@@ -95,10 +90,6 @@ public final class OemMetadataServiceWrapper {
      */
     public Map<String, String> getOemCustomData(ParcelFileDescriptor pfd)
             throws ExecutionException, InterruptedException, TimeoutException {
-        if (!Flags.enableOemMetadata()) {
-            return new HashMap<>();
-        }
-
         return mExecutorService.submit(() -> {
             CompletableFuture<Map<String, String>> future = new CompletableFuture<>();
             RemoteCallback callback = new RemoteCallback(
@@ -122,7 +113,6 @@ public final class OemMetadataServiceWrapper {
         }).get(mServiceTimeoutInSeconds, TimeUnit.SECONDS);
     }
 
-    @FlaggedApi(Flags.FLAG_ENABLE_OEM_METADATA)
     private void setResultForGetSupportedMimeTypes(Bundle result,
             CompletableFuture<Set<String>> future) {
         if (result.containsKey(EXTRA_OEM_SUPPORTED_MIME_TYPES)) {
@@ -135,7 +125,6 @@ public final class OemMetadataServiceWrapper {
         }
     }
 
-    @FlaggedApi(Flags.FLAG_ENABLE_OEM_METADATA)
     private void setResultForGetOemCustomData(Bundle result,
             CompletableFuture<Map<String, String>> future) {
         if (result.containsKey(EXTRA_OEM_DATA_KEYS) && result.containsKey(EXTRA_OEM_DATA_VALUES)) {
