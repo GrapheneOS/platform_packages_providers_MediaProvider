@@ -4560,8 +4560,7 @@ public class MediaProvider extends ContentProvider {
             Arrays.asList(projection).replaceAll(String::toLowerCase);
         }
 
-        if (Flags.enableOemMetadata()
-                && hasColumnsToFilterInProjection(qb, projection, List.of(OEM_METADATA))
+        if (hasColumnsToFilterInProjection(qb, projection, List.of(OEM_METADATA))
                 && !mCallingIdentity.get().checkCallingPermissionOemMetadata()) {
             // Filter oem_data column to return as NULL
             projection = updateProjectionToFilterColumns(qb, projection, List.of(OEM_METADATA));

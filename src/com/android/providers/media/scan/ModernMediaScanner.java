@@ -53,7 +53,6 @@ import static android.text.format.DateUtils.MINUTE_IN_MILLIS;
 
 import static com.android.providers.media.backupandrestore.BackupAndRestoreUtils.BACKUP_COLUMNS;
 import static com.android.providers.media.flags.Flags.enableGainmapDetection;
-import static com.android.providers.media.flags.Flags.enableOemMetadata;
 import static com.android.providers.media.flags.Flags.indexMediaLatitudeLongitude;
 import static com.android.providers.media.util.FileUtils.canonicalize;
 import static com.android.providers.media.util.IsoInterface.MAX_XMP_SIZE_BYTES;
@@ -320,10 +319,6 @@ public class ModernMediaScanner implements MediaScanner {
 
     private synchronized void connectOemMetadataServiceWrapper() {
         try {
-            if (!enableOemMetadata()) {
-                return;
-            }
-
             // Return if wrapper is already initialised
             if (mOemMetadataServiceWrapper != null) {
                 return;
@@ -1090,11 +1085,9 @@ public class ModernMediaScanner implements MediaScanner {
                     op.withValue(MediaColumns.IS_DRM, 1);
                 }
 
-                if (enableOemMetadata()) {
-                    if (getOemSupportedMediaTypes().contains(actualMediaType)) {
-                        // If media type is supported by OEM
-                        fetchOemMetadata(op, realFile, actualMimeType);
-                    }
+                if (getOemSupportedMediaTypes().contains(actualMediaType)) {
+                    // If media type is supported by OEM
+                    fetchOemMetadata(op, realFile, actualMimeType);
                 }
 
                 addPending(op.build());
@@ -1123,9 +1116,6 @@ public class ModernMediaScanner implements MediaScanner {
 
         private void fetchOemMetadata(ContentProviderOperation.Builder op, File file,
                 String mimeType) {
-            if (!enableOemMetadata()) {
-                return;
-            }
             try {
                 // Return if no package implements OemMetadataService
                 if (!mDefaultOemMetadataServicePackage.isPresent()) {
