@@ -1153,7 +1153,7 @@ public final class MediaStore {
      *
      * @see #ACTION_PICK_IMAGES
      */
-    @FlaggedApi("com.android.providers.media.flags.pick_ordered_images")
+    @FlaggedApi(Flags.FLAG_PICK_ORDERED_IMAGES)
     public static final String EXTRA_PICK_IMAGES_IN_ORDER =
             "android.provider.extra.PICK_IMAGES_IN_ORDER";
 
@@ -1203,7 +1203,7 @@ public final class MediaStore {
      * In case of an invalid input color value i.e. the input color cannot be parsed,
      * {@code IllegalArgumentException} is thrown.
      */
-    @FlaggedApi("com.android.providers.media.flags.picker_accent_color")
+    @FlaggedApi(Flags.FLAG_PICKER_ACCENT_COLOR)
     public static final String EXTRA_PICK_IMAGES_ACCENT_COLOR =
             "android.provider.extra.PICK_IMAGES_ACCENT_COLOR";
 
@@ -1216,7 +1216,7 @@ public final class MediaStore {
      * The system will decide which tab to open by default and in most cases,
      * it is {@link MediaStore#PICK_IMAGES_TAB_IMAGES} i.e. the photos tab.
      */
-    @FlaggedApi("com.android.providers.media.flags.picker_default_tab")
+    @FlaggedApi(Flags.FLAG_PICKER_DEFAULT_TAB)
     public static final String EXTRA_PICK_IMAGES_LAUNCH_TAB =
             "android.provider.extra.PICK_IMAGES_LAUNCH_TAB";
 
@@ -1232,14 +1232,14 @@ public final class MediaStore {
      * One of the permitted values for {@link MediaStore#EXTRA_PICK_IMAGES_LAUNCH_TAB} to open the
      * picker with albums tab.
      */
-    @FlaggedApi("com.android.providers.media.flags.picker_default_tab")
+    @FlaggedApi(Flags.FLAG_PICKER_DEFAULT_TAB)
     public static final int PICK_IMAGES_TAB_ALBUMS = 0;
 
     /**
      * One of the permitted values for {@link MediaStore#EXTRA_PICK_IMAGES_LAUNCH_TAB} to open the
      * picker with photos tab.
      */
-    @FlaggedApi("com.android.providers.media.flags.picker_default_tab")
+    @FlaggedApi(Flags.FLAG_PICKER_DEFAULT_TAB)
     public static final int PICK_IMAGES_TAB_IMAGES = 1;
 
     /**
@@ -1784,7 +1784,7 @@ public final class MediaStore {
      *
      * @see android.Manifest.permission#READ_MEDIA_VISUAL_USER_SELECTED
      */
-    @FlaggedApi("com.android.providers.media.flags.picker_recent_selection")
+    @FlaggedApi(Flags.FLAG_PICKER_RECENT_SELECTION)
     public static final String QUERY_ARG_LATEST_SELECTION_ONLY =
             "android:query-arg-latest-selection-only";
 
@@ -1805,7 +1805,7 @@ public final class MediaStore {
      * Permission that grants access to {@link MediaColumns#OWNER_PACKAGE_NAME}
      * of every accessible media file.
      */
-    @FlaggedApi("com.android.providers.media.flags.access_media_owner_package_name_permission")
+    @FlaggedApi(Flags.FLAG_ACCESS_MEDIA_OWNER_PACKAGE_NAME_PERMISSION)
     public static final String ACCESS_MEDIA_OWNER_PACKAGE_NAME_PERMISSION =
             "com.android.providers.media.permission.ACCESS_MEDIA_OWNER_PACKAGE_NAME";
 
