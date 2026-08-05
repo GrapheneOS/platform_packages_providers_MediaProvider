@@ -31,7 +31,6 @@ import android.database.sqlite.SQLiteDatabase;
 import android.os.Bundle;
 import android.provider.CloudMediaProviderContract;
 import android.util.Log;
-import android.util.Pair;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -612,7 +611,7 @@ public class PickerMediaDatabaseUtil {
      * Builds and returns the SQL query to get the page contents from the Media table in Picker DB.
      */
     @NonNull
-    private static ParameterizedQuery getMediaPageQuery(
+    public static ParameterizedQuery getMediaPageQuery(
             @Nullable Context appContext,
             @NonNull MediaQuery query,
             @NonNull SQLiteDatabase database,

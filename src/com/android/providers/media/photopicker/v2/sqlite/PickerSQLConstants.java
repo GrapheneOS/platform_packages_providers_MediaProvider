@@ -500,6 +500,13 @@ public class PickerSQLConstants {
         }
     }
 
+    public static final List<CategoriesTableColumns> CATEGORIES_COVER_ID_COLUMNS = List.of(
+            CategoriesTableColumns.COVER_ID1,
+            CategoriesTableColumns.COVER_ID2,
+            CategoriesTableColumns.COVER_ID3,
+            CategoriesTableColumns.COVER_ID4
+    );
+
     /**
      * An enum that holds the column names for the albums cache table.
      */

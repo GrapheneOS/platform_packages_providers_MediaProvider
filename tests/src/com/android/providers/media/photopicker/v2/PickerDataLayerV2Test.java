@@ -1805,13 +1805,12 @@ public class PickerDataLayerV2Test {
                         PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME.getColumnName()));
                 assertEquals(displayName1, retrievedDisplayName1);
                 String retrievedUri1 = mediaSets.getString(mediaSets.getColumnIndexOrThrow(
-                        PickerSQLConstants.MediaGroupResponseColumns.UNWRAPPED_COVER_URI
-                                .getColumnName()
+                        PickerSQLConstants.MediaGroupResponseColumns
+                                .UNWRAPPED_COVER_URI.getColumnName()
                 ));
                 assertTrue(retrievedUri1.contains(coverId1));
                 String retrievedBadgeUri1 = mediaSets.getString(mediaSets.getColumnIndexOrThrow(
-                        PickerSQLConstants.MediaGroupResponseColumns.BADGE_ICON_URI
-                                .getColumnName()
+                        PickerSQLConstants.MediaGroupResponseColumns.BADGE_ICON_URI.getColumnName()
                 ));
                 String expectedBadgeUri = String.format(
                         Locale.ROOT,
@@ -1827,13 +1826,12 @@ public class PickerDataLayerV2Test {
                         PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME.getColumnName()));
                 assertEquals(displayName2, retrievedDisplayName2);
                 String retrievedUri2 = mediaSets.getString(mediaSets.getColumnIndexOrThrow(
-                        PickerSQLConstants.MediaGroupResponseColumns.UNWRAPPED_COVER_URI
-                                .getColumnName()
+                        PickerSQLConstants.MediaGroupResponseColumns
+                                .UNWRAPPED_COVER_URI.getColumnName()
                 ));
                 assertTrue(retrievedUri2.contains(coverId2));
                 String retrievedBadgeUri2 = mediaSets.getString(mediaSets.getColumnIndexOrThrow(
-                        PickerSQLConstants.MediaGroupResponseColumns.BADGE_ICON_URI
-                                .getColumnName()
+                        PickerSQLConstants.MediaGroupResponseColumns.BADGE_ICON_URI.getColumnName()
                 ));
                 assertNull(retrievedBadgeUri2);
             }
@@ -5941,9 +5939,8 @@ public class PickerDataLayerV2Test {
                 PickerSQLConstants.CategoriesTableColumns.PREDEFINED_SORT_ORDER.getColumnName(),
                 1);
 
-        CategoriesAndAlbumsCacheUtils.cacheCategories(
-                mFacade.getDatabase(), localAuthority, mimeTypes,
-                Arrays.asList(categoryValues));
+        CategoriesAndAlbumsCacheUtils.insertCategories(
+                mFacade.getDatabase(), Arrays.asList(categoryValues));
 
         // Pre-populate albums cache table
         final ContentValues albumValues = new ContentValues();
@@ -5968,8 +5965,8 @@ public class PickerDataLayerV2Test {
                 PickerSQLConstants.AlbumsTableColumns.PREDEFINED_SORT_ORDER.getColumnName(),
                 2);
 
-        CategoriesAndAlbumsCacheUtils.cacheAlbums(mFacade.getDatabase(), localAuthority, mimeTypes,
-                Arrays.asList(albumValues));
+        CategoriesAndAlbumsCacheUtils.insertAlbums(
+                mFacade.getDatabase(), Arrays.asList(albumValues));
 
         // Mock sync controller calls needed for query setup
         doReturn(localAuthority).when(mMockSyncController).getLocalProvider();
@@ -6049,9 +6046,8 @@ public class PickerDataLayerV2Test {
                 PickerSQLConstants.CategoriesTableColumns.PREDEFINED_SORT_ORDER.getColumnName(),
                 1);
 
-        CategoriesAndAlbumsCacheUtils.cacheCategories(
-                mFacade.getDatabase(), localAuthority, mimeTypes,
-                Arrays.asList(localCategory));
+        CategoriesAndAlbumsCacheUtils.insertCategories(
+                mFacade.getDatabase(), Arrays.asList(localCategory));
 
         // Pre-populate cloud category
         final ContentValues cloudCategory = new ContentValues();
@@ -6076,9 +6072,8 @@ public class PickerDataLayerV2Test {
                 PickerSQLConstants.CategoriesTableColumns.PREDEFINED_SORT_ORDER.getColumnName(),
                 3);
 
-        CategoriesAndAlbumsCacheUtils.cacheCategories(
-                mFacade.getDatabase(), cloudAuthority, mimeTypes,
-                Arrays.asList(cloudCategory));
+        CategoriesAndAlbumsCacheUtils.insertCategories(
+                mFacade.getDatabase(), Arrays.asList(cloudCategory));
 
         // Pre-populate cloud album cache table
         final ContentValues cloudAlbum = new ContentValues();
@@ -6103,8 +6098,8 @@ public class PickerDataLayerV2Test {
                 PickerSQLConstants.AlbumsTableColumns.PREDEFINED_SORT_ORDER.getColumnName(),
                 2);
 
-        CategoriesAndAlbumsCacheUtils.cacheAlbums(mFacade.getDatabase(), cloudAuthority, mimeTypes,
-                Arrays.asList(cloudAlbum));
+        CategoriesAndAlbumsCacheUtils.insertAlbums(
+                mFacade.getDatabase(), Arrays.asList(cloudAlbum));
 
         // Mock sync controller calls needed for query setup
         doReturn(localAuthority).when(mMockSyncController).getLocalProvider();

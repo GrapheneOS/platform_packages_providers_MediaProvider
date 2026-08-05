@@ -19,11 +19,13 @@ package com.android.providers.media.photopicker.sync;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markAlbumMediaSyncAsComplete;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markAllMediaInMediaSetsSyncAsComplete;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markAllSearchResultsSyncAsComplete;
+import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markCategoriesAndAlbumsSyncAsComplete;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markMediaInMediaSetSyncAsComplete;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markMediaSetsSyncAsComplete;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markSearchResultsSyncAsComplete;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markSyncAsComplete;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.trackNewAlbumMediaSyncRequests;
+import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.trackNewCategoriesAndAlbumsSyncRequest;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.trackNewMediaInMediaSetSyncRequest;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.trackNewMediaSetsSyncRequest;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.trackNewSearchResultsSyncRequests;
@@ -124,6 +126,9 @@ public class PickerSyncManager {
     static final String SYNC_WORKER_INPUT_CATEGORY_ID = "INPUT_CATEGORY_ID";
     static final String SYNC_WORKER_INPUT_MEDIA_SET_ID = "INPUT_MEDIA_SET_ID";
     static final String SYNC_WORKER_INPUT_MEDIA_SET_PICKER_ID = "INPUT_MEDIA_SET_PICKER_ID";
+    static final String SYNC_WORKER_INPUT_ALLOWED_PROVIDERS = "INPUT_ALLOWED_PROVIDERS";
+    static final String SYNC_WORKER_INPUT_INTENT_ACTION = "INPUT_INTENT_ACTION";
+    static final String SYNC_WORKER_INPUT_CALLING_UID = "INPUT_CALLING_UID";
     static final String SYNC_WORKER_TAG_IS_PERIODIC = "PERIODIC";
     static final long PROACTIVE_SYNC_DELAY_MS = 1500;
     private static final int SYNC_MEDIA_PERIODIC_WORK_INTERVAL = 4; // Time unit is hours.
@@ -429,6 +434,7 @@ public class PickerSyncManager {
         if (!pickerSyncRequestExtras.shouldSyncLocalOnlyData()) {
             syncMediaImmediately(PickerSyncManager.SYNC_CLOUD_ONLY, IMMEDIATE_CLOUD_SYNC_WORK_NAME);
         }
+
     }
 
     /**
@@ -900,6 +906,54 @@ public class PickerSyncManager {
             }
         }
     }
+
+    /**
+     * Creates OneTimeWork request for syncing categories and albums immediately in
+     * background.
+     */
+    public void syncCategoriesAndAlbumsImmediately(boolean isLocal, @NonNull String authority,
+            @NonNull List<String> providers, @Nullable String[] mimeTypes,
+            @Nullable String intentAction, int callingUid) {
+        requireNonNull(authority);
+        requireNonNull(providers);
+
+        final int syncSource = isLocal ? SYNC_LOCAL_ONLY : SYNC_CLOUD_ONLY;
+        final String workName = isLocal ? IMMEDIATE_LOCAL_CATEGORIES_AND_ALBUMS_SYNC_WORK_NAME
+                : IMMEDIATE_CLOUD_CATEGORIES_AND_ALBUMS_SYNC_WORK_NAME;
+
+        final Map<String, Object> inputMap = new HashMap<>();
+        inputMap.put(SYNC_WORKER_INPUT_AUTHORITY, authority);
+        inputMap.put(SYNC_WORKER_INPUT_SYNC_SOURCE, syncSource);
+        inputMap.put(SYNC_WORKER_INPUT_ALLOWED_PROVIDERS, providers.toArray(new String[0]));
+        if (mimeTypes != null) {
+            inputMap.put(EXTRA_MIME_TYPES, mimeTypes);
+        }
+        inputMap.put(SYNC_WORKER_INPUT_INTENT_ACTION, intentAction);
+        inputMap.put(SYNC_WORKER_INPUT_CALLING_UID, callingUid);
+        final Data inputData = new Data(inputMap);
+
+        final OneTimeWorkRequest syncRequest =
+                new OneTimeWorkRequest.Builder(CategoriesAndAlbumsSyncWorker.class)
+                        .setInputData(inputData)
+                        .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                        .build();
+
+        trackNewCategoriesAndAlbumsSyncRequest(syncSource, syncRequest.getId());
+
+        try {
+            final Operation enqueueOperation = mWorkManager.enqueueUniqueWork(
+                    workName,
+                    ExistingWorkPolicy.APPEND_OR_REPLACE,
+                    syncRequest
+            );
+            enqueueOperation.getResult().get(ENQUEUE_MAX_WAIT_TIME_SECONDS, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            Log.e(TAG, "Could not enqueue categories and albums sync request. syncSource: "
+                    + syncSource, e);
+            markCategoriesAndAlbumsSyncAsComplete(syncSource, syncRequest.getId());
+        }
+    }
+
 
     private boolean isWorkPendingForTag(@NonNull String tag)
             throws InterruptedException, ExecutionException,

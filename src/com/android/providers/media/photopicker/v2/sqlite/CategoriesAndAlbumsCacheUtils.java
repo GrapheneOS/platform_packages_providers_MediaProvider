@@ -150,22 +150,23 @@ public class CategoriesAndAlbumsCacheUtils {
      * @param categories The list of categories to cache.
      * @throws SQLiteException If a database error occurs.
      */
-    public static void cacheCategories(
+    /**
+     * Inserts the list of categories into the cache.
+     *
+     * @param database The database.
+     * @param categories The list of categories to insert.
+     * @throws SQLiteException If a database error occurs.
+     */
+    public static void insertCategories(
             @NonNull SQLiteDatabase database,
-            @NonNull String authority,
-            @NonNull List<String> mimeTypes,
             @NonNull List<ContentValues> categories) {
+        if (categories.isEmpty()) {
+            Log.d(TAG, "No categories to cache in database.");
+            return;
+        }
+
         database.beginTransaction();
         try {
-            int deletedCount = database.delete(PickerSQLConstants.Table.CATEGORIES.name(),
-                    PickerSQLConstants.CategoriesTableColumns.AUTHORITY.getColumnName()
-                    + " = ? AND "
-                    + PickerSQLConstants.CategoriesTableColumns.MIME_TYPE_FILTER.getColumnName()
-                    + " = ?",
-                    new String[]{
-                            authority,
-                            MimeFilterUtils.getMimeTypeFilterString(mimeTypes)
-                    });
             int insertedCount = 0;
             for (ContentValues values : categories) {
                 long rowId = database.insertWithOnConflict(
@@ -176,43 +177,33 @@ public class CategoriesAndAlbumsCacheUtils {
                 if (rowId != -1) {
                     insertedCount++;
                 } else {
-                    Log.w(TAG, "Failed to cache category: " + values);
+                    Log.w(TAG, "Failed to insert category: " + values);
                 }
             }
             database.setTransactionSuccessful();
-            Log.d(TAG, "Deleted " + deletedCount + " categories from cache and committed "
-                    + insertedCount + " categories.");
+            Log.d(TAG, "Committed " + insertedCount + " categories to cache.");
         } finally {
             database.endTransaction();
         }
     }
 
     /**
-     * Caches the list of albums for the given provider authority and mime types.
-     * Deletes any existing cached albums for the provider and mime types before writing.
+     * Inserts the list of albums into the cache.
      *
      * @param database The database.
-     * @param authority The provider authority.
-     * @param mimeTypes The list of MIME types.
-     * @param albums The list of albums to cache.
+     * @param albums The list of albums to insert.
      * @throws SQLiteException If a database error occurs.
      */
-    public static void cacheAlbums(
+    public static void insertAlbums(
             @NonNull SQLiteDatabase database,
-            @NonNull String authority,
-            @NonNull List<String> mimeTypes,
             @NonNull List<ContentValues> albums) {
+        if (albums.isEmpty()) {
+            Log.d(TAG, "No albums to cache in database.");
+            return;
+        }
+
         database.beginTransaction();
         try {
-            int deletedCount = database.delete(PickerSQLConstants.Table.ALBUMS.name(),
-                    PickerSQLConstants.AlbumsTableColumns.AUTHORITY.getColumnName()
-                    + " = ? AND "
-                    + PickerSQLConstants.AlbumsTableColumns.MIME_TYPE_FILTER.getColumnName()
-                    + " = ?",
-                    new String[]{
-                            authority,
-                            MimeFilterUtils.getMimeTypeFilterString(mimeTypes)
-                    });
             int insertedCount = 0;
             for (ContentValues values : albums) {
                 long rowId = database.insertWithOnConflict(
@@ -223,15 +214,46 @@ public class CategoriesAndAlbumsCacheUtils {
                 if (rowId != -1) {
                     insertedCount++;
                 } else {
-                    Log.w(TAG, "Failed to cache album: " + values);
+                    Log.w(TAG, "Failed to insert album: " + values);
                 }
             }
             database.setTransactionSuccessful();
-            Log.d(TAG, "Deleted " + deletedCount + " albums from cache and committed "
-                    + insertedCount + " albums.");
+            Log.d(TAG, "Committed " + insertedCount + " albums to cache.");
         } finally {
             database.endTransaction();
         }
+    }
+
+    /**
+     * Wipes the categories cache for a specific authority and mime types.
+     */
+    public static void clearCategoriesCache(
+            @NonNull SQLiteDatabase database,
+            @NonNull String authority,
+            @NonNull List<String> mimeTypes) {
+        String mimeTypeFilterStr = MimeFilterUtils.getMimeTypeFilterString(mimeTypes);
+        database.delete(
+                PickerSQLConstants.Table.CATEGORIES.name(),
+                PickerSQLConstants.CategoriesTableColumns.AUTHORITY.getColumnName() + " = ? AND "
+                        + PickerSQLConstants.CategoriesTableColumns.MIME_TYPE_FILTER.getColumnName()
+                        + " = ?",
+                new String[]{authority, mimeTypeFilterStr});
+    }
+
+    /**
+     * Wipes the albums cache for a specific authority and mime types.
+     */
+    public static void clearAlbumsCache(
+            @NonNull SQLiteDatabase database,
+            @NonNull String authority,
+            @NonNull List<String> mimeTypes) {
+        String mimeTypeFilterStr = MimeFilterUtils.getMimeTypeFilterString(mimeTypes);
+        database.delete(
+                PickerSQLConstants.Table.ALBUMS.name(),
+                PickerSQLConstants.AlbumsTableColumns.AUTHORITY.getColumnName() + " = ? AND "
+                        + PickerSQLConstants.AlbumsTableColumns.MIME_TYPE_FILTER.getColumnName()
+                        + " = ?",
+                new String[]{authority, mimeTypeFilterStr});
     }
 
     /**
