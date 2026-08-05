@@ -91,11 +91,13 @@ import com.android.providers.media.photopicker.v2.model.MediaQueryForPreSelectio
 import com.android.providers.media.photopicker.v2.model.MediaSetsQuery;
 import com.android.providers.media.photopicker.v2.model.MediaSetsSyncRequestParams;
 import com.android.providers.media.photopicker.v2.model.MediaSource;
+import com.android.providers.media.photopicker.v2.model.OptimizedAlbumMediaQuery;
 import com.android.providers.media.photopicker.v2.model.PreviewMediaQuery;
 import com.android.providers.media.photopicker.v2.model.ProviderCollectionInfo;
 import com.android.providers.media.photopicker.v2.model.SearchRequest;
 import com.android.providers.media.photopicker.v2.model.SearchSuggestion;
 import com.android.providers.media.photopicker.v2.model.SearchSuggestionRequest;
+import com.android.providers.media.photopicker.v2.sqlite.AlbumMediaDatabaseUtil;
 import com.android.providers.media.photopicker.v2.sqlite.CategoriesAndAlbumsCacheUtils;
 import com.android.providers.media.photopicker.v2.sqlite.MediaGroupCursorUtils;
 import com.android.providers.media.photopicker.v2.sqlite.MediaInMediaSetsDatabaseUtil;
@@ -869,13 +871,25 @@ public class PickerDataLayerV2 {
         } else {
             waitForOngoingAlbumSync(appContext, query, effectiveLocalAuthority);
 
-            return PickerMediaDatabaseUtil.queryAlbumMedia(
-                    appContext,
-                    syncController,
-                    query,
-                    effectiveLocalAuthority,
-                    effectiveCloudAuthority
-            );
+            if (Flags.photopickerLatencyImprovementsPhaseOne()) {
+                final OptimizedAlbumMediaQuery optimizedQuery =
+                        new OptimizedAlbumMediaQuery(queryArgs, albumId);
+                return AlbumMediaDatabaseUtil.queryAlbumMedia(
+                        appContext,
+                        syncController,
+                        optimizedQuery,
+                        effectiveLocalAuthority,
+                        effectiveCloudAuthority
+                );
+            } else {
+                return PickerMediaDatabaseUtil.queryAlbumMedia(
+                        appContext,
+                        syncController,
+                        query,
+                        effectiveLocalAuthority,
+                        effectiveCloudAuthority
+                );
+            }
         }
     }
 

@@ -3060,7 +3060,18 @@ public class PickerDataLayerV2Test {
     }
 
     @Test
-    public void testLocalAlbumMediaQuery() {
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testLocalAlbumMediaQuery_latencyImprovementsFlagOn() {
+        testLocalAlbumMediaQuery();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testLocalAlbumMediaQuery_latencyImprovementsFlagOff() {
+        testLocalAlbumMediaQuery();
+    }
+
+    private void testLocalAlbumMediaQuery() {
         Cursor cursor1 = getAlbumMediaCursor(LOCAL_ID_1, /* cloudId */ null, DATE_TAKEN_MS + 1);
         Cursor cursor2 = getAlbumMediaCursor(LOCAL_ID_2, /* cloudId */ null, DATE_TAKEN_MS);
         Cursor cursor3 = getAlbumMediaCursor(/* localId */ null, CLOUD_ID_1, DATE_TAKEN_MS);
@@ -3101,7 +3112,18 @@ public class PickerDataLayerV2Test {
     }
 
     @Test
-    public void testCloudAlbumMediaQuery() {
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testCloudAlbumMediaQuery_latencyImprovementsFlagOn() {
+        testCloudAlbumMediaQuery();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testCloudAlbumMediaQuery_latencyImprovementsFlagOff() {
+        testCloudAlbumMediaQuery();
+    }
+
+    private void testCloudAlbumMediaQuery() {
         Cursor cursor1 = getAlbumMediaCursor(LOCAL_ID_1, /* cloudId */ null, DATE_TAKEN_MS);
         Cursor cursor2 = getAlbumMediaCursor(/* localId */ null, CLOUD_ID_1, DATE_TAKEN_MS);
 
@@ -3138,7 +3160,18 @@ public class PickerDataLayerV2Test {
     }
 
     @Test
-    public void testCloudAlbumMediaQueryWithLocalCopyOfCloudItem() {
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testCloudAlbumMediaQueryWithLocalCopyOfCloudItem_latencyImprovementsFlagOn() {
+        testCloudAlbumMediaQueryWithLocalCopyOfCloudItem();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testCloudAlbumMediaQueryWithLocalCopyOfCloudItem_latencyImprovementsFlagOff() {
+        testCloudAlbumMediaQueryWithLocalCopyOfCloudItem();
+    }
+
+    private void testCloudAlbumMediaQueryWithLocalCopyOfCloudItem() {
         // Item 1: present both locally and on cloud (deduped)
         Cursor cursor1 = getAlbumMediaCursor(LOCAL_ID_1, CLOUD_ID_1, DATE_TAKEN_MS);
         // Item 2: purely cloud
@@ -3181,7 +3214,18 @@ public class PickerDataLayerV2Test {
     }
 
     @Test
-    public void testCloudAlbumMediaQueryWhenCloudIsDisabled() {
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testCloudAlbumMediaQueryWhenCloudIsDisabled_latencyImprovementsFlagOn() {
+        testCloudAlbumMediaQueryWhenCloudIsDisabled();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testCloudAlbumMediaQueryWhenCloudIsDisabled_latencyImprovementsFlagOff() {
+        testCloudAlbumMediaQueryWhenCloudIsDisabled();
+    }
+
+    private void testCloudAlbumMediaQueryWhenCloudIsDisabled() {
         Cursor cursor1 = getAlbumMediaCursor(LOCAL_ID_1, /* cloudId */ null, DATE_TAKEN_MS + 1);
         Cursor cursor2 = getAlbumMediaCursor(LOCAL_ID_2, /* cloudId */ null, DATE_TAKEN_MS);
         Cursor cursor3 = getAlbumMediaCursor(/* localId */ null, CLOUD_ID_1, DATE_TAKEN_MS);
@@ -6147,6 +6191,233 @@ public class PickerDataLayerV2Test {
             assertThat(cursor.getString(cursor.getColumnIndexOrThrow(
                     PickerSQLConstants.MediaGroupResponseColumns.AUTHORITY.getColumnName())))
                     .isEqualTo(cloudAuthority);
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testAlbumMediaAllVideoMimeTypeFilter_latencyImprovementsFlagOn() {
+        testAlbumMediaAllVideoMimeTypeFilter();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testAlbumMediaAllVideoMimeTypeFilter_latencyImprovementsFlagOff() {
+        testAlbumMediaAllVideoMimeTypeFilter();
+    }
+
+    public void testAlbumMediaAllVideoMimeTypeFilter() {
+        Cursor cursor1 = getMediaCursor(LOCAL_ID_1, DATE_TAKEN_MS, GENERATION_MODIFIED,
+                /* mediaStoreUri */ null, /* sizeBytes */ 1, JPEG_IMAGE_MIME_TYPE,
+                STANDARD_MIME_TYPE_EXTENSION, /* isFavorite */ false);
+        Cursor cursor2 = getMediaCursor(LOCAL_ID_2, DATE_TAKEN_MS, GENERATION_MODIFIED,
+                /* mediaStoreUri */ null, /* sizeBytes */ 2, MP4_VIDEO_MIME_TYPE,
+                STANDARD_MIME_TYPE_EXTENSION, /* isFavorite */ false);
+
+        assertAddMediaOperation(mFacade, LOCAL_PROVIDER, cursor1, 1);
+        assertAddMediaOperation(mFacade, LOCAL_PROVIDER, cursor2, 1);
+
+        assertAddAlbumMediaOperation(mFacade, LOCAL_PROVIDER,
+                getAlbumMediaCursor(LOCAL_ID_1, null, DATE_TAKEN_MS), 1, ALBUM_ID);
+        assertAddAlbumMediaOperation(mFacade, LOCAL_PROVIDER,
+                getAlbumMediaCursor(LOCAL_ID_2, null, DATE_TAKEN_MS), 1, ALBUM_ID);
+
+        doReturn(false).when(mMockSyncController).shouldQueryCloudMedia(any());
+        doReturn(false).when(mMockSyncController).shouldQueryCloudMedia(any(), any());
+
+        Bundle queryArgs = getAlbumMediaQueryExtras(Long.MAX_VALUE, Long.MAX_VALUE, 10,
+                new ArrayList<>(Arrays.asList(LOCAL_PROVIDER)), LOCAL_PROVIDER);
+        queryArgs.putStringArrayList("mime_types", new ArrayList<>(Arrays.asList("video/*")));
+
+        try (Cursor cr = PickerDataLayerV2.queryAlbumMedia(mMockContext, queryArgs, ALBUM_ID)) {
+            assertWithMessage("Unexpected number of rows")
+                    .that(cr.getCount()).isEqualTo(1);
+            cr.moveToFirst();
+            assertMediaCursor(cr, LOCAL_ID_2, LOCAL_PROVIDER, DATE_TAKEN_MS, MP4_VIDEO_MIME_TYPE);
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testAlbumMediaLocalMediaSortOrder_latencyImprovementsFlagOn() {
+        testAlbumMediaLocalMediaSortOrder();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testAlbumMediaLocalMediaSortOrder_latencyImprovementsFlagOff() {
+        testAlbumMediaLocalMediaSortOrder();
+    }
+
+    private void testAlbumMediaLocalMediaSortOrder() {
+        Cursor cursor1 = getMediaCursor(LOCAL_ID_1, DATE_TAKEN_MS + 1, GENERATION_MODIFIED,
+                null, 1, MP4_VIDEO_MIME_TYPE, STANDARD_MIME_TYPE_EXTENSION, false);
+        Cursor cursor2 = getMediaCursor(LOCAL_ID_2, DATE_TAKEN_MS, GENERATION_MODIFIED,
+                null, 2, MP4_VIDEO_MIME_TYPE, STANDARD_MIME_TYPE_EXTENSION, false);
+        Cursor cursor3 = getMediaCursor(LOCAL_ID_3, DATE_TAKEN_MS, GENERATION_MODIFIED,
+                null, 2, MP4_VIDEO_MIME_TYPE, STANDARD_MIME_TYPE_EXTENSION, false);
+
+        assertAddMediaOperation(mFacade, LOCAL_PROVIDER, cursor1, 1);
+        assertAddMediaOperation(mFacade, LOCAL_PROVIDER, cursor2, 1);
+        assertAddMediaOperation(mFacade, LOCAL_PROVIDER, cursor3, 1);
+
+        assertAddAlbumMediaOperation(mFacade, LOCAL_PROVIDER,
+                getAlbumMediaCursor(LOCAL_ID_1, null, DATE_TAKEN_MS + 1), 1, ALBUM_ID);
+        assertAddAlbumMediaOperation(mFacade, LOCAL_PROVIDER,
+                getAlbumMediaCursor(LOCAL_ID_2, null, DATE_TAKEN_MS), 1, ALBUM_ID);
+        assertAddAlbumMediaOperation(mFacade, LOCAL_PROVIDER,
+                getAlbumMediaCursor(LOCAL_ID_3, null, DATE_TAKEN_MS), 1, ALBUM_ID);
+
+        doReturn(false).when(mMockSyncController).shouldQueryCloudMedia(any());
+        doReturn(false).when(mMockSyncController).shouldQueryCloudMedia(any(), any());
+
+        Bundle queryArgs = getAlbumMediaQueryExtras(Long.MAX_VALUE, Long.MAX_VALUE, 3,
+                new ArrayList<>(Arrays.asList(LOCAL_PROVIDER)), LOCAL_PROVIDER);
+
+        try (Cursor cr = PickerDataLayerV2.queryAlbumMedia(mMockContext, queryArgs, ALBUM_ID)) {
+            assertWithMessage("Unexpected number of rows").that(cr.getCount()).isEqualTo(3);
+            cr.moveToFirst();
+            assertMediaCursor(cr, LOCAL_ID_1, LOCAL_PROVIDER, DATE_TAKEN_MS + 1,
+                    MP4_VIDEO_MIME_TYPE);
+            cr.moveToNext();
+            assertMediaCursor(cr, LOCAL_ID_3, LOCAL_PROVIDER, DATE_TAKEN_MS, MP4_VIDEO_MIME_TYPE);
+            cr.moveToNext();
+            assertMediaCursor(cr, LOCAL_ID_2, LOCAL_PROVIDER, DATE_TAKEN_MS, MP4_VIDEO_MIME_TYPE);
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testAlbumMediaPreGrantsForOwnedPhotos_latencyImprovementsFlagOn() {
+        testAlbumMediaPreGrantsForOwnedPhotos();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testAlbumMediaPreGrantsForOwnedPhotos_latencyImprovementsFlagOff() {
+        testAlbumMediaPreGrantsForOwnedPhotos();
+    }
+
+    private void testAlbumMediaPreGrantsForOwnedPhotos() {
+        assumeTrue(MediaProvider.isOwnedPhotosEnabled(Process.myUid()));
+
+        doReturn(mMockPackageManager)
+                .when(mMockContext).getPackageManager();
+        String[] packageNames = new String[]{TEST_PACKAGE_NAME};
+        doReturn(packageNames).when(mMockPackageManager).getPackagesForUid(Process.myUid());
+        Map<String, Integer> idVsExpectedPreGrantedValue = populateMediaAndMediaGrantsTable();
+        int totalCount = idVsExpectedPreGrantedValue.size();
+
+        assertAddAlbumMediaOperation(mFacade, LOCAL_PROVIDER,
+                getAlbumMediaCursor(LOCAL_ID_1, null, DATE_TAKEN_MS), 1, ALBUM_ID);
+        assertAddAlbumMediaOperation(mFacade, LOCAL_PROVIDER,
+                getAlbumMediaCursor(LOCAL_ID_2, null, DATE_TAKEN_MS), 1, ALBUM_ID);
+        assertAddAlbumMediaOperation(mFacade, LOCAL_PROVIDER,
+                getAlbumMediaCursor(LOCAL_ID_3, null, DATE_TAKEN_MS), 1, ALBUM_ID);
+        assertAddAlbumMediaOperation(mFacade, LOCAL_PROVIDER,
+                getAlbumMediaCursor(LOCAL_ID_4, null, DATE_TAKEN_MS), 1, ALBUM_ID);
+
+        doReturn(false).when(mMockSyncController).shouldQueryCloudMedia(any());
+        doReturn(false).when(mMockSyncController).shouldQueryCloudMedia(any(), any());
+
+        Bundle queryArgs = getAlbumMediaQueryExtras(Long.MAX_VALUE, Long.MAX_VALUE, 10,
+                new ArrayList<>(Arrays.asList(LOCAL_PROVIDER)), LOCAL_PROVIDER);
+        queryArgs.putStringArrayList("mime_types", new ArrayList<>(Arrays.asList("image/*")));
+        queryArgs.putString("intent_action", MediaStore.ACTION_USER_SELECT_IMAGES_FOR_APP);
+        queryArgs.putInt(Intent.EXTRA_UID, Process.myUid());
+
+        try (Cursor cr = PickerDataLayerV2.queryAlbumMedia(mMockContext, queryArgs, ALBUM_ID)) {
+            assertWithMessage("Unexpected number of rows")
+                    .that(cr.getCount()).isEqualTo(totalCount);
+
+            cr.moveToFirst();
+            for (int i = 0; i < totalCount; i++) {
+                int id = cr.getInt(cr.getColumnIndexOrThrow("id"));
+                int isPreGranted = cr.getInt(cr.getColumnIndexOrThrow("is_pre_granted"));
+                assertEquals(idVsExpectedPreGrantedValue.get(String.valueOf(id)).intValue(),
+                        isPreGranted);
+                cr.moveToNext();
+            }
+        }
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testAlbumMediaPaginationFirstPage_latencyImprovementsFlagOn() {
+        testAlbumMediaPaginationFirstPage();
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    public void testAlbumMediaPaginationFirstPage_latencyImprovementsFlagOff() {
+        testAlbumMediaPaginationFirstPage();
+    }
+
+    private void testAlbumMediaPaginationFirstPage() {
+        Cursor cursor1 = getLocalMediaCursor(LOCAL_ID, DATE_TAKEN_MS);
+        Cursor cursor2 = getLocalMediaCursor(LOCAL_ID_1, DATE_TAKEN_MS + 1);
+        Cursor cursor3 = getLocalMediaCursor(LOCAL_ID_2, DATE_TAKEN_MS + 2);
+        Cursor cursor4 = getLocalMediaCursor(LOCAL_ID_3, DATE_TAKEN_MS + 3);
+        Cursor cursor5 = getLocalMediaCursor(LOCAL_ID_4, DATE_TAKEN_MS + 4);
+
+        assertAddMediaOperation(mFacade, LOCAL_PROVIDER, cursor1, 1);
+        assertAddMediaOperation(mFacade, LOCAL_PROVIDER, cursor2, 1);
+        assertAddMediaOperation(mFacade, LOCAL_PROVIDER, cursor3, 1);
+        assertAddMediaOperation(mFacade, LOCAL_PROVIDER, cursor4, 1);
+        assertAddMediaOperation(mFacade, LOCAL_PROVIDER, cursor5, 1);
+
+        assertAddAlbumMediaOperation(mFacade, LOCAL_PROVIDER,
+                getAlbumMediaCursor(LOCAL_ID, null, DATE_TAKEN_MS), 1, ALBUM_ID);
+        assertAddAlbumMediaOperation(mFacade, LOCAL_PROVIDER,
+                getAlbumMediaCursor(LOCAL_ID_1, null, DATE_TAKEN_MS + 1), 1, ALBUM_ID);
+        assertAddAlbumMediaOperation(mFacade, LOCAL_PROVIDER,
+                getAlbumMediaCursor(LOCAL_ID_2, null, DATE_TAKEN_MS + 2), 1, ALBUM_ID);
+        assertAddAlbumMediaOperation(mFacade, LOCAL_PROVIDER,
+                getAlbumMediaCursor(LOCAL_ID_3, null, DATE_TAKEN_MS + 3), 1, ALBUM_ID);
+        assertAddAlbumMediaOperation(mFacade, LOCAL_PROVIDER,
+                getAlbumMediaCursor(LOCAL_ID_4, null, DATE_TAKEN_MS + 4), 1, ALBUM_ID);
+
+        doReturn(false).when(mMockSyncController).shouldQueryCloudMedia(any());
+        doReturn(false).when(mMockSyncController).shouldQueryCloudMedia(any(), any());
+
+        Bundle queryArgs = getAlbumMediaQueryExtras(Long.MAX_VALUE, Long.MAX_VALUE, 3,
+                new ArrayList<>(Arrays.asList(LOCAL_PROVIDER)), LOCAL_PROVIDER);
+
+        try (Cursor cr = PickerDataLayerV2.queryAlbumMedia(mMockContext, queryArgs, ALBUM_ID)) {
+            assertWithMessage("Unexpected number of rows")
+                    .that(cr.getCount()).isEqualTo(3);
+
+            cr.moveToFirst();
+            assertMediaCursor(cr, LOCAL_ID_4, LOCAL_PROVIDER, DATE_TAKEN_MS + 4,
+                    MP4_VIDEO_MIME_TYPE);
+
+            cr.moveToNext();
+            assertMediaCursor(cr, LOCAL_ID_3, LOCAL_PROVIDER, DATE_TAKEN_MS + 3,
+                    MP4_VIDEO_MIME_TYPE);
+
+            cr.moveToNext();
+            assertMediaCursor(cr, LOCAL_ID_2, LOCAL_PROVIDER, DATE_TAKEN_MS + 2,
+                    MP4_VIDEO_MIME_TYPE);
+
+            assertWithMessage("Unexpected value of previous date taken in the media cursor.")
+                    .that(cr.getExtras().getLong(PickerSQLConstants.MediaResponseExtras
+                            .PREV_PAGE_DATE_TAKEN.getKey(), Long.MIN_VALUE))
+                    .isEqualTo(Long.MIN_VALUE);
+
+            assertWithMessage("Unexpected value of previous picker id in the media cursor.")
+                    .that(cr.getExtras().getLong(PickerSQLConstants.MediaResponseExtras
+                            .PREV_PAGE_ID.getKey(), Long.MIN_VALUE))
+                    .isEqualTo(Long.MIN_VALUE);
+
+            assertWithMessage("Unexpected value of next date taken in the media cursor.")
+                    .that(cr.getExtras().getLong(PickerSQLConstants.MediaResponseExtras
+                            .NEXT_PAGE_DATE_TAKEN.getKey(), Long.MIN_VALUE))
+                    .isEqualTo(DATE_TAKEN_MS + 1);
+
+            assertWithMessage("Unexpected value of next picker id in the media cursor.")
+                    .that(cr.getExtras().getLong(PickerSQLConstants.MediaResponseExtras
+                            .NEXT_PAGE_ID.getKey(), Long.MIN_VALUE))
+                    .isEqualTo(2);
         }
     }
 }
