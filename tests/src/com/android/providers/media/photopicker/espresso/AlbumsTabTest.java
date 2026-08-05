@@ -109,7 +109,8 @@ public class AlbumsTabTest extends PhotoPickerBaseTest {
         // Verify the overflow menu is not shown for PICK_IMAGES intent
         assertOverflowMenuNotShown();
 
-        // TODO(b/200513628): Check the bitmap of the album covers
+        // Verifying the album cover thumbnail bitmap programmatically in UI tests is difficult
+        // and is not verified here. See b/200513628 for context.
     }
 
     private void assertItemContentInAlbumList(int position, int albumNameResId) {
