@@ -30,6 +30,8 @@
     <string name="photopicker_video_mute_button_description" msgid="982357994508317757">"వాల్యూమ్‌ను మ్యూట్ చేయండి"</string>
     <string name="photopicker_video_unmute_button_description" msgid="8194626942498103715">"వాల్యూమ్‌ను అన్‌మ్యూట్ చేయండి"</string>
     <string name="pohtopicker_horizontal_pager_description" msgid="7701816075322699545">"<xliff:g id="TOTAL_PAGES">%2$s</xliff:g>లో <xliff:g id="PAGE_NUMBER">%1$s</xliff:g>వ పేజీ"</string>
-    <!-- no translation found for photopicker_preview_menu_use_supported_format (2016139890794638441) -->
-    <skip />
+    <string name="photopicker_preview_menu_use_supported_format" msgid="2016139890794638441">"సపోర్ట్ ఉన్న ఫార్మాట్‌ను ఉపయోగించండి"</string>
+    <string name="photopicker_preview_menu_use_supported_format_on" msgid="8777116247241711090">"\'సపోర్ట్ ఉన్న ఫార్మాట్‌ను ఉపయోగించండి\' ఆప్షన్ ఆన్ అయ్యింది"</string>
+    <string name="photopicker_preview_menu_use_supported_format_off" msgid="2613687888046766779">"\'సపోర్ట్ ఉన్న ఫార్మాట్‌ను ఉపయోగించండి\' ఆప్షన్ ఆఫ్ అయ్యింది"</string>
+    <string name="photopicker_preview_overflow_menu_description" msgid="4808629246493722363">"మరిన్ని ఆప్షన్‌లు"</string>
 </resources>

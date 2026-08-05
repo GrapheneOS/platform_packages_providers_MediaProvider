@@ -31,4 +31,7 @@
     <string name="photopicker_video_unmute_button_description" msgid="8194626942498103715">"व्हॉल्यूम अनम्यूट करा"</string>
     <string name="pohtopicker_horizontal_pager_description" msgid="7701816075322699545">"<xliff:g id="TOTAL_PAGES">%2$s</xliff:g> पैकी <xliff:g id="PAGE_NUMBER">%1$s</xliff:g> पेज"</string>
     <string name="photopicker_preview_menu_use_supported_format" msgid="2016139890794638441">"सपोर्ट असलेला फॉरमॅट वापरा"</string>
+    <string name="photopicker_preview_menu_use_supported_format_on" msgid="8777116247241711090">"सपोर्ट असलेला फॉरमॅट वापरणे सुरू आहे"</string>
+    <string name="photopicker_preview_menu_use_supported_format_off" msgid="2613687888046766779">"सपोर्ट असलेला फॉरमॅट वापरणे बंद आहे"</string>
+    <string name="photopicker_preview_overflow_menu_description" msgid="4808629246493722363">"आणखी पर्याय"</string>
 </resources>
