@@ -8399,6 +8399,11 @@ public class MediaProvider extends ContentProvider {
     private Bundle getResultForGetDocumentUri(String method, Bundle extras) {
         long getDocumentUriStartTime = SystemClock.elapsedRealtimeNanos();
 
+        if (extras != null) {
+            // REDACTED_URI_BUNDLE_KEY extra should only be set inside MediaProvider.
+            extras.remove(QUERY_ARG_REDACTED_URI);
+        }
+
         final Uri mediaUri = extras.getParcelable(MediaStore.EXTRA_URI);
         if (!isCallingPackageDocumentsManager()) {
             enforceCallingPermission(mediaUri, extras, false);
