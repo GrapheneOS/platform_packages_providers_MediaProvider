@@ -393,6 +393,10 @@ public final class MediaStore {
     public static final String PICKER_MEDIA_INIT_CALL = "picker_media_init";
 
     @Hide
+    public static final String PICKER_CATEGORIES_AND_ALBUMS_INIT_CALL =
+            "picker_categories_and_albums_init";
+
+    @Hide
     public static final String PICKER_INTERNAL_SEARCH_MEDIA_INIT_CALL =
             "picker_internal_search_media_init";
 

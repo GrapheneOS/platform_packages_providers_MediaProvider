@@ -246,6 +246,7 @@ class TestMediaProvider(
     var mediaSets: List<Group.MediaSet> = DEFAULT_MEDIA_SETS,
 ) : MockContentProvider() {
     var lastRefreshMediaRequest: Bundle? = null
+    var lastRefreshCategoriesAndAlbumsRequest: Bundle? = null
     var TEST_GRANTS_COUNT = 2
 
     override fun query(
@@ -299,6 +300,10 @@ class TestMediaProvider(
         return when (method) {
             MediaProviderClient.MEDIA_INIT_CALL_METHOD -> {
                 initMedia(extras)
+                null
+            }
+            "picker_categories_and_albums_init" -> {
+                lastRefreshCategoriesAndAlbumsRequest = extras
                 null
             }
             MediaProviderClient.SEARCH_REQUEST_INIT_CALL_METHOD -> {

@@ -19,6 +19,12 @@ package com.android.providers.media.photopicker.v2;
 import static android.provider.MediaStore.MY_USER_ID;
 import static android.provider.MediaStore.PER_USER_RANGE;
 
+import static com.android.providers.media.photopicker.sync.PickerSyncManager.EXTRA_MIME_TYPES;
+import static com.android.providers.media.photopicker.sync.PickerSyncManager.SYNC_CLOUD_ONLY;
+import static com.android.providers.media.photopicker.sync.PickerSyncManager.SYNC_LOCAL_ONLY;
+import static com.android.providers.media.photopicker.sync.PickerSyncManager.SYNC_WORKER_INPUT_ALLOWED_PROVIDERS;
+import static com.android.providers.media.photopicker.sync.PickerSyncManager.SYNC_WORKER_INPUT_AUTHORITY;
+import static com.android.providers.media.photopicker.sync.PickerSyncManager.SYNC_WORKER_INPUT_SYNC_SOURCE;
 import static com.android.providers.media.photopicker.util.PickerDbTestUtils.ALBUM_ID;
 import static com.android.providers.media.photopicker.util.PickerDbTestUtils.CLOUD_ID;
 import static com.android.providers.media.photopicker.util.PickerDbTestUtils.CLOUD_ID_1;
@@ -118,6 +124,7 @@ import android.util.Pair;
 import androidx.test.InstrumentationRegistry;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.runner.AndroidJUnit4;
+import androidx.work.Data;
 import androidx.work.ExistingWorkPolicy;
 import androidx.work.OneTimeWorkRequest;
 import androidx.work.Operation;
@@ -175,6 +182,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TestRule;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 
 import java.time.Instant;
@@ -4753,6 +4761,58 @@ public class PickerDataLayerV2Test {
         verify(mMockWorkManager, times(1))
                 .enqueueUniqueWork(anyString(), any(ExistingWorkPolicy.class),
                         any(OneTimeWorkRequest.class));
+    }
+
+    @Test
+    public void testTriggerCategoriesAndAlbumsSyncRequest() {
+        doReturn(LOCAL_PROVIDER).when(mMockSyncController).getLocalProvider();
+        doReturn(CloudProviderPrimary.AUTHORITY).when(mMockSyncController)
+                .getCloudProviderOrDefault(any());
+        doReturn(mMockOperation).when(mMockWorkManager)
+                .enqueueUniqueWork(anyString(), any(ExistingWorkPolicy.class),
+                        any(OneTimeWorkRequest.class));
+        doReturn(mMockFuture).when(mMockOperation).getResult();
+
+        Bundle extras = new Bundle();
+        extras.putStringArrayList("providers", new ArrayList<>(List.of(
+                LOCAL_PROVIDER, CloudProviderPrimary.AUTHORITY)));
+        extras.putStringArrayList("mime_types", new ArrayList<>(List.of("image/*", "video/*")));
+
+        PickerDataLayerV2.triggerCategoriesAndAlbumsSync(extras, mContext, mMockWorkManager);
+
+        ArgumentCaptor<OneTimeWorkRequest> workRequestCaptor =
+                ArgumentCaptor.forClass(OneTimeWorkRequest.class);
+        // Assert that both local and cloud syncs were scheduled
+        verify(mMockWorkManager, times(2))
+                .enqueueUniqueWork(anyString(), any(ExistingWorkPolicy.class),
+                        workRequestCaptor.capture());
+
+        List<OneTimeWorkRequest> requests = workRequestCaptor.getAllValues();
+        assertThat(requests.size()).isEqualTo(2);
+
+        // Verify local sync request
+        Data localInputData = requests.get(0).getWorkSpec().input;
+        assertThat(localInputData.getString(SYNC_WORKER_INPUT_AUTHORITY))
+                .isEqualTo(LOCAL_PROVIDER);
+        assertThat(localInputData.getInt(SYNC_WORKER_INPUT_SYNC_SOURCE, -1))
+                .isEqualTo(SYNC_LOCAL_ONLY);
+
+        // Verify cloud sync request
+        Data cloudInputData = requests.get(1).getWorkSpec().input;
+        assertThat(cloudInputData.getString(SYNC_WORKER_INPUT_AUTHORITY))
+                .isEqualTo(CloudProviderPrimary.AUTHORITY);
+        assertThat(cloudInputData.getInt(SYNC_WORKER_INPUT_SYNC_SOURCE, -1))
+                .isEqualTo(SYNC_CLOUD_ONLY);
+
+        // Verify shared inputs
+        for (OneTimeWorkRequest request : requests) {
+            Data inputData = request.getWorkSpec().input;
+            String[] providersArgs = inputData.getStringArray(SYNC_WORKER_INPUT_ALLOWED_PROVIDERS);
+            assertThat(providersArgs).asList().containsExactly(
+                    LOCAL_PROVIDER, CloudProviderPrimary.AUTHORITY);
+            String[] mimeTypesArg = inputData.getStringArray(EXTRA_MIME_TYPES);
+            assertThat(mimeTypesArg).asList().containsExactly("image/*", "video/*");
+        }
     }
 
     @Test

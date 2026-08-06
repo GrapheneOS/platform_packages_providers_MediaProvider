@@ -2637,4 +2637,15 @@ public class MediaProviderTest {
             file.delete();
         }
     }
+    @Test
+    public void testPickerCategoriesAndAlbumsInitCall_withPermission_success() {
+        Bundle extras = new Bundle();
+        extras.putStringArrayList("providers", new ArrayList<>(List.of(
+                "com.android.providers.media.photopicker")));
+
+        // Since we have adopted shell permissions in setUp(), this should execute successfully
+        Bundle result = sIsolatedResolver.call(MediaStore.AUTHORITY,
+                MediaStore.PICKER_CATEGORIES_AND_ALBUMS_INIT_CALL, null, extras);
+        assertNotNull(result);
+    }
 }
