@@ -540,16 +540,16 @@ public class PickerSQLConstants {
     public static final long CATEGORY_PICKER_ID_PREFIX = 0L;
     public static final long ALBUM_PICKER_ID_PREFIX = 1L << 31;
 
-    public static final String[] CATEGORIES_AND_ALBUMS_PROJECTION = new String[] {
+    public static final String[] CATEGORIES_AND_ALBUMS_INTERNAL_PROJECTION = new String[] {
             MediaGroupResponseColumns.MEDIA_GROUP.getColumnName(),
             MediaGroupResponseColumns.GROUP_ID.getColumnName(),
             MediaGroupResponseColumns.PICKER_ID.getColumnName(),
             MediaGroupResponseColumns.DISPLAY_NAME.getColumnName(),
             MediaGroupResponseColumns.AUTHORITY.getColumnName(),
-            MediaGroupResponseColumns.UNWRAPPED_COVER_URI.getColumnName(),
-            MediaGroupResponseColumns.ADDITIONAL_UNWRAPPED_COVER_URI_1.getColumnName(),
-            MediaGroupResponseColumns.ADDITIONAL_UNWRAPPED_COVER_URI_2.getColumnName(),
-            MediaGroupResponseColumns.ADDITIONAL_UNWRAPPED_COVER_URI_3.getColumnName(),
+            CloudMediaProviderContract.MediaCategoryColumns.MEDIA_COVER_ID1,
+            CloudMediaProviderContract.MediaCategoryColumns.MEDIA_COVER_ID2,
+            CloudMediaProviderContract.MediaCategoryColumns.MEDIA_COVER_ID3,
+            CloudMediaProviderContract.MediaCategoryColumns.MEDIA_COVER_ID4,
             MediaGroupResponseColumns.CATEGORY_TYPE.getColumnName(),
             MediaGroupResponseColumns.IS_LEAF_CATEGORY.getColumnName()
     };
@@ -558,7 +558,7 @@ public class PickerSQLConstants {
      * Helper to return the projection array for querying categories from cache database.
      */
     @NonNull
-    public static String[] getCategoriesCacheProjection() {
+    public static String[] getCategoriesCacheInternalProjection() {
         final String authorityColumn = CategoriesTableColumns.AUTHORITY.getColumnName();
         return new String[]{
                 "'" + MediaGroup.CATEGORY.name() + "' AS "
@@ -571,17 +571,14 @@ public class PickerSQLConstants {
                 CategoriesTableColumns.DISPLAY_NAME.getColumnName() + " AS "
                         + MediaGroupResponseColumns.DISPLAY_NAME.getColumnName(),
                 authorityColumn + " AS " + MediaGroupResponseColumns.AUTHORITY.getColumnName(),
-                getCoverUri(authorityColumn, CategoriesTableColumns.COVER_ID1.getColumnName(),
-                        MediaGroupResponseColumns.UNWRAPPED_COVER_URI.getColumnName()),
-                getCoverUri(authorityColumn, CategoriesTableColumns.COVER_ID2.getColumnName(),
-                        MediaGroupResponseColumns.ADDITIONAL_UNWRAPPED_COVER_URI_1
-                                .getColumnName()),
-                getCoverUri(authorityColumn, CategoriesTableColumns.COVER_ID3.getColumnName(),
-                        MediaGroupResponseColumns.ADDITIONAL_UNWRAPPED_COVER_URI_2
-                                .getColumnName()),
-                getCoverUri(authorityColumn, CategoriesTableColumns.COVER_ID4.getColumnName(),
-                        MediaGroupResponseColumns.ADDITIONAL_UNWRAPPED_COVER_URI_3
-                                .getColumnName()),
+                CategoriesTableColumns.COVER_ID1.getColumnName() + " AS "
+                        + CloudMediaProviderContract.MediaCategoryColumns.MEDIA_COVER_ID1,
+                CategoriesTableColumns.COVER_ID2.getColumnName() + " AS "
+                        + CloudMediaProviderContract.MediaCategoryColumns.MEDIA_COVER_ID2,
+                CategoriesTableColumns.COVER_ID3.getColumnName() + " AS "
+                        + CloudMediaProviderContract.MediaCategoryColumns.MEDIA_COVER_ID3,
+                CategoriesTableColumns.COVER_ID4.getColumnName() + " AS "
+                        + CloudMediaProviderContract.MediaCategoryColumns.MEDIA_COVER_ID4,
                 CategoriesTableColumns.CATEGORY_TYPE.getColumnName() + " AS "
                         + MediaGroupResponseColumns.CATEGORY_TYPE.getColumnName(),
                 // Default is 1, we don't have recursive categories yet.
@@ -595,7 +592,7 @@ public class PickerSQLConstants {
      * Helper to return the projection array for querying albums from cache database.
      */
     @NonNull
-    public static String[] getAlbumsCacheProjection() {
+    public static String[] getAlbumsCacheInternalProjection() {
         final String authorityColumn = AlbumsTableColumns.AUTHORITY.getColumnName();
         return new String[]{
                 "'" + MediaGroup.ALBUM.name() + "' AS "
@@ -608,27 +605,16 @@ public class PickerSQLConstants {
                 AlbumsTableColumns.DISPLAY_NAME.getColumnName() + " AS "
                         + MediaGroupResponseColumns.DISPLAY_NAME.getColumnName(),
                 authorityColumn + " AS " + MediaGroupResponseColumns.AUTHORITY.getColumnName(),
-                getCoverUri(authorityColumn, AlbumsTableColumns.COVER_ID.getColumnName(),
-                        MediaGroupResponseColumns.UNWRAPPED_COVER_URI.getColumnName()),
-                "NULL AS " + MediaGroupResponseColumns
-                        .ADDITIONAL_UNWRAPPED_COVER_URI_1.getColumnName(),
-                "NULL AS " + MediaGroupResponseColumns
-                        .ADDITIONAL_UNWRAPPED_COVER_URI_2.getColumnName(),
-                "NULL AS " + MediaGroupResponseColumns
-                        .ADDITIONAL_UNWRAPPED_COVER_URI_3.getColumnName(),
+                AlbumsTableColumns.COVER_ID.getColumnName() + " AS "
+                        + CloudMediaProviderContract.MediaCategoryColumns.MEDIA_COVER_ID1,
+                "NULL AS " + CloudMediaProviderContract.MediaCategoryColumns.MEDIA_COVER_ID2,
+                "NULL AS " + CloudMediaProviderContract.MediaCategoryColumns.MEDIA_COVER_ID3,
+                "NULL AS " + CloudMediaProviderContract.MediaCategoryColumns.MEDIA_COVER_ID4,
                 "NULL AS " + MediaGroupResponseColumns.CATEGORY_TYPE.getColumnName(),
                 "NULL AS " + MediaGroupResponseColumns.IS_LEAF_CATEGORY.getColumnName(),
                 AlbumsTableColumns.PREDEFINED_SORT_ORDER.getColumnName(),
                 AlbumsTableColumns.DATE_TAKEN_MS.getColumnName()
         };
-    }
-
-    private static String getCoverUri(
-            @NonNull String authorityColumn,
-            @NonNull String coverIdColumn,
-            @NonNull String projectedName) {
-        return MediaProjection.getUnwrappedUriSqlExpression(authorityColumn, coverIdColumn)
-                + " AS " + projectedName;
     }
 }
 

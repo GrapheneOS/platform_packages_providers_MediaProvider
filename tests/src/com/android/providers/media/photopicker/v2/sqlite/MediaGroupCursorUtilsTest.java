@@ -19,6 +19,7 @@ package com.android.providers.media.photopicker.v2;
 import static android.provider.MediaStore.MY_USER_ID;
 
 import static com.android.providers.media.photopicker.util.PickerDbTestUtils.CLOUD_ID_1;
+import static com.android.providers.media.photopicker.util.PickerDbTestUtils.CLOUD_ID_2;
 import static com.android.providers.media.photopicker.util.PickerDbTestUtils.LOCAL_ID_1;
 import static com.android.providers.media.photopicker.util.PickerDbTestUtils.LOCAL_ID_2;
 import static com.android.providers.media.photopicker.util.PickerDbTestUtils.LOCAL_PROVIDER;
@@ -46,6 +47,7 @@ import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.database.MatrixCursor;
 import android.net.Uri;
 import android.os.UserHandle;
 import android.provider.CloudMediaProviderContract;
@@ -57,6 +59,7 @@ import com.android.providers.media.photopicker.PickerSyncController;
 import com.android.providers.media.photopicker.data.PickerDatabaseHelper;
 import com.android.providers.media.photopicker.data.PickerDbFacade;
 import com.android.providers.media.photopicker.sync.PickerSyncLockManager;
+import com.android.providers.media.photopicker.v2.model.AlbumsCursorWrapper;
 import com.android.providers.media.photopicker.v2.model.MediaGroup;
 import com.android.providers.media.photopicker.v2.sqlite.MediaGroupCursorUtils;
 import com.android.providers.media.photopicker.v2.sqlite.PickerSQLConstants;
@@ -315,7 +318,8 @@ public class MediaGroupCursorUtilsTest {
                 .isEqualTo(MediaGroup.CATEGORY);
 
         final List<String> mediaCoverIdColumns = List.of(
-                PickerSQLConstants.MediaGroupResponseColumns.UNWRAPPED_COVER_URI.getColumnName(),
+                PickerSQLConstants.MediaGroupResponseColumns
+                                .UNWRAPPED_COVER_URI.getColumnName(),
                 PickerSQLConstants.MediaGroupResponseColumns
                         .ADDITIONAL_UNWRAPPED_COVER_URI_1.getColumnName(),
                 PickerSQLConstants.MediaGroupResponseColumns
@@ -366,7 +370,8 @@ public class MediaGroupCursorUtilsTest {
                 .isEqualTo(MediaGroup.CATEGORY);
 
         final List<String> mediaCoverIdColumns = List.of(
-                PickerSQLConstants.MediaGroupResponseColumns.UNWRAPPED_COVER_URI.getColumnName(),
+                PickerSQLConstants.MediaGroupResponseColumns
+                                .UNWRAPPED_COVER_URI.getColumnName(),
                 PickerSQLConstants.MediaGroupResponseColumns
                         .ADDITIONAL_UNWRAPPED_COVER_URI_1.getColumnName(),
                 PickerSQLConstants.MediaGroupResponseColumns
@@ -417,7 +422,8 @@ public class MediaGroupCursorUtilsTest {
                 .isEqualTo(MediaGroup.CATEGORY);
 
         final List<String> mediaCoverIdColumns = List.of(
-                PickerSQLConstants.MediaGroupResponseColumns.UNWRAPPED_COVER_URI.getColumnName(),
+                PickerSQLConstants.MediaGroupResponseColumns
+                                .UNWRAPPED_COVER_URI.getColumnName(),
                 PickerSQLConstants.MediaGroupResponseColumns
                         .ADDITIONAL_UNWRAPPED_COVER_URI_1.getColumnName(),
                 PickerSQLConstants.MediaGroupResponseColumns
@@ -514,5 +520,243 @@ public class MediaGroupCursorUtilsTest {
                         PickerSQLConstants
                                 .MediaGroupResponseColumns.BADGE_ICON_URI.getColumnName())))
                 .isEqualTo(expectedBadgeUri);
+    }
+
+    @Test
+    public void testEnrichWithThumbnails_optimizesLocalCopies() {
+        final Cursor cursor1 = getLocalMediaCursor(LOCAL_ID_1, 0);
+        assertAddMediaOperation(mFacade, LOCAL_PROVIDER, cursor1, 1);
+        final Cursor cursor2 = getCloudMediaCursor(CLOUD_ID_1, LOCAL_ID_1, 0);
+        assertAddMediaOperation(mFacade, SearchProvider.AUTHORITY, cursor2, 1);
+
+        MatrixCursor internalCursor = new MatrixCursor(
+                PickerSQLConstants.CATEGORIES_AND_ALBUMS_INTERNAL_PROJECTION);
+
+        internalCursor.addRow(new Object[] {
+                MediaGroup.ALBUM.name(), "group1", "picker1", "Group 1", SearchProvider.AUTHORITY,
+                CLOUD_ID_1, null, null, null, null, null
+        });
+        internalCursor.addRow(new Object[] {
+                MediaGroup.ALBUM.name(), "group2", "picker2", "Group 2", SearchProvider.AUTHORITY,
+                CLOUD_ID_2, null, null, null, null, null
+        });
+        internalCursor.addRow(new Object[] {
+                MediaGroup.ALBUM.name(), "group3", "picker3", "Group 3", LOCAL_PROVIDER,
+                LOCAL_ID_2, null, null, null, null, null
+        });
+        internalCursor.addRow(new Object[] {
+                MediaGroup.CATEGORY.name(), "group4", "picker4", "Group 4",
+                SearchProvider.AUTHORITY, CLOUD_ID_2, CLOUD_ID_1, null, null, null, 1
+        });
+
+        Cursor enrichedCursor = MediaGroupCursorUtils.enrichWithThumbnails(internalCursor);
+
+        assertWithMessage("Expected enriched cursor to be not null")
+                .that(enrichedCursor).isNotNull();
+        assertWithMessage("Unexpected number of rows")
+                .that(enrichedCursor.getCount()).isEqualTo(4);
+
+        enrichedCursor.moveToFirst();
+        final String localAuthority = PickerSyncController.getInstanceOrThrow().getLocalProvider();
+        final String expectedUri1 = getPickerUriString(LOCAL_ID_1, localAuthority, MY_USER_ID);
+        final String expectedUri2 = getPickerUriString(
+                CLOUD_ID_2, SearchProvider.AUTHORITY, MY_USER_ID);
+        final String expectedUri3 = getPickerUriString(LOCAL_ID_2, LOCAL_PROVIDER, MY_USER_ID);
+
+        assertWithMessage("Unexpected uri for cloud CLOUD_ID_1 with local copy")
+                .that(enrichedCursor.getString(enrichedCursor.getColumnIndexOrThrow(
+                        PickerSQLConstants.MediaGroupResponseColumns
+                                .UNWRAPPED_COVER_URI.getColumnName())))
+                .isEqualTo(expectedUri1);
+
+        enrichedCursor.moveToNext();
+        assertWithMessage("Unexpected uri for cloud CLOUD_ID_2 without local copy")
+                .that(enrichedCursor.getString(enrichedCursor.getColumnIndexOrThrow(
+                        PickerSQLConstants.MediaGroupResponseColumns
+                                .UNWRAPPED_COVER_URI.getColumnName())))
+                .isEqualTo(expectedUri2);
+
+        enrichedCursor.moveToNext();
+        assertWithMessage("Unexpected uri for local thumbnail LOCAL_ID_2")
+                .that(enrichedCursor.getString(enrichedCursor.getColumnIndexOrThrow(
+                        PickerSQLConstants.MediaGroupResponseColumns
+                                .UNWRAPPED_COVER_URI.getColumnName())))
+                .isEqualTo(expectedUri3);
+
+        enrichedCursor.moveToNext();
+        assertWithMessage("Unexpected uri for cloud-only media thumbnail CLOUD_ID_2 for category")
+                .that(enrichedCursor.getString(enrichedCursor.getColumnIndexOrThrow(
+                        PickerSQLConstants.MediaGroupResponseColumns
+                                .UNWRAPPED_COVER_URI.getColumnName())))
+                .isEqualTo(expectedUri2);
+        assertWithMessage("Unexpected uri for cloud media CLOUD_ID_1 with local copy for category")
+                .that(enrichedCursor.getString(enrichedCursor.getColumnIndexOrThrow(
+                        PickerSQLConstants.MediaGroupResponseColumns
+                                .ADDITIONAL_UNWRAPPED_COVER_URI_1.getColumnName())))
+                .isEqualTo(expectedUri1);
+    }
+
+    @Test
+    public void testEnrichWithThumbnails_handlesEmptyAlbums() {
+        MatrixCursor internalCursor = new MatrixCursor(
+                PickerSQLConstants.CATEGORIES_AND_ALBUMS_INTERNAL_PROJECTION);
+
+        internalCursor.addRow(new Object[] {
+                MediaGroup.ALBUM.name(),
+                CloudMediaProviderContract.AlbumColumns.ALBUM_ID_FAVORITES,
+                "picker1", "Favorites", LOCAL_PROVIDER,
+                AlbumsCursorWrapper.EMPTY_MEDIA_ID, null, null, null, null, null
+        });
+
+        Cursor enrichedCursor = MediaGroupCursorUtils.enrichWithThumbnails(internalCursor);
+
+        assertWithMessage("Expected enriched cursor to be not null")
+                .that(enrichedCursor).isNotNull();
+        assertWithMessage("Unexpected number of rows")
+                .that(enrichedCursor.getCount()).isEqualTo(1);
+
+        enrichedCursor.moveToFirst();
+        assertWithMessage("Unexpected uri for empty album")
+                .that(enrichedCursor.getString(enrichedCursor.getColumnIndexOrThrow(
+                        PickerSQLConstants.MediaGroupResponseColumns
+                                .UNWRAPPED_COVER_URI.getColumnName())))
+                .isEqualTo(Uri.EMPTY.toString());
+    }
+
+    @Test
+    public void testEnrichWithThumbnails_specialResourceUriForAppFolders() {
+        MatrixCursor internalCursor = new MatrixCursor(
+                PickerSQLConstants.CATEGORIES_AND_ALBUMS_INTERNAL_PROJECTION);
+
+        String mediaId = getDrawableMediaId(PACKAGE_NAME1, RES_ID1);
+        internalCursor.addRow(new Object[] {
+                MediaGroup.CATEGORY.name(), "group1", "picker1", "App Folder", LOCAL_PROVIDER,
+                mediaId, null, null, null,
+                CloudMediaProviderContract.MEDIA_CATEGORY_TYPE_APP_FOLDERS, 1
+        });
+
+        Cursor enrichedCursor = MediaGroupCursorUtils.enrichWithThumbnails(internalCursor);
+
+        assertWithMessage("Expected enriched cursor to be not null")
+                .that(enrichedCursor).isNotNull();
+        assertWithMessage("Unexpected number of rows")
+                .that(enrichedCursor.getCount()).isEqualTo(1);
+
+        enrichedCursor.moveToFirst();
+        String expectedUri = getAndroidResourceUriString(PACKAGE_NAME1, RES_ID1);
+        assertWithMessage("Unexpected uri for app folder category")
+                .that(enrichedCursor.getString(enrichedCursor.getColumnIndexOrThrow(
+                        PickerSQLConstants.MediaGroupResponseColumns
+                                .UNWRAPPED_COVER_URI.getColumnName())))
+                .isEqualTo(expectedUri);
+    }
+
+    @Test
+    public void testEnrichWithThumbnails_mergedAlbums() {
+        final Cursor cursor1 = getLocalMediaCursor(LOCAL_ID_1, 0);
+        assertAddMediaOperation(mFacade, LOCAL_PROVIDER, cursor1, 1);
+        final Cursor cursor2 = getCloudMediaCursor(CLOUD_ID_1, LOCAL_ID_1, 0);
+        assertAddMediaOperation(mFacade, SearchProvider.AUTHORITY, cursor2, 1);
+
+        MatrixCursor internalCursor = new MatrixCursor(
+                PickerSQLConstants.CATEGORIES_AND_ALBUMS_INTERNAL_PROJECTION);
+
+        internalCursor.addRow(new Object[] {
+                MediaGroup.ALBUM.name(), CloudMediaProviderContract.AlbumColumns.ALBUM_ID_VIDEOS,
+                "picker1", "Videos", LOCAL_PROVIDER,
+                LOCAL_ID_2, null, null, null, null, null
+        });
+        internalCursor.addRow(new Object[] {
+                MediaGroup.ALBUM.name(), CloudMediaProviderContract.AlbumColumns.ALBUM_ID_FAVORITES,
+                "picker2", "Favorites", SearchProvider.AUTHORITY,
+                CLOUD_ID_1, null, null, null, null, null
+        });
+        internalCursor.addRow(new Object[] {
+                MediaGroup.ALBUM.name(), CloudMediaProviderContract.AlbumColumns.ALBUM_ID_VIDEOS,
+                "picker3", "Videos 2", SearchProvider.AUTHORITY,
+                CLOUD_ID_2, null, null, null, null, null
+        });
+
+        Cursor enrichedCursor = MediaGroupCursorUtils.enrichWithThumbnails(internalCursor);
+
+        assertWithMessage("Expected enriched cursor to be not null")
+                .that(enrichedCursor).isNotNull();
+        assertWithMessage("Unexpected number of rows")
+                .that(enrichedCursor.getCount()).isEqualTo(3);
+
+        final String localAuthority = PickerSyncController.getInstanceOrThrow().getLocalProvider();
+        final String expectedUri1 = getPickerUriString(LOCAL_ID_2, LOCAL_PROVIDER, MY_USER_ID);
+        final String expectedUri2 = getPickerUriString(LOCAL_ID_1, localAuthority, MY_USER_ID);
+        final String expectedUri3 = getPickerUriString(
+                CLOUD_ID_2, SearchProvider.AUTHORITY, MY_USER_ID);
+
+        enrichedCursor.moveToFirst();
+        assertWithMessage("Unexpected authority for merged album 1")
+                .that(enrichedCursor.getString(enrichedCursor.getColumnIndexOrThrow(
+                        PickerSQLConstants.MediaGroupResponseColumns
+                                .AUTHORITY.getColumnName())))
+                .isEqualTo(LOCAL_PROVIDER);
+        assertWithMessage("Unexpected uri for merged album 1")
+                .that(enrichedCursor.getString(enrichedCursor.getColumnIndexOrThrow(
+                        PickerSQLConstants.MediaGroupResponseColumns
+                                .UNWRAPPED_COVER_URI.getColumnName())))
+                .isEqualTo(expectedUri1);
+
+        enrichedCursor.moveToNext();
+        assertWithMessage("Unexpected authority for merged album 2")
+                .that(enrichedCursor.getString(enrichedCursor.getColumnIndexOrThrow(
+                        PickerSQLConstants.MediaGroupResponseColumns
+                                .AUTHORITY.getColumnName())))
+                .isEqualTo(LOCAL_PROVIDER);
+        assertWithMessage("Unexpected uri for merged album 2")
+                .that(enrichedCursor.getString(enrichedCursor.getColumnIndexOrThrow(
+                        PickerSQLConstants.MediaGroupResponseColumns
+                                .UNWRAPPED_COVER_URI.getColumnName())))
+                .isEqualTo(expectedUri2);
+
+        enrichedCursor.moveToNext();
+        assertWithMessage("Unexpected authority for merged album 3")
+                .that(enrichedCursor.getString(enrichedCursor.getColumnIndexOrThrow(
+                        PickerSQLConstants.MediaGroupResponseColumns
+                                .AUTHORITY.getColumnName())))
+                .isEqualTo(LOCAL_PROVIDER);
+        assertWithMessage("Unexpected uri for merged album 3")
+                .that(enrichedCursor.getString(enrichedCursor.getColumnIndexOrThrow(
+                        PickerSQLConstants.MediaGroupResponseColumns
+                                .UNWRAPPED_COVER_URI.getColumnName())))
+                .isEqualTo(expectedUri3);
+    }
+
+    @Test
+    public void testEnrichWithThumbnails_emptyCursor() {
+        MatrixCursor internalCursor = new MatrixCursor(
+                PickerSQLConstants.CATEGORIES_AND_ALBUMS_INTERNAL_PROJECTION);
+
+        Cursor enrichedCursor = MediaGroupCursorUtils.enrichWithThumbnails(internalCursor);
+
+        assertWithMessage("Expected enriched cursor to be not null")
+                .that(enrichedCursor).isNotNull();
+        assertWithMessage("Unexpected number of rows")
+                .that(enrichedCursor.getCount()).isEqualTo(0);
+    }
+
+    @Test
+    public void testEnrichWithThumbnails_closesInputCursor() {
+        MatrixCursor internalCursor = new MatrixCursor(
+                PickerSQLConstants.CATEGORIES_AND_ALBUMS_INTERNAL_PROJECTION);
+
+        internalCursor.addRow(new Object[] {
+                MediaGroup.ALBUM.name(),
+                CloudMediaProviderContract.AlbumColumns.ALBUM_ID_FAVORITES,
+                "picker1", "Favorites", LOCAL_PROVIDER,
+                AlbumsCursorWrapper.EMPTY_MEDIA_ID, null, null, null, null, null
+        });
+
+        Cursor enrichedCursor = MediaGroupCursorUtils.enrichWithThumbnails(internalCursor);
+
+        assertWithMessage("Expected input cursor to be closed")
+                .that(internalCursor.isClosed()).isTrue();
+
+        enrichedCursor.close();
     }
 }
