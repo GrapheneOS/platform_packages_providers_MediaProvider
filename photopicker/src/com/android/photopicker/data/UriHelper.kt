@@ -186,6 +186,16 @@ fun getCategoryUri(parentCategoryId: String?): Uri {
         .build()
 }
 
+/** URI that receives [ContentProvider] change notifications for categories updates. */
+val CATEGORIES_CHANGE_NOTIFICATION_URI: Uri =
+    pickerUri
+        .buildUpon()
+        .apply {
+            appendPath(CATEGORIES_PATH_SEGMENT)
+            appendPath(UPDATE_PATH_SEGMENT)
+        }
+        .build()
+
 val MEDIA_SETS_URI = pickerUri.buildUpon().appendPath(MEDIA_SETS_PATH_SEGMENT).build()
 val MEDIA_SETS_UPDATE_URI =
     pickerUri
