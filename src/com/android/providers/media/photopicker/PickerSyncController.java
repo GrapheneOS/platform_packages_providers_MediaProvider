@@ -2391,11 +2391,6 @@ public class PickerSyncController {
                         operation.setSuccess();
                         totalRowcount += writeCount;
 
-                        if (isFirstPage && firstPageSyncCallback != null) {
-                            firstPageSyncCallback.run();
-                        }
-                        isFirstPage = false;
-
                         if (cursor.getCount() > 0) {
                             // Before the cursor is closed pull the date taken ms for the first row.
                             updateDateTakenMs = getFirstDateTakenMsInCursor(cursor);
@@ -2408,6 +2403,11 @@ public class PickerSyncController {
                             }
                         }
                     }
+
+                    if (isFirstPage && firstPageSyncCallback != null) {
+                        firstPageSyncCallback.run();
+                    }
+                    isFirstPage = false;
                 } catch (IllegalArgumentException ex) {
                     Log.e(TAG, String.format("Failed to open DbWriteOperation for op: %d", op), ex);
                     return -1;
