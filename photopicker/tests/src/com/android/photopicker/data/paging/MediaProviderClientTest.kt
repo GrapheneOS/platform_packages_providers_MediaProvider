@@ -387,6 +387,67 @@ class MediaProviderClientTest {
     }
 
     @Test
+    fun testRefreshCategoriesAndAlbums() = runTest {
+        testContentProvider.lastRefreshCategoriesAndAlbumsRequest = null
+        val mediaProviderClient = MediaProviderClient()
+        val providers: List<Provider> =
+            mutableListOf(
+                Provider(
+                    authority = "local_authority",
+                    mediaSource = MediaSource.LOCAL,
+                    uid = 0,
+                    displayName = "",
+                ),
+                Provider(
+                    authority = "cloud_authority",
+                    mediaSource = MediaSource.REMOTE,
+                    uid = 1,
+                    displayName = "",
+                ),
+            )
+        val mimeTypes = arrayListOf("image/gif", "video/*")
+        val config =
+            PhotopickerConfiguration(
+                action = MediaStore.ACTION_PICK_IMAGES,
+                mimeTypes = mimeTypes,
+                sessionId = sessionId,
+            )
+
+        mediaProviderClient.refreshCategoriesAndAlbums(
+            contentResolver = testContentResolver,
+            config = config,
+            providers = providers,
+            parentCategory = null,
+        )
+
+        assertThat(testContentProvider.lastRefreshCategoriesAndAlbumsRequest).isNotNull()
+        assertThat(
+                testContentProvider.lastRefreshCategoriesAndAlbumsRequest?.getStringArrayList(
+                    "mime_types"
+                )
+            )
+            .isEqualTo(mimeTypes)
+        assertThat(
+                testContentProvider.lastRefreshCategoriesAndAlbumsRequest?.getStringArrayList(
+                    "providers"
+                )
+            )
+            .isEqualTo(arrayListOf("local_authority", "cloud_authority"))
+        assertThat(
+                testContentProvider.lastRefreshCategoriesAndAlbumsRequest?.getString(
+                    "intent_action"
+                )
+            )
+            .isEqualTo(MediaStore.ACTION_PICK_IMAGES)
+        assertThat(
+                testContentProvider.lastRefreshCategoriesAndAlbumsRequest?.getString(
+                    "parent_category_id"
+                )
+            )
+            .isNull()
+    }
+
+    @Test
     fun testFetchAlbumPage() = runTest {
         val mediaProviderClient = MediaProviderClient()
 

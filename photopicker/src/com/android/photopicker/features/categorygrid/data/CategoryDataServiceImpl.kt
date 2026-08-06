@@ -40,6 +40,7 @@ import com.android.photopicker.extensions.throttleTakeLatest
 import com.android.photopicker.features.categorygrid.paging.CategoryAndAlbumPagingSource
 import com.android.photopicker.features.categorygrid.paging.MediaSetContentsPagingSource
 import com.android.photopicker.features.categorygrid.paging.MediaSetsPagingSource
+import com.android.providers.media.flags.Flags
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -123,7 +124,11 @@ class CategoryDataServiceImpl(
                 )
 
                 cachedPagingSourceMutex.withLock {
+                    // Invalidate and mark as null to ensure refresh call is sent to the backend
+                    // the next time categories are loaded.
                     rootCategoryAndAlbumPagingSource?.invalidate()
+                    rootCategoryAndAlbumPagingSource = null
+
                     childCategoryPagingSources.values.forEach { pagingSource ->
                         pagingSource.invalidate()
                     }
@@ -310,6 +315,9 @@ class CategoryDataServiceImpl(
                     val availableProviders: List<Provider> = dataService.availableProviders.value
                     val contentResolver: ContentResolver = dataService.activeContentResolver.value
                     val providerToIconMap: Map<Provider, Icon> = dataService.providerToIconMap.value
+
+                    maybeRefreshCategoriesAndAlbumsLocked(parentCategory)
+
                     val pagingSource =
                         CategoryAndAlbumPagingSource(
                             contentResolver = contentResolver,
@@ -449,6 +457,46 @@ class CategoryDataServiceImpl(
     }
 
     /**
+     * Sends a request to the backend to clear cache and refresh categories and albums data for the
+     * given category if one of below is true.
+     * 1. A refresh request hasn't been sent already in the session.
+     * 2. A disruptive change has happened and all cache needs to be refreshed. Otherwise, this
+     *    method does nothing.
+     */
+    private suspend fun maybeRefreshCategoriesAndAlbumsLocked(parentCategory: Group.Category?) {
+        if (Flags.photopickerLatencyImprovementsPhaseOne()) {
+            if (
+                (parentCategory == null && rootCategoryAndAlbumPagingSource != null) ||
+                    (parentCategory != null &&
+                        childCategoryPagingSources.containsKey(parentCategory))
+            ) {
+                Log.i(
+                    CategoryDataService.TAG,
+                    "A categories paging source was available for parent $parentCategory " +
+                        "Not sending a refresh categories request again.",
+                )
+                return
+            }
+
+            val providers = dataService.availableProviders.value
+            val contentResolver = dataService.activeContentResolver.value
+
+            if (providers.isNotEmpty()) {
+                Log.d(
+                    CategoryDataService.TAG,
+                    "Sending categories and albums refresh request to the data source",
+                )
+                mediaProviderClient.refreshCategoriesAndAlbums(
+                    contentResolver,
+                    config.value,
+                    providers,
+                    parentCategory,
+                )
+            }
+        }
+    }
+
+    /**
      * Sends a request to the backend to clear cache and refresh media sets data for the given
      * category if one of below is true.
      * 1. A refresh request hasn't been sent already in the session.
@@ -469,8 +517,9 @@ class CategoryDataServiceImpl(
 
         val providers = dataService.availableProviders.value
         val contentResolver = dataService.activeContentResolver.value
-        val isCategoryProviderAvailable =
-            providers.any { provider -> provider.authority == category.authority }
+        val isCategoryProviderAvailable = providers.any { provider ->
+            provider.authority == category.authority
+        }
 
         if (isCategoryProviderAvailable) {
             Log.d(
@@ -493,8 +542,9 @@ class CategoryDataServiceImpl(
     private suspend fun refreshMediaSetContents(mediaSet: Group.MediaSet) {
         val providers = dataService.availableProviders.value
         val contentResolver = dataService.activeContentResolver.value
-        val isMediaSetProviderAvailable =
-            providers.any { provider -> provider.authority == mediaSet.authority }
+        val isMediaSetProviderAvailable = providers.any { provider ->
+            provider.authority == mediaSet.authority
+        }
 
         if (isMediaSetProviderAvailable) {
             Log.d(

@@ -23,6 +23,8 @@ import android.net.Uri
 import android.os.CancellationSignal
 import android.os.Parcel
 import android.os.UserHandle
+import android.platform.test.annotations.EnableFlags
+import android.platform.test.flag.junit.SetFlagsRule
 import androidx.paging.PagingSource
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
@@ -48,6 +50,7 @@ import com.android.photopicker.data.model.Provider
 import com.android.photopicker.features.categorygrid.data.CategoryDataService
 import com.android.photopicker.features.categorygrid.data.CategoryDataServiceImpl
 import com.android.photopicker.util.test.nonNullableAny
+import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,8 +62,10 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.isNull
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
@@ -69,6 +74,7 @@ import org.mockito.Mockito.verify
 @RunWith(AndroidJUnit4::class)
 @OptIn(ExperimentalCoroutinesApi::class)
 class CategoryDataServiceImplTest {
+    @get:Rule val setFlagsRule = SetFlagsRule()
 
     companion object {
         const val DEFAULT_CATEGORY_GRID_PAGE_SIZE = 50
@@ -132,6 +138,106 @@ class CategoryDataServiceImplTest {
                 scope = scope.backgroundScope,
                 provideTestConfigurationFlow(scope.backgroundScope),
                 testFeatureManager,
+            )
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    fun testRefreshCategoriesAndAlbumsCalledOnFirstInitialization() = runTest {
+        val dataService = getDataService(this)
+        val categoryDataService = getCategoryDataService(this, dataService)
+
+        advanceTimeBy(100)
+
+        // Initializing the first paging source
+        categoryDataService.getCategories()
+
+        // Verify refresh request is sent
+        verify(mockMediaProviderClient, times(1))
+            .refreshCategoriesAndAlbums(
+                nonNullableAny(ContentResolver::class.java, testContentResolver),
+                nonNullableAny(
+                    PhotopickerConfiguration::class.java,
+                    TestPhotopickerConfiguration.default(),
+                ),
+                nonNullableAny(
+                    getParameterizedTypeClass(emptyList<Provider>()),
+                    emptyList<Provider>(),
+                ),
+                isNull(),
+            )
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    fun testRefreshCategoriesAndAlbumsCalledOnProvidersChange() = runTest {
+        val dataService = getDataService(this)
+        val categoryDataService = getCategoryDataService(this, dataService)
+
+        val emissions = mutableListOf<List<Provider>>()
+        this.backgroundScope.launch { dataService.availableProviders.toList(emissions) }
+        advanceTimeBy(100)
+
+        // First fetch
+        categoryDataService.getCategories()
+
+        // Active user changed triggers provider re-fetch and cache clear
+        updateActiveContentResolver()
+        advanceTimeBy(1000)
+
+        assertThat(emissions.count()).isEqualTo(2)
+
+        // Second fetch
+        categoryDataService.getCategories()
+
+        // Verify refresh request is sent again after cache clear
+        verify(mockMediaProviderClient, times(2))
+            .refreshCategoriesAndAlbums(
+                nonNullableAny(ContentResolver::class.java, testContentResolver),
+                nonNullableAny(
+                    PhotopickerConfiguration::class.java,
+                    TestPhotopickerConfiguration.default(),
+                ),
+                nonNullableAny(
+                    getParameterizedTypeClass(emptyList<Provider>()),
+                    emptyList<Provider>(),
+                ),
+                isNull(),
+            )
+    }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
+    fun testCategoriesAndAlbumsPagingSourceCacheReuse() = runTest {
+        val dataService = getDataService(this)
+        val categoryDataService = getCategoryDataService(this, dataService)
+
+        advanceTimeBy(100)
+
+        val cancellationSignal = CancellationSignal()
+        // Initializing the first paging source
+        val firstCategoryAndAlbumPagingSource =
+            categoryDataService.getCategories(cancellationSignal = cancellationSignal)
+
+        // Second fetch without cache clearing
+        val secondCategoryAndAlbumPagingSource =
+            categoryDataService.getCategories(cancellationSignal = cancellationSignal)
+
+        assertThat(secondCategoryAndAlbumPagingSource).isEqualTo(firstCategoryAndAlbumPagingSource)
+
+        // Verify refresh request is sent only ONCE
+        verify(mockMediaProviderClient, times(1))
+            .refreshCategoriesAndAlbums(
+                nonNullableAny(ContentResolver::class.java, testContentResolver),
+                nonNullableAny(
+                    PhotopickerConfiguration::class.java,
+                    TestPhotopickerConfiguration.default(),
+                ),
+                nonNullableAny(
+                    getParameterizedTypeClass(emptyList<Provider>()),
+                    emptyList<Provider>(),
+                ),
+                isNull(),
             )
     }
 
