@@ -1637,7 +1637,7 @@ static bool do_passthrough_enable(fuse_req_t req, struct fuse_file_info* fi, uns
 }
 
 static OpenInfo parse_open_flags(const string& path, const int in_flags) {
-    const bool for_write = in_flags & (O_WRONLY | O_RDWR);
+    const bool for_write = in_flags & (O_WRONLY | O_RDWR | O_TRUNC);
     int out_flags = in_flags;
     bool direct_io = false;
 
