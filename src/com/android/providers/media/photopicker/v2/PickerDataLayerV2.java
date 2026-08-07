@@ -182,7 +182,7 @@ public class PickerDataLayerV2 {
     public static final String CURRENT_DE_SELECTIONS_TABLE = "current_de_selections";
 
     private static final String IS_FIRST_PAGE = "is_first_page";
-    private static final long CLOUD_CATEGORIES_SYNC_TIMEOUT_MS = 500;
+    private static final long CATEGORIES_SYNC_TIMEOUT_MS = 500;
     /**
      * In SQL joins for media_grants table, it is filtered to only provide the rows corresponding to
      * the current package and userId. This is the name for the filtered table that is computed in a
@@ -1417,12 +1417,12 @@ public class PickerDataLayerV2 {
             @NonNull Context appContext,
             @Nullable String localAuthority,
             @Nullable String cloudAuthority) {
-        long localWaitTime = 0;
+        long localAlbumsWaitTime = 0;
         if (localAuthority != null) {
             long startTime = SystemClock.elapsedRealtime();
-            Log.d(TAG, "Waiting for categories/albums sync for local authority " + localAuthority);
+            Log.d(TAG, "Waiting for albums sync for local authority " + localAuthority);
             final SyncTracker tracker =
-                    SyncTrackerRegistry.getLocalCategoriesAndAlbumsSyncTracker();
+                    SyncTrackerRegistry.getLocalAlbumsSyncTracker();
             final WorkManager workManager = getWorkManager(appContext);
             if (workManager != null) {
                 SyncCompletionWaiter.waitForSync(
@@ -1430,26 +1430,46 @@ public class PickerDataLayerV2 {
                         tracker,
                         IMMEDIATE_LOCAL_CATEGORIES_AND_ALBUMS_SYNC_WORK_NAME);
             } else {
-                Log.e(TAG, "WorkManager is null, skipping waitForOngoingCategoriesAndAlbumsSync");
+                Log.e(TAG,
+                        "WorkManager is null, skipping waitForOngoingCategoriesAndAlbumsSync "
+                                + "for local albums");
             }
-            localWaitTime = SystemClock.elapsedRealtime() - startTime;
-            Log.d(TAG, "Done waiting for local categories/albums sync. Waited for "
-                    + localWaitTime + "ms");
+            localAlbumsWaitTime = SystemClock.elapsedRealtime() - startTime;
+            Log.d(TAG, "Done waiting for local albums sync. Waited for "
+                    + localAlbumsWaitTime + "ms");
         }
 
-        if (cloudAuthority != null) {
-            long remainingTime = CLOUD_CATEGORIES_SYNC_TIMEOUT_MS - localWaitTime;
+        long remainingTime = CATEGORIES_SYNC_TIMEOUT_MS - localAlbumsWaitTime;
+
+        if (localAuthority != null && remainingTime > 0) {
+            long startTime = SystemClock.elapsedRealtime();
+            Log.d(TAG, "Waiting for local categories sync with remaining time: "
+                    + remainingTime + "ms");
+            final boolean success = SyncCompletionWaiter.waitForSyncWithTimeout(
+                    SyncTrackerRegistry.getLocalCategoriesSyncTracker(),
+                    (int) remainingTime);
+            Log.d(TAG, "Done waiting for local categories sync. Success? " + success);
+            remainingTime -= (SystemClock.elapsedRealtime() - startTime);
+        }
+
+        if (cloudAuthority != null && remainingTime > 0) {
+            long startTime = SystemClock.elapsedRealtime();
+            Log.d(TAG, "Waiting for cloud albums sync for cloud authority "
+                    + cloudAuthority + " with remaining time: " + remainingTime + "ms");
+            final boolean albumsSyncSuccess = SyncCompletionWaiter.waitForSyncWithTimeout(
+                    SyncTrackerRegistry.getCloudAlbumsSyncTracker(),
+                    (int) remainingTime);
+            Log.d(TAG, "Done waiting for cloud albums sync. Success? " + albumsSyncSuccess);
+            remainingTime -= (SystemClock.elapsedRealtime() - startTime);
+
             if (remainingTime > 0) {
-                Log.d(TAG, "Waiting for cloud categories/albums sync for cloud authority "
+                Log.d(TAG, "Waiting for cloud categories sync for cloud authority "
                         + cloudAuthority + " with remaining time: " + remainingTime + "ms");
-                final boolean success = SyncCompletionWaiter.waitForSyncWithTimeout(
-                        SyncTrackerRegistry.getCloudCategoriesAndAlbumsSyncTracker(),
+                final boolean categoriesSyncSuccess = SyncCompletionWaiter.waitForSyncWithTimeout(
+                        SyncTrackerRegistry.getCloudCategoriesSyncTracker(),
                         (int) remainingTime);
-                Log.d(TAG, "Done waiting for cloud categories/albums sync. "
-                        + "Was it a success? " + success);
-            } else {
-                Log.w(TAG, "Local wait time exceeded CLOUD_CATEGORIES_SYNC_TIMEOUT_MS ("
-                        + localWaitTime + "ms). Skipping waiting for cloud sync.");
+                Log.d(TAG, "Done waiting for cloud categories sync. Success? "
+                        + categoriesSyncSuccess);
             }
         }
     }

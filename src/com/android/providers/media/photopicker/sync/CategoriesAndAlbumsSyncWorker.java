@@ -24,7 +24,8 @@ import static com.android.providers.media.photopicker.sync.PickerSyncManager.SYN
 import static com.android.providers.media.photopicker.sync.PickerSyncManager.SYNC_WORKER_INPUT_CALLING_UID;
 import static com.android.providers.media.photopicker.sync.PickerSyncManager.SYNC_WORKER_INPUT_INTENT_ACTION;
 import static com.android.providers.media.photopicker.sync.PickerSyncManager.SYNC_WORKER_INPUT_SYNC_SOURCE;
-import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markCategoriesAndAlbumsSyncAsComplete;
+import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markAlbumsSyncAsComplete;
+import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markCategoriesSyncAsComplete;
 import static com.android.providers.media.photopicker.v2.sqlite.MediaGroupCursorUtils.MEDIA_COVER_ID_COLUMNS;
 import static com.android.providers.media.photopicker.v2.sqlite.PickerMediaDatabaseUtil.getMediaPageQuery;
 import static com.android.providers.media.photopicker.v2.sqlite.PickerSQLConstants.CATEGORIES_COVER_ID_COLUMNS;
@@ -131,7 +132,8 @@ public class CategoriesAndAlbumsSyncWorker extends Worker {
                     + syncSource + " for " + authority, e);
             return ListenableWorker.Result.failure();
         } finally {
-            markCategoriesAndAlbumsSyncAsComplete(syncSource, getId());
+            markAlbumsSyncAsComplete(syncSource, getId());
+            markCategoriesSyncAsComplete(syncSource, getId());
         }
     }
 
@@ -190,11 +192,15 @@ public class CategoriesAndAlbumsSyncWorker extends Worker {
                 && PickerSyncController.getInstanceOrThrow().getCategoriesState()
                         .isCloudAlbumsAsCategoryEnabled(mContext, authority);
 
-        syncCategories(authority, cmpQueryArgs, mimeTypesList, cloudMediaProviderClient,
-                areCategoriesEnabled, isCloudAlbumsAsCategoryEnabled);
         syncAlbums(authority, enabledProvidersList, cmpQueryArgs, mimeTypesList,
                 cloudMediaProviderClient, isCloudAlbumsAsCategoryEnabled,
                 intentAction, callingUid);
+
+        final int syncSource = getInputData().getInt(SYNC_WORKER_INPUT_SYNC_SOURCE,
+                /* defaultValue */ INVALID_SYNC_SOURCE);
+        markAlbumsSyncAsComplete(syncSource, getId());
+        syncCategories(authority, cmpQueryArgs, mimeTypesList, cloudMediaProviderClient,
+                areCategoriesEnabled, isCloudAlbumsAsCategoryEnabled);
     }
 
     private void syncCategories(
@@ -590,7 +596,8 @@ public class CategoriesAndAlbumsSyncWorker extends Worker {
         final int syncSource = getInputData().getInt(SYNC_WORKER_INPUT_SYNC_SOURCE,
                 /* defaultValue */ INVALID_SYNC_SOURCE);
         if (syncSource != INVALID_SYNC_SOURCE) {
-            markCategoriesAndAlbumsSyncAsComplete(syncSource, getId());
+            markAlbumsSyncAsComplete(syncSource, getId());
+            markCategoriesSyncAsComplete(syncSource, getId());
         }
     }
 }
