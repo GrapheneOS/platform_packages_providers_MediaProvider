@@ -30,6 +30,8 @@
     <string name="photopicker_video_mute_button_description" msgid="982357994508317757">"設為靜音"</string>
     <string name="photopicker_video_unmute_button_description" msgid="8194626942498103715">"取消靜音"</string>
     <string name="pohtopicker_horizontal_pager_description" msgid="7701816075322699545">"第 <xliff:g id="PAGE_NUMBER">%1$s</xliff:g> 頁，共 <xliff:g id="TOTAL_PAGES">%2$s</xliff:g> 頁"</string>
-    <!-- no translation found for photopicker_preview_menu_use_supported_format (2016139890794638441) -->
-    <skip />
+    <string name="photopicker_preview_menu_use_supported_format" msgid="2016139890794638441">"使用支援的格式"</string>
+    <string name="photopicker_preview_menu_use_supported_format_on" msgid="8777116247241711090">"「使用支援的格式」已開啟"</string>
+    <string name="photopicker_preview_menu_use_supported_format_off" msgid="2613687888046766779">"「使用支援的格式」已關閉"</string>
+    <string name="photopicker_preview_overflow_menu_description" msgid="4808629246493722363">"更多選項"</string>
 </resources>

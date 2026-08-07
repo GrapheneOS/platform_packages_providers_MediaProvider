@@ -18,6 +18,7 @@ package com.android.providers.media.photopicker.v2;
 
 import static com.android.providers.media.photopicker.v2.PickerUriResolverV2.ALBUM_PATH_SEGMENT;
 import static com.android.providers.media.photopicker.v2.PickerUriResolverV2.AVAILABLE_PROVIDERS_PATH_SEGMENT;
+import static com.android.providers.media.photopicker.v2.PickerUriResolverV2.CATEGORIES_PATH_SEGMENT;
 import static com.android.providers.media.photopicker.v2.PickerUriResolverV2.MEDIA_PATH_SEGMENT;
 import static com.android.providers.media.photopicker.v2.PickerUriResolverV2.MEDIA_SETS_PATH_SEGMENT;
 import static com.android.providers.media.photopicker.v2.PickerUriResolverV2.MEDIA_SET_CONTENTS_PATH_SEGMENT;
@@ -109,6 +110,15 @@ public class PickerNotificationSender {
             .appendPath(UPDATE_PATH_SEGMENT)
             .build();
 
+    private static final Uri CATEGORIES_UPDATE_URI = new Uri.Builder()
+            .scheme(ContentResolver.SCHEME_CONTENT)
+            .authority(MediaStore.AUTHORITY)
+            .appendPath(PICKER_INTERNAL_PATH_SEGMENT)
+            .appendPath(PICKER_V2_PATH_SEGMENT)
+            .appendPath(CATEGORIES_PATH_SEGMENT)
+            .appendPath(UPDATE_PATH_SEGMENT)
+            .build();
+
     /**
      * Send available providers update notification to the registered
      * {@link android.database.ContentObserver}-s.
@@ -118,6 +128,17 @@ public class PickerNotificationSender {
         Log.d(TAG, "Sending a notification for available providers update");
         context.getContentResolver().notifyChange(
                 AVAILABLE_PROVIDERS_UPDATE_URI, /* observer= */ null, NOTIFY_NO_DELAY);
+    }
+
+    /**
+     * Send categories update notification to the registered
+     * {@link android.database.ContentObserver}-s.
+     * @param context The application context.
+     */
+    public static void notifyCategoriesChange(@NonNull Context context) {
+        Log.d(TAG, "Sending a notification for categories update");
+        context.getContentResolver().notifyChange(
+                CATEGORIES_UPDATE_URI, /* observer= */ null);
     }
 
     /**

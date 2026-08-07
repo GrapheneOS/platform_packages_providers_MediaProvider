@@ -31,4 +31,7 @@
     <string name="photopicker_video_unmute_button_description" msgid="8194626942498103715">"Укључи звук"</string>
     <string name="pohtopicker_horizontal_pager_description" msgid="7701816075322699545">"<xliff:g id="PAGE_NUMBER">%1$s</xliff:g>. страница од <xliff:g id="TOTAL_PAGES">%2$s</xliff:g>"</string>
     <string name="photopicker_preview_menu_use_supported_format" msgid="2016139890794638441">"Користи подржани формат"</string>
+    <string name="photopicker_preview_menu_use_supported_format_on" msgid="8777116247241711090">"Коришћење подржаног формата је укључено"</string>
+    <string name="photopicker_preview_menu_use_supported_format_off" msgid="2613687888046766779">"Коришћење подржаног формата је искључено"</string>
+    <string name="photopicker_preview_overflow_menu_description" msgid="4808629246493722363">"Још опција"</string>
 </resources>

@@ -18,6 +18,8 @@ package com.android.providers.media.photopicker.v2.sqlite;
 
 import static android.provider.MediaStore.MY_USER_ID;
 
+import static com.android.providers.media.photopicker.v2.model.AlbumsCursorWrapper.EMPTY_MEDIA_ID;
+
 import static java.util.Objects.requireNonNull;
 
 import android.content.ContentResolver;
@@ -37,6 +39,7 @@ import androidx.annotation.VisibleForTesting;
 import com.android.providers.media.PickerUriResolver;
 import com.android.providers.media.photopicker.PickerSyncController;
 import com.android.providers.media.photopicker.data.PickerDbFacade;
+import com.android.providers.media.photopicker.v2.PickerDataLayerV2;
 import com.android.providers.media.photopicker.v2.model.MediaGroup;
 
 import java.util.ArrayList;
@@ -345,6 +348,178 @@ public class MediaGroupCursorUtils {
         }
 
         return response;
+    }
+
+    /**
+     * Enrich cursor with thumbnail URIs
+     * 1. Use local copies of cloud thumbnails where possible to improve performance
+     * 2. Handle empty album thumbnails
+     * 3. Handle android resource URI thumbnails for "From your apps" folder
+     * 4. Handle merged album thumbnails and authorities
+     *
+     * @param mediaGroupInternalCursor input cursor with merged albums and categories.
+     *                                 The input cursor is closed in this method, and an enriched
+     *                                 cursor is returned.
+     * @return enriched cursor with thumbnail URIs
+     */
+    public static Cursor enrichWithThumbnails(@NonNull Cursor mediaGroupInternalCursor) {
+        final MatrixCursor matrixCursor = new MatrixCursor(ALL_MEDIA_GROUP_RESPONSE_PROJECTION);
+
+        try (mediaGroupInternalCursor) {
+            if (mediaGroupInternalCursor.getCount() < 1) {
+                Log.w(TAG, "The cursor is empty");
+                return matrixCursor;
+            }
+
+            final List<String> uris = new ArrayList<>();
+
+            final int authorityColumnIndex = mediaGroupInternalCursor.getColumnIndexOrThrow(
+                    PickerSQLConstants.MediaGroupResponseColumns.AUTHORITY.getColumnName());
+            final List<Integer> mediaCoverColumnIndexes = new ArrayList<>();
+            for (String columnName : MEDIA_COVER_ID_COLUMNS) {
+                mediaCoverColumnIndexes.add(
+                        mediaGroupInternalCursor.getColumnIndexOrThrow(columnName));
+            }
+            final int mediaGroupColumnIndex = mediaGroupInternalCursor.getColumnIndexOrThrow(
+                    PickerSQLConstants.MediaGroupResponseColumns.MEDIA_GROUP.getColumnName());
+            final int categoryTypeColumnIndex = mediaGroupInternalCursor.getColumnIndexOrThrow(
+                    PickerSQLConstants.MediaGroupResponseColumns.CATEGORY_TYPE.getColumnName());
+            final int mediaGroupIdColumnIndex = mediaGroupInternalCursor.getColumnIndexOrThrow(
+                    PickerSQLConstants.MediaGroupResponseColumns.GROUP_ID.getColumnName());
+            final int pickerIdColumnIndex = mediaGroupInternalCursor.getColumnIndexOrThrow(
+                    PickerSQLConstants.MediaGroupResponseColumns.PICKER_ID.getColumnName());
+            final int displayNameColumnIndex = mediaGroupInternalCursor.getColumnIndexOrThrow(
+                    PickerSQLConstants.MediaGroupResponseColumns.DISPLAY_NAME.getColumnName());
+
+            // Get all cover media URIs in a list
+            if (mediaGroupInternalCursor.moveToFirst()) {
+                do {
+                    final String authority = mediaGroupInternalCursor
+                            .getString(authorityColumnIndex);
+
+                    for (Integer coverColumnIndex : mediaCoverColumnIndexes) {
+                        final String mediaCoverId =
+                                mediaGroupInternalCursor.getString(coverColumnIndex);
+                        if (mediaCoverId != null && !EMPTY_MEDIA_ID.equals(mediaCoverId)) {
+                            uris.add(getUri(mediaCoverId, authority).toString());
+                        }
+                    }
+                } while(mediaGroupInternalCursor.moveToNext());
+            }
+
+            // For cloud URIs, check if corresponding local URIs exist
+            final Map<String, String> cloudToLocalIdMap = getLocalIds(uris);
+
+            // Compute the final cover URIs and reconstruct the cursor
+            if (mediaGroupInternalCursor.moveToFirst()) {
+                do {
+                    final String mediaGroup =
+                            mediaGroupInternalCursor.getString(mediaGroupColumnIndex);
+                    final String categoryType =
+                            mediaGroupInternalCursor.getString(categoryTypeColumnIndex);
+                    // The authority of the cover media ids in the input URI. Note that the cover
+                    // authority in the final URI may be different than this.
+                    final String originalCoverAuthority =
+                            mediaGroupInternalCursor.getString(authorityColumnIndex);
+
+                    final String mediaGroupId =
+                            mediaGroupInternalCursor.getString(mediaGroupIdColumnIndex);
+
+                    // In all cases, the media group authority is the same as the original cover
+                    // authority, except in the case of merged albums which always defaults to the
+                    // local authority to keep their authority stable.
+                    String mediaGroupAuthority = originalCoverAuthority;
+                    if (PickerDataLayerV2.MERGED_ALBUMS.contains(mediaGroupId)
+                            && MediaGroup.ALBUM.name().equals(mediaGroup)) {
+                        mediaGroupAuthority =
+                                PickerSyncController.getInstanceOrThrow().getLocalProvider();
+                    }
+
+                    String pickerId = mediaGroupInternalCursor.getString(pickerIdColumnIndex);
+                    String displayName = mediaGroupInternalCursor.getString(displayNameColumnIndex);
+
+                    List<String> coverUris = new ArrayList<>();
+                    for (Integer coverColumnIndex : mediaCoverColumnIndexes) {
+                        final String mediaCoverId =
+                                mediaGroupInternalCursor.getString(coverColumnIndex);
+
+                        final String coverUri;
+                        if (mediaCoverId == null) {
+                            // In case no cover id is available, ignore and continue
+                            continue;
+                        } else if (mediaCoverId.equals(EMPTY_MEDIA_ID)) {
+                            // Confirm album media group and handle accordingly, otherwise ignore
+                            if (MediaGroup.ALBUM.name().equals(mediaGroup)) {
+                                coverUri = Uri.EMPTY.toString();
+                            } else {
+                                continue;
+                            }
+                        } else {
+                            if (CloudMediaProviderContract.MEDIA_CATEGORY_TYPE_APP_FOLDERS.equals(
+                                    categoryType)) {
+                                coverUri = getCustomAndroidResourceUri(mediaCoverId).toString();
+                            } else {
+                                coverUri = maybeGetLocalUri(
+                                        getUri(mediaCoverId, originalCoverAuthority).toString(),
+                                        cloudToLocalIdMap);
+                            }
+                        }
+                        coverUris.add(coverUri);
+                    }
+
+                    addMediaGroupToCursor(
+                            matrixCursor,
+                            pickerId,
+                            displayName,
+                            mediaGroup,
+                            mediaGroupId,
+                            mediaGroupAuthority,
+                            categoryType,
+                            coverUris);
+                } while (mediaGroupInternalCursor.moveToNext());
+            }
+        }
+
+        return matrixCursor;
+    }
+
+    private static void addMediaGroupToCursor(
+            @NonNull MatrixCursor matrixCursor,
+            @NonNull String pickerId,
+            @NonNull String displayName,
+            @NonNull String mediaGroup,
+            @NonNull String mediaGroupId,
+            @NonNull String mediaGroupAuthority,
+            @Nullable String categoryType,
+            @NonNull List<String> coverUris) {
+        matrixCursor.addRow(new Object[]{
+                mediaGroup,
+                mediaGroupId,
+                pickerId,
+                displayName,
+                mediaGroupAuthority,
+                getIndexOrDefault(coverUris, /* index */ 0, /* default */ null),
+                getIndexOrDefault(coverUris, /* index */ 1, /* default */ null),
+                getIndexOrDefault(coverUris, /* index */ 2, /* default */ null),
+                getIndexOrDefault(coverUris, /* index */ 3, /* default */ null),
+                categoryType,
+                // IS_LEAF_CATEGORY is 1 by default for categories because we don't have recursive
+                // categories yet.
+                MediaGroup.CATEGORY.name().equals(mediaGroup) ? 1 : null,
+
+        });
+    }
+
+    @Nullable
+    private static String getIndexOrDefault(
+            @NonNull List<String> list,
+            int index,
+            @Nullable String defaultValue) {
+        if (index >= list.size() || index < 0) {
+            return defaultValue;
+        } else {
+            return list.get(index);
+        }
     }
 
     /**

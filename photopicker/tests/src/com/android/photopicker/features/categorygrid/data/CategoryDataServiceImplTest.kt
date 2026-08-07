@@ -96,6 +96,9 @@ class CategoryDataServiceImplTest {
 
         private val mediaSetContentUpdateUri =
             Uri.parse("content://media/picker_internal/v2/media_set_contents/update")
+
+        private val categoriesChangeNotificationUri =
+            Uri.parse("content://media/picker_internal/v2/categories/update")
     }
 
     private lateinit var testFeatureManager: FeatureManager
@@ -378,6 +381,45 @@ class CategoryDataServiceImplTest {
                     getParameterizedTypeClass(emptyList<Provider>()),
                     emptyList<Provider>(),
                 ),
+            )
+    }
+
+    @Test
+    fun testCategoriesUpdateNotification() = runTest {
+        val dataService = getDataService(this)
+        val categoryDataService = getCategoryDataService(this, dataService)
+
+        advanceTimeBy(100)
+
+        val firstCategoryPagingSource: PagingSource<GroupPageKey, Group> =
+            categoryDataService.getCategories()
+        assertThat(firstCategoryPagingSource.invalid).isFalse()
+
+        // Dispatch update notification
+        notificationService.dispatchChangeToObservers(categoriesChangeNotificationUri)
+        advanceTimeBy(100)
+
+        // Check that the first category paging source was marked as invalid
+        assertThat(firstCategoryPagingSource.invalid).isTrue()
+
+        val secondCategoryPagingSource: PagingSource<GroupPageKey, Group> =
+            categoryDataService.getCategories()
+        assertThat(secondCategoryPagingSource).isNotEqualTo(firstCategoryPagingSource)
+        assertThat(secondCategoryPagingSource.invalid).isFalse()
+
+        // Refresh request should not be sent in case of an update notification.
+        verify(mockMediaProviderClient, times(0))
+            .refreshCategoriesAndAlbums(
+                nonNullableAny(ContentResolver::class.java, testContentResolver),
+                nonNullableAny(
+                    PhotopickerConfiguration::class.java,
+                    TestPhotopickerConfiguration.default(),
+                ),
+                nonNullableAny(
+                    getParameterizedTypeClass(emptyList<Provider>()),
+                    emptyList<Provider>(),
+                ),
+                isNull(),
             )
     }
 

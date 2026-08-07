@@ -16,6 +16,8 @@
 
 package com.android.providers.media.photopicker.v2.sqlite;
 
+import static com.android.providers.media.photopicker.v2.sqlite.MediaGroupCursorUtils.enrichWithThumbnails;
+
 import android.content.ContentValues;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
@@ -86,7 +88,7 @@ public class CategoriesAndAlbumsCacheUtils {
 
         SelectSQLiteQueryBuilder builder = new SelectSQLiteQueryBuilder(database)
                 .setTables("(" + unionQueryBuilder.toString() + ")")
-                .setProjection(PickerSQLConstants.CATEGORIES_AND_ALBUMS_PROJECTION)
+                .setProjection(PickerSQLConstants.CATEGORIES_AND_ALBUMS_INTERNAL_PROJECTION)
                 .setSortOrder(PickerSQLConstants.PREDEFINED_SORT_ORDER_COLUMN
                         + " ASC, "
                         + PickerSQLConstants.AlbumsTableColumns.DATE_TAKEN_MS.getColumnName()
@@ -94,7 +96,10 @@ public class CategoriesAndAlbumsCacheUtils {
                         + MediaGroupResponseColumns.PICKER_ID.getColumnName()
                         + " ASC");
 
-        return database.rawQuery(builder.buildQuery(), bindArgs.toArray(new String[0]));
+        final Cursor databaseResponse =
+                database.rawQuery(builder.buildQuery(), bindArgs.toArray(new String[0]));
+
+        return enrichWithThumbnails(databaseResponse);
     }
 
     private static String getCategoriesQuery(
@@ -108,7 +113,7 @@ public class CategoriesAndAlbumsCacheUtils {
         SelectSQLiteQueryBuilder builder = new SelectSQLiteQueryBuilder(database)
                 .setTables(PickerSQLConstants.Table.CATEGORIES.name())
                 .setProjection(
-                        PickerSQLConstants.getCategoriesCacheProjection());
+                        PickerSQLConstants.getCategoriesCacheInternalProjection());
         builder.appendWhereStandalone(authorityTableColumn + " IN ("
                 + getPlaceholders(authorities.size()) + ")");
         bindArgs.addAll(authorities);
@@ -130,7 +135,7 @@ public class CategoriesAndAlbumsCacheUtils {
         SelectSQLiteQueryBuilder builder = new SelectSQLiteQueryBuilder(database)
                 .setTables(PickerSQLConstants.Table.ALBUMS.name())
                 .setProjection(
-                        PickerSQLConstants.getAlbumsCacheProjection());
+                        PickerSQLConstants.getAlbumsCacheInternalProjection());
         builder.appendWhereStandalone(authorityTableColumn + " IN ("
                 + getPlaceholders(authorities.size()) + ")");
         bindArgs.addAll(authorities);
