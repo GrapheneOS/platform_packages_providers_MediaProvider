@@ -8822,6 +8822,11 @@ public class MediaProvider extends ContentProvider {
         // Return the result.
         final Bundle bundle = new Bundle();
         bundle.putBoolean(MediaStore.PICKER_TRANSCODE_RESULT, transcodeResult);
+        if (transcodeResult) {
+            long transcodedSizeBytes =
+                    mPhotoPickerTranscodeHelper.getTranscodedFileSize(uri);
+            bundle.putLong("transcoded_size_bytes", transcodedSizeBytes);
+        }
 
         long pickerTranscodeCallExecutionTime =
                 SystemClock.elapsedRealtimeNanos() - pickerTranscodeCallStartTime;

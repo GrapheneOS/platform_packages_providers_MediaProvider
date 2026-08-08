@@ -296,6 +296,17 @@ class PhotopickerEventLogger(val dataService: Lazy<DataService>) {
                             event.mimeType,
                         )
                     }
+                    is Event.ReportTranscodingImageDetails -> {
+                        MediaProviderStatsLog.write(
+                            MediaProviderStatsLog.PHOTOPICKER_IMAGE_TRANSCODING_DETAILS_LOGGED,
+                            event.sessionId,
+                            event.width,
+                            event.height,
+                            event.sizeBytes,
+                            event.mimeType,
+                            event.transcodedSizeBytes,
+                        )
+                    }
                     is Event.ReportSearchBarStatus -> {
                         MediaProviderStatsLog.write(
                             MediaProviderStatsLog.PHOTOPICKER_SEARCH_BAR_DISPLAYED,

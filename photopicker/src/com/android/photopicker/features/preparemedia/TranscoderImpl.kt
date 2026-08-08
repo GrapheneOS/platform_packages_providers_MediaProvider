@@ -38,6 +38,7 @@ import com.android.photopicker.data.model.Media
 class TranscoderImpl : Transcoder {
 
     private var needsTranscodingVideoInfo: Transcoder.VideoInfo? = null
+    private var needsTranscodingImageInfo: Transcoder.ImageInfo? = null
 
     override fun isVideoTranscodeRequired(
         context: Context,
@@ -169,6 +170,7 @@ class TranscoderImpl : Transcoder {
      * @return `true` if transcoding is required and safe for the image, `false` otherwise.
      */
     override fun isImageTranscodeRequired(image: Media.Image, isUserRequested: Boolean): Boolean {
+        needsTranscodingImageInfo = null
         if (!Media.isHeifOrHeicMimeType(image.mimeType)) {
             return false
         }
@@ -182,12 +184,39 @@ class TranscoderImpl : Transcoder {
             return false
         }
 
-        return isUserRequested
+        if (isUserRequested) {
+            val imageMimeType =
+                when (image.mimeType.lowercase()) {
+                    Media.MIME_TYPE_HEIC -> Telemetry.ImageMimeType.HEIC.type
+                    Media.MIME_TYPE_HEIF -> Telemetry.ImageMimeType.HEIF.type
+                    else -> Telemetry.ImageMimeType.UNKNOWN.type
+                }
+            needsTranscodingImageInfo =
+                Transcoder.ImageInfo(
+                    width = image.width,
+                    height = image.height,
+                    sizeBytes = image.sizeInBytes,
+                    mimeType = imageMimeType,
+                )
+            return true
+        }
+
+        return false
     }
 
     /** Returns details of the video that needs transcoding */
     override fun getTranscodingVideoInfo(): Transcoder.VideoInfo? {
         return needsTranscodingVideoInfo
+    }
+
+    /** Returns details of the image that needs transcoding */
+    override fun getTranscodingImageInfo(): Transcoder.ImageInfo? {
+        return needsTranscodingImageInfo
+    }
+
+    /** Updates the transcoded output size in bytes for the current image */
+    override fun updateTranscodedSizeBytes(sizeBytes: Long) {
+        needsTranscodingImageInfo = needsTranscodingImageInfo?.copy(transcodedSizeBytes = sizeBytes)
     }
 
     companion object {

@@ -132,6 +132,7 @@ class FeatureManager(
                 Event.ReportEmbeddedPhotopickerInfo::class.java,
                 Event.ReportPickerAppMediaCapabilities::class.java,
                 Event.ReportTranscodingVideoDetails::class.java,
+                Event.ReportTranscodingImageDetails::class.java,
                 Event.ReportSearchBarStatus::class.java,
                 Event.ReportPhotopickerSelectionParams::class.java,
             )
