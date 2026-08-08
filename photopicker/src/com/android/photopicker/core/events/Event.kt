@@ -278,6 +278,21 @@ interface Event {
         val mimeType: Int,
     ) : Event
 
+    /** Logs information about the transcoding image */
+    data class ReportTranscodingImageDetails(
+        override val dispatcherToken: String,
+        /**
+         * Unique ID representing a single PhotoPicker session. Persists only for the lifetime of
+         * the PhotoPicker activity.
+         */
+        val sessionId: Int,
+        val width: Int,
+        val height: Int,
+        val sizeBytes: Long,
+        val mimeType: Int,
+        val transcodedSizeBytes: Long = -1L,
+    ) : Event
+
     /** Logs information about the search bar state */
     data class ReportSearchBarStatus(
         override val dispatcherToken: String,
@@ -489,6 +504,22 @@ interface Telemetry {
         ),
         HEVC(
             MediaProviderStatsLog.PHOTOPICKER_VIDEO_TRANSCODING_DETAILS_LOGGED__MIME_TYPE__MIME_HEVC
+        ),
+    }
+
+    /*
+    Different Image mime types
+    */
+    enum class ImageMimeType(val type: Int) {
+        UNKNOWN(
+            MediaProviderStatsLog
+                .PHOTOPICKER_IMAGE_TRANSCODING_DETAILS_LOGGED__MIME_TYPE__MIME_IMAGE_UNSPECIFIED
+        ),
+        HEIF(
+            MediaProviderStatsLog.PHOTOPICKER_IMAGE_TRANSCODING_DETAILS_LOGGED__MIME_TYPE__MIME_HEIF
+        ),
+        HEIC(
+            MediaProviderStatsLog.PHOTOPICKER_IMAGE_TRANSCODING_DETAILS_LOGGED__MIME_TYPE__MIME_HEIC
         ),
     }
 
@@ -718,6 +749,22 @@ interface Telemetry {
         ),
         PICKER_TRANSCODING_FAILED(
             MediaProviderStatsLog.PHOTOPICKER_UIEVENT_LOGGED__UI_EVENT__PICKER_TRANSCODING_FAILED
+        ),
+        PICKER_IMAGE_TRANSCODING_START(
+            MediaProviderStatsLog
+                .PHOTOPICKER_UIEVENT_LOGGED__UI_EVENT__PICKER_IMAGE_TRANSCODING_STARTED
+        ),
+        PICKER_IMAGE_TRANSCODING_SUCCESS(
+            MediaProviderStatsLog
+                .PHOTOPICKER_UIEVENT_LOGGED__UI_EVENT__PICKER_IMAGE_TRANSCODING_FINISHED
+        ),
+        PICKER_IMAGE_TRANSCODING_FAILED(
+            MediaProviderStatsLog
+                .PHOTOPICKER_UIEVENT_LOGGED__UI_EVENT__PICKER_IMAGE_TRANSCODING_FAILED
+        ),
+        PICKER_IMAGE_TRANSCODING_SIZE_LIMIT_EXCEEDED(
+            MediaProviderStatsLog
+                .PHOTOPICKER_UIEVENT_LOGGED__UI_EVENT__PICKER_IMAGE_TRANSCODING_SIZE_LIMIT_EXCEEDED
         ),
         UI_LOADED_HSR_TIMEOUT(
             MediaProviderStatsLog.PHOTOPICKER_UIEVENT_LOGGED__UI_EVENT__UI_LOADED_HSR_TIMEOUT

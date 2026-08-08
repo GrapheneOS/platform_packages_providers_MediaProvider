@@ -177,7 +177,6 @@ import kotlin.Triple;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TestRule;
@@ -5877,9 +5876,7 @@ public class PickerDataLayerV2Test {
         return testUid;
     }
 
-
     @Test
-    @Ignore("b/477246869")
     @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
     public void testQueryMedia_flagEnabled_usesFirstPageSyncTracker() {
         SyncTracker spyFirstPageTracker = org.mockito.Mockito.spy(new SyncTracker());
@@ -5934,7 +5931,6 @@ public class PickerDataLayerV2Test {
     }
 
     @Test
-    @Ignore("b/477246869")
     @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
     public void testQueryAlbumMedia_flagEnabled_usesFirstPageSyncTracker() {
         SyncTracker spyFirstPageTracker = org.mockito.Mockito.spy(new SyncTracker());
@@ -5993,7 +5989,6 @@ public class PickerDataLayerV2Test {
     }
 
     @Test
-    @Ignore("b/477246869")
     @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
     public void testQueryCategoriesAndAlbumsFromCache_emptyCache_returnsNull() throws Exception {
         final String localAuthority = LOCAL_PROVIDER;
@@ -6014,7 +6009,6 @@ public class PickerDataLayerV2Test {
     }
 
     @Test
-    @Ignore("b/477246869")
     @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
     public void testQueryCategoriesAndAlbumsFromCache() {
         final String localAuthority = LOCAL_PROVIDER;
@@ -6120,7 +6114,6 @@ public class PickerDataLayerV2Test {
     }
 
     @Test
-    @Ignore("b/477246869")
     @EnableFlags(Flags.FLAG_PHOTOPICKER_LATENCY_IMPROVEMENTS_PHASE_ONE)
     public void testQueryCategoriesAndAlbumsFromCache_cloudSyncPending() throws Exception {
         final String localAuthority = LOCAL_PROVIDER;

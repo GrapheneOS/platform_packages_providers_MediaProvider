@@ -66,6 +66,7 @@ import android.text.TextUtils;
 import android.text.format.DateUtils;
 import android.util.ArrayMap;
 import android.util.Log;
+import android.util.Pair;
 import android.webkit.MimeTypeMap;
 
 import androidx.annotation.NonNull;
@@ -73,6 +74,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.android.modules.utils.build.SdkLevel;
+import com.android.providers.media.PickerUriResolver;
 import com.android.providers.media.flags.Flags;
 
 import java.io.File;
@@ -2270,6 +2272,28 @@ public class FileUtils {
         }
 
         return namePart + extensionPart;
+    }
+
+    /**
+     * Extracts the host authority and media ID from the given [Uri] after unwrapping provider
+     * URIs.
+     *
+     * @param uri The URI to parse and unwrap.
+     * @return A [Pair] containing (host, mediaId), or null if the URI is invalid or missing
+     *     segments.
+     */
+    @Nullable
+    public static Pair<String, String> extractHostAndMediaId(@NonNull Uri uri) {
+        if (uri == null) {
+            return null;
+        }
+        final Uri unwrappedUri = PickerUriResolver.unwrapProviderUri(uri);
+        final String host = unwrappedUri.getHost();
+        final String mediaId = unwrappedUri.getLastPathSegment();
+        if (host == null || mediaId == null) {
+            return null;
+        }
+        return Pair.create(host, mediaId);
     }
 
 }

@@ -34,6 +34,18 @@ interface Transcoder {
         val mimeType: Int,
     )
 
+    /** Data class to hold details of the transcoding image. */
+    data class ImageInfo(
+        val width: Int,
+        val height: Int,
+        val sizeBytes: Long,
+        val mimeType: Int,
+        val transcodedSizeBytes: Long = -1L,
+    )
+
+    /** Updates the transcoded output size in bytes for the current image. */
+    fun updateTranscodedSizeBytes(sizeBytes: Long)
+
     /**
      * Checks if a transcode is required for the given video.
      *
@@ -59,6 +71,9 @@ interface Transcoder {
 
     /** Returns details of the video that needs transcoding */
     fun getTranscodingVideoInfo(): VideoInfo?
+
+    /** Returns details of the image that needs transcoding */
+    fun getTranscodingImageInfo(): ImageInfo?
 
     companion object {
 
