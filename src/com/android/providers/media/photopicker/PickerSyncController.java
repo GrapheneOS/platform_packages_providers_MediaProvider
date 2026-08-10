@@ -57,6 +57,7 @@ import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.DeadObjectException;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.RemoteException;
 import android.os.Trace;
 import android.os.storage.StorageManager;
@@ -89,6 +90,7 @@ import com.android.providers.media.photopicker.util.exceptions.UnableToAcquireLo
 import com.android.providers.media.photopicker.util.exceptions.WorkCancelledException;
 import com.android.providers.media.photopicker.v2.PickerNotificationSender;
 import com.android.providers.media.photopicker.v2.model.ProviderCollectionInfo;
+import com.android.providers.media.util.ForegroundThread;
 
 import java.io.PrintWriter;
 import java.lang.annotation.Retention;
@@ -1643,7 +1645,13 @@ public class PickerSyncController {
                 builder.appendPath(INIT_PATH);
             }
             final Uri refreshUri = builder.build();
-            contentResolver.notifyChange(refreshUri, null);
+            if (Looper.getMainLooper().isCurrentThread()) {
+                ForegroundThread.getExecutor().execute(() -> {
+                    contentResolver.notifyChange(refreshUri, null);
+                });
+            } else {
+                contentResolver.notifyChange(refreshUri, null);
+            }
         } else {
             Log.d(TAG, "Couldn't notify the Picker UI to refresh");
         }
