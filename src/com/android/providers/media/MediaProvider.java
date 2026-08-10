@@ -158,7 +158,6 @@ import static com.android.providers.media.photopicker.data.ItemsProvider.EXTRA_M
 import static com.android.providers.media.scan.MediaScanner.REASON_DEMAND;
 import static com.android.providers.media.scan.MediaScanner.REASON_IDLE;
 import static com.android.providers.media.scan.MediaScanner.REASON_UNKNOWN;
-
 import static com.android.providers.media.util.FileUtils.DEFAULT_FOLDER_NAMES;
 import static com.android.providers.media.util.FileUtils.PATTERN_PENDING_FILEPATH_FOR_SQL;
 import static com.android.providers.media.util.FileUtils.buildPrimaryVolumeFile;
@@ -13107,6 +13106,11 @@ public class MediaProvider extends ContentProvider {
             case AUDIO_ARTISTS:
             case AUDIO_GENRES:
             case AUDIO_PLAYLISTS:
+            case AUDIO_GENRES_ALL_MEMBERS:
+            case AUDIO_GENRES_ID_MEMBERS:
+            case AUDIO_PLAYLISTS_ID_MEMBERS:
+            case AUDIO_ARTISTS_ID_ALBUMS:
+            case AUDIO_MEDIA_ID_GENRES:
                 return false;
             default:
                 // continue below
