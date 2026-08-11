@@ -575,6 +575,20 @@ public class MediaProviderTest {
     }
 
     @Test
+    public void testCheckUriPermission_blockedUris() throws Exception {
+        final Uri genresAllMembersUri = MediaStore.Audio.Genres.Members.getContentUri(
+                MediaStore.VOLUME_EXTERNAL_PRIMARY, /* genreId */ 1);
+        assertEquals(PackageManager.PERMISSION_DENIED,
+                sIsolatedResolver.checkUriPermission(genresAllMembersUri,
+                        android.os.Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION));
+
+        final Uri broadMembersUri = Uri.parse("content://media/external/audio/genres/all/members");
+        assertEquals(PackageManager.PERMISSION_DENIED,
+                sIsolatedResolver.checkUriPermission(broadMembersUri, android.os.Process.myUid(),
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION));
+    }
+
+    @Test
     public void testTrashLongFileNameItemHasTrimmedFileName() throws Exception {
         testActionLongFileNameItemHasTrimmedFileName(MediaColumns.IS_TRASHED);
     }

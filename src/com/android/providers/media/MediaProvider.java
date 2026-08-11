@@ -4338,8 +4338,8 @@ public class MediaProvider extends ContentProvider {
                 }
             }
 
-            // For the uri with id cases, if it isn't returned in above query section, the result
-            // isn't as expected. Don't grant the permission.
+            // Deny permission for specific ID URIs that failed the ownership check above,
+            // as well as specific view mapping tables.
             switch (table) {
                 case AUDIO_MEDIA_ID:
                 case IMAGES_MEDIA_ID:
@@ -13090,6 +13090,7 @@ public class MediaProvider extends ContentProvider {
             case IMAGES_MEDIA_ID:
             case FILES_ID:
             case DOWNLOADS_ID:
+            case AUDIO_PLAYLISTS_ID:
                 final long id = ContentUris.parseId(uri);
                 if (mCallingIdentity.get().isOwned(id)) {
                     return true;
