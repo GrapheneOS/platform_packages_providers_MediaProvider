@@ -77,6 +77,7 @@ import androidx.core.content.MimeTypeFilter;
 
 import com.android.providers.media.flags.Flags;
 import com.android.providers.media.util.FileUtils;
+import com.android.providers.media.util.ForegroundThread;
 import com.android.providers.media.util.MimeUtils;
 
 import java.io.File;
@@ -193,7 +194,9 @@ public class MediaDocumentsProvider extends DocumentsProvider {
 
     @Override
     public boolean onCreate() {
-        notifyRootsChanged(getContext());
+        ForegroundThread.getExecutor().execute(() -> {
+            notifyRootsChanged(getContext());
+        });
         return true;
     }
 
