@@ -909,7 +909,7 @@ public class ModernMediaScanner implements MediaScanner {
                 } else {
                     Log.d(TAG, "Skipping preVisitDirectory " + dir.toFile());
                     if (mExcludeDirs.size() <= MAX_EXCLUDE_DIRS) {
-                        mExcludeDirs.add(dir.toFile().getPath().toLowerCase(Locale.ROOT));
+                        mExcludeDirs.add(dir.toFile().getPath());
                         return FileVisitResult.SKIP_SUBTREE;
                     } else {
                         Log.w(TAG, "ExcludeDir size exceeded, not skipping preVisitDirectory "
