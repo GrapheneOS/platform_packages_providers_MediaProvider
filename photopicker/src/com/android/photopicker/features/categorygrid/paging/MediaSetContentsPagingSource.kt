@@ -17,7 +17,6 @@
 package com.android.photopicker.features.categorygrid.paging
 
 import android.content.ContentResolver
-import android.os.CancellationSignal
 import android.util.Log
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
@@ -27,6 +26,7 @@ import com.android.photopicker.data.MediaProviderClient
 import com.android.photopicker.data.model.Group
 import com.android.photopicker.data.model.Media
 import com.android.photopicker.data.model.MediaPageKey
+import com.android.photopicker.data.paging.CancellablePagingSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
@@ -44,9 +44,8 @@ class MediaSetContentsPagingSource(
     private val events: Events,
     private val nextPageSize:
         Int, // The number of items per page after the first page or after first initial load
-    private val cancellationSignal: CancellationSignal?,
     private val userId: Int,
-) : PagingSource<MediaPageKey, Media>() {
+) : CancellablePagingSource<MediaPageKey, Media>() {
     companion object {
         val TAG: String = "PickerMediaSetContentPagingSource"
     }

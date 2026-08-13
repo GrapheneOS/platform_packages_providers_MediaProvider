@@ -20,7 +20,6 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.CancellationSignal
 import android.os.Parcel
 import android.os.UserHandle
 import android.platform.test.annotations.EnableFlags
@@ -47,6 +46,7 @@ import com.android.photopicker.data.model.Media
 import com.android.photopicker.data.model.MediaPageKey
 import com.android.photopicker.data.model.MediaSource
 import com.android.photopicker.data.model.Provider
+import com.android.photopicker.data.paging.CancellablePagingSource
 import com.android.photopicker.features.categorygrid.data.CategoryDataService
 import com.android.photopicker.features.categorygrid.data.CategoryDataServiceImpl
 import com.android.photopicker.util.test.nonNullableAny
@@ -217,14 +217,11 @@ class CategoryDataServiceImplTest {
 
         advanceTimeBy(100)
 
-        val cancellationSignal = CancellationSignal()
         // Initializing the first paging source
-        val firstCategoryAndAlbumPagingSource =
-            categoryDataService.getCategories(cancellationSignal = cancellationSignal)
+        val firstCategoryAndAlbumPagingSource = categoryDataService.getCategories()
 
         // Second fetch without cache clearing
-        val secondCategoryAndAlbumPagingSource =
-            categoryDataService.getCategories(cancellationSignal = cancellationSignal)
+        val secondCategoryAndAlbumPagingSource = categoryDataService.getCategories()
 
         assertThat(secondCategoryAndAlbumPagingSource).isEqualTo(firstCategoryAndAlbumPagingSource)
 
@@ -251,15 +248,16 @@ class CategoryDataServiceImplTest {
 
         advanceTimeBy(100)
 
-        val cancellationSignal = CancellationSignal()
         val firstCategoryAndAlbumPagingSource: PagingSource<GroupPageKey, Group> =
             categoryDataService.getCategories()
         assertThat(firstCategoryAndAlbumPagingSource.invalid).isFalse()
 
         // Check that the older paging source was cached and is reused.
         val secondCategoryAndAlbumPagingSource: PagingSource<GroupPageKey, Group> =
-            categoryDataService.getCategories(cancellationSignal = cancellationSignal)
+            categoryDataService.getCategories()
         assertThat(secondCategoryAndAlbumPagingSource).isEqualTo(firstCategoryAndAlbumPagingSource)
+        val cancellationSignal =
+            (firstCategoryAndAlbumPagingSource as CancellablePagingSource).cancellationSignal
         assertThat(cancellationSignal.isCanceled()).isFalse()
 
         firstCategoryAndAlbumPagingSource.invalidate()
@@ -277,9 +275,10 @@ class CategoryDataServiceImplTest {
 
         assertThat(emissions.count()).isEqualTo(1)
 
-        val cancellationSignal = CancellationSignal()
         val firstCategoryAndAlbumPagingSource: PagingSource<GroupPageKey, Group> =
-            categoryDataService.getCategories(cancellationSignal = cancellationSignal)
+            categoryDataService.getCategories()
+        val cancellationSignal =
+            (firstCategoryAndAlbumPagingSource as CancellablePagingSource).cancellationSignal
         assertThat(firstCategoryAndAlbumPagingSource.invalid).isFalse()
         assertThat(cancellationSignal.isCanceled()).isFalse()
 
@@ -309,15 +308,16 @@ class CategoryDataServiceImplTest {
 
         advanceTimeBy(100)
 
-        val cancellationSignal = CancellationSignal()
         val firstMediaSetsPagingSource: PagingSource<GroupPageKey, Group.MediaSet> =
             categoryDataService.getMediaSets(testContentProvider.parentCategory)
         assertThat(firstMediaSetsPagingSource.invalid).isFalse()
 
         // Check that the older paging source was cached and is reused.
         val secondMediaSetsPagingSource: PagingSource<GroupPageKey, Group.MediaSet> =
-            categoryDataService.getMediaSets(testContentProvider.parentCategory, cancellationSignal)
+            categoryDataService.getMediaSets(testContentProvider.parentCategory)
         assertThat(secondMediaSetsPagingSource).isEqualTo(firstMediaSetsPagingSource)
+        val cancellationSignal =
+            (firstMediaSetsPagingSource as CancellablePagingSource).cancellationSignal
         assertThat(cancellationSignal.isCanceled()).isFalse()
 
         // Refresh request should not be sent in case of paging source invalidation.
@@ -434,9 +434,10 @@ class CategoryDataServiceImplTest {
 
         assertThat(emissions.count()).isEqualTo(1)
 
-        val cancellationSignal = CancellationSignal()
         val firstMediaSetsPagingSource: PagingSource<GroupPageKey, Group.MediaSet> =
-            categoryDataService.getMediaSets(testContentProvider.parentCategory, cancellationSignal)
+            categoryDataService.getMediaSets(testContentProvider.parentCategory)
+        val cancellationSignal =
+            (firstMediaSetsPagingSource as CancellablePagingSource).cancellationSignal
         assertThat(firstMediaSetsPagingSource.invalid).isFalse()
         assertThat(cancellationSignal.isCanceled()).isFalse()
 
@@ -481,7 +482,6 @@ class CategoryDataServiceImplTest {
 
         advanceTimeBy(100)
 
-        val cancellationSignal = CancellationSignal()
         val firstMediaSetContentsPagingSource: PagingSource<MediaPageKey, Media> =
             categoryDataService.getMediaSetContents(
                 testContentProvider.mediaSets[0],
@@ -494,9 +494,10 @@ class CategoryDataServiceImplTest {
             categoryDataService.getMediaSetContents(
                 testContentProvider.mediaSets[0].copy(),
                 DEFAULT_CATEGORY_GRID_PAGE_SIZE,
-                cancellationSignal,
             )
         assertThat(secondMediaSetContentsPagingSource).isEqualTo(firstMediaSetContentsPagingSource)
+        val cancellationSignal =
+            (firstMediaSetContentsPagingSource as CancellablePagingSource).cancellationSignal
         assertThat(cancellationSignal.isCanceled()).isFalse()
 
         firstMediaSetContentsPagingSource.invalidate()
@@ -579,13 +580,13 @@ class CategoryDataServiceImplTest {
 
         assertThat(emissions.count()).isEqualTo(1)
 
-        val cancellationSignal = CancellationSignal()
         val firstMediaSetContentsPagingSource: PagingSource<MediaPageKey, Media> =
             categoryDataService.getMediaSetContents(
                 testContentProvider.mediaSets[0],
                 DEFAULT_CATEGORY_GRID_PAGE_SIZE,
-                cancellationSignal,
             )
+        val cancellationSignal =
+            (firstMediaSetContentsPagingSource as CancellablePagingSource).cancellationSignal
         assertThat(firstMediaSetContentsPagingSource.invalid).isFalse()
         assertThat(cancellationSignal.isCanceled()).isFalse()
 
