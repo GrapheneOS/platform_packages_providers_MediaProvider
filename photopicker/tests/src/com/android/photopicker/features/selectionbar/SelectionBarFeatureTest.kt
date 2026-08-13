@@ -338,6 +338,25 @@ class SelectionBarFeatureTest : PhotopickerFeatureBaseTest() {
     }
 
     @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @EnableFlags(Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2_APIS, Flags.FLAG_ENABLE_EMBEDDED_PICKER_V2)
+    fun testSelectionBarIsEnabledInEmbeddedExpandedMode_whenCustomizationParamsNull() {
+        // Verifies correct behavior for valid input where customization params are omitted.
+        // In this scenario, the selection bar should default to being enabled.
+        val config =
+            TestPhotopickerConfiguration.build {
+                runtimeEnv(PhotopickerRuntimeEnv.EMBEDDED)
+                selectionLimit(1)
+                sessionId(sessionId)
+                // embeddedUiCustomizationParams is null by default
+            }
+
+        assertWithMessage("SelectionBarFeature should be enabled when customization params are null")
+            .that(SelectionBarFeature.Registration.isEnabled(config))
+            .isEqualTo(true)
+    }
+
+    @Test
     fun testSelectionBarIsShown() {
         testScope.runTest {
             val photopickerConfiguration: PhotopickerConfiguration =
