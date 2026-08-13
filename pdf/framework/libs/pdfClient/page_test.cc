@@ -43,6 +43,7 @@ using ::pdfClient::Document;
 using ::pdfClient::Font;
 using ::pdfClient::font_names;
 using ::pdfClient::FreeTextAnnotation;
+using ::pdfClient::GotoLink;
 using ::pdfClient::Helvetica;
 using ::pdfClient::ImageObject;
 using ::pdfClient::Matrix;
@@ -63,6 +64,7 @@ static const std::string kPageObject = "page_object.pdf";
 static const std::string kAnnotation = "annotation.pdf";
 static const std::string kOverlappingPageObject = "overlapping_page_object.pdf";
 static const std::string kIncreasingDimPDF = "reorder_pdf.pdf";
+static const std::string kGotoLinkFile = "goto_link.pdf";
 
 std::string GetTestDataDir() {
     return android::base::GetExecutableDirectory();
@@ -1095,6 +1097,59 @@ TEST(Test, RenderPageWithFormFieldsTest) {
         if (has_non_white_pixel) break;
     }
     EXPECT_TRUE(has_non_white_pixel);
+}
+
+/*
+ * Verifies that GetGotoLinks executes correctly on a valid document page,
+ * retrieving destination links with non-negative coordinates and page indices.
+ * This tests the updated coordinate transformation using destination page dimensions.
+ */
+TEST(Test, GetGotoLinksTest) {
+    Document doc(LoadTestDocument(kGotoLinkFile), false);
+    std::shared_ptr<Page> page = doc.GetPage(0);
+    ASSERT_NE(nullptr, page);
+
+    std::vector<GotoLink> links = page->GetGotoLinks();
+
+    // There are 6 GotoLinks in the test PDF, but only 2 are parsed and valid:
+    // 1. Valid coordinates (x=20, y=400 PDF -> x=20, y=100 device)
+    // 2. Invalid page index (999) -> ignored
+    // 3. Out of bounds coordinates (x=-100, y=600 PDF -> x=-100, y=-100 device) -> ignored
+    // 4. Missing x and y (/Fit) -> FPDFDest_GetLocationInPage returns false -> ignored
+    // 5. Missing x and y but has zoom (/XYZ null null 2.5) -> defaults to 0,0 device, zoom=2.5
+    // 6. Non-existent named destination -> ignored
+    ASSERT_EQ(2, links.size());
+
+    // First valid link (Valid coordinates)
+    EXPECT_EQ(1, links[0].dest.page_number);
+    EXPECT_EQ(20, links[0].dest.x);
+    EXPECT_EQ(100, links[0].dest.y);
+    EXPECT_EQ(0, links[0].dest.zoom);
+
+    // Second valid link (Missing x and y, has zoom - /XYZ null null 2.5)
+    EXPECT_EQ(1, links[1].dest.page_number);
+    EXPECT_EQ(0, links[1].dest.x);
+    EXPECT_EQ(0, links[1].dest.y);
+    EXPECT_EQ(2.5, links[1].dest.zoom);
+}
+
+TEST(Test, ApplyPageTransformOverloadTest) {
+    Document doc(LoadTestDocument(kSekretNoPassword), false);
+    std::shared_ptr<Page> page = doc.GetPage(0);
+    ASSERT_NE(nullptr, page);
+
+    int width = page->Width();
+    int height = page->Height();  // 792 for this document
+
+    pdfClient::Point_d input{100.0, 200.0};
+
+    // Applying the new overload
+    pdfClient::Point_i output =
+            page->ApplyPageTransform(static_cast<FPDF_PAGE>(page->Get()), width, height, input);
+
+    // Expecting y to be flipped according to the page height
+    EXPECT_EQ(100, output.x);
+    EXPECT_EQ(height - 200, output.y);  // 792 - 200 = 592
 }
 
 }  // namespace

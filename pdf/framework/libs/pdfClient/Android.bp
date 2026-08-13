@@ -101,8 +101,10 @@ cc_test {
         "testdata/**/*.pdf",
     ],
 
+    native_coverage: true,
     test_suites: [
         "device-tests",
+        "general-tests",
         "mts-mediaprovider",
     ],
 

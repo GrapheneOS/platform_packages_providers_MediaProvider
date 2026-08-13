@@ -124,9 +124,12 @@ void Page::Render(FPDF_BITMAP bitmap, FS_MATRIX transform, int clip_left, int cl
 }
 
 Point_i Page::ApplyPageTransform(const Point_d& input) const {
+    return ApplyPageTransform(page_.get(), Width(), Height(), input);
+}
+
+Point_i Page::ApplyPageTransform(FPDF_PAGE page, int width, int height, const Point_d& input) const {
     Point_i output;
-    FPDF_PageToDevice(page_.get(), 0, 0, Width(), Height(), 0, input.x, input.y, &output.x,
-                      &output.y);
+    FPDF_PageToDevice(page, 0, 0, width, height, 0, input.x, input.y, &output.x, &output.y);
     return output;
 }
 
@@ -317,7 +320,7 @@ vector<GotoLink> Page::GetGotoLinks() const {
         Rectangle_i rect = GetRect(link);
         goto_link_rects.push_back(rect);
 
-        GotoLinkDest* goto_link_dest = new GotoLinkDest();
+        GotoLinkDest goto_link_dest;
 
         // Get and parse the destination
         FPDF_DEST fpdf_dest = FPDFLink_GetDest(document_, link);
@@ -326,7 +329,7 @@ vector<GotoLink> Page::GetGotoLinks() const {
             LOGE("Goto Link has invalid destination page index");
             continue;
         }
-        goto_link_dest->set_page_number(dest_page_index);
+        goto_link_dest.set_page_number(dest_page_index);
 
         FPDF_BOOL has_x_coord;
         FPDF_BOOL has_y_coord;
@@ -340,28 +343,38 @@ vector<GotoLink> Page::GetGotoLinks() const {
         if (!success) {
             continue;
         }
+
+        ScopedFPDFPage dest_page(FPDF_LoadPage(document_, dest_page_index));
+        if (!dest_page) {
+            LOGE("Goto Link has invalid destination page");
+            continue;
+        }
+
+        int dest_width = FPDF_GetPageWidth(dest_page.get());
+        int dest_height = FPDF_GetPageHeight(dest_page.get());
+
         if (has_x_coord) {
             auto point = DoublePoint(x, 0);
-            auto tPoint = ApplyPageTransform(point);
-            goto_link_dest->set_x(tPoint.x);
+            auto tPoint = ApplyPageTransform(dest_page.get(), dest_width, dest_height, point);
+            goto_link_dest.set_x(tPoint.x);
         }
         if (has_y_coord) {
             auto point = DoublePoint(0, y);
-            auto tPoint = ApplyPageTransform(point);
-            goto_link_dest->set_y(tPoint.y);
+            auto tPoint = ApplyPageTransform(dest_page.get(), dest_width, dest_height, point);
+            goto_link_dest.set_y(tPoint.y);
         }
         if (has_zoom) {
-            goto_link_dest->set_zoom(zoom);
+            goto_link_dest.set_zoom(zoom);
         }
 
-        GotoLink goto_link = GotoLink{goto_link_rects, *goto_link_dest};
+        GotoLink goto_link = GotoLink{goto_link_rects, goto_link_dest};
 
         // Ensure that links are within page bounds
-        if (goto_link_dest->x >= 0 && goto_link_dest->y >= 0) {
+        if (goto_link_dest.x >= 0 && goto_link_dest.y >= 0) {
             links.push_back(goto_link);
         } else {
-            LOGE("Goto Link out of bound (x=%f, y=%f). Page width=%d, height =%d",
-                 goto_link_dest->x, goto_link_dest->y, Width(), Height());
+            LOGE("Goto Link out of bound (x=%f, y=%f). Page width=%d, height =%d", goto_link_dest.x,
+                 goto_link_dest.y, dest_width, dest_height);
         }
     }
     return links;

@@ -145,6 +145,7 @@ class Page : public ICoordinateConverter {
     // on the page. This transforms from the page's internal co-ordinate system
     // to the external co-ordinate system from (0, 0) to (Width(), Height()).
     Point_i ApplyPageTransform(const Point_d& input) const;
+    Point_i ApplyPageTransform(FPDF_PAGE page, int width, int height, const Point_d& input) const;
     Rectangle_i ApplyPageTransform(const Rectangle_d& input) const;
     Rectangle_i ApplyPageTransform(const Rectangle_i& input) const;
 
