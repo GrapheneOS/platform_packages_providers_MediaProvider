@@ -29,6 +29,7 @@ import static com.android.providers.media.appsearch.AppSearchDbManager.LATEST_SC
 import static com.android.providers.media.appsearch.AppSearchDbManager.SHARED_PREFERENCE_NAME;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
@@ -706,6 +707,34 @@ public class AppSearchDbManagerTest {
                 MediaItem.PROPERTY_EMBEDDINGS);
         assertEquals(1, vectors.length);
         assertEquals(MODEL_SIG, vectors[0].getModelSignature());
+    }
+
+    @Test
+    public void testGetDocumentsByFileIds_withProjectedProperties() throws Exception {
+        // Setup: Insert a document with multiple fields populated
+        MediaItem image = getImageDocument();
+        mAppSearchDbManager.upsertDocuments(List.of(image), /* updateOnly */ false);
+
+        // Action: Retrieve the document with specific projected properties
+        List<String> projectedProperties = List.of(
+                MediaItem.PROPERTY_FILE_ID,
+                MediaItem.PROPERTY_LABELS_EXTRACTED);
+        List<GenericDocument> docs = mAppSearchDbManager.getDocumentsByFileIds(
+                List.of(image.getFileId()), projectedProperties);
+
+        // Verify: Only the projected properties (and implicit ones) are returned
+        assertEquals(1, docs.size());
+        GenericDocument doc = docs.get(0);
+
+        assertEquals(image.getFileId(), doc.getPropertyLong(MediaItem.PROPERTY_FILE_ID));
+        assertEquals(
+                image.getLabelsExtracted(),
+                doc.getPropertyString(MediaItem.PROPERTY_LABELS_EXTRACTED));
+
+        // Non-projected properties should be null or default
+        assertNull(doc.getPropertyString(MediaItem.PROPERTY_LOCATION_EXTRACTED));
+        assertNull(doc.getPropertyString(MediaItem.PROPERTY_METADATA_EXTRACTED));
+        assertNull(doc.getPropertyEmbeddingArray(MediaItem.PROPERTY_EMBEDDINGS));
     }
 
     private void deleteAllDocuments() throws Exception {

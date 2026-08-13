@@ -140,4 +140,15 @@
             column="33"/>
     </issue>
 
+    <issue
+        id="FlaggedApi"
+        message="Field `FEATURE_XR_PERIPHERAL` is a flagged API and should be inside an `if (microxr.xrGlassesFeature())` check (or annotate the surrounding method `isMediaProcessingSupported` with `@RequiresFlag(microxr.xr_glasses_feature) to transfer requirement to caller`)"
+        errorLine1="                || pm.hasSystemFeature(PackageManager.FEATURE_XR_PERIPHERAL)) {"
+        errorLine2="                                                      ~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="packages/providers/MediaProvider/src/com/android/providers/media/localsearch/ProcessingUtils.java"
+            line="210"
+            column="55"/>
+    </issue>
+
 </issues>
