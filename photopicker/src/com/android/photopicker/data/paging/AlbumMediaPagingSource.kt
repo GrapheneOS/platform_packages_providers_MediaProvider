@@ -49,7 +49,7 @@ class AlbumMediaPagingSource(
     private val nextPageSize:
         Int, // The number of items per page after the first page or after first initial load
     private val userId: Int,
-) : PagingSource<MediaPageKey, Media>() {
+) : CancellablePagingSource<MediaPageKey, Media>() {
     companion object {
         val TAG: String = "PickerAlbumMediaPagingSource"
     }
@@ -76,6 +76,7 @@ class AlbumMediaPagingSource(
                         contentResolver,
                         availableProviders,
                         configuration,
+                        cancellationSignal = cancellationSignal,
                         userId = userId,
                     )
                 } catch (e: Exception) {

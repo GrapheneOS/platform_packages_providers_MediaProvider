@@ -225,13 +225,8 @@ class SearchDataServiceImpl(
     override fun getSearchResults(
         regularPageSize: Int,
         suggestion: SearchSuggestion,
-        cancellationSignal: CancellationSignal?,
     ): PagingSource<MediaPageKey, Media> {
-        return getSearchResults(
-            regularPageSize,
-            SearchRequest.SearchSuggestionRequest(suggestion),
-            cancellationSignal,
-        )
+        return getSearchResults(regularPageSize, SearchRequest.SearchSuggestionRequest(suggestion))
     }
 
     /**
@@ -259,13 +254,8 @@ class SearchDataServiceImpl(
     override fun getSearchResults(
         regularPageSize: Int,
         searchText: String,
-        cancellationSignal: CancellationSignal?,
     ): PagingSource<MediaPageKey, Media> {
-        return getSearchResults(
-            regularPageSize,
-            SearchRequest.SearchTextRequest(searchText),
-            cancellationSignal,
-        )
+        return getSearchResults(regularPageSize, SearchRequest.SearchTextRequest(searchText))
     }
 
     /**
@@ -273,12 +263,10 @@ class SearchDataServiceImpl(
      * given search request.
      *
      * @param searchRequest Input search request.
-     * @param inputCancellationSignal [CancellationSignal] received from the UI layer.
      */
     private fun getSearchResults(
         regularPageSize: Int,
         searchRequest: SearchRequest,
-        inputCancellationSignal: CancellationSignal?,
     ): PagingSource<MediaPageKey, Media> = runBlocking {
         val availableProviders: List<Provider> = dataService.availableProviders.value
         val contentResolver: ContentResolver = dataService.activeContentResolver.value
@@ -301,8 +289,6 @@ class SearchDataServiceImpl(
 
                     searchResultsPagingSources.getValue(searchRequestId)
                 } else {
-                    val cancellationSignal = inputCancellationSignal ?: CancellationSignal()
-
                     val userId = userStatus.value.activeUserProfile.identifier
                     val searchResultsPagingSource =
                         SearchResultsPagingSource(
@@ -312,16 +298,10 @@ class SearchDataServiceImpl(
                             mediaProviderClient = mediaProviderClient,
                             dispatcher = dispatcher,
                             configuration = config,
-                            cancellationSignal = cancellationSignal,
                             events = events,
                             nextPageSize = regularPageSize,
                             userId = userId,
                         )
-
-                    // Ensure that sync is cancelled when the paging source gets invalidated.
-                    searchResultsPagingSource.registerInvalidatedCallback {
-                        cancellationSignal.cancel()
-                    }
 
                     Log.d(
                         SearchDataService.TAG,
@@ -347,7 +327,6 @@ class SearchDataServiceImpl(
                 mediaProviderClient = mediaProviderClient,
                 dispatcher = dispatcher,
                 configuration = config,
-                cancellationSignal = null,
                 events = events,
                 nextPageSize = regularPageSize,
                 userId = userId,

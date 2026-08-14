@@ -44,7 +44,7 @@ class AlbumPagingSource(
     private val dispatcher: CoroutineDispatcher,
     private val configuration: PhotopickerConfiguration,
     private val events: Events,
-) : PagingSource<MediaPageKey, Album>() {
+) : CancellablePagingSource<MediaPageKey, Album>() {
     companion object {
         val TAG: String = "PickerAlbumPagingSource"
     }
@@ -66,6 +66,7 @@ class AlbumPagingSource(
                         contentResolver,
                         availableProviders,
                         configuration,
+                        cancellationSignal = cancellationSignal,
                     )
                 } catch (e: Exception) {
                     Log.e(TAG, "Could not fetch page from Media provider", e)

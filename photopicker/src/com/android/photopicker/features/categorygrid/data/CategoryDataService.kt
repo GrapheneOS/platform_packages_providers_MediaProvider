@@ -16,7 +16,6 @@
 
 package com.android.photopicker.features.categorygrid.data
 
-import android.os.CancellationSignal
 import androidx.paging.PagingSource
 import com.android.photopicker.data.model.Group
 import com.android.photopicker.data.model.GroupPageKey
@@ -39,46 +38,33 @@ interface CategoryDataService {
     /**
      * Creates a paging source that can load categories and albums.
      *
-     * @param category the parent [Category]. If the parent category is null then the method returns
-     *   root categories.
-     * @param cancellationSignal An optional [CancellationSignal] that can be marked as cancelled
-     *   when the query results are no longer required.
+     * @param parentCategory the parent [Category]. If the parent category is null then the method
+     *   returns root categories.
      * @return The [PagingSource] that fetches a page using [GroupPageKey]. A page in the paging
      *   source contains a [List] of [Group.Category] items.
      */
-    fun getCategories(
-        parentCategory: Group.Category? = null,
-        cancellationSignal: CancellationSignal? = null,
-    ): PagingSource<GroupPageKey, Group>
+    fun getCategories(parentCategory: Group.Category? = null): PagingSource<GroupPageKey, Group>
 
     /**
      * Creates a paging source that can load media sets. Leaf categories contain [MediaSet]-s. A
      * [MediaSet] can only contain media items.
      *
      * @param category the parent [Category].
-     * @param cancellationSignal An optional [CancellationSignal] that can be marked as cancelled
-     *   when the query results are no longer required.
      * @return The [PagingSource] that fetches a page using [GroupPageKey]. A page in the paging
      *   source contains a [List] of [Group.MediaSet] items.
      */
-    fun getMediaSets(
-        category: Group.Category,
-        cancellationSignal: CancellationSignal? = null,
-    ): PagingSource<GroupPageKey, Group.MediaSet>
+    fun getMediaSets(category: Group.Category): PagingSource<GroupPageKey, Group.MediaSet>
 
     /**
      * Creates a paging source that can load media items of a media set.
      *
      * @param mediaSet the parent [MediaSet].
      * @param regularPageSize The number of items to include in one page
-     * @param cancellationSignal An optional [CancellationSignal] that can be marked as cancelled
-     *   when the query results are no longer required.
      * @return The [PagingSource] that fetches a page using [MediaPageKey]. A page in the paging
      *   source contains a [List] of [Media] items.
      */
     fun getMediaSetContents(
         mediaSet: Group.MediaSet,
         regularPageSize: Int,
-        cancellationSignal: CancellationSignal? = null,
     ): PagingSource<MediaPageKey, Media>
 }

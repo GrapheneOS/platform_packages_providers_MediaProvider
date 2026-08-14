@@ -49,6 +49,7 @@ import com.android.photopicker.data.model.Provider
 import com.android.photopicker.data.paging.MediaPagingSource
 import com.android.photopicker.features.datescrubber.DateScrubberFeature
 import com.android.photopicker.tests.HiltTestActivity
+import com.android.photopicker.util.test.nonNullableEq
 import com.android.providers.media.flags.Flags
 import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -61,6 +62,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.ArgumentMatchers.any
 import org.mockito.Mock
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
@@ -150,15 +152,16 @@ class MediaPagingSourceTest {
 
         verify(mockMediaProviderClient, times(1))
             .fetchMedia(
-                pageKey,
-                pageSize,
-                pageSize,
-                contentResolver,
-                availableProviders,
-                testPhotopickerConfiguration,
-                shouldEnableItemsBeforeCount = true,
-                shouldEnableItemsAfterCount = isDateScrubberEnabled,
-                userId = 0,
+                nonNullableEq(pageKey),
+                nonNullableEq(pageSize),
+                nonNullableEq(pageSize),
+                nonNullableEq(contentResolver),
+                nonNullableEq(availableProviders),
+                nonNullableEq(testPhotopickerConfiguration),
+                shouldEnableItemsBeforeCount = nonNullableEq(true),
+                shouldEnableItemsAfterCount = nonNullableEq(isDateScrubberEnabled),
+                cancellationSignal = any(),
+                userId = nonNullableEq(0),
             )
     }
 

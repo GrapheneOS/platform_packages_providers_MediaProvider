@@ -79,7 +79,6 @@ class TestSearchDataServiceImpl() : SearchDataService {
     override fun getSearchResults(
         regularPageSize: Int,
         suggestion: SearchSuggestion,
-        cancellationSignal: CancellationSignal?,
     ): PagingSource<MediaPageKey, Media> {
         val newMediaPagingSource =
             mediaList?.let { FakeInMemoryMediaPagingSource(it, nextPageSize = regularPageSize) }
@@ -91,7 +90,6 @@ class TestSearchDataServiceImpl() : SearchDataService {
     override fun getSearchResults(
         regularPageSize: Int,
         searchText: String,
-        cancellationSignal: CancellationSignal?,
     ): PagingSource<MediaPageKey, Media> {
         val newMediaPagingSource =
             mediaList?.let { FakeInMemoryMediaPagingSource(it, nextPageSize = regularPageSize) }

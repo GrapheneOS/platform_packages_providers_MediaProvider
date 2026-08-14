@@ -20,7 +20,6 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.CancellationSignal
 import android.os.Parcel
 import android.os.UserHandle
 import androidx.paging.PagingSource
@@ -46,6 +45,7 @@ import com.android.photopicker.data.model.Media
 import com.android.photopicker.data.model.MediaPageKey
 import com.android.photopicker.data.model.MediaSource
 import com.android.photopicker.data.model.Provider
+import com.android.photopicker.data.paging.CancellablePagingSource
 import com.android.photopicker.features.cloudmedia.CloudMediaFeature
 import com.android.photopicker.features.search.data.SearchDataService
 import com.android.photopicker.features.search.data.SearchDataServiceImpl
@@ -172,7 +172,6 @@ class SearchDataServiceImplTest {
             )
 
         val searchText: String = "search_query"
-        val cancellationSignal = CancellationSignal()
 
         val emissions = mutableListOf<List<Provider>>()
         this.backgroundScope.launch { dataService.availableProviders.toList(emissions) }
@@ -184,8 +183,9 @@ class SearchDataServiceImplTest {
             searchDataService.getSearchResults(
                 regularPageSize = DEFAULT_SEARCH_RESULT_GRID_PAGE_SIZE,
                 searchText = searchText,
-                cancellationSignal = cancellationSignal,
             )
+        val cancellationSignal =
+            (firstSearchResultsPagingSource as CancellablePagingSource).cancellationSignal
         assertThat(firstSearchResultsPagingSource.invalid).isFalse()
         assertThat(cancellationSignal.isCanceled()).isFalse()
 
@@ -270,12 +270,10 @@ class SearchDataServiceImplTest {
         advanceTimeBy(100)
 
         val searchText: String = "search_query"
-        val cancellationSignal = CancellationSignal()
         val firstSearchResultsPagingSource: PagingSource<MediaPageKey, Media> =
             searchDataService.getSearchResults(
                 regularPageSize = DEFAULT_SEARCH_RESULT_GRID_PAGE_SIZE,
                 searchText = searchText,
-                cancellationSignal = cancellationSignal,
             )
         assertThat(firstSearchResultsPagingSource.invalid).isFalse()
 
@@ -296,7 +294,6 @@ class SearchDataServiceImplTest {
             searchDataService.getSearchResults(
                 regularPageSize = DEFAULT_SEARCH_RESULT_GRID_PAGE_SIZE,
                 searchText = searchText,
-                cancellationSignal = cancellationSignal,
             )
         assertThat(secondSearchResultsPagingSource).isNotEqualTo(firstSearchResultsPagingSource)
         assertThat(secondSearchResultsPagingSource.invalid).isFalse()

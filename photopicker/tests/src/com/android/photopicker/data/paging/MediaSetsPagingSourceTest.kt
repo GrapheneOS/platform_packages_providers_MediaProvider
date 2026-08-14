@@ -19,7 +19,6 @@ package com.android.photopicker.features.data.paging
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
-import android.os.CancellationSignal
 import android.provider.MediaStore
 import androidx.paging.PagingSource.LoadParams
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -41,6 +40,7 @@ import com.android.photopicker.data.model.Icon.Companion.invoke
 import com.android.photopicker.data.model.MediaSource
 import com.android.photopicker.data.model.Provider
 import com.android.photopicker.features.categorygrid.paging.MediaSetsPagingSource
+import com.android.photopicker.util.test.nonNullableEq
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -49,6 +49,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.ArgumentMatchers.any
 import org.mockito.Mock
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
@@ -123,7 +124,6 @@ class MediaSetsPagingSourceTest {
                 dispatcher = StandardTestDispatcher(this.testScheduler),
                 configuration = testPhotopickerConfiguration,
                 events = events,
-                cancellationSignal = CancellationSignal(),
                 providerToIconMap = providerToIconMap,
             )
 
@@ -141,14 +141,14 @@ class MediaSetsPagingSourceTest {
 
         verify(mockMediaProviderClient, times(1))
             .fetchMediaSets(
-                pageKey,
-                pageSize,
-                contentResolver,
-                availableProviders,
-                parentCategory,
-                testPhotopickerConfiguration,
-                CancellationSignal(),
-                providerToIconMap,
+                nonNullableEq(pageKey),
+                nonNullableEq(pageSize),
+                nonNullableEq(contentResolver),
+                nonNullableEq(availableProviders),
+                nonNullableEq(parentCategory),
+                nonNullableEq(testPhotopickerConfiguration),
+                any(),
+                nonNullableEq(providerToIconMap),
             )
     }
 }
