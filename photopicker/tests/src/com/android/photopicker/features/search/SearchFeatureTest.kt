@@ -1245,6 +1245,7 @@ class SearchFeatureTest : PhotopickerFeatureBaseTest() {
             composeTestRule.waitForIdle()
 
             composeTestRule.onNode(hasText("paris")).performTouchInput { longClick() }
+            composeTestRule.waitForIdle()
 
             composeTestRule.waitUntil(timeoutMillis = 5000) {
                 composeTestRule
