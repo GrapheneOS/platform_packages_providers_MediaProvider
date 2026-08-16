@@ -31,10 +31,7 @@
     <string name="photopicker_video_unmute_button_description" msgid="8194626942498103715">"Kveikja á hljóði"</string>
     <string name="pohtopicker_horizontal_pager_description" msgid="7701816075322699545">"Síða <xliff:g id="PAGE_NUMBER">%1$s</xliff:g> af <xliff:g id="TOTAL_PAGES">%2$s</xliff:g>"</string>
     <string name="photopicker_preview_menu_use_supported_format" msgid="2016139890794638441">"Nota stutt snið"</string>
-    <!-- no translation found for photopicker_preview_menu_use_supported_format_on (8777116247241711090) -->
-    <skip />
-    <!-- no translation found for photopicker_preview_menu_use_supported_format_off (2613687888046766779) -->
-    <skip />
-    <!-- no translation found for photopicker_preview_overflow_menu_description (4808629246493722363) -->
-    <skip />
+    <string name="photopicker_preview_menu_use_supported_format_on" msgid="8777116247241711090">"Nota stutt snið á"</string>
+    <string name="photopicker_preview_menu_use_supported_format_off" msgid="2613687888046766779">"Slökkt á notkun studds sniðs"</string>
+    <string name="photopicker_preview_overflow_menu_description" msgid="4808629246493722363">"Fleiri valkostir"</string>
 </resources>
