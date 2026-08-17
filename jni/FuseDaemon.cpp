@@ -1506,7 +1506,6 @@ static int do_rename(fuse_req_t req, fuse_ino_t parent, const char* name, fuse_i
         return EACCES;
     }
 
-    // TODO(b/147408834): Check ENOTEMPTY & EEXIST error conditions before JNI call.
     const int res = fuse->mp->Rename(old_child_path, new_child_path, req->ctx.uid);
     // TODO(b/145663158): Lookups can go out of sync if file/directory is actually moved but
     // EFAULT/EIO is reported due to JNI exception.
