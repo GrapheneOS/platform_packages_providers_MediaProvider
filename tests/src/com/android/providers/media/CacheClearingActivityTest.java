@@ -115,7 +115,7 @@ public class CacheClearingActivityTest {
      * identify the true launcher and immediately finish.
      */
     @Test
-    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
     public void testLaunchWithForwardResult_unauthorizedCaller_activityFinishes() {
         // Start the proxy/helper activity
         final Intent intent = new Intent(mContext, GetResultActivity.class);
