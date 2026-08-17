@@ -44,8 +44,10 @@ public class SyncTrackerRegistry {
     private static SyncTracker sLocalMediaSetsSyncTracker = new SyncTracker();
     private static SyncTracker sCloudMediaInMediaSetTracker = new SyncTracker();
     private static SyncTracker sLocalMediaInMediaSetTracker = new SyncTracker();
-    private static SyncTracker sLocalCategoriesAndAlbumsSyncTracker = new SyncTracker();
-    private static SyncTracker sCloudCategoriesAndAlbumsSyncTracker = new SyncTracker();
+    private static SyncTracker sLocalCategoriesSyncTracker = new SyncTracker();
+    private static SyncTracker sCloudCategoriesSyncTracker = new SyncTracker();
+    private static SyncTracker sLocalAlbumsSyncTracker = new SyncTracker();
+    private static SyncTracker sCloudAlbumsSyncTracker = new SyncTracker();
 
     public static SyncTracker getLocalSyncTracker() {
         return sLocalSyncTracker;
@@ -207,22 +209,40 @@ public class SyncTrackerRegistry {
         return sLocalMediaInMediaSetTracker;
     }
 
-    public static SyncTracker getLocalCategoriesAndAlbumsSyncTracker() {
-        return sLocalCategoriesAndAlbumsSyncTracker;
+    public static SyncTracker getLocalCategoriesSyncTracker() {
+        return sLocalCategoriesSyncTracker;
     }
 
-    public static SyncTracker getCloudCategoriesAndAlbumsSyncTracker() {
-        return sCloudCategoriesAndAlbumsSyncTracker;
+    public static SyncTracker getCloudCategoriesSyncTracker() {
+        return sCloudCategoriesSyncTracker;
+    }
+
+    public static SyncTracker getLocalAlbumsSyncTracker() {
+        return sLocalAlbumsSyncTracker;
+    }
+
+    public static SyncTracker getCloudAlbumsSyncTracker() {
+        return sCloudAlbumsSyncTracker;
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.NONE)
-    public static void setLocalCategoriesAndAlbumsSyncTracker(SyncTracker tracker) {
-        sLocalCategoriesAndAlbumsSyncTracker = tracker;
+    public static void setLocalCategoriesSyncTracker(SyncTracker tracker) {
+        sLocalCategoriesSyncTracker = tracker;
     }
 
     @VisibleForTesting(otherwise = VisibleForTesting.NONE)
-    public static void setCloudCategoriesAndAlbumsSyncTracker(SyncTracker tracker) {
-        sCloudCategoriesAndAlbumsSyncTracker = tracker;
+    public static void setCloudCategoriesSyncTracker(SyncTracker tracker) {
+        sCloudCategoriesSyncTracker = tracker;
+    }
+
+    @VisibleForTesting(otherwise = VisibleForTesting.NONE)
+    public static void setLocalAlbumsSyncTracker(SyncTracker tracker) {
+        sLocalAlbumsSyncTracker = tracker;
+    }
+
+    @VisibleForTesting(otherwise = VisibleForTesting.NONE)
+    public static void setCloudAlbumsSyncTracker(SyncTracker tracker) {
+        sCloudAlbumsSyncTracker = tracker;
     }
 
     /*
@@ -386,13 +406,19 @@ public class SyncTrackerRegistry {
             @PickerSyncManager.SyncSource int syncSource,
             @NonNull UUID syncRequestId) {
         switch (syncSource) {
-            case SYNC_LOCAL_ONLY ->
-                    getLocalCategoriesAndAlbumsSyncTracker().createSyncFuture(syncRequestId);
-            case SYNC_CLOUD_ONLY ->
-                    getCloudCategoriesAndAlbumsSyncTracker().createSyncFuture(syncRequestId);
+            case SYNC_LOCAL_ONLY -> {
+                getLocalAlbumsSyncTracker().createSyncFuture(syncRequestId);
+                getLocalCategoriesSyncTracker().createSyncFuture(syncRequestId);
+            }
+            case SYNC_CLOUD_ONLY -> {
+                getCloudAlbumsSyncTracker().createSyncFuture(syncRequestId);
+                getCloudCategoriesSyncTracker().createSyncFuture(syncRequestId);
+            }
             default -> {
-                getLocalCategoriesAndAlbumsSyncTracker().createSyncFuture(syncRequestId);
-                getCloudCategoriesAndAlbumsSyncTracker().createSyncFuture(syncRequestId);
+                getLocalAlbumsSyncTracker().createSyncFuture(syncRequestId);
+                getLocalCategoriesSyncTracker().createSyncFuture(syncRequestId);
+                getCloudAlbumsSyncTracker().createSyncFuture(syncRequestId);
+                getCloudCategoriesSyncTracker().createSyncFuture(syncRequestId);
             }
         }
     }
@@ -526,14 +552,28 @@ public class SyncTrackerRegistry {
     /**
      * Mark the required futures as complete for existing categories and albums sync requests.
      */
-    public static void markCategoriesAndAlbumsSyncAsComplete(
+    public static void markAlbumsSyncAsComplete(
             @PickerSyncManager.SyncSource int syncSource,
             @NonNull UUID syncRequestId) {
         if (syncSource == SYNC_LOCAL_ONLY || syncSource == SYNC_LOCAL_AND_CLOUD) {
-            getLocalCategoriesAndAlbumsSyncTracker().markSyncCompleted(syncRequestId);
+            getLocalAlbumsSyncTracker().markSyncCompleted(syncRequestId);
         }
         if (syncSource == SYNC_CLOUD_ONLY || syncSource == SYNC_LOCAL_AND_CLOUD) {
-            getCloudCategoriesAndAlbumsSyncTracker().markSyncCompleted(syncRequestId);
+            getCloudAlbumsSyncTracker().markSyncCompleted(syncRequestId);
+        }
+    }
+
+    /**
+     * Mark categories sync as complete for the specified sync source and sync request ID.
+     */
+    public static void markCategoriesSyncAsComplete(
+            @PickerSyncManager.SyncSource int syncSource,
+            @NonNull UUID syncRequestId) {
+        if (syncSource == SYNC_LOCAL_ONLY || syncSource == SYNC_LOCAL_AND_CLOUD) {
+            getLocalCategoriesSyncTracker().markSyncCompleted(syncRequestId);
+        }
+        if (syncSource == SYNC_CLOUD_ONLY || syncSource == SYNC_LOCAL_AND_CLOUD) {
+            getCloudCategoriesSyncTracker().markSyncCompleted(syncRequestId);
         }
     }
 
@@ -556,7 +596,9 @@ public class SyncTrackerRegistry {
         getLocalMediaSetsSyncTracker().markAllSyncsCompleted();
         getCloudMediaInMediaSetTracker().markAllSyncsCompleted();
         getLocalMediaInMediaSetTracker().markAllSyncsCompleted();
-        getLocalCategoriesAndAlbumsSyncTracker().markAllSyncsCompleted();
-        getCloudCategoriesAndAlbumsSyncTracker().markAllSyncsCompleted();
+        getLocalAlbumsSyncTracker().markAllSyncsCompleted();
+        getLocalCategoriesSyncTracker().markAllSyncsCompleted();
+        getCloudAlbumsSyncTracker().markAllSyncsCompleted();
+        getCloudCategoriesSyncTracker().markAllSyncsCompleted();
     }
 }
