@@ -425,8 +425,6 @@ public class PhotoPickerActivity extends AppCompatActivity {
         // All logic to hide/show an item in the menu must be in this method
         final MenuItem settingsMenuItem = menu.findItem(R.id.settings);
 
-        // TODO(b/195009187): Settings menu item is hidden by default till Settings page is
-        // completely developed.
         settingsMenuItem.setVisible(shouldShowSettingsScreen());
 
         // Browse menu item allows users to launch DocumentsUI. This item should only be shown if
