@@ -19,7 +19,8 @@ package com.android.providers.media.photopicker.sync;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markAlbumMediaSyncAsComplete;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markAllMediaInMediaSetsSyncAsComplete;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markAllSearchResultsSyncAsComplete;
-import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markCategoriesAndAlbumsSyncAsComplete;
+import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markAlbumsSyncAsComplete;
+import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markCategoriesSyncAsComplete;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markMediaInMediaSetSyncAsComplete;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markMediaSetsSyncAsComplete;
 import static com.android.providers.media.photopicker.sync.SyncTrackerRegistry.markSearchResultsSyncAsComplete;
@@ -119,9 +120,9 @@ public class PickerSyncManager {
     @Retention(RetentionPolicy.SOURCE)
     public @interface SearchCacheResetType {}
 
-    @VisibleForTesting
+    @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     public static final String SYNC_WORKER_INPUT_AUTHORITY = "INPUT_AUTHORITY";
-    @VisibleForTesting
+    @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     public static final String SYNC_WORKER_INPUT_SYNC_SOURCE = "INPUT_SYNC_TYPE";
     static final String SYNC_WORKER_INPUT_RESET_TYPE = "INPUT_RESET_TYPE";
     static final String SYNC_WORKER_INPUT_ALBUM_ID = "INPUT_ALBUM_ID";
@@ -129,7 +130,7 @@ public class PickerSyncManager {
     static final String SYNC_WORKER_INPUT_CATEGORY_ID = "INPUT_CATEGORY_ID";
     static final String SYNC_WORKER_INPUT_MEDIA_SET_ID = "INPUT_MEDIA_SET_ID";
     static final String SYNC_WORKER_INPUT_MEDIA_SET_PICKER_ID = "INPUT_MEDIA_SET_PICKER_ID";
-    @VisibleForTesting
+    @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
     public static final String SYNC_WORKER_INPUT_ALLOWED_PROVIDERS = "INPUT_ALLOWED_PROVIDERS";
     static final String SYNC_WORKER_INPUT_INTENT_ACTION = "INPUT_INTENT_ACTION";
     static final String SYNC_WORKER_INPUT_CALLING_UID = "INPUT_CALLING_UID";
@@ -962,7 +963,8 @@ public class PickerSyncManager {
         } catch (Exception e) {
             Log.e(TAG, "Could not enqueue categories and albums sync request. syncSource: "
                     + syncSource, e);
-            markCategoriesAndAlbumsSyncAsComplete(syncSource, syncRequest.getId());
+            markAlbumsSyncAsComplete(syncSource, syncRequest.getId());
+            markCategoriesSyncAsComplete(syncSource, syncRequest.getId());
         }
     }
 

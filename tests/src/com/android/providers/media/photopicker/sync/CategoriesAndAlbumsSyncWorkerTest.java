@@ -94,9 +94,13 @@ public class CategoriesAndAlbumsSyncWorkerTest {
     @Mock
     private PickerSyncController mMockSyncController;
     @Mock
-    private SyncTracker mLocalTracker;
+    private SyncTracker mLocalAlbumsTracker;
     @Mock
-    private SyncTracker mCloudTracker;
+    private SyncTracker mLocalCategoriesTracker;
+    @Mock
+    private SyncTracker mCloudAlbumsTracker;
+    @Mock
+    private SyncTracker mCloudCategoriesTracker;
     @Mock
     private CategoriesState mMockCategoriesState;
 
@@ -110,8 +114,10 @@ public class CategoriesAndAlbumsSyncWorkerTest {
         mContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
         initializeTestWorkManager(mContext);
         PickerSyncController.setInstance(mMockSyncController);
-        SyncTrackerRegistry.setLocalCategoriesAndAlbumsSyncTracker(mLocalTracker);
-        SyncTrackerRegistry.setCloudCategoriesAndAlbumsSyncTracker(mCloudTracker);
+        SyncTrackerRegistry.setLocalAlbumsSyncTracker(mLocalAlbumsTracker);
+        SyncTrackerRegistry.setLocalCategoriesSyncTracker(mLocalCategoriesTracker);
+        SyncTrackerRegistry.setCloudAlbumsSyncTracker(mCloudAlbumsTracker);
+        SyncTrackerRegistry.setCloudCategoriesSyncTracker(mCloudCategoriesTracker);
 
         mContext.deleteDatabase(PickerDatabaseHelper.PICKER_DATABASE_NAME);
         final PickerDatabaseHelper helper = new PickerDatabaseHelper(mContext);
@@ -132,8 +138,10 @@ public class CategoriesAndAlbumsSyncWorkerTest {
         mDatabase.close();
         mContext.deleteDatabase(PickerDatabaseHelper.PICKER_DATABASE_NAME);
         PickerSyncController.setInstance(null);
-        SyncTrackerRegistry.setLocalCategoriesAndAlbumsSyncTracker(new SyncTracker());
-        SyncTrackerRegistry.setCloudCategoriesAndAlbumsSyncTracker(new SyncTracker());
+        SyncTrackerRegistry.setLocalAlbumsSyncTracker(new SyncTracker());
+        SyncTrackerRegistry.setLocalCategoriesSyncTracker(new SyncTracker());
+        SyncTrackerRegistry.setCloudAlbumsSyncTracker(new SyncTracker());
+        SyncTrackerRegistry.setCloudCategoriesSyncTracker(new SyncTracker());
         SearchProvider.setMediaCategories(DEFAULT_CATEGORY_RESULTS);
         SearchProvider.setAlbums(DEFAULT_ALBUM_RESULTS);
         LocalCategoryProvider.setMediaCategories(LocalCategoryProvider.DEFAULT_CATEGORY_RESULTS);
@@ -209,7 +217,8 @@ public class CategoriesAndAlbumsSyncWorkerTest {
                 .isEqualTo(WorkInfo.State.SUCCEEDED);
 
         // Verify tracking completes
-        verify(mLocalTracker, times(1)).markSyncCompleted(request.getId());
+        verify(mLocalAlbumsTracker, times(2)).markSyncCompleted(request.getId());
+        verify(mLocalCategoriesTracker, times(1)).markSyncCompleted(request.getId());
 
         // Verify data exists in cache
         try (Cursor cursor = CategoriesAndAlbumsCacheUtils.queryCategoriesAndAlbums(
@@ -868,8 +877,9 @@ public class CategoriesAndAlbumsSyncWorkerTest {
         final WorkManager workManager = WorkManager.getInstance(mContext);
         workManager.enqueue(requestFail).getResult().get();
 
-        // markCategoriesAndAlbumsSyncAsComplete invokes markSyncCompleted on local tracker
-        verify(mLocalTracker, times(1)).markSyncCompleted(requestFail.getId());
+        // markAlbumsSyncAsComplete invokes markSyncCompleted on local tracker
+        verify(mLocalAlbumsTracker, times(2)).markSyncCompleted(requestFail.getId());
+        verify(mLocalCategoriesTracker, times(1)).markSyncCompleted(requestFail.getId());
 
         // On Success
         final OneTimeWorkRequest requestSuccess =
@@ -883,7 +893,8 @@ public class CategoriesAndAlbumsSyncWorkerTest {
                 .build();
         workManager.enqueue(requestSuccess).getResult().get();
 
-        verify(mCloudTracker, times(1)).markSyncCompleted(requestSuccess.getId());
+        verify(mCloudAlbumsTracker, times(2)).markSyncCompleted(requestSuccess.getId());
+        verify(mCloudCategoriesTracker, times(1)).markSyncCompleted(requestSuccess.getId());
     }
 
     @Test
@@ -1530,7 +1541,8 @@ public class CategoriesAndAlbumsSyncWorkerTest {
 
         worker.onStopped();
 
-        // Verify that the local tracker is marked as complete
-        verify(mLocalTracker, times(1)).markSyncCompleted(worker.getId());
+        // Verify that the local trackers are marked as complete
+        verify(mLocalAlbumsTracker, times(1)).markSyncCompleted(worker.getId());
+        verify(mLocalCategoriesTracker, times(1)).markSyncCompleted(worker.getId());
     }
 }
