@@ -482,6 +482,23 @@ public class MediaSetsDatabaseUtil {
     }
 
     /**
+     * Deletes all rows from the MediaSets table.
+     */
+    public static void clearMediaSetsCache(@NonNull SQLiteDatabase database) {
+        requireNonNull(database);
+        try {
+            int deletedRows = database.delete(
+                    PickerSQLConstants.Table.MEDIA_SETS.name(),
+                    /* whereClause */ null,
+                    /* whereArgs */ null);
+            Log.d(TAG, "Deleted " + deletedRows + " rows from the media sets table.");
+        } catch (Exception exception) {
+            Log.e(TAG, "couldn't clear the media sets table due to " + exception);
+        }
+    }
+
+
+    /**
      * Fetches the generated database ids, also called media_set_picker_id for the given
      * categoryId
      */

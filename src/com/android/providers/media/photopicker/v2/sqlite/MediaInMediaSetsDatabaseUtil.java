@@ -30,7 +30,6 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.CloudMediaProviderContract;
 import android.util.Log;
-import android.util.Pair;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -40,9 +39,7 @@ import com.android.providers.media.flags.Flags;
 import com.android.providers.media.photopicker.PickerSyncController;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Utility class for insertion or querying the media items in various media sets
@@ -299,6 +296,23 @@ public class MediaInMediaSetsDatabaseUtil {
             Log.d(TAG, "Couldn't clear the media in media sets table due to " + e);
         }
     }
+
+    /**
+     * Deletes all rows from the MediaInMediaSets table.
+     */
+    public static void clearMediaInMediaSetsCache(@NonNull SQLiteDatabase database) {
+        requireNonNull(database);
+        try {
+            int deletedRows = database.delete(
+                    PickerSQLConstants.Table.MEDIA_IN_MEDIA_SETS.name(),
+                    /* whereClause */ null,
+                    /* whereArgs */ null);
+            Log.d(TAG, "Deleted " + deletedRows + " rows from the media in media sets table");
+        } catch (Exception e) {
+            Log.e(TAG, "Couldn't clear the media in media sets table due to " + e);
+        }
+    }
+
 
     private static String generatePlaceholders(int size) {
         StringBuilder placeholders = new StringBuilder();
