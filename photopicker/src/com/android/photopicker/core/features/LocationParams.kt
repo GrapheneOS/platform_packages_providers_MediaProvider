@@ -108,4 +108,9 @@ sealed interface LocationParams {
         /** Invoked when the location button changes its expansion state. */
         fun onLocationButtonExpansionStateChange(isExpanded: Boolean)
     }
+
+    /** Parameter used to pass a [Media] item to a location's implementer. */
+    interface WithMedia : LocationParams {
+        val media: Media?
+    }
 }

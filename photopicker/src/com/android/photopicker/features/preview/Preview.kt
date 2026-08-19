@@ -22,6 +22,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -101,6 +102,7 @@ import com.android.photopicker.core.events.Events
 import com.android.photopicker.core.events.LocalEvents
 import com.android.photopicker.core.events.Telemetry
 import com.android.photopicker.core.features.FeatureToken
+import com.android.photopicker.core.features.LocalFeatureManager
 import com.android.photopicker.core.features.Location
 import com.android.photopicker.core.features.LocationParams
 import com.android.photopicker.core.glide.RESOLUTION_REQUESTED
@@ -118,6 +120,8 @@ import com.android.photopicker.data.model.Media
 import com.android.photopicker.data.model.SelectionDisabledReason
 import com.android.photopicker.extensions.getOrNull
 import com.android.photopicker.extensions.navigateToPreviewSelection
+import com.android.photopicker.features.edit.EditFeature
+import com.android.photopicker.features.edit.isEditable
 import com.android.photopicker.features.overflowmenu.OverflowMenu
 import com.android.photopicker.features.overflowmenu.OverflowMenuItemWithIcon
 import com.android.photopicker.util.HierarchicalFocusCoordinator
@@ -129,6 +133,9 @@ import com.android.photopicker.util.rememberActiveFocusRequester
 import java.text.DateFormat
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+
+private val PREVIEW_TOP_BAR_PADDING =
+    PaddingValues(top = 16.dp, bottom = 4.dp, start = 8.dp, end = 4.dp)
 
 /**
  * Entry point for the [PhotopickerDestinations.PREVIEW_SELECTION] and
@@ -706,53 +713,64 @@ private suspend fun logPreviewSelectionButtonClicked(
 }
 
 /**
- * Composable that renders the preview overflow menu options (e.g. "Use supported format" option)
- * for a specific media item.
+ * Composable that renders the preview overflow menu option for HEIF image transcoding ("Use
+ * supported format") for a specific media item.
  *
  * @param params The [LocationParams] provided to the location composable, such as click actions.
+ * @param viewModel The [PreviewViewModel] providing the active media state.
  */
 @Composable
-fun PreviewOverflowMenuItems(
+fun PreviewHeifTranscodeMenuItem(
     params: LocationParams,
     viewModel: PreviewViewModel = obtainViewModel(),
 ) {
     val currentMedia by viewModel.currentMedia.collectAsStateWithLifecycle()
     val imagesToTranscode by viewModel.imagesToTranscode.collectAsStateWithLifecycle()
+
+    val config = LocalPhotopickerConfiguration.current
+    val media = currentMedia
+    val selection = LocalSelection.current
+    val currentSelection by selection.flow.collectAsStateWithLifecycle()
+
+    val isSelectedHeifImage =
+        media != null &&
+            currentSelection.contains(media) &&
+            media is Media.Image &&
+            Media.isHeifOrHeicMimeType(media.mimeType)
+
+    if (!config.flags.ENABLE_PICKER_HEIF_IMAGE_TRANSCODING || !isSelectedHeifImage) return
+
     val clickAction = params as? LocationParams.WithClickAction
 
-    val media = currentMedia
-    if (media is Media.Image && Media.isHeifOrHeicMimeType(media.mimeType)) {
-        val useSupportedFormatChecked =
-            remember(imagesToTranscode, media) { imagesToTranscode.contains(media) }
+    val useSupportedFormatChecked =
+        remember(imagesToTranscode, media) { imagesToTranscode.contains(media) }
 
-        val accessibilityDescription =
-            stringResource(
-                if (useSupportedFormatChecked)
-                    R.string.photopicker_preview_menu_use_supported_format_on
-                else R.string.photopicker_preview_menu_use_supported_format_off
-            )
-
-        OverflowMenuItemWithIcon(
-            label = stringResource(R.string.photopicker_preview_menu_use_supported_format),
-            onClick = {
-                viewModel.toggleImageTranscoding(media)
-                clickAction?.onClick()
-            },
-            modifier =
-                Modifier.clearAndSetSemantics { contentDescription = accessibilityDescription },
-            leadingIcon = { Icon(imageVector = Icons.Outlined.Compare, contentDescription = null) },
-            trailingIcon = {
-                if (useSupportedFormatChecked) {
-                    Icon(imageVector = Icons.Default.Check, contentDescription = null)
-                }
-            },
+    val accessibilityDescription =
+        stringResource(
+            if (useSupportedFormatChecked) R.string.photopicker_preview_menu_use_supported_format_on
+            else R.string.photopicker_preview_menu_use_supported_format_off
         )
-    }
+
+    OverflowMenuItemWithIcon(
+        label = stringResource(R.string.photopicker_preview_menu_use_supported_format),
+        onClick = {
+            viewModel.toggleImageTranscoding(media)
+            clickAction?.onClick()
+        },
+        modifier = Modifier.clearAndSetSemantics { contentDescription = accessibilityDescription },
+        leadingIcon = { Icon(imageVector = Icons.Outlined.Compare, contentDescription = null) },
+        trailingIcon = {
+            if (useSupportedFormatChecked) {
+                Icon(imageVector = Icons.Default.Check, contentDescription = null)
+            }
+        },
+    )
 }
 
 /**
  * Renders the top-bar overflow menu for the preview screen. The menu is conditionally shown when
- * viewing a HEIF/HEIC image and the HEIF image transcoding feature is enabled.
+ * viewing a HEIF/HEIC image with HEIF transcoding enabled or when viewing an editable media item
+ * with image editing enabled.
  */
 @Composable
 private fun PreviewOverflowMenu() {
@@ -765,7 +783,7 @@ private fun PreviewOverflowMenu() {
     ) {
         CompositionLocalProvider(LocalContentColor provides Color.White) {
             OverflowMenu(
-                location = Location.OVERFLOW_MENU_ITEMS_WITH_ICON,
+                location = Location.PREVIEW_OVERFLOW_MENU_ITEMS,
                 modifier = Modifier.semantics { contentDescription = overflowMenuDescription },
             )
         }
@@ -813,7 +831,7 @@ private fun isOverflowMenuAvailable(config: PhotopickerConfiguration): Boolean {
 /**
  * Renders the top-bar for the preview screen. The bar includes a back button and conditionally
  * shows an overflow menu if the currently viewed item is a HEIF/HEIC image and transcoding is
- * enabled.
+ * enabled, or if image editing is enabled for an editable media item.
  *
  * @param navController The [NavController] used to navigate back.
  * @param snackbarHostState The [SnackbarHostState] to manage snackbars.
@@ -829,32 +847,43 @@ fun PreviewTopBar(
     currentMedia: Media?,
     currentSelection: Set<Media>,
 ) {
-    val showOverflowMenu =
+    val isEditFeatureEnabled = LocalFeatureManager.current.isFeatureEnabled(EditFeature::class.java)
+    val showHeifTranscodingMenuItem =
         remember(config, currentMedia, currentSelection) {
             val isSelected = currentMedia != null && currentSelection.contains(currentMedia)
             val isHeifAndHeicTranscodingEnabled = config.flags.ENABLE_PICKER_HEIF_IMAGE_TRANSCODING
 
-            isOverflowMenuAvailable(config) &&
-                isSelected &&
+            isSelected &&
                 isHeifAndHeicTranscodingEnabled &&
                 currentMedia is Media.Image &&
                 Media.isHeifOrHeicMimeType(currentMedia.mimeType)
         }
+    val showDownloadMenuItem = isEditFeatureEnabled && currentMedia.isEditable()
 
-    if (showOverflowMenu) {
+    val showOverflowMenu =
+        isOverflowMenuAvailable(config) && (showHeifTranscodingMenuItem || showDownloadMenuItem)
+
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(PREVIEW_TOP_BAR_PADDING),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PreviewBackButton(navController, snackbarHostState)
         Row(
-            modifier =
-                Modifier.fillMaxWidth()
-                    .padding(top = 16.dp, bottom = 4.dp, start = 8.dp, end = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PreviewBackButton(navController, snackbarHostState)
-            PreviewOverflowMenu()
-        }
-    } else {
-        Row(modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp, start = 8.dp)) {
-            PreviewBackButton(navController, snackbarHostState)
+            LocalFeatureManager.current.composeLocation(
+                Location.PREVIEW_TOP_BAR_ACTIONS,
+                modifier = Modifier,
+                params =
+                    object : LocationParams.WithMedia {
+                        override val media = currentMedia
+                    },
+            )
+            if (showOverflowMenu) {
+                PreviewOverflowMenu()
+            }
         }
     }
 }

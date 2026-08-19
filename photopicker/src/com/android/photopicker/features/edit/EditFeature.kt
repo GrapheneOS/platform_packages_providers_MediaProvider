@@ -83,7 +83,10 @@ class EditFeature : PhotopickerUiFeature {
     override val eventsProduced = emptySet<RegisteredEventClass>()
 
     override fun registerLocations(): List<Pair<Location, Int>> {
-        return emptyList()
+        return listOf(
+            Pair(Location.PREVIEW_TOP_BAR_ACTIONS, Priority.HIGH.priority),
+            Pair(Location.PREVIEW_OVERFLOW_MENU_ITEMS, Priority.HIGH.priority),
+        )
     }
 
     override fun registerNavigationRoutes(): Set<Route> {
@@ -120,6 +123,10 @@ class EditFeature : PhotopickerUiFeature {
 
     @Composable
     override fun compose(location: Location, modifier: Modifier, params: LocationParams) {
-        // No UI locations to compose.
+        when (location) {
+            Location.PREVIEW_TOP_BAR_ACTIONS -> PreviewEditButton(modifier, params)
+            Location.PREVIEW_OVERFLOW_MENU_ITEMS -> PreviewDownloadMenuItem(params)
+            else -> {}
+        }
     }
 }

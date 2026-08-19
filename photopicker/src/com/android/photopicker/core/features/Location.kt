@@ -41,7 +41,8 @@ enum class Location {
     NAVIGATION_BAR_NAV_BUTTON, // Where the navigation bar draws navigation buttons.
     OVERFLOW_MENU, // The overflow menu anchor
     OVERFLOW_MENU_ITEMS, // Options inside the overflow menu
-    OVERFLOW_MENU_ITEMS_WITH_ICON, // Options/items with icon inside the overflow menu
+    PREVIEW_OVERFLOW_MENU_ITEMS, // Options inside the preview screen overflow menu
+    PREVIEW_TOP_BAR_ACTIONS, // Where action buttons are drawn on the preview screen top bar
     PROFILE_SELECTOR, // Where the profile switcher button is drawn
     SEARCH_BAR, // Where the search bar would be drawn
     SELECTION_BAR, // Where the selection bar should be drawn (when it is active).
