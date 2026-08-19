@@ -137,7 +137,7 @@ public class PickerSyncManager {
     static final String SYNC_WORKER_TAG_IS_PERIODIC = "PERIODIC";
     static final long PROACTIVE_SYNC_DELAY_MS = 1500;
     private static final int SYNC_MEDIA_PERIODIC_WORK_INTERVAL = 4; // Time unit is hours.
-    private static final int RESET_ALBUM_MEDIA_PERIODIC_WORK_INTERVAL = 12; // Time unit is hours.
+    private static final int RESET_DATABASE_PERIODIC_WORK_INTERVAL = 12; // Time unit is hours.
     private static final int ENQUEUE_MAX_WAIT_TIME_SECONDS = 10;
     // Time unit is days.
     private static final int RESET_SEARCH_SUGGESTIONS_PERIODIC_WORK_INTERVAL = 1;
@@ -160,6 +160,7 @@ public class PickerSyncManager {
     public static final String SEARCH_CACHE_RESET_WORK_NAME;
     public static final String PERIODIC_SEARCH_SUGGESTIONS_RESET_WORK_NAME;
     public static final String PERIODIC_ALBUM_RESET_WORK_NAME;
+    public static final String PERIODIC_DATABASE_RESET_WORK_NAME;
     private static final String ENDLESS_WORK_NAME;
     public static final String IMMEDIATE_GRANTS_SYNC_WORK_NAME;
     public static final String SHOULD_SYNC_GRANTS;
@@ -180,6 +181,7 @@ public class PickerSyncManager {
         final String syncGrantsSuffix = "GRANTS";
 
         PERIODIC_ALBUM_RESET_WORK_NAME = "RESET_ALBUM_MEDIA_PERIODIC";
+        PERIODIC_DATABASE_RESET_WORK_NAME = "RESET_DATABASE_PERIODIC";
         PERIODIC_SYNC_WORK_NAME = syncPeriodicPrefix + syncAllSuffix;
         PROACTIVE_LOCAL_SYNC_WORK_NAME = syncProactivePrefix + syncLocalSuffix;
         PROACTIVE_SYNC_WORK_NAME = syncProactivePrefix + syncAllSuffix;
@@ -281,12 +283,14 @@ public class PickerSyncManager {
                 PickerSyncNotificationHelper.createNotificationChannel(mContext);
 
                 schedulePeriodicSyncs();
-                schedulePeriodicAlbumReset();
             } else {
                 // Disable any scheduled ongoing work if the feature is disabled.
                 workManager.cancelUniqueWork(PERIODIC_SYNC_WORK_NAME);
-                workManager.cancelUniqueWork(PERIODIC_ALBUM_RESET_WORK_NAME);
             }
+
+            // Cancel legacy worker for purging stale rows from the database.
+            workManager.cancelUniqueWork(PERIODIC_ALBUM_RESET_WORK_NAME);
+            schedulePeriodicDatabaseReset();
 
             if (Flags.enablePhotopickerSearch()) {
                 schedulePeriodicSearchSuggestionsReset();
@@ -388,6 +392,32 @@ public class PickerSyncManager {
             Log.e(TAG, "Could not enqueue periodic picker album resets request", e);
         }
     }
+
+    /**
+     * Enqueues a request to reset cache from database that cannot be re-used in new Photopicker
+     * sessions. Only run when the device is idle.
+     */
+    public void schedulePeriodicDatabaseReset() {
+        Log.i(TAG, "Scheduling Picker Database Reset");
+
+        final PeriodicWorkRequest resetRequest = getPeriodicDatabaseResetRequest();
+
+        try {
+            WorkManager workManager = getWorkManager();
+            if (workManager == null) {
+                Log.e(TAG, "WorkManager is null, cannot enqueue periodic database reset");
+                return;
+            }
+
+            workManager.enqueueUniquePeriodicWork(
+                    PERIODIC_DATABASE_RESET_WORK_NAME,
+                    ExistingPeriodicWorkPolicy.KEEP,
+                    resetRequest);
+        } catch (CancellationException e) {
+            Log.e(TAG, "Could not enqueue periodic picker database resets request", e);
+        }
+    }
+
 
     /**
      * Use this method for proactive syncs. The sync might take a while to start. Some device state
@@ -1014,11 +1044,22 @@ public class PickerSyncManager {
 
         return new PeriodicWorkRequest.Builder(
                         MediaResetWorker.class,
-                        RESET_ALBUM_MEDIA_PERIODIC_WORK_INTERVAL,
+                        RESET_DATABASE_PERIODIC_WORK_INTERVAL,
                         TimeUnit.HOURS)
                 .setInputData(inputData)
                 .setConstraints(getRequiresChargingAndIdleConstraints())
                 .addTag(SYNC_WORKER_TAG_IS_PERIODIC)
+                .build();
+    }
+
+    @NonNull
+    private PeriodicWorkRequest getPeriodicDatabaseResetRequest() {
+
+        return new PeriodicWorkRequest.Builder(
+                    PickerDatabaseResetWorker.class,
+                    RESET_DATABASE_PERIODIC_WORK_INTERVAL,
+                    TimeUnit.HOURS)
+                .setConstraints(getRequiresChargingAndIdleConstraints())
                 .build();
     }
 

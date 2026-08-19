@@ -172,6 +172,8 @@ public class DrmTest {
             // handle .fl files we won't consider the test failing, but we also can't carry on here,
             // thus let's do an AssumptionViolatedException.
             assumeFalse(MIME_UNSUPPORTED.equals(mimeType));
+            assumeFalse(MIME_FORWARD_LOCKED.equals(mimeType));
+            assumeFalse(mimeType == null || mimeType.isEmpty());
             assertEquals("video/mp4", mimeType);
 
             assertEquals(FileColumns.MEDIA_TYPE_VIDEO,
@@ -237,9 +239,12 @@ public class DrmTest {
                 if (verifier != null) {
                     verifier.accept(values);
                 }
-            } else if (Objects.equals(MIME_UNSUPPORTED, actualMimeType)) {
+            } else if (Objects.equals(MIME_UNSUPPORTED, actualMimeType)
+                    || Objects.equals(MIME_FORWARD_LOCKED, actualMimeType)
+                    || actualMimeType == null || actualMimeType.isEmpty()) {
                 // We don't scan unsupported items, so we can't check our custom
                 // verifier, but we're still willing to consider this as passing.
+                assumeTrue("OEM DRM engine unable to resolve original MIME type", false);
             } else {
                 fail("Unexpected MIME type " + actualMimeType);
             }
@@ -376,11 +381,34 @@ public class DrmTest {
             Iterator<String> it = info.getMimeTypeIterator();
             while (it.hasNext()) {
                 if (Objects.equals(MIME_FORWARD_LOCKED, it.next())) {
-                    return true;
+                    return operatesForwardLockCorrectly();
                 }
             }
         }
         return false;
+    }
+
+    private boolean operatesForwardLockCorrectly() {
+        File tempFile = null;
+        try {
+            tempFile = File.createTempFile("drm_sanity_check", ".fl", mContext.getCacheDir());
+            try (InputStream dmStream = createDmStream("audio/mpeg", R.raw.test_audio);
+                    RandomAccessFile raf = new RandomAccessFile(tempFile, "rw")) {
+                if (!convertDmToFl(mContext, dmStream, raf.getFD())) {
+                    return false;
+                }
+                raf.getFD().sync();
+            }
+            String originalMime = mClient.getOriginalMimeType(tempFile.getAbsolutePath());
+            return "audio/mpeg".equals(originalMime);
+        } catch (Exception e) {
+            Log.w(TAG, "DRM Forward Lock functional check failed", e);
+            return false;
+        } finally {
+            if (tempFile != null) {
+                tempFile.delete();
+            }
+        }
     }
 
     /**

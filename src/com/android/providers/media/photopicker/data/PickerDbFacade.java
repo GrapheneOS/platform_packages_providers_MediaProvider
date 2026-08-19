@@ -360,6 +360,13 @@ public class PickerDbFacade {
     }
 
     /**
+     * Returns a {@link DbWriteOperation} to clear all album media in the picker db.
+     */
+    public DbWriteOperation beginClearAllAlbumMediaOperation() {
+        return new ClearAllAlbumMediaOperation(getDatabase());
+    }
+
+    /**
      * Returns {@link UpdateMediaOperation} to update media belonging to {@code authority} in the
      * picker db.
      *
@@ -1797,6 +1804,18 @@ public class PickerDbFacade {
 
             return qb.delete(getDatabase(), /* selection */ null, /* selectionArgs */
                     selectionArgs);
+        }
+    }
+
+    private static final class ClearAllAlbumMediaOperation extends DbWriteOperation {
+        private ClearAllAlbumMediaOperation(SQLiteDatabase database) {
+            super(database, /* isLocal */ false);
+        }
+
+        @Override
+        int executeInternal(@Nullable Cursor unused) {
+            return getDatabase().delete(
+                    TABLE_ALBUM_MEDIA, /* whereClause */ null, /* whereArgs */ null);
         }
     }
 
