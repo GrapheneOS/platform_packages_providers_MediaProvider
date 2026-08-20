@@ -1968,6 +1968,7 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_IMAGE_EDITING)
     fun testPreview_HEIF_overflowMenu_hiddenWhenNotSelected() =
         testScope.runTest {
             setupPreviewTestContent()
@@ -1984,7 +1985,10 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
         }
 
     @Test
-    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    @DisableFlags(
+        Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING,
+        Flags.FLAG_PHOTOPICKER_IMAGE_EDITING,
+    )
     fun testPreview_HEIF_overflowMenu_hiddenWhenFlagDisabled() =
         testScope.runTest {
             setupPreviewTestContent()
@@ -2003,6 +2007,7 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_IMAGE_EDITING)
     fun testPreview_nonHEIF_overflowMenu_hiddenWhenFlagEnabled() =
         testScope.runTest {
             setupPreviewTestContent()
@@ -2063,6 +2068,183 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
                         resources.getString(R.string.photopicker_preview_overflow_menu_description)
                     )
                 )
+                .assertDoesNotExist()
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_IMAGE_EDITING)
+    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testPreviewTopBar_Image_editButtonAndDownloadMenu_areDisplayed() =
+        testScope.runTest {
+            setupPreviewTestContent()
+            selection.add(TEST_MEDIA_HEIF)
+            navigateToPreviewMediaAndWait(TEST_MEDIA_HEIF)
+
+            val resources = getTestableContext().resources
+            val editButtonLabel =
+                resources.getString(R.string.photopicker_preview_edit_button)
+            val overflowMenuDescription =
+                resources.getString(R.string.photopicker_preview_overflow_menu_description)
+            val downloadMenuLabel =
+                resources.getString(R.string.photopicker_preview_menu_download)
+            val useSupportedFormatLabel =
+                resources.getString(R.string.photopicker_preview_menu_use_supported_format)
+
+            // 1. Verify that the Edit button is displayed in the Preview top bar
+            composeTestRule.onNode(hasText(editButtonLabel)).assertIsDisplayed()
+
+            // 2. Click the overflow menu anchor icon
+            composeTestRule
+                .onNode(hasContentDescription(overflowMenuDescription))
+                .assertIsDisplayed()
+                .performClick()
+
+            composeTestRule.waitForIdle()
+
+            // 3. Verify that the Download menu option is displayed inside the overflow menu
+            composeTestRule.onNode(hasText(downloadMenuLabel)).assertIsDisplayed()
+            composeTestRule.onNode(hasText(useSupportedFormatLabel)).assertDoesNotExist()
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_PHOTOPICKER_IMAGE_EDITING)
+    @DisableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    fun testPreviewTopBar_Video_editButtonAndDownloadMenu_areHidden() =
+        testScope.runTest {
+            setupPreviewTestContent()
+            selection.add(TEST_MEDIA_VIDEO)
+            navigateToPreviewMediaAndWait(TEST_MEDIA_VIDEO)
+
+            val resources = getTestableContext().resources
+            val editButtonLabel =
+                resources.getString(R.string.photopicker_preview_edit_button)
+            val overflowMenuDescription =
+                resources.getString(R.string.photopicker_preview_overflow_menu_description)
+
+            // 1. Verify that the Edit button is NOT displayed for a video
+            composeTestRule.onNode(hasText(editButtonLabel)).assertDoesNotExist()
+
+            // 2. Verify that the overflow menu anchor is hidden for a video (when not HEIF)
+            composeTestRule
+                .onNode(hasContentDescription(overflowMenuDescription))
+                .assertDoesNotExist()
+        }
+
+    @Test
+    @DisableFlags(
+        Flags.FLAG_PHOTOPICKER_IMAGE_EDITING,
+        Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING,
+    )
+    fun testPreviewTopBar_Image_editButtonAndDownloadMenu_hiddenWhenFlagDisabled() =
+        testScope.runTest {
+            setupPreviewTestContent()
+            selection.add(TEST_MEDIA_HEIF)
+            navigateToPreviewMediaAndWait(TEST_MEDIA_HEIF)
+
+            val resources = getTestableContext().resources
+            val editButtonLabel =
+                resources.getString(R.string.photopicker_preview_edit_button)
+            val overflowMenuDescription =
+                resources.getString(R.string.photopicker_preview_overflow_menu_description)
+
+            // 1. Verify that the Edit button is hidden when the feature flag is disabled
+            composeTestRule.onNode(hasText(editButtonLabel)).assertDoesNotExist()
+
+            // 2. Verify that the overflow menu is hidden when the feature flag is disabled
+            composeTestRule
+                .onNode(hasContentDescription(overflowMenuDescription))
+                .assertDoesNotExist()
+        }
+
+    @Test
+    @EnableFlags(
+        Flags.FLAG_PHOTOPICKER_IMAGE_EDITING,
+        Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING,
+    )
+    fun testPreviewTopBar_overflowMenu_showsBothDownloadAndHeifOptions_whenBothEnabled() =
+        testScope.runTest {
+            setupPreviewTestContent()
+            selection.add(TEST_MEDIA_HEIF)
+            navigateToPreviewMediaAndWait(TEST_MEDIA_HEIF)
+
+            val resources = getTestableContext().resources
+            val overflowMenuDescription =
+                resources.getString(R.string.photopicker_preview_overflow_menu_description)
+            val downloadMenuLabel =
+                resources.getString(R.string.photopicker_preview_menu_download)
+
+            composeTestRule
+                .onNode(hasContentDescription(overflowMenuDescription))
+                .assertIsDisplayed()
+                .performClick()
+
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNode(hasText(downloadMenuLabel)).assertIsDisplayed()
+            assertUseSupportedFormatCheckedState(isChecked = false)
+        }
+
+    @Test
+    @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_IMAGE_EDITING)
+    fun testPreviewTopBar_overflowMenu_showsOnlyHeifOption_whenEditingDisabled() =
+        testScope.runTest {
+            setupPreviewTestContent()
+            selection.add(TEST_MEDIA_HEIF)
+            navigateToPreviewMediaAndWait(TEST_MEDIA_HEIF)
+
+            val resources = getTestableContext().resources
+            val overflowMenuDescription =
+                resources.getString(R.string.photopicker_preview_overflow_menu_description)
+            val downloadMenuLabel =
+                resources.getString(R.string.photopicker_preview_menu_download)
+
+            composeTestRule
+                .onNode(hasContentDescription(overflowMenuDescription))
+                .assertIsDisplayed()
+                .performClick()
+
+            composeTestRule.waitForIdle()
+
+            assertUseSupportedFormatCheckedState(isChecked = false)
+            composeTestRule.onNode(hasText(downloadMenuLabel)).assertDoesNotExist()
+        }
+
+    @Test
+    @EnableFlags(
+        Flags.FLAG_PHOTOPICKER_IMAGE_EDITING,
+        Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING,
+    )
+    fun testPreviewTopBar_overflowMenu_showsOnlyDownloadOption_forNonHeifImage_whenHeifSelected() =
+        testScope.runTest {
+            setupPreviewTestContent()
+            selection.add(TEST_MEDIA_IMAGE)
+            selection.add(TEST_MEDIA_HEIF)
+            navigateToPreviewMediaAndWait(TEST_MEDIA_IMAGE)
+
+            val resources = getTestableContext().resources
+            val overflowMenuDescription =
+                resources.getString(R.string.photopicker_preview_overflow_menu_description)
+            val downloadMenuLabel =
+                resources.getString(R.string.photopicker_preview_menu_download)
+            val useSupportedFormatOffDescription =
+                resources.getString(R.string.photopicker_preview_menu_use_supported_format_off)
+            val useSupportedFormatOnDescription =
+                resources.getString(R.string.photopicker_preview_menu_use_supported_format_on)
+
+            composeTestRule
+                .onNode(hasContentDescription(overflowMenuDescription))
+                .assertIsDisplayed()
+                .performClick()
+
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNode(hasText(downloadMenuLabel)).assertIsDisplayed()
+            composeTestRule
+                .onNode(hasContentDescription(useSupportedFormatOffDescription))
+                .assertDoesNotExist()
+            composeTestRule
+                .onNode(hasContentDescription(useSupportedFormatOnDescription))
                 .assertDoesNotExist()
         }
 
@@ -2136,6 +2318,7 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_IMAGE_EDITING)
     fun testPreview_HEIF_overflowMenu_toggleOption_updatesCheckedState() =
         testScope.runTest {
             setupPreviewTestContent()
@@ -2159,6 +2342,7 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_IMAGE_EDITING)
     fun testPreview_HEIF_overflowMenu_hiddenOnItemDeselection() =
         testScope.runTest {
             setupPreviewTestContent()
@@ -2177,6 +2361,7 @@ class PreviewFeatureTest : PhotopickerFeatureBaseTest() {
 
     @Test
     @EnableFlags(Flags.FLAG_ENABLE_PHOTOPICKER_HEIF_IMAGE_TRANSCODING)
+    @DisableFlags(Flags.FLAG_PHOTOPICKER_IMAGE_EDITING)
     fun testPreview_HEIF_overflowMenu_transcodingStateResetsOnDeselectionAndReselection() =
         testScope.runTest {
             setupPreviewTestContent()
