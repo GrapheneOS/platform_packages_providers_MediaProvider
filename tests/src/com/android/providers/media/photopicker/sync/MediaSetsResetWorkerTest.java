@@ -92,13 +92,14 @@ public class MediaSetsResetWorkerTest {
     private SyncTracker mCloudMediaSetsSyncTracker;
 
     @Before
-    public void setup() {
+    public void setup() throws Exception {
         initMocks(this);
         mContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
         PickerSyncController.setInstance(mMockSyncController);
         SyncTrackerRegistry.setCloudMediaSetsSyncTracker(mCloudMediaSetsSyncTracker);
         SyncTrackerRegistry.setLocalMediaSetsSyncTracker(mLocalMediaSetsSyncTracker);
         initializeTestWorkManager(mContext);
+        WorkManager.getInstance(mContext).cancelAllWork().getResult().get();
         final File dbPath = mContext.getDatabasePath(PickerDatabaseHelper.PICKER_DATABASE_NAME);
         dbPath.delete();
         final PickerDatabaseHelper helper = new PickerDatabaseHelper(mContext);
@@ -112,10 +113,12 @@ public class MediaSetsResetWorkerTest {
     }
 
     @After
-    public void teardown() {
+    public void teardown() throws Exception {
         mDatabase.close();
         File dbPath = mContext.getDatabasePath(PickerDatabaseHelper.PICKER_DATABASE_NAME);
         dbPath.delete();
+        WorkManager.getInstance(mContext).cancelAllWork().getResult().get();
+        SyncTrackerRegistry.clearAllSyncTrackers();
     }
 
     @Test

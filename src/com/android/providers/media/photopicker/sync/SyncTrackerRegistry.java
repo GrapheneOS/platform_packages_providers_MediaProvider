@@ -578,7 +578,8 @@ public class SyncTrackerRegistry {
     }
 
     /**
-     * Mark all pending sync futures across all trackers as completed. Only for test teardowns.
+     * Mark all pending sync futures across all trackers as completed and reset all static trackers
+     * to fresh instances. Only for test setups and teardowns.
      */
     @VisibleForTesting
     public static void clearAllSyncTrackers() {
@@ -600,5 +601,24 @@ public class SyncTrackerRegistry {
         getLocalCategoriesSyncTracker().markAllSyncsCompleted();
         getCloudAlbumsSyncTracker().markAllSyncsCompleted();
         getCloudCategoriesSyncTracker().markAllSyncsCompleted();
+
+        sLocalSyncTracker = new SyncTracker();
+        sLocalFirstPageSyncTracker = new SyncTracker();
+        sLocalAlbumFirstPageSyncTracker = new SyncTracker();
+        sLocalAlbumFullSyncTracker = new SyncTracker();
+        sCloudSyncTracker = new SyncTracker();
+        sCloudAlbumFirstPageSyncTracker = new SyncTracker();
+        sCloudAlbumFullSyncTracker = new SyncTracker();
+        sGrantsSyncTracker = new SyncTracker();
+        sLocalSearchTracker = new SyncTracker();
+        sCloudSearchTracker = new SyncTracker();
+        sCloudMediaSetsSyncTracker = new SyncTracker();
+        sLocalMediaSetsSyncTracker = new SyncTracker();
+        sCloudMediaInMediaSetTracker = new SyncTracker();
+        sLocalMediaInMediaSetTracker = new SyncTracker();
+        sLocalAlbumsSyncTracker = new SyncTracker();
+        sLocalCategoriesSyncTracker = new SyncTracker();
+        sCloudAlbumsSyncTracker = new SyncTracker();
+        sCloudCategoriesSyncTracker = new SyncTracker();
     }
 }
