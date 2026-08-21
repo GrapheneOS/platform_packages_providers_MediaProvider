@@ -41,8 +41,6 @@ import android.util.Log;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.work.ListenableWorker;
-import androidx.work.OneTimeWorkRequest;
-import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
 
 import com.android.providers.media.photopicker.PickerSyncController;
@@ -73,7 +71,7 @@ public class PickerDatabaseResetWorkerTest {
     private SQLiteDatabase mDatabase;
 
     @Before
-    public void setup() {
+    public void setup() throws Exception {
         openMocks(this);
 
         try {
@@ -105,10 +103,13 @@ public class PickerDatabaseResetWorkerTest {
         PickerSyncController.setInstance(mMockPickerSyncController);
 
         initializeTestWorkManager(mContext);
+
+        WorkManager.getInstance(mContext).cancelAllWork().getResult().get();
+        SyncTrackerRegistry.clearAllSyncTrackers();
     }
 
     @After
-    public void teardown() {
+    public void teardown() throws Exception {
         if (mExistingPickerSyncController != null) {
             PickerSyncController.setInstance(mExistingPickerSyncController);
         }
@@ -117,6 +118,7 @@ public class PickerDatabaseResetWorkerTest {
             mDatabase.close();
         }
 
+        WorkManager.getInstance(mContext).cancelAllWork().getResult().get();
         SyncTrackerRegistry.clearAllSyncTrackers();
     }
 
@@ -152,14 +154,12 @@ public class PickerDatabaseResetWorkerTest {
                 .isEqualTo(1);
 
         // 2. Run Worker
-        final OneTimeWorkRequest request =
-                new OneTimeWorkRequest.Builder(PickerDatabaseResetWorker.class).build();
-        final WorkManager workManager = WorkManager.getInstance(mContext);
-        workManager.enqueue(request).getResult().get();
+        final PickerDatabaseResetWorker worker =
+                buildTestWorker(mContext, PickerDatabaseResetWorker.class);
+        final ListenableWorker.Result result = worker.doWork();
 
         // Verify worker succeeded
-        final WorkInfo workInfo = workManager.getWorkInfoById(request.getId()).get();
-        assertThat(workInfo.getState()).isEqualTo(WorkInfo.State.SUCCEEDED);
+        assertThat(result).isEqualTo(ListenableWorker.Result.success());
 
         // 3. Verify tables are cleared (except media)
         assertThat(getTableRowCount(PickerSQLConstants.Table.MEDIA.name()))
@@ -195,13 +195,11 @@ public class PickerDatabaseResetWorkerTest {
         SyncTrackerRegistry.getLocalCategoriesSyncTracker().createSyncFuture(syncId);
 
         // Run Worker
-        final OneTimeWorkRequest request =
-                new OneTimeWorkRequest.Builder(PickerDatabaseResetWorker.class).build();
-        final WorkManager workManager = WorkManager.getInstance(mContext);
-        workManager.enqueue(request).getResult().get();
+        final PickerDatabaseResetWorker worker =
+                buildTestWorker(mContext, PickerDatabaseResetWorker.class);
+        final ListenableWorker.Result result = worker.doWork();
 
-        final WorkInfo workInfo = workManager.getWorkInfoById(request.getId()).get();
-        assertThat(workInfo.getState()).isEqualTo(WorkInfo.State.SUCCEEDED);
+        assertThat(result).isEqualTo(ListenableWorker.Result.success());
 
         // Categories should NOT be cleared
         assertThat(getTableRowCount(PickerSQLConstants.Table.CATEGORIES.name())).isEqualTo(1);
@@ -217,13 +215,11 @@ public class PickerDatabaseResetWorkerTest {
         SyncTrackerRegistry.getLocalMediaSetsSyncTracker().createSyncFuture(syncId);
 
         // Run Worker
-        final OneTimeWorkRequest request =
-                new OneTimeWorkRequest.Builder(PickerDatabaseResetWorker.class).build();
-        final WorkManager workManager = WorkManager.getInstance(mContext);
-        workManager.enqueue(request).getResult().get();
+        final PickerDatabaseResetWorker worker =
+                buildTestWorker(mContext, PickerDatabaseResetWorker.class);
+        final ListenableWorker.Result result = worker.doWork();
 
-        final WorkInfo workInfo = workManager.getWorkInfoById(request.getId()).get();
-        assertThat(workInfo.getState()).isEqualTo(WorkInfo.State.SUCCEEDED);
+        assertThat(result).isEqualTo(ListenableWorker.Result.success());
 
         // Media sets should NOT be cleared
         assertThat(getTableRowCount(PickerSQLConstants.Table.MEDIA_SETS.name())).isEqualTo(1);
@@ -239,13 +235,11 @@ public class PickerDatabaseResetWorkerTest {
         SyncTrackerRegistry.getLocalAlbumFullSyncTracker().createSyncFuture(syncId);
 
         // Run Worker
-        final OneTimeWorkRequest request =
-                new OneTimeWorkRequest.Builder(PickerDatabaseResetWorker.class).build();
-        final WorkManager workManager = WorkManager.getInstance(mContext);
-        workManager.enqueue(request).getResult().get();
+        final PickerDatabaseResetWorker worker =
+                buildTestWorker(mContext, PickerDatabaseResetWorker.class);
+        final ListenableWorker.Result result = worker.doWork();
 
-        final WorkInfo workInfo = workManager.getWorkInfoById(request.getId()).get();
-        assertThat(workInfo.getState()).isEqualTo(WorkInfo.State.SUCCEEDED);
+        assertThat(result).isEqualTo(ListenableWorker.Result.success());
 
         // Album media should NOT be cleared
         assertThat(getTableRowCount(PickerSQLConstants.Table.ALBUM_MEDIA.name())).isEqualTo(2);
