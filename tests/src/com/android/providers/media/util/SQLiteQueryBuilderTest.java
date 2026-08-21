@@ -791,6 +791,30 @@ public class SQLiteQueryBuilderTest {
     }
 
     @Test
+    public void testStrict_DeleteFileExploit() {
+        final SQLiteQueryBuilder builder = new SQLiteQueryBuilder();
+        final HashMap<String, String> map = new HashMap<>();
+        map.put("_id", "_id");
+        builder.setProjectionMap(map);
+
+        // Simulate the legacy projection allowlist that allowed any alphanumeric column name
+        List<Pattern> projectionAllowList = new ArrayList<>();
+        projectionAllowList.add(Pattern.compile(" *(?i)[_a-z0-9]+( (as )?[_a-z0-9]+)? *"));
+        builder.setProjectionAllowlist(projectionAllowList);
+        builder.setStrictGrammar(true);
+
+        // Before the fix, the broad allowlist would leak into selection validation
+        // and permit the _DELETE_FILE token. With the fix, it should be blocked.
+        try {
+            builder.enforceStrictGrammar("_DELETE_FILE('/sdcard/foo.txt')",
+                    /*groupBy*/ null, /*having*/ null, /*sortOrder*/ null, /*limit*/ null);
+            fail("Expected IllegalArgumentException to be thrown for malicious UDF");
+        } catch (IllegalArgumentException expected) {
+            // expected
+        }
+    }
+
+    @Test
     public void testStrict_156554363() {
         final String selection = "date_added>? AND media_type=0 AND (_data LIKE \"%.mov\" OR _data LIKE \"%.MOV\"";
         assertEnforceStrictGrammarRelaxedByTargetSdk(selection);
