@@ -19,6 +19,7 @@ package com.android.providers.media.localsearch;
 import static android.app.ondeviceintelligence.OnDeviceIntelligenceException.PROCESSING_ERROR_BAD_DATA;
 import static android.app.ondeviceintelligence.OnDeviceIntelligenceException.PROCESSING_ERROR_BUSY;
 import static android.app.ondeviceintelligence.OnDeviceIntelligenceException.PROCESSING_ERROR_REQUEST_NOT_SAFE;
+import static android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_NONE;
 
 import static com.android.providers.media.MediaProvider.MEDIAPROVIDER_PREFS;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.FILE_ID_COLUMN;
@@ -31,7 +32,12 @@ import static com.android.providers.media.localsearch.MediaProcessingStatus.STAT
 import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_NON_RETRYABLE;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_UNPROCESSED;
 import static com.android.providers.media.localsearch.MediaProcessingStatus.STATUS_UNSAFE_MEDIA;
+import static com.android.providers.media.localsearch.ProcessingConstants.CURRENT_SAFETY_ANCHORS_VERSION;
+import static com.android.providers.media.localsearch.ProcessingConstants.DEFAULT_SAFETY_ANCHORS_VERSION;
 import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHORS;
+import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHORS_DATE_TAKEN;
+import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHORS_VERSION_KEY;
+import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHOR_VOLUME;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_EMBEDDINGS;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_LOCATION_LABEL;
 import static com.android.providers.media.localsearch.ProcessingHelper.LAST_GEN_MODIFIED_WITH_MEDIA_LABEL;
@@ -282,6 +288,37 @@ public class ProcessingHelperTest {
                 nsfwAnchor.getPropertyEmbeddingArray(MediaItem.PROPERTY_EMBEDDINGS);
         assertThat(embeddings).hasLength(1);
         assertThat(embeddings[0].getValues()).isEqualTo(new float[]{0.1f});
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.CINNAMON_BUN)
+    public void testMaybeInitializeSafetyAnchors_whenVersionUpgraded_reinitializesAnchors()
+            throws Exception {
+        mockSafetyAnchors();
+
+        // 1. Simulate an older version (version 1) saved in SharedPreferences
+        mProcessingHelper.mPrefs.edit().putInt(
+                SAFETY_ANCHORS_VERSION_KEY, DEFAULT_SAFETY_ANCHORS_VERSION).apply();
+
+        // 2. Insert a pre-existing anchor document with ID -1 and old embedding values
+        MediaItem dummyAnchor = new MediaItem(-1L, MEDIA_TYPE_NONE,
+                SAFETY_ANCHORS_DATE_TAKEN, SAFETY_ANCHOR_VOLUME);
+        dummyAnchor.setEmbeddings(List.of(new androidx.appsearch.app.EmbeddingVector(
+                new float[]{0.99f}, MODEL_SIG)));
+        mAppSearchDbManager.upsertDocuments(List.of(dummyAnchor), /* updateOnly */ false);
+
+        // 3. Trigger maybeInitializeSafetyAnchors
+        mProcessingHelper.maybeInitializeSafetyAnchors();
+
+        // 4. Verify all current safety anchors are initialized in AppSearch
+        List<Long> anchorIds = new ArrayList<>(SAFETY_ANCHORS.keySet());
+        List<GenericDocument> results = mAppSearchDbManager.getDocumentsByFileIds(anchorIds);
+        assertThat(results).hasSize(SAFETY_ANCHORS.size());
+
+        // 5. Verify that SharedPreferences is updated to CURRENT_SAFETY_ANCHORS_VERSION
+        int savedVersion = mProcessingHelper.mPrefs.getInt(
+                SAFETY_ANCHORS_VERSION_KEY, DEFAULT_SAFETY_ANCHORS_VERSION);
+        assertThat(savedVersion).isEqualTo(CURRENT_SAFETY_ANCHORS_VERSION);
     }
 
     @Test
