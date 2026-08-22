@@ -1435,11 +1435,16 @@ public class MediaProvider extends ContentProvider {
         extras.putString(MediaStore.EXTRA_OLD_PATH, pathToBeRevoked);
 
         // Notify ExternalStorageProvider to revoke path-based grants
-        try {
-            getContext().getContentResolver().call(
-                    getExternalStorageProviderAuthority(),
-                    MediaStore.REVOKE_URI_PERMISSION_CALL,
-                    /* arg */ null, extras);
+        try (ContentProviderClient client = getContext().getContentResolver()
+                .acquireUnstableContentProviderClient(
+                        getExternalStorageProviderAuthority())) {
+            if (client != null) {
+                client.call(MediaStore.REVOKE_URI_PERMISSION_CALL, /* arg */ null, extras);
+            } else {
+                Log.w(TAG, "Failed to acquire content provider client for "
+                        + "ExternalStorageProvider to revoke permissions for "
+                        + pathToBeRevoked);
+            }
         } catch (Exception e) {
             Log.w(TAG, "Failed to revoke permissions for " + pathToBeRevoked
                     + " from ExternalStorageProvider", e);
@@ -1447,11 +1452,16 @@ public class MediaProvider extends ContentProvider {
 
         // Notify DownloadStorageProvider to revoke path-based grants
         if (isDownload) {
-            try {
-                getContext().getContentResolver().call(
-                        getDownloadsProviderAuthority(),
-                        MediaStore.REVOKE_URI_PERMISSION_CALL,
-                        /* arg */ null, extras);
+            try (ContentProviderClient client = getContext().getContentResolver()
+                    .acquireUnstableContentProviderClient(
+                            getDownloadsProviderAuthority())) {
+                if (client != null) {
+                    client.call(MediaStore.REVOKE_URI_PERMISSION_CALL, /* arg */ null, extras);
+                } else {
+                    Log.w(TAG, "Failed to acquire content provider client for "
+                            + "DownloadStorageProvider to revoke permissions for "
+                            + pathToBeRevoked);
+                }
             } catch (Exception e) {
                 Log.w(TAG, "Failed to revoke permissions for " + pathToBeRevoked
                         + " from DownloadStorageProvider", e);
