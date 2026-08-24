@@ -6636,7 +6636,19 @@ public class MediaProvider extends ContentProvider {
 
         // Remember that caller is owner of this item, to speed up future
         // permission checks for this caller
-        mCallingIdentity.get().setOwned(rowId, true);
+        if (newUri != null) {
+            final int newMatch = matchUri(newUri, true);
+            switch (newMatch) {
+                case AUDIO_MEDIA_ID:
+                case VIDEO_MEDIA_ID:
+                case IMAGES_MEDIA_ID:
+                case FILES_ID:
+                case DOWNLOADS_ID:
+                case AUDIO_PLAYLISTS_ID:
+                    mCallingIdentity.get().setOwned(ContentUris.parseId(newUri), true);
+                    break;
+            }
+        }
 
         if (path != null && path.toLowerCase(Locale.ROOT).endsWith("/.nomedia")) {
             scanFileAsMediaProvider(new File(path).getParentFile());
