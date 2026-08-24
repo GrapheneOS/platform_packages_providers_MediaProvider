@@ -72,6 +72,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
+import android.annotation.Nullable;
 import android.content.ContentValues;
 import android.os.Build;
 import android.os.Environment;
@@ -1461,6 +1462,45 @@ public class FileUtilsTest {
         assertEquals("foo.jpg", values.getAsString(MediaColumns.DISPLAY_NAME));
         assertTrue(values.containsKey(MediaColumns.BUCKET_DISPLAY_NAME));
         assertNull(values.get(MediaColumns.BUCKET_DISPLAY_NAME));
+    }
+
+    @Test
+    public void testComputeValuesFromData_validTrashedFile_recognizedAsTrashed() {
+        assertComputedTrashValues(
+                "/storage/emulated/0/Pictures/.trashed-1577836800-photo.jpg",
+                /* expectedIsTrashed */ 1,
+                /* expectedDateExpires */ 1577836800L,
+                /* expectedDisplayName */ "photo.jpg");
+    }
+
+    @Test
+    public void testComputeValuesFromData_invalidTrashedFile_pathTraversalBlocked() {
+        assertComputedTrashValues(
+                "/storage/emulated/0/Pictures/.trashed-1577836800-..",
+                /* expectedIsTrashed */ 0,
+                /* expectedDateExpires */ null,
+                /* expectedDisplayName */ ".trashed-1577836800-..");
+
+        assertComputedTrashValues(
+                "/storage/emulated/0/Pictures/.trashed-1577836800-.",
+                /* expectedIsTrashed */ 0,
+                /* expectedDateExpires */ null,
+                /* expectedDisplayName */ ".trashed-1577836800-.");
+    }
+
+    private static void assertComputedTrashValues(String dataPath, int expectedIsTrashed,
+            @Nullable Long expectedDateExpires, String expectedDisplayName) {
+        final ContentValues values = new ContentValues();
+        values.put(MediaColumns.DATA, dataPath);
+        FileUtils.computeValuesFromData(values, /* isForFuse */ false);
+
+        assertEquals(expectedIsTrashed, (int) values.getAsInteger(MediaColumns.IS_TRASHED));
+        if (expectedDateExpires != null) {
+            assertEquals(expectedDateExpires, values.getAsLong(MediaColumns.DATE_EXPIRES));
+        } else {
+            assertNull(values.get(MediaColumns.DATE_EXPIRES));
+        }
+        assertEquals(expectedDisplayName, values.getAsString(MediaColumns.DISPLAY_NAME));
     }
 
     @Test

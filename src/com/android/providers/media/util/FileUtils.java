@@ -993,7 +993,7 @@ public class FileUtils {
     public static final Pattern PATTERN_DOWNLOADS_DIRECTORY = Pattern.compile(
             "(?i)^/storage/[^/]+/(?:[0-9]+/)?Download/?");
     public static final Pattern PATTERN_EXPIRES_FILE = Pattern.compile(
-            "(?i)^\\.(pending|trashed)-(\\d+)-([^/]+)$");
+            "(?i)^\\.(pending|trashed)-(\\d+)-(?!\\.$|\\.\\.$)([^/]+)$");
     public static final Pattern PATTERN_PENDING_FILEPATH_FOR_SQL = Pattern.compile(
             ".*/\\.pending-(\\d+)-([^/]+)$");
 
