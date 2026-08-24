@@ -16,6 +16,8 @@
   -->
 <configuration description="Configuration for pdfClient tests">
     <option name="test-suite-tag" value="mts" />
+    <option name="test-suite-tag" value="apct" />
+    <option name="test-suite-tag" value="framework-base-presubmit" />
 
     <target_preparer class="com.android.tradefed.targetprep.RootTargetPreparer"/>
 
