@@ -9490,6 +9490,10 @@ public class MediaProvider extends ContentProvider {
             String outputPath = result.filePath;
             boolean shouldRedact = result.shouldRedact;
 
+            if (!shouldRedact) {
+                shouldRedact = isRedactionNeededForFilepath(outputPath);
+            }
+
             int posixMode = Os.fcntlInt(inputPfd.getFileDescriptor(), F_GETFL,
                     0 /* args */);
             int modeBits = FileUtils.translateModePosixToPfd(posixMode);
@@ -12214,56 +12218,7 @@ public class MediaProvider extends ContentProvider {
         final LocalCallingIdentity token =
                 clearLocalCallingIdentity(getCachedCallingIdentityForFuse(uid));
         try {
-            if (!isRedactionNeeded()
-                    || shouldBypassFuseRestrictions(/* forWrite */ false, path)) {
-                return new long[0];
-            }
-
-            final Uri contentUri = FileUtils.getContentUriForPath(path);
-            final String[] projection = new String[]{
-                    MediaColumns.OWNER_PACKAGE_NAME, MediaColumns._ID , FileColumns.MEDIA_TYPE};
-            final String selection = MediaColumns.DATA + "=?";
-            final String[] selectionArgs = new String[]{path};
-            final String ownerPackageName;
-            final int id;
-            final int mediaType;
-            // Query as MediaProvider as non-RES apps will result in FileNotFoundException.
-            // Note: The caller uid already has passed permission checks to access this file.
-            try (final Cursor c = queryForSingleItemAsMediaProvider(contentUri, projection,
-                    selection, selectionArgs, null)) {
-                c.moveToFirst();
-                ownerPackageName = c.getString(0);
-                id = c.getInt(1);
-                mediaType = c.getInt(2);
-            } catch (FileNotFoundException e) {
-                // Ideally, this shouldn't happen unless the file was deleted after we checked its
-                // existence and before we get to the redaction logic here. In this case we throw
-                // and fail the operation and FuseDaemon should handle this and fail the whole open
-                // operation gracefully.
-                throw new FileNotFoundException(
-                        path + " not found while calculating redaction ranges: " + e.getMessage());
-            }
-
-            final boolean callerIsOwner = Objects.equals(getCallingPackageOrSelf(),
-                    ownerPackageName);
-
-            // Do not redact if the caller is the owner
-            if (callerIsOwner) {
-                return new long[0];
-            }
-
-            // Do not redact if the caller has write uri permission granted on the file.
-            final Uri fileUri = ContentUris.withAppendedId(contentUri, id);
-            boolean callerHasWriteUriPermission = getContext().checkUriPermission(
-                    fileUri, mCallingIdentity.get().pid, mCallingIdentity.get().uid,
-                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == PERMISSION_GRANTED;
-            if (callerHasWriteUriPermission) {
-                return new long[0];
-            }
-            // Check if the caller has write access to other uri formats for the same file.
-            callerHasWriteUriPermission = getOtherUriGrantsForPath(path, mediaType,
-                    Long.toString(id), /* forWrite */ true) != null;
-            if (callerHasWriteUriPermission) {
+            if (!isRedactionNeededForFilepath(path)) {
                 return new long[0];
             }
 
@@ -12271,6 +12226,57 @@ public class MediaProvider extends ContentProvider {
         } finally {
             restoreLocalCallingIdentity(token);
         }
+    }
+
+    private boolean isRedactionNeededForFilepath(String path) throws FileNotFoundException {
+        if (!isRedactionNeeded() || shouldBypassFuseRestrictions(/* forWrite */ false, path)) {
+            return false;
+        }
+
+        final Uri contentUri = FileUtils.getContentUriForPath(path);
+        final String[] projection = new String[]{MediaColumns.OWNER_PACKAGE_NAME, MediaColumns._ID,
+                FileColumns.MEDIA_TYPE};
+        final String selection = MediaColumns.DATA + "=?";
+        final String[] selectionArgs = new String[]{path};
+        final String ownerPackageName;
+        final int id;
+        final int mediaType;
+        // Query as MediaProvider as non-RES apps will result in FileNotFoundException.
+        // Note: The caller uid already has passed permission checks to access this file.
+        try (Cursor c = queryForSingleItemAsMediaProvider(contentUri, projection, selection,
+                selectionArgs, null)) {
+            c.moveToFirst();
+            ownerPackageName = c.getString(0);
+            id = c.getInt(1);
+            mediaType = c.getInt(2);
+        } catch (FileNotFoundException e) {
+            // Ideally, this shouldn't happen unless the file was deleted after we checked its
+            // existence and before we get to the redaction logic here. In this case we throw
+            // and fail the operation and FuseDaemon should handle this and fail the whole open
+            // operation gracefully.
+            throw new FileNotFoundException(
+                    path + " not found while calculating redaction ranges: " + e.getMessage());
+        }
+
+        final boolean callerIsOwner = Objects.equals(getCallingPackageOrSelf(), ownerPackageName);
+
+        // Do not redact if the caller is the owner
+        if (callerIsOwner) {
+            return false;
+        }
+
+        // Do not redact if the caller has write uri permission granted on the file.
+        final Uri fileUri = ContentUris.withAppendedId(contentUri, id);
+        boolean callerHasWriteUriPermission = getContext().checkUriPermission(fileUri,
+                mCallingIdentity.get().pid, mCallingIdentity.get().uid,
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == PERMISSION_GRANTED;
+        if (callerHasWriteUriPermission) {
+            return false;
+        }
+        // Check if the caller has write access to other uri formats for the same file.
+        callerHasWriteUriPermission = getOtherUriGrantsForPath(path, mediaType,
+                Long.toString(id), /* forWrite */ true) != null;
+        return !callerHasWriteUriPermission;
     }
 
     /**
