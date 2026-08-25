@@ -1192,6 +1192,11 @@ public class SQLiteQueryBuilder {
     }
 
     private @Nullable String computeSingleProjection(@NonNull String userColumn) {
+        return computeSingleProjection(userColumn, /*checkAllowlist*/ true);
+    }
+
+    private @Nullable String computeSingleProjection(@NonNull String userColumn,
+            boolean checkAllowlist) {
         // When no mapping provided, anything goes
         if (mProjectionMap == null) {
             return userColumn;
@@ -1222,7 +1227,7 @@ public class SQLiteQueryBuilder {
 
         // If allowlist is configured, we might be willing to let
         // this custom column bypass our strict checks.
-        if (mProjectionAllowlist != null) {
+        if (checkAllowlist && mProjectionAllowlist != null) {
             boolean match = false;
             for (Pattern p : mProjectionAllowlist) {
                 if (p.matcher(userColumn).matches()) {
@@ -1242,7 +1247,7 @@ public class SQLiteQueryBuilder {
 
     private boolean isTableOrColumn(String token) {
         if (mTables.equals(token)) return true;
-        return computeSingleProjection(token) != null;
+        return computeSingleProjection(token, /*checkAllowlist*/ false) != null;
     }
 
     private boolean isCustomCollator(String token) {
