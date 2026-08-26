@@ -696,3 +696,11 @@ flag {
     description: "Enables usage of SafetyCore integration in PhotoPicker."
     bug: "541073333"
 }
+
+flag {
+    name: "enable_storage_policy_filter_for_desktop"
+    namespace: "mediaprovider"
+    description: "Enables new APIs on desktop variant for supporting clients to register storage policy filters for listenting to file (e.g., open, insert, close) events and optionally take action to allow/block them"
+    is_exported: false
+    bug: "537560555"
+}
