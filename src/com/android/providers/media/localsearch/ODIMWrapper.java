@@ -23,6 +23,8 @@ import static com.android.providers.media.localsearch.ODIUtils.createEmbeddingRe
 import static com.android.providers.media.localsearch.ODIUtils.createEmbeddingVectorListFromResponse;
 import static com.android.providers.media.localsearch.ODIUtils.createImageDescriptionFromResponse;
 import static com.android.providers.media.localsearch.ODIUtils.createImageDescriptionRequestForMedia;
+import static com.android.providers.media.localsearch.ODIUtils.EmbeddingModelConfig;
+import static com.android.providers.media.localsearch.ODIUtils.loadEmbeddingModelConfigs;
 import static com.android.providers.media.localsearch.ProcessingUtils.getMediaTypesWithEmbeddingsRequested;
 
 import android.annotation.NonNull;
@@ -103,6 +105,8 @@ public class ODIMWrapper {
     private static volatile int sImageDescriptionModelStatus =
             ImageDescriptionModel.MODEL_STATUS_UNAVAILABLE;
 
+    private final Map<String, EmbeddingModelConfig> mEmbeddingModelConfigs;
+
     private final OnDeviceIntelligenceManager mIntelligenceManager;
     private final Executor mExecutor;
     private final Context mContext;
@@ -111,6 +115,7 @@ public class ODIMWrapper {
         mContext = context;
         mIntelligenceManager = context.getSystemService(OnDeviceIntelligenceManager.class);
         mExecutor = executor;
+        mEmbeddingModelConfigs = loadEmbeddingModelConfigs(context);
     }
 
     /**
@@ -791,13 +796,15 @@ public class ODIMWrapper {
 
             if (model == null) {
                 signal.throwIfCanceled();
-                List<EmbeddingModel> embeddingModels = listEmbeddingModels();
-                if (embeddingModels.isEmpty()) {
-                    throw new UnsupportedOperationException("No embedding models found.");
-                }
 
-                // Default to the first available model
-                model = embeddingModels.get(0);
+                Optional<String> preferredModelSignature = getPreferredModelSignature();
+                if (preferredModelSignature.isPresent()) {
+                    model = fetchEmbeddingModel(preferredModelSignature.get());
+                }
+            }
+
+            if (model == null) {
+                throw new UnsupportedOperationException("No embedding models found.");
             }
 
             sEmbeddingModelStatus = getEmbeddingModelStatus(model);
@@ -974,6 +981,52 @@ public class ODIMWrapper {
         }
 
         Log.d(TAG, "Image Description Model is not available");
+        return Optional.empty();
+    }
+
+
+
+    /**
+     * Resolves and returns the signature of the preferred available embedding model based on:
+     * 1. Configuration matching (model signature must exist in config.xml).
+     * 2. Sort eligible models in descending order of shutdown date (farthest first)
+     *
+     * @return the preferred model's signature, if any eligible model is found.
+     */
+    @NonNull
+    public Optional<String> getPreferredModelSignature() {
+        List<EmbeddingModel> availableModels = listEmbeddingModels();
+
+        if (availableModels == null || availableModels.isEmpty()) {
+            return Optional.empty();
+        }
+
+        if (mEmbeddingModelConfigs.isEmpty()) {
+            Log.w(TAG, "No embedding model configurations found in MediaProvider config");
+            return Optional.empty();
+        }
+
+        // TODO(b/515345454): Sort eligible models in descending order of shutdown date
+        //  (farthest first) once getShutdownDate() API is available.
+
+        for (EmbeddingModel model : availableModels) {
+            String sig = model.getModelSignature();
+            EmbeddingModelConfig config = mEmbeddingModelConfigs.get(sig);
+            if (config == null) {
+                Log.w(TAG, "Skipping model " + sig
+                        + ": No configured thresholds found in overlayable configs");
+                continue;
+            }
+
+            int status = getEmbeddingModelStatus(model);
+            if (status == EmbeddingModel.MODEL_STATUS_UNAVAILABLE) {
+                continue;
+            }
+
+            // Return the first matching available model.
+            return Optional.of(sig);
+        }
+
         return Optional.empty();
     }
 }

@@ -26,20 +26,27 @@ import android.app.ondeviceintelligence.embedding.EmbeddingResponse;
 import android.app.ondeviceintelligence.imagedescription.ImageDescriptionRequest;
 import android.app.ondeviceintelligence.imagedescription.ImageDescriptionResponse;
 import android.content.Context;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.ImageDecoder;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.MediaStore.Files.FileColumns;
+import android.util.Log;
 import android.util.Size;
 
 import androidx.appsearch.app.EmbeddingVector;
+
+import com.android.providers.media.R;
 
 import com.google.common.annotations.VisibleForTesting;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class ODIUtils {
     private static final String TAG = "ODIUtils";
@@ -188,5 +195,85 @@ public final class ODIUtils {
             description.add(desc.getDescription().toString());
         }
         return description;
+    }
+
+    /**
+     * Configuration for an embedding model, including its signature and associated thresholds.
+     */
+    public static class EmbeddingModelConfig {
+        @NonNull
+        private final String mModelSignature;
+        private final float mSearchThreshold;
+        private final float mSafetyThresholdForSearch;
+        private final float mSafetyThresholdForProcessing;
+
+        EmbeddingModelConfig(@NonNull String modelSignature, float searchThreshold,
+                float safetyThresholdForSearch, float safetyThresholdForProcessing) {
+            this.mModelSignature = modelSignature;
+            this.mSearchThreshold = searchThreshold;
+            this.mSafetyThresholdForSearch = safetyThresholdForSearch;
+            this.mSafetyThresholdForProcessing = safetyThresholdForProcessing;
+        }
+
+        /**
+         * Returns the unique signature of the embedding model.\
+         */
+        @NonNull
+        public String getModelSignature() {
+            return mModelSignature;
+        }
+
+        /**
+         * Returns the minimum threshold required for search results.
+         */
+        public float getSearchThreshold() {
+            return mSearchThreshold;
+        }
+
+        /**
+         * Returns the safety threshold based on the model's role.
+         *
+         * @param isProcessingModel true if the threshold is for media processing, false if for
+         *                          search.
+         * @return the appropriate safety threshold.
+         */
+        public float getSafetyThreshold(boolean isProcessingModel) {
+            return isProcessingModel ? mSafetyThresholdForProcessing : mSafetyThresholdForSearch;
+        }
+    }
+
+    @NonNull
+    static Map<String, EmbeddingModelConfig> loadEmbeddingModelConfigs(
+            @NonNull Context context) {
+        try {
+            String[] configs = context.getResources().getStringArray(
+                    R.array.config_embedding_models);
+            Map<String, EmbeddingModelConfig> modelConfigs = new HashMap<>();
+            for (String configCsv : configs) {
+                String[] parts = configCsv.split(",");
+                if (parts.length >= 4) {
+                    String sig = parts[0].trim();
+                    if (!sig.isEmpty()) {
+                        try {
+                            float searchThreshold = Float.parseFloat(parts[1].trim());
+                            float safetyThresholdForSearch = Float.parseFloat(parts[2].trim());
+                            float safetyThresholdForProcessing = Float.parseFloat(parts[3].trim());
+                            modelConfigs.put(sig, new EmbeddingModelConfig(sig, searchThreshold,
+                                    safetyThresholdForSearch, safetyThresholdForProcessing));
+                        } catch (NumberFormatException e) {
+                            Log.e(TAG, "Error parsing configuration values for model: " + sig, e);
+                        }
+                    }
+                } else {
+                    Log.e(TAG, "Invalid embedding model config format (must contain signature, "
+                            + "searchThreshold, safetyThresholdForSearch and "
+                            + "safetyThresholdForProcessing): " + configCsv);
+                }
+            }
+            return Collections.unmodifiableMap(modelConfigs);
+        } catch (Resources.NotFoundException e) {
+            Log.e(TAG, "Embedding model configuration resource not found");
+            return Collections.emptyMap();
+        }
     }
 }
