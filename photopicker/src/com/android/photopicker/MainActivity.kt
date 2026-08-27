@@ -34,7 +34,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.annotation.VisibleForTesting
-import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -229,9 +228,6 @@ class MainActivity : Hilt_MainActivity() {
         // Picker event logger starts listening for events dispatched throughout the app
         photopickerEventLogger = PhotopickerEventLogger(dataService)
         photopickerEventLogger.start(lifecycleScope, background, events.get())
-
-        // TODO(b/489370878): Remove disabling Compose Prefetch once it is stable
-        ComposeFoundationFlags.isPausableCompositionInPrefetchEnabled = false
 
         setContent {
             val photopickerConfiguration by
@@ -460,51 +456,46 @@ class MainActivity : Hilt_MainActivity() {
                 checkNotNull(callingPackageUid) {
                     "Photopicker cannot run in permission mode without Intent.EXTRA_UID set."
                 }
-                callingPackage =
-                    callingPackageUid.let {
-                        // In the case of multiple packages sharing a uid, use the first one.
-                        pm.getPackagesForUid(it)?.first()
-                    }
+                callingPackage = callingPackageUid.let {
+                    // In the case of multiple packages sharing a uid, use the first one.
+                    pm.getPackagesForUid(it)?.first()
+                }
             }
 
             // Extract the caller from the activity class inputs
             else -> {
                 callingPackage = getCallingPackage()
-                callingPackageUid =
-                    callingPackage?.let {
-                        try {
-                            if (SdkLevel.isAtLeastT()) {
-                                // getPackageUid API is T+
-                                pm.getPackageUid(it, PackageInfoFlags.of(0))
-                            } else {
-                                // Fallback for S or lower
-                                pm.getPackageUid(it, /* flags= */ 0)
-                            }
-                        } catch (e: NameNotFoundException) {
-                            null
+                callingPackageUid = callingPackage?.let {
+                    try {
+                        if (SdkLevel.isAtLeastT()) {
+                            // getPackageUid API is T+
+                            pm.getPackageUid(it, PackageInfoFlags.of(0))
+                        } else {
+                            // Fallback for S or lower
+                            pm.getPackageUid(it, /* flags= */ 0)
                         }
+                    } catch (e: NameNotFoundException) {
+                        null
                     }
+                }
             }
         }
 
-        val callingPackageLabel: String? =
-            callingPackage?.let {
-                try {
-                    if (SdkLevel.isAtLeastT()) {
-                        // getApplicationInfo API is T+
-                        pm.getApplicationLabel(
-                                pm.getApplicationInfo(it, ApplicationInfoFlags.of(0))
-                            )
-                            .toString() // convert CharSequence to String
-                    } else {
-                        // Fallback for S or lower
-                        pm.getApplicationLabel(pm.getApplicationInfo(it, /* flags= */ 0))
-                            .toString() // convert CharSequence to String
-                    }
-                } catch (e: NameNotFoundException) {
-                    null
+        val callingPackageLabel: String? = callingPackage?.let {
+            try {
+                if (SdkLevel.isAtLeastT()) {
+                    // getApplicationInfo API is T+
+                    pm.getApplicationLabel(pm.getApplicationInfo(it, ApplicationInfoFlags.of(0)))
+                        .toString() // convert CharSequence to String
+                } else {
+                    // Fallback for S or lower
+                    pm.getApplicationLabel(pm.getApplicationInfo(it, /* flags= */ 0))
+                        .toString() // convert CharSequence to String
                 }
+            } catch (e: NameNotFoundException) {
+                null
             }
+        }
         configurationManager.setCaller(
             callingPackage = callingPackage,
             callingPackageUid = callingPackageUid,

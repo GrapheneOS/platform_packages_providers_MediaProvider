@@ -34,7 +34,6 @@ import android.widget.photopicker.IEmbeddedPhotoPickerSession
 import android.widget.photopicker.ParcelableException
 import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
-import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -496,10 +495,6 @@ open class Session(
      */
     @OptIn(ExperimentalFoundationApi::class)
     private fun createPhotopickerComposeView(context: Context): ComposeView {
-
-        // TODO(b/489370878): Remove disabling Compose Prefetch once it is stable
-        ComposeFoundationFlags.isPausableCompositionInPrefetchEnabled = false
-
         // Creates embedded photopicker view and wraps it in [ComposeView].
         // This view is then wrapped in SurfacePackage by the [Session] and sent to client.
         return runBlocking(_main) {
