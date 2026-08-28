@@ -46,6 +46,8 @@ import static com.android.providers.media.localsearch.MediaProcessingStatus.upda
 import static com.android.providers.media.localsearch.ProcessingConstants.DEFAULT_LOCATION_LABEL_PROCESSING_LIMIT;
 import static com.android.providers.media.localsearch.ProcessingConstants.DEFAULT_METADATA_LABEL_PROCESSING_LIMIT;
 import static com.android.providers.media.localsearch.ProcessingConstants.DELETE_STALE_ROWS_FROM_APPSEARCH_LIMIT;
+import static com.android.providers.media.localsearch.ProcessingConstants.CURRENT_SAFETY_ANCHORS_VERSION;
+import static com.android.providers.media.localsearch.ProcessingConstants.DEFAULT_SAFETY_ANCHORS_VERSION;
 import static com.android.providers.media.localsearch.ProcessingConstants.GET_PROCESSING_LIMIT_TIMEOUT_SECONDS;
 import static com.android.providers.media.localsearch.ProcessingConstants.GET_PROCESSING_REQUESTED_TIMEOUT_SECONDS;
 import static com.android.providers.media.localsearch.ProcessingConstants.MAX_BATCH_SIZE_FOR_LOCATION_PROCESSING;
@@ -56,6 +58,7 @@ import static com.android.providers.media.localsearch.ProcessingConstants.RETRY_
 import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHORS;
 import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHORS_DATE_TAKEN;
 import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHOR_VOLUME;
+import static com.android.providers.media.localsearch.ProcessingConstants.SAFETY_ANCHORS_VERSION_KEY;
 import static com.android.providers.media.localsearch.ProcessingConstants.SERVICE_CONNECTION_TIMEOUT_SECONDS;
 import static com.android.providers.media.localsearch.ProcessingUtils.createAppSearchEmbeddingFromResponse;
 
@@ -1077,6 +1080,18 @@ public class ProcessingHelper implements AutoCloseable {
     @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
     void maybeInitializeSafetyAnchors() {
         try {
+            int savedVersion = mPrefs.getInt(
+                    SAFETY_ANCHORS_VERSION_KEY, DEFAULT_SAFETY_ANCHORS_VERSION);
+            if (CURRENT_SAFETY_ANCHORS_VERSION > savedVersion) {
+                Log.i(TAG, "Updating safety anchors from version " + savedVersion + " to "
+                        + CURRENT_SAFETY_ANCHORS_VERSION);
+                mAppSearchDbManager.deleteDocumentsByFileIds(
+                        new ArrayList<>(SAFETY_ANCHORS.keySet()));
+                sSafetyAnchorsInitialised = false;
+                mPrefs.edit().putInt(
+                        SAFETY_ANCHORS_VERSION_KEY, CURRENT_SAFETY_ANCHORS_VERSION).apply();
+            }
+
             if (sSafetyAnchorsInitialised) {
                 return;
             }

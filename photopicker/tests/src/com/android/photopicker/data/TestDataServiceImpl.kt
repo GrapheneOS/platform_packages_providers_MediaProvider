@@ -86,6 +86,7 @@ class TestDataServiceImpl() : DataService {
 
     fun setAvailableProviders(newProviders: List<Provider>) {
         _availableProviders.update { newProviders }
+        allowedProviders = newProviders
     }
 
     fun setUserSelectedCloudProviderAuthority(authority: String?) {
