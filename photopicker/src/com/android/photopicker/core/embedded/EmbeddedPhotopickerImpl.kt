@@ -55,6 +55,10 @@ class EmbeddedPhotopickerImpl(
      * This methods requests a new [Session], sends it and the corresponding
      * [SurfaceControlViewHost.SurfacePackage] back to the client.
      *
+     * Note: A session cannot be opened when the device screen is locked. If the device is locked,
+     * session creation will be rejected and [IEmbeddedPhotoPickerClient.onSessionError] will be
+     * called.
+     *
      * @param packageName Package name of client app
      * @param uid uid of client app
      * @param hostToken Token for setting up [SurfaceControlViewHost] for client

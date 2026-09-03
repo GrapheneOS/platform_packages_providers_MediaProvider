@@ -15,6 +15,7 @@
  */
 package com.android.photopicker.core.embedded
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.pm.PackageManager.ApplicationInfoFlags
 import android.content.pm.PackageManager.NameNotFoundException
@@ -123,6 +124,10 @@ internal typealias SessionFactory =
  * Additionally, the Session drives the [EmbeddedLifecycle] from Session creation and signals from
  * the client app, such as notifyVisibilityChanged, and ultimately destroys the lifecycle when the
  * session is closed.
+ *
+ * Note: An embedded session cannot be opened when the device screen is locked. Attempting to
+ * instantiate a [Session] while keyguard is locked will invoke
+ * [IEmbeddedPhotoPickerClient.onSessionError] and throw an [IllegalStateException].
  *
  * @property context The service context which will be used for initializing Photopicker and the
  *   associated ComposeView.
@@ -258,6 +263,22 @@ open class Session(
     var isActive = AtomicBoolean(true)
 
     init {
+        val keyguardManager = context.getSystemService(KeyguardManager::class.java)
+        if (keyguardManager?.isKeyguardLocked == true) {
+            // TODO(b/558732296):Provide mechanism or error guidance for Embedded Photopicker
+            // client to dismiss keyguard.
+            val exception =
+                IllegalStateException(
+                    "Cannot open EmbeddedPhotoPickerSession when device is locked."
+                )
+            try {
+                clientCallback.onSessionError(ParcelableException(exception))
+            } catch (e: RemoteException) {
+                Log.e(TAG, "onSessionError failed: client binder is likely dead.", e)
+            }
+            isActive.set(false)
+            throw exception
+        }
 
         // Mark the [EmbeddedLifecycle] associated with the session as created when this class is
         // instantiated.

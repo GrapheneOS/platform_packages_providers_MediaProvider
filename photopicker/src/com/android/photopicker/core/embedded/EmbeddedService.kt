@@ -119,6 +119,11 @@ class EmbeddedService : Hilt_EmbeddedService() {
      * session is created the service retains a reference to it to ensure resources are closed in
      * the onDestroy.
      *
+     * Note: Sessions cannot be opened when the device is locked. If the device is locked, [Session]
+     * constructor rejects session creation by reporting an [IllegalStateException] to
+     * [clientCallback] and throwing the exception.
+     *
+     * @throws IllegalStateException if the device is currently locked.
      * @See Session constructor for parameter details.
      */
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
