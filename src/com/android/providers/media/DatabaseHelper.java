@@ -69,6 +69,7 @@ import androidx.annotation.VisibleForTesting;
 
 import com.android.modules.utils.BackgroundThread;
 import com.android.modules.utils.build.SdkLevel;
+import com.android.providers.media.appsearch.AppSearchDbManager;
 import com.android.providers.media.dao.FileRow;
 import com.android.providers.media.flags.Flags;
 import com.android.providers.media.playlist.Playlist;
@@ -243,6 +244,28 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
 
     /** Indicates whether the database is recovering from a rollback or not. */
     private AtomicBoolean mIsRecovering =  new AtomicBoolean(false);
+
+    private volatile Optional<AppSearchDbManager> mAppSearchDb = Optional.empty();
+    private final Object mAppSearchDbLock = new Object();
+
+    @NonNull
+    private Optional<AppSearchDbManager> getAppSearchDbManager() {
+        if (mAppSearchDb.isPresent()) {
+            return mAppSearchDb;
+        }
+
+        synchronized (mAppSearchDbLock) {
+            if (mAppSearchDb.isEmpty()) {
+                try {
+                    mAppSearchDb = Optional.of(new AppSearchDbManager(mContext));
+                } catch (Exception e) {
+                    Log.v(TAG, "Failed to initialize AppSearchDbManager", e);
+                }
+            }
+        }
+
+        return mAppSearchDb;
+    }
 
     public interface OnSchemaChangeListener {
         void onSchemaChange(@NonNull String volumeName, int versionFrom, int versionTo,
@@ -822,6 +845,8 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
          * with other more important tasks.
          */
         public final ArrayList<Runnable> backgroundTasks = new ArrayList<>();
+
+        final Set<Long> mAppSearchDeletedIds = new HashSet<>();
     }
 
     public boolean isTransactionActive() {
@@ -986,6 +1011,25 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
                 // finally kick off any internal background tasks
                 for (int i = 0; i < state.backgroundTasks.size(); i++) {
                     sBackgroundThreadExecutor.execute(state.backgroundTasks.get(i));
+                }
+
+                if (!state.mAppSearchDeletedIds.isEmpty() && SdkLevel.isAtLeastC()) {
+                    final List<Long> batchedIds = new ArrayList<>(state.mAppSearchDeletedIds);
+                    sBackgroundThreadExecutor.execute(() -> {
+                        try {
+                            Optional<AppSearchDbManager> appSearchDb = getAppSearchDbManager();
+                            if (appSearchDb.isEmpty()) {
+                                return;
+                            }
+
+                            for (List<Long> chunk : Iterables.partition(batchedIds,
+                                    AppSearchDbManager.MAX_BULK_OPERATIONS_SIZE)) {
+                                appSearchDb.get().deleteDocumentsByFileIds(chunk);
+                            }
+                        } catch (Exception e) {
+                            Log.w(TAG, "Failed bulk AppSearch delete", e);
+                        }
+                    });
                 }
             });
         }
@@ -1168,6 +1212,38 @@ public class DatabaseHelper extends SQLiteOpenHelper implements AutoCloseable {
             state.blockingTasks.add(command);
         } else {
             command.run();
+        }
+    }
+
+    /**
+     * Schedules a document to be deleted from AppSearch.
+     * This will batch deletions within the current transaction and execute a single
+     * bulk deletion after the transaction commits successfully.
+     */
+    public void scheduleAppSearchDelete(long fileId) {
+        final TransactionState state = mTransactionState.get();
+
+        if (!SdkLevel.isAtLeastC()) {
+            // AppSearchDbManager and its APIs are only available T+
+            return;
+        }
+
+        if (state != null) {
+            state.mAppSearchDeletedIds.add(fileId);
+        } else {
+            // Fallback for non-transactional changes
+            sBackgroundThreadExecutor.execute(() -> {
+                try {
+                    Optional<AppSearchDbManager> appSearchDb = getAppSearchDbManager();
+                    if (appSearchDb.isEmpty()) {
+                        return;
+                    }
+
+                    appSearchDb.get().deleteDocumentsByFileIds(List.of(fileId));
+                } catch (Exception e) {
+                    Log.w(TAG, "Failed to delete from AppSearch", e);
+                }
+            });
         }
     }
 

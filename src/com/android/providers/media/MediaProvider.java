@@ -1206,6 +1206,7 @@ public class MediaProvider extends ContentProvider {
                             new String[]{String.valueOf(oldRow.getId())});
                     return null;
                 });
+                helper.scheduleAppSearchDelete(oldRow.getId());
             }
 
             helper.postBackground(() -> {
@@ -1233,18 +1234,6 @@ public class MediaProvider extends ContentProvider {
                     if (isRestoreOperation) {
                         FileRestoreManager.deleteAllParentIfNonTrashed(new File(oldRow.getPath()),
                                 parentFile -> scanFileAsMediaProvider(parentFile));
-                    }
-                }
-
-                if (deleteProcessingStatusRowOnUpdate(oldRow, newRow)) {
-                    Trace.beginSection("MP.onUpdate.cleanupAppSearch");
-                    try {
-                        AppSearchDbManager appSearchDb = new AppSearchDbManager(getContext());
-                        appSearchDb.deleteDocumentsByFileIds(List.of(oldRow.getId()));
-                    } catch (Exception e) {
-                        Log.v(TAG, "Failed to delete documents from AppSearch", e);
-                    } finally {
-                        Trace.endSection();
                     }
                 }
 
@@ -1306,6 +1295,7 @@ public class MediaProvider extends ContentProvider {
                             new String[]{String.valueOf(deletedRow.getId())});
                     return null;
                 });
+                helper.scheduleAppSearchDelete(deletedRow.getId());
             }
 
             final Optional<Long> finalGeneration = generation;
@@ -1361,17 +1351,6 @@ public class MediaProvider extends ContentProvider {
                             (file) -> scanFileAsMediaProvider(file));
                 }
 
-                if (deleteProcessingStatusRowOnDelete(deletedRow)) {
-                    Trace.beginSection("MP.onDelete.cleanupAppSearch");
-                    try {
-                        AppSearchDbManager appSearchDb = new AppSearchDbManager(getContext());
-                        appSearchDb.deleteDocumentsByFileIds(List.of(deletedRow.getId()));
-                    } catch (Exception e) {
-                        Log.v(TAG, "Failed to delete documents from AppSearch", e);
-                    } finally {
-                        Trace.endSection();
-                    }
-                }
 
                 revokeUriPermissionGrantsOnDocumentsProvider(deletedRow);
             });
