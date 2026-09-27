@@ -28,7 +28,7 @@
     <string name="root_files" msgid="810859400391992870">"Файли"</string>
     <string name="permission_required" msgid="1460820436132943754">"Щоб змінити або видалити цей елемент, потрібен дозвіл."</string>
     <string name="permission_required_action" msgid="706370952366113539">"Продовжити"</string>
-    <string name="grant_dialog_button_allow" msgid="1644287024501033471">"Надати"</string>
+    <string name="grant_dialog_button_allow" msgid="1644287024501033471">"Дозволити"</string>
     <string name="grant_dialog_button_deny" msgid="6190589471415815741">"Заборонити"</string>
     <string name="permission_more_thumb" msgid="1938863829470531577">"{count,plural, =1{+<xliff:g id="COUNT_0">^1</xliff:g>}one{+<xliff:g id="COUNT_1">^1</xliff:g>}few{+<xliff:g id="COUNT_1">^1</xliff:g>}many{+<xliff:g id="COUNT_1">^1</xliff:g>}other{+<xliff:g id="COUNT_1">^1</xliff:g>}}"</string>
     <string name="permission_more_text" msgid="2471785045095597753">"{count,plural, =1{І ще <xliff:g id="COUNT_0">^1</xliff:g> додатковий об’єкт}one{І ще <xliff:g id="COUNT_1">^1</xliff:g> додатковий об’єкт}few{І ще <xliff:g id="COUNT_1">^1</xliff:g> додаткові об’єкти}many{І ще <xliff:g id="COUNT_1">^1</xliff:g> додаткових об’єктів}other{І ще <xliff:g id="COUNT_1">^1</xliff:g> додаткового об’єкта}}"</string>
