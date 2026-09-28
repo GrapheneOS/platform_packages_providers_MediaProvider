@@ -15,6 +15,7 @@
  */
 package com.android.photopicker.core.embedded
 
+import android.app.KeyguardManager
 import android.content.ContentProvider
 import android.content.ContentResolver
 import android.content.Context
@@ -63,6 +64,8 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import com.android.photopicker.R
 import com.android.photopicker.core.ActivityModule
 import com.android.photopicker.core.ApplicationModule
@@ -322,6 +325,10 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
 
     @Before
     fun setup() {
+        val uiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        uiDevice.wakeUp()
+        uiDevice.executeShellCommand("wm dismiss-keyguard")
+
         MockitoAnnotations.openMocks(this)
         hiltRule.inject()
 
@@ -345,6 +352,10 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
 
     @After()
     fun teardown() {
+        val uiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        uiDevice.wakeUp()
+        uiDevice.executeShellCommand("wm dismiss-keyguard")
+
         // It is important to tearDown glide after every test to ensure it picks up the updated
         // mocks from Hilt and mocks aren't leaked between tests.
         session?.close()
@@ -2019,4 +2030,123 @@ class SessionTest : EmbeddedPhotopickerFeatureBaseTest() {
             textLayoutResults.first().layoutInput.style.color
         }
     }
+
+    @Test
+    fun testSession_whenKeyguardLockedOnInit_throwsAndNotifiesError() =
+        testScope.runTest {
+            val uiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            val testContext = getTestableContext()
+            val (displayId, width, height) = assumeDisplaysAndGetDisplayDataForTestDevice()
+            val component = embeddedServiceComponentBuilder.build()
+
+            val wasLockDisabled =
+                uiDevice.executeShellCommand("locksettings get-disabled").trim().toBoolean()
+            try {
+                uiDevice.executeShellCommand("locksettings set-disabled false")
+                uiDevice.sleep()
+                advanceTimeBy(1000)
+                composeTestRule.waitForIdle()
+                val keyguardManager = testContext.getSystemService(KeyguardManager::class.java)
+                assumeTrue("Device keyguard is not locked", keyguardManager?.isKeyguardLocked == true)
+
+                val thrown =
+                    assertThrows(IllegalStateException::class.java) {
+                        Session(
+                            context = testContext,
+                            clientPackageName = testContext.packageName,
+                            clientUid = Process.myUid(),
+                            component = component,
+                            width = width,
+                            height = height,
+                            displayId = displayId,
+                            hostToken = Binder(),
+                            featureInfo = featureInfo,
+                            clientCallback = mockClient,
+                            grantUriPermission = { _, uri -> mockTextContextWrapper.grantUriPermission(uri) },
+                            revokeUriPermission = { _, uri -> mockTextContextWrapper.revokeUriPermission(uri) },
+                            onSessionClosed = { isSessionClosedCallbackCalled = true },
+                        )
+                    }
+                assertThat(thrown.message)
+                    .isEqualTo("Cannot open EmbeddedPhotoPickerSession when device is locked.")
+
+                verify(mockClient).onSessionError(exceptionCaptor.capture())
+                val capturedException = exceptionCaptor.value
+                val cause = capturedException.cause
+                assertThat(cause).isInstanceOf(IllegalStateException::class.java)
+                assertThat(cause?.message)
+                    .isEqualTo("Cannot open EmbeddedPhotoPickerSession when device is locked.")
+            } finally {
+                if (wasLockDisabled) {
+                    uiDevice.executeShellCommand("locksettings set-disabled true")
+                }
+            }
+        }
+
+    @Test
+    fun testSession_whenKeyguardLockedOnInit_handlesRemoteExceptionAndMarksInactive() =
+        testScope.runTest {
+            val uiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+            val testContext = getTestableContext()
+            val (displayId, width, height) = assumeDisplaysAndGetDisplayDataForTestDevice()
+            val component = embeddedServiceComponentBuilder.build()
+
+            val mockClientWithDeadBinder = mock(IEmbeddedPhotoPickerClient::class.java)
+            org.mockito.Mockito.doThrow(android.os.RemoteException("Binder dead"))
+                .`when`(mockClientWithDeadBinder)
+                .onSessionError(any(ParcelableException::class.java))
+
+            val wasLockDisabled =
+                uiDevice.executeShellCommand("locksettings get-disabled").trim().toBoolean()
+            try {
+                uiDevice.executeShellCommand("locksettings set-disabled false")
+                uiDevice.sleep()
+                advanceTimeBy(1000)
+                composeTestRule.waitForIdle()
+                val keyguardManager = testContext.getSystemService(KeyguardManager::class.java)
+                assumeTrue("Device keyguard is not locked", keyguardManager?.isKeyguardLocked == true)
+
+                var observedIsActive: Boolean? = null
+                val thrown =
+                    assertThrows(IllegalStateException::class.java) {
+                        object :
+                            Session(
+                                context = testContext,
+                                clientPackageName = testContext.packageName,
+                                clientUid = Process.myUid(),
+                                component = component,
+                                width = width,
+                                height = height,
+                                displayId = displayId,
+                                hostToken = Binder(),
+                                featureInfo = featureInfo,
+                                clientCallback = mockClientWithDeadBinder,
+                                grantUriPermission = { _, uri ->
+                                    mockTextContextWrapper.grantUriPermission(uri)
+                                },
+                                revokeUriPermission = { _, uri ->
+                                    mockTextContextWrapper.revokeUriPermission(uri)
+                                },
+                                onSessionClosed = { isSessionClosedCallbackCalled = true },
+                            ) {
+                            init {
+                                observedIsActive = isActive.get()
+                            }
+                        }
+                    }
+                assertThat(thrown.message)
+                    .isEqualTo("Cannot open EmbeddedPhotoPickerSession when device is locked.")
+
+                // Verify client callback was attempted and caught
+                verify(mockClientWithDeadBinder)
+                    .onSessionError(any(ParcelableException::class.java))
+
+                // Verify session never reached child init and was safely marked inactive
+                assertThat(observedIsActive).isNull()
+            } finally {
+                if (wasLockDisabled) {
+                    uiDevice.executeShellCommand("locksettings set-disabled true")
+                }
+            }
+        }
 }
