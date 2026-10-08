@@ -159,7 +159,7 @@
     <string name="transcode_processing_success" msgid="447288876429730122">"Đã xử lý thành công nội dung nghe nhìn"</string>
     <string name="transcode_processing_started" msgid="7789086308155361523">"Đã bắt đầu xử lý nội dung nghe nhìn"</string>
     <string name="transcode_processing" msgid="6753136468864077258">"Đang xử lý nội dung nghe nhìn..."</string>
-    <string name="transcode_cancel" msgid="8555752601907598192">"Hủy"</string>
+    <string name="transcode_cancel" msgid="8555752601907598192">"Huỷ"</string>
     <string name="transcode_wait" msgid="8909773149560697501">"Đợi"</string>
     <string name="safety_protection_icon_label" msgid="6714354052747723623">"Bảo vệ an toàn"</string>
     <string name="transcode_alert_channel" msgid="9004850719456228643">"Thông báo chuyển mã"</string>

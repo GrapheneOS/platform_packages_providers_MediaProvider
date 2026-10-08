@@ -22,7 +22,7 @@
     <string name="max_number_of_media_items" msgid="2736386927806685966">"Nombre màxim d\'elements multimèdia"</string>
     <string name="enter_valid_number" msgid="650407643348891234">"Introdueix un número vàlid superior a u"</string>
     <string name="pick_media" msgid="5269447618857205416">"Tria contingut multimèdia"</string>
-    <string name="working_on_it" msgid="1373762827081252341">"Hi estem treballant"</string>
+    <string name="working_on_it" msgid="1373762827081252341">"S\'hi està treballant"</string>
     <string name="show_metadata" msgid="132548935678717609">"Mostra les metadades del contingut multimèdia seleccionat"</string>
     <string name="enable_preselection" msgid="2266294242249606873">"Activa la preselecció"</string>
     <string name="request_permissions" msgid="8271143604678594856">"Sol·licita permisos"</string>
