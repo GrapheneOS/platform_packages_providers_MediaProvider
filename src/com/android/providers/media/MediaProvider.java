@@ -12177,7 +12177,8 @@ public class MediaProvider extends ContentProvider {
     }
 
     private boolean shouldBypassDatabase(int uid) {
-        if (uid != android.os.Process.SHELL_UID && isCallingPackageManager()) {
+        if (uid != android.os.Process.SHELL_UID && (isCallingPackageManager()
+                || StorageScopesHooks.shouldRelaxWriteRestrictions(mCallingIdentity.get()))) {
             return mCallingIdentity.get().shouldBypassDatabase(false /*isSystemGallery*/);
         } else if (isCallingPackageSystemGallery()) {
             if (isCallingPackageLegacyWrite()) {
