@@ -18,7 +18,9 @@ package com.android.providers.media.util;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
+import androidx.test.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
 import org.junit.Test;
@@ -77,5 +79,18 @@ public class FileTrashManagerTest {
                 new File("/storage/emulated/0/Pictures/.thumbnails_backup/foo.jpg")));
         assertTrue(FileTrashManager.isAllowedToTrash(
                 new File("/storage/emulated/0/My.transforms.folder/foo.jpg")));
+    }
+
+    @Test
+    public void testIsAllowedToTrash_otherNamesOfDirectories() {
+        for (String name : new String[] {"Andr\u200boid", "Android/da\u200bta", "Down\u200bload"}) {
+            final File dir = new File("/storage/emulated/0", name);
+            assumeTrue(dir.exists());
+            assertFalse(FileTrashManager.isAllowedToTrash(dir));
+        }
+        assertTrue(FileTrashManager.isAllowedToTrash(
+                new File("/storage/emulated/0/Down\u200bload/foo.txt")));
+        assertTrue(FileTrashManager.isAllowedToTrash(InstrumentationRegistry.getTargetContext()
+                .getExternalMediaDirs()[0]));
     }
 }
