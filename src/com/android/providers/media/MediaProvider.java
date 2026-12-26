@@ -4243,6 +4243,20 @@ public class MediaProvider extends ContentProvider {
                 return OsConstants.EPERM;
             }
 
+            final boolean isFile = new File(oldPath).isFile();
+            if (!isFile) {
+                if (isAndroidOrDataOrObbDirectory(oldPath)) {
+                    Log.e(TAG, errorMessage + "Renaming this directory is not allowed.");
+                    return OsConstants.EACCES;
+                }
+                // The checks below and database rows don't match other names of these directories
+                if (!FileUtils.isListedPath(oldPath)
+                        || !FileUtils.isListedPath(new File(newPath).getParent())) {
+                    Log.e(TAG, errorMessage + "Not the actual names of the directories.");
+                    return OsConstants.EPERM;
+                }
+            }
+
             // Block moving files to or from .trash-storage via FUSE directly to prevent
             // bypassing Trash API.
             if (Flags.enableTrashAndRestoreByFilePathApi()
@@ -4275,13 +4289,10 @@ public class MediaProvider extends ContentProvider {
             }
             if (oldRelativePath.length == 1 && TextUtils.isEmpty(oldRelativePath[0])) {
                 // Allow rename of files/folders other than default directories.
-                final String displayName = extractDisplayName(oldPath);
-                for (String defaultFolder : DEFAULT_FOLDER_NAMES) {
-                    if (displayName.equals(defaultFolder)) {
-                        Log.e(TAG, errorMessage + oldPath + " is a default folder."
-                                + " Renaming a default folder is not allowed.");
-                        return OsConstants.EPERM;
-                    }
+                if (FileUtils.isDefaultDirectoryName(extractDisplayName(oldPath))) {
+                    Log.e(TAG, errorMessage + oldPath + " is a default folder."
+                            + " Renaming a default folder is not allowed.");
+                    return OsConstants.EPERM;
                 }
             }
             if (newRelativePath.length == 1 && TextUtils.isEmpty(newRelativePath[0])
@@ -4325,7 +4336,7 @@ public class MediaProvider extends ContentProvider {
             }
 
             // Continue renaming files/directories if rename of oldPath to newPath is allowed.
-            if (new File(oldPath).isFile()) {
+            if (isFile) {
                 return renameFileCheckedForFuse(oldPath, newPath);
             } else {
                 return renameDirectoryCheckedForFuse(oldPath, newPath);
@@ -4333,6 +4344,13 @@ public class MediaProvider extends ContentProvider {
         } finally {
             restoreLocalCallingIdentity(token);
         }
+    }
+
+    @VisibleForTesting
+    static boolean isAndroidOrDataOrObbDirectory(@NonNull String path) {
+        final String relativePath = FileUtils.extractRelativePathWithDisplayName(path);
+        return relativePath != null && Set.of("android/", "android/data/", "android/obb/")
+                .contains(Ascii.toLowerCase(relativePath));
     }
 
     /**

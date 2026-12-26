@@ -77,6 +77,8 @@ import com.android.modules.utils.build.SdkLevel;
 import com.android.providers.media.PickerUriResolver;
 import com.android.providers.media.flags.Flags;
 
+import com.google.common.base.Ascii;
+
 import java.io.File;
 import java.io.FileDescriptor;
 import java.io.FileNotFoundException;
@@ -1149,6 +1151,28 @@ public class FileUtils {
             }
         }
         return normalizedPath.toString();
+    }
+
+    /**
+     * The lower file system finds a file by many names: it skips some characters and treats others
+     * as equal. Returns whether all names in {@code path} are the ones that directory listings
+     * have. ASCII case is ignored, like in the database.
+     */
+    public static boolean isListedPath(@NonNull String path) {
+        final String volumePath = extractVolumePath(path);
+        if (volumePath == null || path.contains("//")) {
+            return false;
+        }
+        final File volume = new File(volumePath);
+        for (File file = new File(path); !file.equals(volume); file = file.getParentFile()) {
+            final String name = file.getName();
+            final String[] listedNames = file.getParentFile().list();
+            if (listedNames == null || Arrays.stream(listedNames).noneMatch(
+                    listedName -> Ascii.equalsIgnoreCase(listedName, name))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
