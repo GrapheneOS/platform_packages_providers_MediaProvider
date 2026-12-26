@@ -10656,8 +10656,12 @@ public class MediaProvider extends ContentProvider {
                     }
                 }
 
-
                 checkIfPathAlreadyExists(helper, beforeVolume, afterPath);
+
+                if (new File(beforePath).isDirectory() && !isMovingDirectoryAllowed(beforePath)) {
+                    throw new IllegalArgumentException("Moving directory " + beforePath
+                            + " not allowed");
+                }
 
                 Logging.logIfLoggable(TAG, "Moving " + beforePath + " to " + afterPath,
                         Log.DEBUG, /* logOnlyIfDebuggable */true);
@@ -10820,6 +10824,30 @@ public class MediaProvider extends ContentProvider {
         }
 
         return count;
+    }
+
+    private boolean isMovingDirectoryAllowed(@NonNull String path) {
+        if (isAndroidOrDataOrObbDirectory(path) || isPrivatePackagePathNotAccessibleByCaller(path)
+                || !FileUtils.isListedPath(path)) {
+            return false;
+        }
+        final File dir = new File(path);
+        final Matcher matcher = FileUtils.PATTERN_EXPIRES_FILE.matcher(dir.getName());
+        if (matcher.matches()) {
+            // Check the path that the directory had before it was trashed or marked as pending
+            final String parent = FileUtils.isTrashedPath(path)
+                    ? FileRestoreManager.getTargetPath(dir) : dir.getParent();
+            path = FileRestoreManager.getValidTargetPath(parent) + "/" + matcher.group(3);
+        }
+        final String pathOwner = extractPathOwnerPackageName(path);
+        // The row can be older than the directory, which another app could have created. The caller
+        // is MediaProvider itself for requests that the user confirmed. Scopes of files don't match
+        // paths that end with a slash
+        return (isCallingPackageManager() && !isCallingPackageSelf())
+                || isCallingPackageLegacyWrite()
+                || StorageScopesHooks.isAllowedPath(path + "/", mCallingIdentity.get(),
+                        /*forWrite*/ true)
+                || (pathOwner != null && isCallingIdentitySharedPackageName(pathOwner));
     }
 
     private boolean isUpdateAllowedForOwnedPath(@Nullable String srcOwner,

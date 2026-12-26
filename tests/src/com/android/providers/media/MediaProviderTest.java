@@ -44,6 +44,7 @@ import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
 
 import android.Manifest;
+import android.app.StorageScope;
 import android.content.ContentInterface;
 import android.content.ContentProviderClient;
 import android.content.ContentProviderOperation;
@@ -63,6 +64,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.Environment;
+import android.os.Process;
 import android.os.RemoteException;
 import android.os.UserHandle;
 import android.os.UserManager;
@@ -121,6 +123,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -147,6 +150,7 @@ public class MediaProviderTest {
                 .adoptShellPermissionIdentity(Manifest.permission.LOG_COMPAT_CHANGE,
                         Manifest.permission.READ_COMPAT_CHANGE_CONFIG,
                         Manifest.permission.READ_DEVICE_CONFIG,
+                        Manifest.permission.UPDATE_APP_OPS_STATS,
                         // Adding this to use getUserHandles() api of UserManagerService which
                         // requires either MANAGE_USERS or CREATE_USERS. Since shell does not have
                         // MANAGER_USERS permissions, using CREATE_USERS in test. This works with
@@ -2777,6 +2781,144 @@ public class MediaProviderTest {
         }
     }
 
+    /** A row doesn't give access to a directory that another app created at its path. */
+    @Test
+    public void testUpdate_directoryAtPathOfRow() throws Exception {
+        final File parent = new File(Environment.getExternalStoragePublicDirectory(
+                Environment.DIRECTORY_DOWNLOADS), "parent" + System.nanoTime());
+        final File dir = new File(parent, "dir");
+        final LocalCallingIdentity identity = LocalCallingIdentity.fromExternal(
+                sIsolatedContext, null,
+                sContext.getPackageManager().getPackageUid(PERMISSIONLESS_APP, 0));
+        final Uri uri = insertDownload(identity, dir);
+
+        try {
+            assertTrue(dir.mkdirs() || dir.isDirectory());
+            assertTrue(new File(dir, "file").createNewFile());
+
+            final ContentValues update = new ContentValues();
+            update.put(MediaColumns.DISPLAY_NAME, "moved");
+            assertMovingDirectoryNotAllowed(identity, uri, update);
+            // PermissionActivity
+            assertMovingDirectoryNotAllowed(LocalCallingIdentity.fromSelf(sIsolatedContext), uri,
+                    update);
+
+            identity.storageScopesResolved = true;
+            // Scope of a file which was there before the directory
+            identity.storageScopes = new StorageScope[] {
+                    new StorageScope(dir.getPath(), StorageScope.FLAG_ALLOW_WRITES)};
+            assertMovingDirectoryNotAllowed(identity, uri, update);
+
+            identity.storageScopes = new StorageScope[] {new StorageScope(parent.getPath(),
+                    StorageScope.FLAG_IS_DIR | StorageScope.FLAG_ALLOW_WRITES)};
+            identity.storageScopesSqlFragmentForWrite = null;
+            assertEquals(1, updateWithMovement(identity, uri, update));
+            assertTrue(new File(parent, "moved/file").exists());
+        } finally {
+            FileUtils.deleteContents(parent);
+            parent.delete();
+        }
+    }
+
+    /** Scopes refer to the path before the directory was trashed or marked as pending. */
+    @Test
+    public void testUpdate_trashedAndPendingDirectories() throws Exception {
+        final File parent = new File(Environment.getExternalStoragePublicDirectory(
+                Environment.DIRECTORY_DOWNLOADS), "parent" + System.nanoTime());
+        final File dir = new File(parent, "dir");
+        final LocalCallingIdentity identity = LocalCallingIdentity.fromExternal(
+                sIsolatedContext, null,
+                sContext.getPackageManager().getPackageUid(PERMISSIONLESS_APP, 0));
+        identity.storageScopesResolved = true;
+        final StorageScope[] dirScope = {new StorageScope(dir.getPath(),
+                StorageScope.FLAG_IS_DIR | StorageScope.FLAG_ALLOW_WRITES)};
+        final StorageScope[] fileScope = {
+                new StorageScope(dir.getPath(), StorageScope.FLAG_ALLOW_WRITES)};
+        final Uri uri = insertDownload(identity, dir);
+
+        try {
+            assertTrue(dir.mkdirs() || dir.isDirectory());
+            assertTrue(new File(dir, "file").createNewFile());
+
+            for (String column : new String[] {MediaColumns.IS_TRASHED, MediaColumns.IS_PENDING}) {
+                final ContentValues update = new ContentValues();
+                update.put(column, 1);
+                identity.storageScopes = dirScope;
+                assertEquals(column, 1, updateWithMovement(identity, uri, update));
+                assertFalse(column, dir.exists());
+
+                update.put(column, 0);
+                // Another file at the original path
+                assertTrue(dir.createNewFile());
+                identity.storageScopes = fileScope;
+                assertMovingDirectoryNotAllowed(identity, uri, update);
+                assertTrue(dir.delete());
+
+                identity.storageScopes = dirScope;
+                assertEquals(column, 1, updateWithMovement(identity, uri, update));
+                assertTrue(column, new File(dir, "file").exists());
+            }
+        } finally {
+            FileUtils.deleteContents(parent);
+            parent.delete();
+        }
+    }
+
+    @Test
+    public void testUpdate_directoryInOwnMediaDirectory() throws Exception {
+        final File parent = sContext.getExternalMediaDirs()[0];
+        final File dir = new File(parent, "dir" + System.nanoTime());
+        final File movedDir = new File(parent, "moved" + System.nanoTime());
+        try {
+            assertTrue(dir.mkdirs());
+            final Uri uri = insertDirectory(dir);
+            final ContentValues update = new ContentValues();
+            update.put(MediaColumns.DISPLAY_NAME, movedDir.getName());
+            assertEquals(1, updateWithMovement(LocalCallingIdentity.fromExternal(
+                    sIsolatedContext, null, Process.myUid()), uri, update));
+            assertTrue(movedDir.isDirectory());
+        } finally {
+            dir.delete();
+            movedDir.delete();
+        }
+    }
+
+    @Test
+    public void testUpdate_androidDirectories() throws Exception {
+        // The new parent is a file, an attempt to move fails with another exception
+        final File file = new File(Environment.getExternalStoragePublicDirectory(
+                Environment.DIRECTORY_DOWNLOADS), "test" + System.nanoTime());
+        assertTrue(file.createNewFile());
+        final ContentValues update = new ContentValues();
+        update.put(MediaColumns.RELATIVE_PATH,
+                Environment.DIRECTORY_DOWNLOADS + "/" + file.getName());
+
+        final LocalCallingIdentity manager = LocalCallingIdentity.forTest(sIsolatedContext,
+                sContext.getPackageManager().getPackageUid(PERMISSIONLESS_APP, 0),
+                LocalCallingIdentity.PERMISSION_IS_MANAGER);
+        try {
+            for (String name : new String[] {"Android", "Android/data", "android/obb",
+                    "Andr\u200boid", "Android/da\u200bta"}) {
+                final File dir = new File(Environment.getExternalStorageDirectory(), name);
+                assumeTrue(dir.exists());
+                assertMovingDirectoryNotAllowed(manager, insertDirectory(dir), update);
+            }
+
+            // Updates of the collection don't normalize paths
+            final Uri uri = insertDirectory(new File(file.getParent(), "dir" + System.nanoTime()));
+            for (String name : new String[] {"/Android", "Android//data", "/Android/obb"}) {
+                final ContentValues path = new ContentValues();
+                path.put(MediaColumns.DATA, Environment.getExternalStorageDirectory() + "/" + name);
+                assertEquals(1, sIsolatedResolver.update(MediaStore.Files.getContentUri(
+                        MediaStore.VOLUME_EXTERNAL_PRIMARY), path,
+                        MediaColumns._ID + "=" + ContentUris.parseId(uri), null));
+                assertMovingDirectoryNotAllowed(manager, uri, update);
+            }
+        } finally {
+            file.delete();
+        }
+    }
+
     @Test
     public void testIsAndroidOrDataOrObbDirectory() {
         for (String path : new String[] {"/storage/emulated/0/Android",
@@ -2788,6 +2930,56 @@ public class MediaProviderTest {
                 "/storage/emulated/0/Backup/Android/data",
                 "/storage/ABCD-1234/2026/Android/data"}) {
             assertFalse(path, MediaProvider.isAndroidOrDataOrObbDirectory(path));
+        }
+    }
+
+    private static Uri insertDownload(LocalCallingIdentity identity, File file) {
+        final ContentValues values = new ContentValues();
+        values.put(MediaColumns.DISPLAY_NAME, file.getName());
+        values.put(MediaColumns.RELATIVE_PATH,
+                Environment.DIRECTORY_DOWNLOADS + "/" + file.getParentFile().getName());
+        final Uri uri = runAs(identity, provider -> provider.insert(
+                MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values));
+        assertNotNull(uri);
+        return uri;
+    }
+
+    private static Uri insertDirectory(File dir) {
+        final ContentValues values = new ContentValues();
+        values.put(MediaColumns.DATA, dir.getPath());
+        final Uri uri = sIsolatedResolver.insert(MediaStore.Files.getContentUri(
+                MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+        assertNotNull(uri);
+        return uri;
+    }
+
+    private static void assertMovingDirectoryNotAllowed(LocalCallingIdentity identity, Uri uri,
+            ContentValues values) {
+        try {
+            updateWithMovement(identity, uri, values);
+            fail("Expected exception");
+        } catch (IllegalArgumentException e) {
+            assertTrue(e.getMessage(), e.getMessage().startsWith("Moving directory"));
+        }
+    }
+
+    private static int updateWithMovement(LocalCallingIdentity identity, Uri uri,
+            ContentValues values) {
+        final Bundle extras = new Bundle();
+        extras.putBoolean(MediaStore.QUERY_ARG_ALLOW_MOVEMENT, true);
+        // update() changes the values
+        return runAs(identity,
+                provider -> provider.update(uri, new ContentValues(values), extras));
+    }
+
+    private static <T> T runAs(LocalCallingIdentity identity, Function<MediaProvider, T> action) {
+        final MediaProvider provider = (MediaProvider) sIsolatedResolver
+                .acquireContentProviderClient(MediaStore.AUTHORITY).getLocalContentProvider();
+        final LocalCallingIdentity token = provider.clearLocalCallingIdentity(identity);
+        try {
+            return action.apply(provider);
+        } finally {
+            provider.restoreLocalCallingIdentity(token);
         }
     }
 
