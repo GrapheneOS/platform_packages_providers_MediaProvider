@@ -406,6 +406,12 @@ public final class FileTrashManager {
             return false;
         }
 
+        // The checks below don't match other names of the same directory
+        if (file.isDirectory() && !FileUtils.isListedPath(file.getPath())) {
+            Log.w(TAG, "Cannot trash, not the actual name of a directory: " + file.getPath());
+            return false;
+        }
+
         final String[] relativePath = sanitizePath(extractRelativePath(file.getAbsolutePath()));
 
         // Trash not allowed on paths that can't be translated to RELATIVE_PATH.
