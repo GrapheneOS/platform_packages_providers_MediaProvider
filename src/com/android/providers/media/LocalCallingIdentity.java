@@ -897,8 +897,10 @@ public class LocalCallingIdentity {
     }
 
     // no need for volatile (write-once field guarded by storageScopesResolved)
-    private StorageScope[] storageScopes;
-    private volatile boolean storageScopesResolved;
+    @VisibleForTesting
+    StorageScope[] storageScopes;
+    @VisibleForTesting
+    volatile boolean storageScopesResolved;
 
     @Nullable
     StorageScope[] getStorageScopes() {

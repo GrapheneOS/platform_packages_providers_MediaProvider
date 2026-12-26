@@ -368,6 +368,7 @@ import com.android.providers.media.util.SpecialFormatDetector;
 import com.android.providers.media.util.StringUtils;
 import com.android.providers.media.util.UserCache;
 
+import com.google.common.base.Ascii;
 import com.google.common.hash.HashCode;
 import com.google.common.hash.Hashing;
 
@@ -386,7 +387,11 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitResult;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -3766,6 +3771,9 @@ public class MediaProvider extends ContentProvider {
             return getAllFilesForRenameDirectory(oldPath);
         }
 
+        // Listed before the queries, new files would be refused otherwise
+        final List<String> filesOnDisk = listFilesInTree(oldPath);
+
         final int countAllFilesInDirectory;
         final String selection = FileColumns.DATA + " LIKE ? ESCAPE '\\'"
                 + " and mime_type not like 'null'";
@@ -3816,7 +3824,50 @@ public class MediaProvider extends ContentProvider {
                 fileList.add(filePath);
             }
         }
+
+        // Files that weren't scanned yet don't have database rows
+        final Set<String> writableFiles = new HashSet<>();
+        for (String file : fileList) {
+            writableFiles.add(Ascii.toLowerCase(file));
+        }
+        for (String file : filesOnDisk) {
+            final String filePath = oldPath + "/" + file;
+            if (!writableFiles.contains(Ascii.toLowerCase(file))
+                    && !shouldBypassFuseRestrictions(/*forWrite*/ true, filePath)
+                    && new File(filePath).exists()) {
+                throw new IllegalArgumentException("Calling package doesn't have write permission "
+                        + "to rename " + filePath);
+            }
+        }
         return fileList;
+    }
+
+    /** Returns paths of all files in the directory and its subdirectories, relative to it. */
+    private static List<String> listFilesInTree(String dirPath) throws IllegalArgumentException {
+        final Path dir = new File(dirPath).toPath();
+        final List<String> files = new ArrayList<>();
+        try {
+            java.nio.file.Files.walkFileTree(dir, new SimpleFileVisitor<Path>() {
+                @Override
+                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+                    files.add(dir.relativize(file).toString());
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFileFailed(Path file, IOException e)
+                        throws IOException {
+                    if (e instanceof NoSuchFileException) {
+                        // Deleted in the meantime
+                        return FileVisitResult.CONTINUE;
+                    }
+                    throw e;
+                }
+            });
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Can't list files in " + dirPath, e);
+        }
+        return files;
     }
 
     private int renameInLowerFs(String oldPath, String newPath) {
