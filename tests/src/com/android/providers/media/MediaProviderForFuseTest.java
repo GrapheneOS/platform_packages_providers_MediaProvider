@@ -24,6 +24,7 @@ import static com.android.providers.media.MediaProvider.DIRECTORY_ACCESS_FOR_WRI
 import static org.junit.Assert.fail;
 
 import android.Manifest;
+import android.app.StorageScope;
 import android.app.UiAutomation;
 import android.content.ContentResolver;
 import android.content.Context;
@@ -31,6 +32,7 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Process;
 import android.os.UserHandle;
 import android.platform.test.annotations.DisableFlags;
 import android.platform.test.annotations.EnableFlags;
@@ -44,10 +46,12 @@ import androidx.test.InstrumentationRegistry;
 import androidx.test.runner.AndroidJUnit4;
 
 import com.android.providers.media.flags.Flags;
+import com.android.providers.media.util.FileUtils;
 
 import com.google.common.io.ByteStreams;
 import com.google.common.truth.Truth;
 
+import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Rule;
@@ -243,6 +247,96 @@ public class MediaProviderForFuseTest {
                 .query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, null, queryArgs, null)) {
             Truth.assertThat(cursor.getCount()).isEqualTo(0);
         }
+    }
+
+    @Test
+    public void testRenameDirectory_nestedFiles() throws Exception {
+        final File dir = createDir(sTestDir);
+        final File file = createSubdirWithOneFile(new File(dir, "a/b"));
+        createSubdirWithOneFile(dir);
+
+        final File renamedDir = assertRename(dir, 0);
+        final File renamedFile = new File(renamedDir,
+                dir.toPath().relativize(file.toPath()).toString());
+        Truth.assertThat(renamedFile.exists()).isTrue();
+        Truth.assertThat(Arrays.asList(sMediaProvider.getFilesInDirectoryForFuse(
+                renamedFile.getParent(), sTestUid))).contains(renamedFile.getName());
+    }
+
+    @Test
+    public void testRenameDirectory_fileWithoutRow() throws Exception {
+        // All file types are allowed there
+        final File parent = Environment.getExternalStoragePublicDirectory(
+                Environment.DIRECTORY_DOWNLOADS);
+        parent.mkdir();
+        for (String name : new String[] {"a.jpg", ".nomedia", "a/b/c.jpg"}) {
+            // One directory has a file of the caller too
+            for (File dir : new File[] {
+                    createDir(parent), createSubdirWithOneFile(parent).getParentFile()}) {
+                final File file = new File(dir, name);
+                file.getParentFile().mkdirs();
+                Truth.assertThat(file.createNewFile()).isTrue();
+
+                assertRename(dir, OsConstants.EPERM);
+                Truth.assertThat(file.exists()).isTrue();
+                deleteDir(dir);
+            }
+        }
+    }
+
+    @Test
+    public void testRenameDirectory_storageScope() throws Exception {
+        final File dir = createDir(sTestDir);
+        Truth.assertThat(sMediaProvider.insertFileIfNecessaryForFuse(
+                new File(dir, "a.jpg").getPath(), Process.myUid())).isEqualTo(0);
+        for (String name : new String[] {"a.jpg", "withoutRow.jpg"}) {
+            Truth.assertThat(new File(dir, name).createNewFile()).isTrue();
+        }
+
+        setStorageScopes(new StorageScope(dir.getPath(), StorageScope.FLAG_IS_DIR));
+        assertRename(dir, OsConstants.EPERM);
+
+        setStorageScopes(new StorageScope(dir.getPath(),
+                StorageScope.FLAG_IS_DIR | StorageScope.FLAG_ALLOW_WRITES));
+        Truth.assertThat(assertRename(dir, 0).list()).hasLength(2);
+    }
+
+    private static File createDir(File parent) {
+        final File dir = new File(parent, "dir" + System.nanoTime());
+        Truth.assertThat(dir.mkdir()).isTrue();
+        return dir;
+    }
+
+    private static void deleteDir(File dir) {
+        FileUtils.deleteContents(dir);
+        Truth.assertThat(dir.delete()).isTrue();
+    }
+
+    /** Renames the directory within its parent. */
+    private static File assertRename(File dir, int expected) {
+        final File newDir = new File(dir.getParentFile(), "renamed" + System.nanoTime());
+        assertRename(dir, newDir, expected);
+        return newDir;
+    }
+
+    private static void assertRename(File dir, File newDir, int expected) {
+        Truth.assertWithMessage(dir + " -> " + newDir)
+                .that(sMediaProvider.renameForFuse(dir.getPath(), newDir.getPath(), sTestUid))
+                .isEqualTo(expected);
+    }
+
+    private static void setStorageScopes(StorageScope... scopes) {
+        final LocalCallingIdentity identity =
+                sMediaProvider.getCachedCallingIdentityForTranscoding(sTestUid);
+        identity.storageScopes = scopes;
+        identity.storageScopesResolved = true;
+        identity.storageScopesSqlFragment = null;
+        identity.storageScopesSqlFragmentForWrite = null;
+    }
+
+    @After
+    public void resetStorageScopes() {
+        setStorageScopes((StorageScope[]) null);
     }
 
     @Test
