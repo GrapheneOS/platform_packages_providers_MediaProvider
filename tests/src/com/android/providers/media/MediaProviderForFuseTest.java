@@ -22,6 +22,7 @@ import static com.android.providers.media.MediaProvider.DIRECTORY_ACCESS_FOR_REA
 import static com.android.providers.media.MediaProvider.DIRECTORY_ACCESS_FOR_WRITE;
 
 import static org.junit.Assert.fail;
+import static org.junit.Assume.assumeTrue;
 
 import android.Manifest;
 import android.app.StorageScope;
@@ -301,6 +302,59 @@ public class MediaProviderForFuseTest {
         Truth.assertThat(assertRename(dir, 0).list()).hasLength(2);
     }
 
+    @Test
+    public void testRenameDirectory_otherNames() throws Exception {
+        final File dir = new File(sTestDir, "strasse" + System.nanoTime());
+        // Rows with another name of the directory don't show that all of its files are writable
+        createSubdirWithOneFile(dir);
+        final File ownDir = createDir(sTestDir);
+
+        for (String sameName : new String[] {"stra\u200bsse", "stra\u00dfe"}) {
+            final File sameDir = new File(dir.getPath().replace("strasse", sameName));
+            assumeTrue(sameDir.exists());
+            assertRename(sameDir, OsConstants.EPERM);
+            assertRename(new File(sameDir, dir.list()[0]), OsConstants.EPERM);
+            assertRename(ownDir, new File(sameDir, "renamed"), OsConstants.EPERM);
+        }
+        assertRename(ownDir, new File(dir, "renamed"), 0);
+        assertRename(dir, 0);
+    }
+
+    @Test
+    public void testRenameDirectory_defaultDirectory() throws Exception {
+        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_ALARMS).mkdir();
+        for (String name : new String[] {"Alarms", "alarms", "Ala\u200brms"}) {
+            assertRenameFails(name, OsConstants.EPERM);
+        }
+    }
+
+    @Test
+    public void testRenameDirectory_androidDirectories() throws Exception {
+        final String[] names = {"Android", "android", "Android/data", "Android/obb", "android/OBB"};
+        final String[] otherNames = {"Andr\u200boid", "Andr\u200boid/data", "Android/da\u200bta",
+                "Android/ob\u200bb", "Android/me\u200bdia"};
+
+        // The second caller has write access to the whole storage
+        for (StorageScope[] scopes : new StorageScope[][] {null, {new StorageScope(
+                Environment.getExternalStorageDirectory().getPath(),
+                StorageScope.FLAG_IS_DIR | StorageScope.FLAG_ALLOW_WRITES)}}) {
+            setStorageScopes(scopes);
+            for (String name : names) {
+                assertRenameFails(name, OsConstants.EACCES);
+            }
+            for (String name : otherNames) {
+                assertRenameFails(name, OsConstants.EPERM);
+            }
+        }
+    }
+
+    /** The new path is a directory with a file, an attempt to rename fails with ENOTEMPTY. */
+    private static void assertRenameFails(String name, int expected) throws Exception {
+        final File newDir = createSubdirWithOneFile(sTestDir).getParentFile();
+        assertRename(new File(Environment.getExternalStorageDirectory(), name), newDir, expected);
+        deleteDir(newDir);
+    }
+
     private static File createDir(File parent) {
         final File dir = new File(parent, "dir" + System.nanoTime());
         Truth.assertThat(dir.mkdir()).isTrue();
@@ -480,7 +534,7 @@ public class MediaProviderForFuseTest {
         }
     }
 
-    private File createSubdirWithOneFile(@NonNull File parent) throws Exception {
+    private static File createSubdirWithOneFile(@NonNull File parent) throws Exception {
         final File subDir = new File(parent, "subdir" + System.nanoTime());
         subDir.mkdirs();
 

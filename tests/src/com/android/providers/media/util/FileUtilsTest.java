@@ -1666,6 +1666,27 @@ public class FileUtilsTest {
         }
     }
 
+    @Test
+    public void testIsListedPath() throws Exception {
+        final File dir = new File(mTestDownloadDir, "Strasse");
+        assertThat(dir.mkdir()).isTrue();
+        assertThat(new File(dir, "File.txt").createNewFile()).isTrue();
+
+        for (String path : new String[] {"Strasse", "STRASSE", "Strasse/file.TXT"}) {
+            assertWithMessage(path).that(FileUtils.isListedPath(mTestDownloadDir + "/" + path))
+                    .isTrue();
+        }
+        for (String path : new String[] {"Stra\u200bsse", "Stra\u200bsse/File.txt", "Stra\u00dfe",
+                "Strasse/File\u00ad.txt", "Strasse/missing", "missing/File.txt",
+                "Strasse/../Strasse", "/Strasse", "Strasse//File.txt"}) {
+            assertWithMessage(path).that(FileUtils.isListedPath(mTestDownloadDir + "/" + path))
+                    .isFalse();
+        }
+
+        assertThat(FileUtils.isListedPath("/storage/emulated/0")).isTrue();
+        assertThat(FileUtils.isListedPath("/data/local/tmp")).isFalse();
+    }
+
     private static void assertDefaultIgnorablesFiltered(String pathWithIgnorables,
             String pathWithIgnorablesRemoved) {
         String normalizedAndFilteredPath =

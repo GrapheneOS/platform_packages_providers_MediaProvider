@@ -2778,6 +2778,20 @@ public class MediaProviderTest {
     }
 
     @Test
+    public void testIsAndroidOrDataOrObbDirectory() {
+        for (String path : new String[] {"/storage/emulated/0/Android",
+                "/storage/emulated/10/android/data", "/storage/ABCD-1234/Android/OBB"}) {
+            assertTrue(path, MediaProvider.isAndroidOrDataOrObbDirectory(path));
+        }
+        for (String path : new String[] {"/storage/emulated/0", "/storage/emulated/0/Andro\u0131d",
+                "/storage/emulated/0/Android/media", "/storage/emulated/0/Android/data/com.foo",
+                "/storage/emulated/0/Backup/Android/data",
+                "/storage/ABCD-1234/2026/Android/data"}) {
+            assertFalse(path, MediaProvider.isAndroidOrDataOrObbDirectory(path));
+        }
+    }
+
+    @Test
     public void testGetType() throws Exception {
         final File dir = Environment
                 .getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
